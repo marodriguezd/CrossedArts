@@ -214,8 +214,33 @@ function injectServiceWorkerManifest(): Plugin {
   };
 }
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BROWSER_LOCALE_LOADER = path.resolve(__dirname, 'src/i18n/localeLoader.browser.ts');
+
+/**
+ * Redirects `dictionaries.ts`'s `./localeLoader.ts` import to the dynamic
+ * browser loader in Vite builds/dev, while keeping Node tests synchronous.
+ */
+function browserLocaleSplitPlugin(): Plugin {
+  return {
+    name: 'browser-locale-split',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (
+        source === './localeLoader.ts' &&
+        importer &&
+        importer.split('?')[0].replace(/\\/g, '/').endsWith('/src/i18n/dictionaries.ts')
+      ) {
+        return BROWSER_LOCALE_LOADER;
+      }
+      return null;
+    }
+  };
+}
+
 export default defineConfig({
   plugins: [
+    browserLocaleSplitPlugin(),
     react(),
     serveOrtRuntimeInDev(),
     emitOrtRuntime(),
@@ -232,20 +257,39 @@ export default defineConfig({
     manifest: true,
     rollupOptions: {
       output: {
-        // Separa las dependencias pesadas (LLM local, transformers, grafo, sql.js)
-        // en chunks propios: mantiene pequeño el bundle inicial y permite que
-        // cada motor se cargue de forma perezosa cuando se usa de verdad.
+        // Separa las dependencias pesadas (LLM local, transformers, grafo, sql.js, epub)
+        // y los diccionarios de idioma en chunks propios: mantiene pequeño el bundle
+        // inicial y permite que cada motor se cargue bajo demanda.
         manualChunks(id: string): string | undefined {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('@mlc-ai/web-llm')) return 'vendor-webllm';
-          if (id.includes('@huggingface/transformers') || id.includes('onnxruntime')) {
+          const normalized = id.replace(/\\/g, '/');
+          const localeMatch = normalized.match(/\/src\/i18n\/locales\/(es|de|fr|it|zh)\.ts$/);
+          if (localeMatch) return `locale-${localeMatch[1]}`;
+          if (!normalized.includes('node_modules')) return undefined;
+          if (normalized.includes('@mlc-ai/web-llm')) return 'vendor-webllm';
+          if (normalized.includes('@huggingface/transformers') || normalized.includes('onnxruntime')) {
             return 'vendor-transformers';
           }
-          if (id.includes('vis-network') || id.includes('vis-data')) return 'vendor-graph';
-          if (id.includes('pdfjs-dist')) return 'vendor-pdfjs';
-          if (id.includes('sql.js')) return 'vendor-sqljs';
-          if (id.includes('lucide-react')) return 'vendor-icons';
-          if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+          if (normalized.includes('vis-network') || normalized.includes('vis-data')) return 'vendor-graph';
+          if (normalized.includes('pdfjs-dist')) return 'vendor-pdfjs';
+          if (normalized.includes('sql.js')) return 'vendor-sqljs';
+          if (
+            normalized.includes('/fflate/') ||
+            normalized.includes('/htmlparser2/') ||
+            normalized.includes('/domhandler/') ||
+            normalized.includes('/domutils/') ||
+            normalized.includes('/entities/')
+          ) {
+            return 'vendor-epub';
+          }
+          if (normalized.includes('lucide-react')) return 'vendor-icons';
+          if (
+            normalized.includes('react-dom') ||
+            normalized.includes('/react/') ||
+            normalized.includes('/tailwind-merge/') ||
+            normalized.includes('/clsx/')
+          ) {
+            return 'vendor-react';
+          }
           return undefined;
         }
       }

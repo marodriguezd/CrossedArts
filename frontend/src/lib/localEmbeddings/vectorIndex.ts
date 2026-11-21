@@ -26,46 +26,104 @@ export interface VectorIndex {
 }
 
 /**
- * Optimized in-memory VectorIndex using a contiguous Float32Array for fast
- * cosine-similarity search, zero intermediate allocations, and support for
- * arbitrary filters.
+ * Optimized in-memory VectorIndex using a single contiguous Float32Array slab
+ * plus precomputed inverse L2 norms for fast cosine-similarity search with
+ * zero per-candidate allocations or sqrt calls.
  */
 export class MemoryVectorIndex implements VectorIndex {
-  private items: Map<string, { vector: Float32Array; metadata?: Record<string, any> }> = new Map();
   private dimension: number;
+  private count: number = 0;
+  private capacity: number;
+  private vectors: Float32Array;
+  private invNorms: Float32Array;
+  private ids: string[] = [];
+  private metas: Array<Record<string, any> | undefined> = [];
+  private idToSlot: Map<string, number> = new Map();
 
-  constructor(dimension: number = 256) {
+  constructor(dimension: number = 256, initialCapacity: number = 64) {
     this.dimension = dimension;
+    this.capacity = Math.max(8, initialCapacity);
+    this.vectors = new Float32Array(this.capacity * this.dimension);
+    this.invNorms = new Float32Array(this.capacity);
   }
 
   public size(): number {
-    return this.items.size;
+    return this.count;
+  }
+
+  private ensureCapacity(minSlots: number): void {
+    if (minSlots <= this.capacity) return;
+    let nextCap = this.capacity;
+    while (nextCap < minSlots) nextCap *= 2;
+    const nextVectors = new Float32Array(nextCap * this.dimension);
+    nextVectors.set(this.vectors.subarray(0, this.count * this.dimension));
+    const nextInvNorms = new Float32Array(nextCap);
+    nextInvNorms.set(this.invNorms.subarray(0, this.count));
+    this.vectors = nextVectors;
+    this.invNorms = nextInvNorms;
+    this.capacity = nextCap;
   }
 
   public upsert(item: VectorIndexItem): void {
-    const floatVec = item.vector instanceof Float32Array
-      ? item.vector
-      : new Float32Array(item.vector);
-
-    if (floatVec.length !== this.dimension) {
-      throw new Error(`Dimensión de vector incompatible: se esperaba ${this.dimension}, se recibió ${floatVec.length}`);
+    const vec = item.vector;
+    if (vec.length !== this.dimension) {
+      throw new Error(`Dimensión de vector incompatible: se esperaba ${this.dimension}, se recibió ${vec.length}`);
     }
 
-    this.items.set(item.id, { vector: floatVec, metadata: item.metadata });
+    let slot = this.idToSlot.get(item.id);
+    if (slot === undefined) {
+      slot = this.count;
+      this.ensureCapacity(slot + 1);
+      this.count += 1;
+      this.idToSlot.set(item.id, slot);
+    }
+
+    const offset = slot * this.dimension;
+    let normSq = 0;
+    for (let i = 0; i < this.dimension; i++) {
+      const v = vec[i];
+      this.vectors[offset + i] = v;
+      normSq += v * v;
+    }
+
+    this.invNorms[slot] = normSq > 0 ? 1 / Math.sqrt(normSq) : 0;
+    this.ids[slot] = item.id;
+    this.metas[slot] = item.metadata;
   }
 
   public upsertBatch(items: VectorIndexItem[]): void {
-    for (const item of items) {
-      this.upsert(item);
+    if (items.length === 0) return;
+    this.ensureCapacity(this.count + items.length);
+    for (let i = 0; i < items.length; i++) {
+      this.upsert(items[i]);
     }
   }
 
   public delete(id: string): void {
-    this.items.delete(id);
+    const slot = this.idToSlot.get(id);
+    if (slot === undefined) return;
+    const lastSlot = this.count - 1;
+    if (slot !== lastSlot) {
+      const dstOffset = slot * this.dimension;
+      const srcOffset = lastSlot * this.dimension;
+      this.vectors.copyWithin(dstOffset, srcOffset, srcOffset + this.dimension);
+      this.invNorms[slot] = this.invNorms[lastSlot];
+      const movedId = this.ids[lastSlot];
+      this.ids[slot] = movedId;
+      this.metas[slot] = this.metas[lastSlot];
+      this.idToSlot.set(movedId, slot);
+    }
+    this.ids.pop();
+    this.metas.pop();
+    this.idToSlot.delete(id);
+    this.count -= 1;
   }
 
   public clear(): void {
-    this.items.clear();
+    this.count = 0;
+    this.ids.length = 0;
+    this.metas.length = 0;
+    this.idToSlot.clear();
   }
 
   public search(
@@ -74,43 +132,47 @@ export class MemoryVectorIndex implements VectorIndex {
   ): VectorMatch[] {
     const limit = options.limit ?? 10;
     const minSim = options.minSimilarity ?? -1.0;
+    const dim = this.dimension;
+
+    if (queryVector.length !== dim) {
+      throw new Error(`Dimensión de vector de búsqueda incompatible: se esperaba ${dim}, se recibió ${queryVector.length}`);
+    }
+    if (limit <= 0 || this.count === 0) return [];
+
     const q = queryVector instanceof Float32Array
       ? queryVector
       : new Float32Array(queryVector);
 
-    if (q.length !== this.dimension) {
-      throw new Error(`Dimensión de vector de búsqueda incompatible: se esperaba ${this.dimension}, se recibió ${q.length}`);
+    let normQ = 0;
+    for (let i = 0; i < dim; i++) {
+      normQ += q[i] * q[i];
     }
+    const queryInvNorm = normQ > 0 ? 1 / Math.sqrt(normQ) : 0;
 
+    const filter = options.filter;
+    const vectors = this.vectors;
+    const invNorms = this.invNorms;
     const matches: VectorMatch[] = [];
 
-    // Inlined dot/norm loop instead of the shared helper: no temporaries are
-    // allocated per candidate vector.
-    for (const [id, entry] of this.items.entries()) {
-      if (options.filter && !options.filter(entry.metadata)) {
+    for (let slot = 0; slot < this.count; slot++) {
+      const meta = this.metas[slot];
+      if (filter && !filter(meta)) {
         continue;
       }
 
-      const v = entry.vector;
-      if (v.length !== this.dimension) {
-        continue;
+      const vInvNorm = invNorms[slot];
+      let score = 0;
+      if (queryInvNorm > 0 && vInvNorm > 0) {
+        const offset = slot * dim;
+        let dot = 0;
+        for (let i = 0; i < dim; i++) {
+          dot += q[i] * vectors[offset + i];
+        }
+        score = dot * queryInvNorm * vInvNorm;
       }
-
-      let dot = 0;
-      let normQ = 0;
-      let normV = 0;
-
-      for (let i = 0; i < this.dimension; i++) {
-        dot += q[i] * v[i];
-        normQ += q[i] * q[i];
-        normV += v[i] * v[i];
-      }
-
-      const denom = Math.sqrt(normQ) * Math.sqrt(normV);
-      const score = denom > 0 ? dot / denom : 0;
 
       if (score >= minSim) {
-        matches.push({ id, score, metadata: entry.metadata });
+        matches.push({ id: this.ids[slot], score, metadata: meta });
       }
     }
 

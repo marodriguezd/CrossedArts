@@ -85,6 +85,21 @@ CREATE INDEX IF NOT EXISTS idx_practice_work_resource ON practice_work(resource_
 CREATE INDEX IF NOT EXISTS idx_practice_work_lesson ON practice_work(lesson_id);
 CREATE INDEX IF NOT EXISTS idx_practice_work_status ON practice_work(status);`;
 
+export const PERFORMANCE_INDEXES_SQL = `
+CREATE INDEX IF NOT EXISTS idx_learning_resource_type_status ON learning_resource(type, status);
+CREATE INDEX IF NOT EXISTS idx_learning_resource_created ON learning_resource(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_module_course_order ON module(course_id, order_index);
+CREATE INDEX IF NOT EXISTS idx_lesson_module_order ON lesson(module_id, order_index);
+CREATE INDEX IF NOT EXISTS idx_note_resource ON note(resource_id);
+CREATE INDEX IF NOT EXISTS idx_note_lesson ON note(lesson_id);
+CREATE INDEX IF NOT EXISTS idx_note_updated ON note(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_flashcard_resource ON flashcard(resource_id);
+CREATE INDEX IF NOT EXISTS idx_flashcard_due ON flashcard(due_date);
+CREATE INDEX IF NOT EXISTS idx_learning_session_status_started ON learning_session(status, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_learning_session_resource ON learning_session(resource_id);
+CREATE INDEX IF NOT EXISTS idx_learning_session_lesson ON learning_session(lesson_id);
+CREATE INDEX IF NOT EXISTS idx_practice_work_concept ON practice_work(concept_id);`;
+
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS learning_resource (
   id TEXT PRIMARY KEY,
@@ -225,6 +240,7 @@ CREATE TABLE IF NOT EXISTS learning_goal (
 );
 CREATE INDEX IF NOT EXISTS idx_learning_goal_status ON learning_goal(status);
 CREATE INDEX IF NOT EXISTS idx_learning_goal_resource ON learning_goal(resource_id);
+${PERFORMANCE_INDEXES_SQL}
 -- The 'content' and 'checklist' columns of practice_work exist only in new
 -- databases; the idempotent migratePracticeWorkspace() migration adds them to
 -- databases created by earlier versions (ALTER TABLE ADD COLUMN).

@@ -25,6 +25,7 @@ import heapq
 import json
 import math
 from dataclasses import dataclass
+from operator import mul
 from typing import Iterable, Optional, Protocol, Sequence
 from sqlalchemy.orm import Session
 
@@ -75,13 +76,9 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
     """
     if len(a) != len(b) or not a:
         return 0.0
-    dot = 0.0
-    norm_a = 0.0
-    norm_b = 0.0
-    for x, y in zip(a, b):
-        dot += x * y
-        norm_a += x * x
-        norm_b += y * y
+    dot = sum(map(mul, a, b))
+    norm_a = sum(map(mul, a, a))
+    norm_b = sum(map(mul, b, b))
     if norm_a <= 0.0 or norm_b <= 0.0:
         return 0.0
     return dot / (math.sqrt(norm_a) * math.sqrt(norm_b))
@@ -121,9 +118,10 @@ class SQLiteVectorStore:
             return []
 
         # Normalizar la consulta UNA sola vez: evita recalcular su norma por fila.
-        query_norm = math.sqrt(sum(x * x for x in query_vector))
+        query_norm = math.sqrt(sum(map(mul, query_vector, query_vector)))
         if query_norm <= 0.0:
             return []
+        query_unit = tuple(x / query_norm for x in query_vector)
 
         query = self.db.query(
             EmbeddingRecord.entity_id,
@@ -165,7 +163,10 @@ class SQLiteVectorStore:
                 continue
             if len(record_vector) != len(query_vector):
                 continue
-            score = cosine_similarity(query_vector, record_vector)
+            norm_r_sq = sum(map(mul, record_vector, record_vector))
+            if norm_r_sq <= 0.0:
+                continue
+            score = sum(map(mul, query_unit, record_vector)) / math.sqrt(norm_r_sq)
             if score < threshold:
                 continue
             hit = SimilarityHit(

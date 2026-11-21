@@ -1,7 +1,7 @@
 import type { RagSourceCitation } from '../lib/localRag/contextBuilder.ts';
 import type { RetrievedDocument } from '../lib/localRag/retrieval.ts';
 
-export type AIProvider = 'demo' | 'local' | 'ollama' | 'openai';
+export type AIProvider = 'gemini' | 'demo' | 'local' | 'ollama' | 'openai';
 
 export interface AIChatMessage {
   role: 'user' | 'assistant' | 'system';
@@ -14,6 +14,8 @@ export interface AISettings {
   ollamaModel: string;
   apiKey: string;
   apiModel: string;
+  geminiModel?: string;
+  geminiProxyUrl?: string;
   localModelId: string;
   localAiEnabled: boolean;
   persistApiKey?: boolean;

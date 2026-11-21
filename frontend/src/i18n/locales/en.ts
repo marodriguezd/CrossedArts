@@ -1039,6 +1039,16 @@ export const en = {
   'settings.demoSelectorButton': 'Explore or load demo versions',
   'settings.cleanDatabaseButton': 'Empty database (start clean)',
   'settings.cleanDatabaseDesc': 'Removes all current content and leaves the application completely empty.',
+  'settings.providerGeminiOption': 'Google Gemini (gemini-3.5-flash-lite · default)',
+  'settings.providerGeminiNote': '⚠️ REMOTE provider: your query travels to Google Gemini (via serverless proxy or your direct key).',
+  'settings.geminiDemoActive': '✓ Web demo active with Google Gemini (gemini-3.5-flash-lite) using the deployment secret. Optionally set your own key or serverless proxy.',
+  'settings.geminiModel': 'Gemini model',
+  'settings.geminiProxyUrl': 'Serverless proxy URL (optional)',
+  'settings.geminiProxyHint': 'When a serverless proxy is set, your API key lives on Cloudflare/GitHub and never enters the browser.',
+  'settings.geminiKeyLabel': 'Direct API key (optional if no proxy is used)',
+  'settings.geminiKeyHint': 'Auto-detects Vertex AI Express (AQ.*) and Google AI Studio (AIza*). Stored in tab memory unless you check remember.',
+  'ai.privacyGemini': 'Queries leave toward Google Gemini ({model}).',
+  'ai.providerGemini': 'Google Gemini',
 } as const;
 
 export type LocaleKey = keyof typeof en;
