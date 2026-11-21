@@ -1,18 +1,22 @@
 import type { LanguageCode } from './languages.ts';
-import { en, type LocaleKey } from './locales/en.ts';
-import { es } from './locales/es.ts';
-import { de } from './locales/de.ts';
-import { fr } from './locales/fr.ts';
-import { it } from './locales/it.ts';
-import { zh } from './locales/zh.ts';
-
-const dictionaries: Record<LanguageCode, Record<LocaleKey, string>> = {
+import {
   en,
-  es,
-  de,
-  fr,
-  it,
-  zh,
+  getLoadedLocale,
+  ensureLocaleLoaded,
+  isLocaleLoaded,
+  subscribeLocaleLoaded,
+  getLocaleVersion,
+  dictionaryKeys,
+  type LocaleKey
+} from './localeLoader.ts';
+
+export {
+  ensureLocaleLoaded,
+  isLocaleLoaded,
+  subscribeLocaleLoaded,
+  getLocaleVersion,
+  dictionaryKeys,
+  type LocaleKey
 };
 
 /**
@@ -24,7 +28,7 @@ export function translateKey(
   key: string,
   params?: Record<string, string | number | null | undefined>,
 ): string {
-  const table = dictionaries[code] ?? en;
+  const table = getLoadedLocale(code) ?? en;
   let value: string =
     (table as Record<string, string>)[key] ??
     (en as Record<string, string>)[key] ??
@@ -35,8 +39,4 @@ export function translateKey(
     }
   }
   return value;
-}
-
-export function dictionaryKeys(): LocaleKey[] {
-  return Object.keys(en) as LocaleKey[];
 }

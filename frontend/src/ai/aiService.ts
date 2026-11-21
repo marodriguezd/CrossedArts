@@ -6,8 +6,20 @@ import type { RetrievalScope, RetrievedDocument } from '../lib/localRag/retrieva
 import { buildRagContext, type RagSourceCitation } from '../lib/localRag/contextBuilder.ts';
 import { localAiRuntime } from '../services/localAiRuntime.ts';
 import { validateAntiHallucination } from '../lib/localLlm/validators.ts';
+import { hasBuiltInGeminiDemoKey } from './providers/geminiProvider.ts';
 
-export type AIProvider = 'demo' | 'local' | 'ollama' | 'openai';
+export { hasBuiltInGeminiDemoKey };
+export type AIProvider = 'gemini' | 'demo' | 'local' | 'ollama' | 'openai';
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+function readEnvGeminiProxyUrl(): string {
+  try {
+    return String(import.meta.env.VITE_GEMINI_PROXY_URL || '').trim();
+  } catch {
+    return '';
+  }
+}
 
 export interface AIChatMessage {
   role: 'user' | 'assistant' | 'system';
@@ -19,16 +31,18 @@ export interface AISettings {
   ollamaUrl: string;
   ollamaModel: string;
   /**
-   * OpenAI key. Kept IN MEMORY ONLY by default (see `saveSettings`): never
-   * written to `localStorage` unless the user explicitly enables it via
-   * `persistApiKey`.
+   * Remote API key (OpenAI or optional direct Gemini). Kept IN MEMORY ONLY
+   * by default (see `saveSettings`): never written to `localStorage` unless
+   * the user explicitly enables it via `persistApiKey`.
    */
   apiKey: string;
   apiModel: string;
+  geminiModel?: string;
+  geminiProxyUrl?: string;
   localModelId: string;
   localAiEnabled: boolean;
   /**
-   * Explicit opt-in to persist the OpenAI key in `localStorage`.
+   * Explicit opt-in to persist the remote API key in `localStorage`.
    * Defaults to `false`. See the `saveSettings` security note.
    */
   persistApiKey?: boolean;
@@ -101,6 +115,8 @@ export interface AskTutorOptions {
 function describeModelForProvider(provider: AIProvider): string {
   const settings = aiService.getSettings();
   switch (provider) {
+    case 'gemini':
+      return settings.geminiModel || DEFAULT_GEMINI_MODEL;
     case 'local':
       return localLlmEngine.getLoadedModelId() || settings.localModelId || 'modelo local';
     case 'ollama':
@@ -155,18 +171,20 @@ function applyResponseGroundingGate(
 }
 
 const DEFAULT_SETTINGS: AISettings = {
-  provider: 'demo',
+  provider: 'gemini',
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'llama3:8b',
   apiKey: '',
   apiModel: 'gpt-4o-mini',
+  geminiModel: DEFAULT_GEMINI_MODEL,
+  geminiProxyUrl: readEnvGeminiProxyUrl(),
   localModelId: DEFAULT_LOCAL_MODEL_ID,
   localAiEnabled: false,
   persistApiKey: false
 };
 
 /**
- * In-memory OpenAI key (never stored by default).
+ * In-memory remote API key (never stored by default).
  *
  * A pure client-side app has no secure secret storage: any script running on
  * the origin can read both `localStorage` and memory. Client-side encryption
@@ -189,39 +207,60 @@ export const aiService = {
   },
 
   getSettings(): AISettings {
+    const envProxy = readEnvGeminiProxyUrl();
     try {
       if (typeof localStorage === 'undefined') {
-        return inMemorySettings || { ...DEFAULT_SETTINGS, apiKey: inMemoryApiKey };
+        const base = inMemorySettings || { ...DEFAULT_SETTINGS, apiKey: inMemoryApiKey };
+        return {
+          ...base,
+          geminiModel: base.geminiModel || DEFAULT_GEMINI_MODEL,
+          geminiProxyUrl: base.geminiProxyUrl || envProxy
+        };
       }
       const saved = localStorage.getItem(STORAGE_KEY);
       const persisted = saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : { ...DEFAULT_SETTINGS };
       // The key is only restored from storage after explicit user opt-in.
       const key = persisted.persistApiKey ? (persisted.apiKey || '') : inMemoryApiKey;
-      return { ...persisted, apiKey: key };
+      return {
+        ...persisted,
+        apiKey: key,
+        geminiModel: persisted.geminiModel || DEFAULT_GEMINI_MODEL,
+        geminiProxyUrl: persisted.geminiProxyUrl || envProxy
+      };
     } catch {
-      return { ...DEFAULT_SETTINGS, apiKey: inMemoryApiKey };
+      return {
+        ...DEFAULT_SETTINGS,
+        apiKey: inMemoryApiKey,
+        geminiModel: DEFAULT_GEMINI_MODEL,
+        geminiProxyUrl: envProxy
+      };
     }
   },
 
   /**
    * Saves the AI settings.
    *
-   * The OpenAI key stays in memory unless `persistApiKey` is `true`. When
-   * `true` it is written to `localStorage` unencrypted: an informed user
-   * decision the UI warns about explicitly, because browser storage is NOT a
-   * secure secret store.
+   * Remote API keys (`openai` / `gemini`) stay in memory unless `persistApiKey`
+   * is `true`. When `true` it is written to `localStorage` unencrypted: an
+   * informed user decision the UI warns about explicitly, because browser
+   * storage is NOT a secure secret store.
    *
-   * When the provider stops being `openai`, the key is dropped: no zombie key
-   * lingers for accidental reuse.
+   * When the provider stops using an API key (`demo` / `local` / `ollama`),
+   * the key is dropped: no zombie key lingers for accidental reuse.
    */
   saveSettings(settings: AISettings) {
     const persist = settings.persistApiKey === true;
-    const providerIsOpenAI = settings.provider === 'openai';
-    // The key only survives while the provider stays OpenAI.
-    inMemoryApiKey = providerIsOpenAI && settings.apiKey ? settings.apiKey : '';
+    const providerUsesApiKey = settings.provider === 'openai' || settings.provider === 'gemini';
+    const normalized: AISettings = {
+      ...settings,
+      geminiModel: settings.geminiModel || DEFAULT_GEMINI_MODEL,
+      geminiProxyUrl: settings.geminiProxyUrl ?? readEnvGeminiProxyUrl()
+    };
+    // The key only survives while the provider uses a remote API key.
+    inMemoryApiKey = providerUsesApiKey && normalized.apiKey ? normalized.apiKey : '';
 
     if (typeof localStorage === 'undefined') {
-      inMemorySettings = { ...settings, apiKey: inMemoryApiKey };
+      inMemorySettings = { ...normalized, apiKey: inMemoryApiKey };
       for (const listener of settingsListeners) {
         try { listener(inMemorySettings); } catch {}
       }
@@ -230,8 +269,8 @@ export const aiService = {
 
     // The key is never written to the persisted payload without explicit opt-in.
     const payload: AISettings = {
-      ...settings,
-      apiKey: persist ? (providerIsOpenAI ? settings.apiKey || '' : '') : '',
+      ...normalized,
+      apiKey: persist ? (providerUsesApiKey ? normalized.apiKey || '' : '') : '',
       persistApiKey: persist
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));

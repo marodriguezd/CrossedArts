@@ -235,8 +235,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
 
   const handleSaveAi = (e: React.FormEvent) => {
     e.preventDefault();
-    // When the user stops using OpenAI, the key is dropped entirely.
-    if (aiConfig.provider !== 'openai' && aiConfig.apiKey) {
+    // When the user stops using a remote API key provider, the key is dropped entirely.
+    if (aiConfig.provider !== 'openai' && aiConfig.provider !== 'gemini' && aiConfig.apiKey) {
       aiService.clearApiKey();
       setAiConfig({ ...aiConfig, apiKey: '', persistApiKey: false });
     }
@@ -514,7 +514,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
           aiConfig={aiConfig}
           onAiConfigChange={setAiConfig}
           onProviderChange={(nextProvider) => {
-            const updated = { ...aiConfig, provider: nextProvider };
+            const changed = nextProvider !== aiConfig.provider;
+            const updated = changed
+              ? { ...aiConfig, provider: nextProvider, apiKey: '', persistApiKey: false }
+              : { ...aiConfig, provider: nextProvider };
             setAiConfig(updated);
             aiService.saveSettings(updated);
             if (nextProvider === 'local' && localAiRuntime.hasConsent()) {

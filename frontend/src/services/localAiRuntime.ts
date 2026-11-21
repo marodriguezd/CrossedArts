@@ -26,12 +26,12 @@ function tr(key: string, params?: Record<string, string | number | null | undefi
  *
  * Guarantees:
  *  - one preparation in flight per resource (shared promises);
- *  - explicit provider boundaries: `demo`/`ollama`/`openai` NEVER load WebLLM;
+ *  - explicit provider boundaries: `gemini`/`demo`/`ollama`/`openai` NEVER load WebLLM;
  *  - first-download consent stored once and persistently (never secrets);
  *  - honest degradation: when preparation fails, an actionable status is reported.
  */
 
-export type LocalProviderId = 'demo' | 'local' | 'ollama' | 'openai';
+export type LocalProviderId = 'gemini' | 'demo' | 'local' | 'ollama' | 'openai';
 
 export type LocalAiStage =
   | 'idle'

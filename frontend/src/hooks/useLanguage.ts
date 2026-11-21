@@ -6,7 +6,7 @@ import {
   type LanguageCode,
   type StoredLanguage,
 } from '../i18n/languages.ts';
-import { translateKey } from '../i18n/dictionaries.ts';
+import { translateKey, ensureLocaleLoaded, isLocaleLoaded, subscribeLocaleLoaded, getLocaleVersion } from '../i18n/dictionaries.ts';
 
 const STORAGE_KEY = 'crossedarts-language';
 
@@ -77,7 +77,11 @@ function subscribe(listener: LanguageListener): () => void {
 function setStored(value: StoredLanguage): void {
   currentStored = value;
   persistLanguage(value);
-  applyDocumentLanguage(getEffectiveLanguage(value));
+  const nextEffective = getEffectiveLanguage(value);
+  applyDocumentLanguage(nextEffective);
+  if (!isLocaleLoaded(nextEffective)) {
+    void ensureLocaleLoaded(nextEffective);
+  }
   for (const listener of listeners) listener(value);
 }
 
@@ -96,6 +100,7 @@ export function useLanguage(): {
   t: (key: string, params?: Record<string, string | number | null | undefined>) => string;
 } {
   const stored = useSyncExternalStore(subscribe, currentSnapshot, currentSnapshot);
+  const localeVersion = useSyncExternalStore(subscribeLocaleLoaded, getLocaleVersion, getLocaleVersion);
   const effective = getEffectiveLanguage(stored);
   const setLanguage = useCallback((value: StoredLanguage) => {
     setStored(value);
@@ -104,11 +109,14 @@ export function useLanguage(): {
   const t = useCallback(
     (key: string, params?: Record<string, string | number | null | undefined>) =>
       translateKey(effective, key, params),
-    [effective],
+    [effective, localeVersion],
   );
 
   useEffect(() => {
     applyDocumentLanguage(effective);
+    if (!isLocaleLoaded(effective)) {
+      void ensureLocaleLoaded(effective);
+    }
   }, [effective]);
 
   return { language: stored, effective, setLanguage, t };

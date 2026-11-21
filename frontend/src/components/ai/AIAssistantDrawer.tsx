@@ -47,6 +47,7 @@ function citationTypeLabel(type: RagSourceCitation['sourceType'], lang: Language
 }
 
 const PROVIDER_LABELS: Record<AIProvider, string> = {
+  gemini: 'Google Gemini',
   demo: 'Modo demo local',
   local: 'IA local en tu dispositivo',
   ollama: 'Ollama local',
@@ -178,7 +179,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   if (!isOpen) return null;
 
   const isOnDevice = currentSettings.provider === 'local' || currentSettings.provider === 'demo';
-  const isRemote = currentSettings.provider === 'openai';
+  const isRemote = currentSettings.provider === 'openai' || currentSettings.provider === 'gemini';
   const isLocalServer = currentSettings.provider === 'ollama';
 
   const isLocalProvider = currentSettings.provider === 'local';
@@ -233,7 +234,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
             {
               role: 'assistant',
               content: streamingText,
-              isLocalOnDevice: true
+              isLocalOnDevice: isOnDevice
             }
           ]);
         },
@@ -250,7 +251,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
               {
                 role: 'assistant',
                 content: streamingText,
-                isLocalOnDevice: true
+                isLocalOnDevice: isOnDevice
               }
             ]);
           }
@@ -318,6 +319,10 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                 <span className="rounded-full border border-line bg-canvas px-1.5 py-0.5 text-micro font-semibold text-muted">
                   Demo local
                 </span>
+              ) : currentSettings.provider === 'gemini' ? (
+                <span className="max-w-[200px] truncate rounded-full border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-micro font-semibold text-accent">
+                  Gemini · {currentSettings.geminiModel || 'gemini-3.5-flash-lite'}
+                </span>
               ) : (
                 <span className="rounded-full border border-warning/30 bg-warning-soft px-1.5 py-0.5 text-micro font-semibold text-warning">
                   {isRemote ? 'Proveedor remoto' : 'Ollama local'}
@@ -332,7 +337,9 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                 ? t('ai.privacyOnDevice')
                 : isLocalServer
                   ? t('ai.privacyOllama')
-                  : t('ai.privacyOpenai')}
+                  : currentSettings.provider === 'gemini'
+                    ? t('ai.privacyGemini', { model: currentSettings.geminiModel || 'gemini-3.5-flash-lite' })
+                    : t('ai.privacyOpenai')}
             </p>
           </div>
         </div>

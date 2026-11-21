@@ -220,8 +220,8 @@ test('26.11 Offline without cache fails gracefully with an actionable status (no
   assert.strictEqual(llmEngine.calls.length, 0);
 });
 
-test('26.12 Demo, OpenAI and Ollama never load the local WebLLM model', async () => {
-  for (const provider of ['demo', 'openai', 'ollama'] as const) {
+test('26.12 Demo, Gemini, OpenAI and Ollama never load the local WebLLM model', async () => {
+  for (const provider of ['gemini', 'demo', 'openai', 'ollama'] as const) {
     const storage = makeStorage({ [LOCAL_AI_CONSENT_KEY]: 'granted' });
     const { runtime, llmEngine } = makeRuntime({}, { storage });
     const status = await runtime.prepareForTutor(provider);
@@ -304,8 +304,8 @@ test('26.18 Status transitions are observable deterministically', async () => {
   assert.strictEqual(seen[seen.length - 1], 'ready');
 });
 
-test('26.19 Demo/OpenAI/Ollama never prepare local embeddings, even with local consent', async () => {
-  for (const provider of ['demo', 'openai', 'ollama'] as const) {
+test('26.19 Gemini/Demo/OpenAI/Ollama never prepare local embeddings, even with local consent', async () => {
+  for (const provider of ['gemini', 'demo', 'openai', 'ollama'] as const) {
     const storage = makeStorage({ [LOCAL_AI_CONSENT_KEY]: 'granted' });
     const { runtime, embeddingEngine } = makeRuntime({}, { storage });
     const status = await runtime.ensureSemanticIndexReady(provider);

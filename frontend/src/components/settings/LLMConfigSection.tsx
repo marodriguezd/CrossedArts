@@ -6,7 +6,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import type { AISettings } from '../../ai/aiService.ts';
+import { hasBuiltInGeminiDemoKey, type AISettings } from '../../ai/aiService.ts';
 import type { LocalAiStatus } from '../../services/localAiRuntime.ts';
 import type { WebGPUCapabilityReport } from '../../lib/localLlm/capabilities.ts';
 import { WebGpuDiagnosticGuide } from '../ai/WebGpuDiagnosticGuide.tsx';
@@ -67,6 +67,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
             onChange={(e) => onProviderChange(e.target.value)}
             className={INPUT_CLS}
           >
+            <option value="gemini">{t('settings.providerGeminiOption')}</option>
             <option value="demo">Modo demostración / heurístico (sin conexión)</option>
             <option value="local">
               IA local en navegador (WebGPU / CPU WASM, 100% en el dispositivo)
@@ -75,12 +76,95 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
             <option value="openai">OpenAI API (GPT-4o / GPT-4o-mini)</option>
           </select>
           <p className="type-meta mt-1.5">
+            {aiConfig.provider === 'gemini' && t('settings.providerGeminiNote')}
             {aiConfig.provider === 'demo' && t('settings.providerDemoNote')}
             {aiConfig.provider === 'local' && t('settings.providerLocalNote')}
             {aiConfig.provider === 'ollama' && t('settings.providerOllamaNote')}
             {aiConfig.provider === 'openai' && t('settings.providerOpenaiNote')}
           </p>
         </div>
+
+        {aiConfig.provider === 'gemini' && (
+          <div className="space-y-3 rounded-lg border border-line bg-canvas p-4">
+            {hasBuiltInGeminiDemoKey() && !aiConfig.geminiProxyUrl?.trim() && !aiConfig.apiKey && (
+              <div className="rounded-lg border border-success/30 bg-success-soft/30 px-3 py-2 text-meta text-ink">
+                {t('settings.geminiDemoActive')}
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLS} htmlFor="gemini-model">
+                  {t('settings.geminiModel')}
+                </label>
+                <input
+                  id="gemini-model"
+                  type="text"
+                  value={aiConfig.geminiModel || 'gemini-3.5-flash-lite'}
+                  onChange={(e) =>
+                    onAiConfigChange({ ...aiConfig, geminiModel: e.target.value })
+                  }
+                  placeholder="gemini-3.5-flash-lite"
+                  className={INPUT_CLS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLS} htmlFor="gemini-proxy-url">
+                  {t('settings.geminiProxyUrl')}
+                </label>
+                <input
+                  id="gemini-proxy-url"
+                  type="text"
+                  value={aiConfig.geminiProxyUrl || ''}
+                  onChange={(e) =>
+                    onAiConfigChange({ ...aiConfig, geminiProxyUrl: e.target.value })
+                  }
+                  placeholder="https://crossedarts-gemini-proxy....workers.dev"
+                  spellCheck={false}
+                  className={INPUT_CLS}
+                />
+              </div>
+            </div>
+            <p className="type-micro text-muted">{t('settings.geminiProxyHint')}</p>
+
+            <div>
+              <label className={LABEL_CLS} htmlFor="gemini-key">
+                {t('settings.geminiKeyLabel')}
+              </label>
+              <input
+                id="gemini-key"
+                type="password"
+                value={aiConfig.apiKey}
+                onChange={(e) =>
+                  onAiConfigChange({ ...aiConfig, apiKey: e.target.value })
+                }
+                placeholder="AQ.... o AIza..."
+                autoComplete="off"
+                spellCheck={false}
+                className={INPUT_CLS}
+              />
+              <p className="type-micro text-meta mt-1.5">{t('settings.geminiKeyHint')}</p>
+            </div>
+
+            <label className="flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-meta text-muted">
+              <input
+                type="checkbox"
+                checked={aiConfig.persistApiKey === true}
+                onChange={(e) =>
+                  onAiConfigChange({ ...aiConfig, persistApiKey: e.target.checked })
+                }
+                className="mt-0.5"
+              />
+              <span>
+                Recordar la clave en este navegador.
+                <span className="block text-micro text-warning">
+                  El almacenamiento del navegador no es seguro para secretos: cualquier
+                  extensión o script que se ejecute en el origen puede leerla. Actívalo
+                  solo si aceptas ese riesgo.
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
 
         {aiConfig.provider === 'local' && (
           <div className="space-y-3 rounded-lg border border-accent/30 bg-accent-soft/40 p-4">
