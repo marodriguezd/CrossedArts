@@ -10,6 +10,7 @@ import type {
   RelatedKnowledgeItem
 } from '../../types/models.ts';
 import { validateKnowledgeConnection } from '../../services/domainLogic.ts';
+import { normalizeConceptName } from '../../services/conceptName.ts';
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
 
@@ -309,6 +310,30 @@ export const graphDao = {
     if (!res.length || !res[0].values.length) return null;
     const r = res[0].values[0];
     return { id: String(r[0]), name: String(r[1]), description: r[2] ? String(r[2]) : undefined };
+  },
+  /**
+   * Finds a concept by name, case- and whitespace-insensitively (audit
+   * point 12, graph block 1: `normalizeConceptName`).
+   *
+   * There is no case-insensitive name lookup in SQLite here on purpose:
+   * `WHERE name = ?` uses BINARY collation (`React` != `react`) and
+   * `lower()` only folds ASCII, so `Á` would not fold. The concept table
+   * is small (user concepts, not a corpus), so the scan is in JS and the
+   * first row in table order wins when two stored names fold together.
+   * Returns null for an empty / whitespace-only name: it never matches.
+   */
+  async getConceptByName(name: string): Promise<{ id: string; name: string; description?: string } | null> {
+    const wanted = normalizeConceptName(name);
+    if (!wanted) return null;
+    const db = dbBridge.getDatabase();
+    const res = db.exec('SELECT id, name, description FROM concept');
+    if (!res.length) return null;
+    for (const r of res[0].values) {
+      if (normalizeConceptName(String(r[1])) === wanted) {
+        return { id: String(r[0]), name: String(r[1]), description: r[2] ? String(r[2]) : undefined };
+      }
+    }
+    return null;
   },
   /**
    * Deletes a concept. Practice work linked to it survives, unlinked

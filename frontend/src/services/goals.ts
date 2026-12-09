@@ -6,7 +6,10 @@
  * ONE thing only; kinds never blend into one percent (a course goal does not
  * "advance" by reviewing cards). Without an honest measure (no resource, no
  * page total, no numeric target), `measurable` is `false` and percent is
- * `null`: the UI must say so, never invent 0%.
+ * `null`: the UI must say so, never invent 0%. The same holds for a failed
+ * measure: a study-time entry of `null` in `studyMinutesByGoal` means the DAO
+ * could not report the minutes (unknown, not zero) and is unmeasurable too;
+ * an explicit `0` is a real measured zero and stays measurable at 0%.
  */
 import type { Book, Course, LearningGoal, GoalKind, PracticeWork } from '../types/models.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
@@ -148,8 +151,14 @@ export interface GoalProgressContext {
   /**
    * Study minutes logged since each goal's creation, keyed by goal id.
    * Injected from the DAO to keep this module SQLite-free.
+   *
+   * A value of `null` means the measure is UNKNOWN (the DAO query failed or
+   * has not reported yet): the goal is unmeasurable, never 0%. An explicit
+   * `0` is a real measured zero. A goal with no entry at all keeps the
+   * historic behaviour (0) for callers that build a context without ever
+   * querying the DAO; the hook always writes an entry per study-time goal.
    */
-  studyMinutesByGoal: ReadonlyMap<string, number>;
+  studyMinutesByGoal: ReadonlyMap<string, number | null>;
 }
 
 export interface GoalProgress {
@@ -278,7 +287,14 @@ export function computeGoalProgress(
     case 'study_time': {
       const target = typeof goal.target_value === 'number' && goal.target_value > 0 ? goal.target_value : null;
       if (target === null) return unmeasurable(unit, tr('goals.basis.studyNoTarget'));
-      const current = Math.max(0, context.studyMinutesByGoal.get(goal.id) ?? 0);
+      // Unknown measure (DAO failure / not yet reported): reuse the
+      // unmeasurable state GoalsView already renders ("no medible") instead
+      // of inventing a 0 %. Only completed sessions with `ended_at` feed the
+      // DAO query (canonical point-3 criterion), so a measured value here is
+      // already honest; this branch only covers the query itself failing.
+      const minutes = context.studyMinutesByGoal.get(goal.id);
+      if (minutes === null) return unmeasurable(unit, tr('goals.basis.studyMinutes'));
+      const current = Math.max(0, minutes ?? 0);
       return measured(unit, tr('goals.basis.studyMinutes'), current, target);
     }
 

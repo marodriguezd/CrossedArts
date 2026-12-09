@@ -239,8 +239,8 @@ test('13.9 Future-dated sessions do not count toward the streak', async () => {
   db.run("DELETE FROM learning_session WHERE id = 'test-future-ss'");
 });
 
-test('13.10 Mixed study plan is deterministic (flashcards first, then practice)', () => {
-  assert.deepEqual(buildMixedStudyPlan(2, 3), ['flashcard', 'flashcard', 'practice', 'practice', 'practice']);
+test('13.10 Mixed study plan is deterministic (interleaved round-robin)', () => {
+  assert.deepEqual(buildMixedStudyPlan(2, 3), ['flashcard', 'practice', 'flashcard', 'practice', 'practice']);
   assert.deepEqual(buildMixedStudyPlan(0, 2), ['practice', 'practice']);
   assert.deepEqual(buildMixedStudyPlan(2, 0), ['flashcard', 'flashcard']);
   assert.deepEqual(buildMixedStudyPlan(-3, 1), ['practice']);

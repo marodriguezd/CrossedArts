@@ -22,6 +22,13 @@ export function applySm2Review(
   id: string,
   grade: number
 ): SM2Result | null {
+  // SM-2 grades are integers from 0 to 5. Anything else is a programming
+  // error: reject it before any read or write so no schedule is computed and
+  // nothing is persisted (this also covers reviewFlashcardInSession, whose
+  // session counter must not advance for a rejected grade).
+  if (!Number.isInteger(grade) || grade < 0 || grade > 5) {
+    throw new RangeError(`SM-2 grade out of range: ${grade} (expected an integer from 0 to 5)`);
+  }
   const res = db.exec(
     'SELECT repetition_count, interval_days, ease_factor FROM flashcard WHERE id = ?',
     [id]

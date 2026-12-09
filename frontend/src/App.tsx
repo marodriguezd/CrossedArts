@@ -89,16 +89,29 @@ export const App: React.FC = () => {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isDemoSelectorOpen, setIsDemoSelectorOpen] = useState(false);
 
-  const { loading, initError, kpis, courses, books, flashcards, notes, resources, practiceWork, recentSessions, goals, selectedCourse, refreshData, selectCourse, retryInit } =
+  const { loading, initError, kpis, courses, books, flashcards, notes, resources, practiceWork, recentSessions, goals, dataVersion, selectedCourse, refreshData, selectCourse, retryInit } =
     useAppData(selectedCourseId);
 
+  // A stale rejection here must not stay silent either: resetting or loading
+  // the demo while another tab is ahead is refused (point 12, I5) and the
+  // user is told instead of retrying a destructive replacement.
   const handleSelectDemoPreset = async (presetId: DemoPresetId) => {
-    await dbBridge.loadDemoPreset(presetId);
+    try {
+      await dbBridge.loadDemoPreset(presetId);
+    } catch (err) {
+      showStaleNavNotice(err);
+      return;
+    }
     await refreshData();
   };
 
   const handleResetClean = async () => {
-    await dbBridge.resetClean();
+    try {
+      await dbBridge.resetClean();
+    } catch (err) {
+      showStaleNavNotice(err);
+      return;
+    }
     await refreshData();
   };
 
@@ -795,6 +808,7 @@ export const App: React.FC = () => {
               practiceWork={practiceWork}
               goals={goals}
               recentSessions={recentSessions}
+              refreshSignal={dataVersion}
               onNavigate={handleNavigateTab}
               onOpenDestination={handleOpenDestination}
             />
@@ -815,6 +829,7 @@ export const App: React.FC = () => {
               books={books}
               practiceWork={practiceWork}
               initialGoalId={selectedGoalId}
+              refreshSignal={dataVersion}
               onRefresh={refreshData}
             />
           )}
