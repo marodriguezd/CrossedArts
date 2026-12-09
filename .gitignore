@@ -161,3 +161,11 @@ tmp/
 
 # Contexto importado de conversaciones (no es código fuente)
 .cloud-attachments/
+
+# --- Tauri (desktop shell, frontend/src-tauri/) ---
+**/src-tauri/target/
+**/src-tauri/gen/
+**/src-tauri/*.pem
+**/src-tauri/*.key
+# Tauri signing keys: the private key lives ONLY as the GitHub secret
+# TAURI_SIGNING_PRIVATE_KEY, never in the repo.
