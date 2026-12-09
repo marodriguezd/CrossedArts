@@ -86,7 +86,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-3 py-2">
-        <div className="flex flex-wrap items-center gap-2.5 text-meta text-muted">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-meta text-muted">
           <span className="flex items-center gap-1.5">
             <Video size={13} className="text-accent" aria-hidden="true" />
             {isLocalMedia
@@ -109,7 +109,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
                   type="button"
                   onClick={() => onJump(-10)}
                   title="Retroceder 10s (Atajo: J o Flecha Izquierda)"
-                  className="inline-flex items-center gap-0.5 rounded px-1.5 py-1 text-meta text-muted transition hover:bg-accent-soft/60 hover:text-ink"
+                  className="inline-flex min-h-[44px] items-center gap-0.5 rounded px-2.5 py-1 text-meta text-muted transition hover:bg-accent-soft/60 hover:text-ink"
                 >
                   <RotateCcw size={12} aria-hidden="true" />
                   <span>-10s</span>
@@ -118,7 +118,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
                   type="button"
                   onClick={() => onJump(10)}
                   title="Avanzar 10s (Atajo: L o Flecha Derecha)"
-                  className="inline-flex items-center gap-0.5 rounded px-1.5 py-1 text-meta text-muted transition hover:bg-accent-soft/60 hover:text-ink"
+                  className="inline-flex min-h-[44px] items-center gap-0.5 rounded px-2.5 py-1 text-meta text-muted transition hover:bg-accent-soft/60 hover:text-ink"
                 >
                   <RotateCw size={12} aria-hidden="true" />
                   <span>+10s</span>
@@ -133,7 +133,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
                     type="button"
                     onClick={() => onSpeedChange(s)}
                     className={cn(
-                      'rounded px-1.5 py-0.5 text-micro font-medium transition',
+                      'min-h-[44px] rounded px-2 py-1 text-micro font-medium transition',
                       playbackSpeed === s
                         ? 'bg-accent text-on-accent shadow-xs'
                         : 'text-muted hover:text-ink'
@@ -149,7 +149,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
                   type="button"
                   onClick={() => void onTogglePip()}
                   title="Ventana flotante Picture-in-Picture"
-                  className="rounded p-1.5 text-muted transition hover:bg-accent-soft/60 hover:text-ink"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-muted transition hover:bg-accent-soft/60 hover:text-ink"
                   aria-label="Ventana flotante Picture-in-Picture"
                 >
                   <PictureInPicture size={14} aria-hidden="true" />
@@ -163,7 +163,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
             </Badge>
           )}
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-meta font-medium text-muted transition-colors hover:bg-accent-soft/60 hover:text-ink">
+        <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-meta font-medium text-muted transition-colors hover:bg-accent-soft/60 hover:text-ink">
           <Video size={13} aria-hidden="true" />
           <span>Asociar archivo local</span>
           <input

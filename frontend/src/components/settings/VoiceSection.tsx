@@ -28,7 +28,7 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
         description="Lectura en voz alta de tarjetas/notas y dictado continuo 100% en tu navegador (Web Speech API)."
       />
 
-      <div className="space-y-4 rounded-xl border border-line bg-surface p-5 shadow-card">
+      <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={LABEL_CLS} htmlFor="speech-rate">
@@ -41,7 +41,7 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
                   type="button"
                   onClick={() => onUpdateSpeech({ rate: r })}
                   className={cn(
-                    'px-3 py-1.5 rounded-lg border text-meta transition-colors cursor-pointer',
+                    'min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-lg border text-meta transition-colors cursor-pointer',
                     speechConfig.rate === r
                       ? 'border-accent bg-accent-soft font-semibold text-accent'
                       : 'border-line bg-canvas text-muted hover:text-ink'
@@ -61,7 +61,7 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
               id="speech-voice"
               value={speechConfig.voiceUri || ''}
               onChange={(e) => onUpdateSpeech({ voiceUri: e.target.value })}
-              className={INPUT_CLS}
+              className={`${INPUT_CLS} min-h-[44px]`}
             >
               <option value="">Automática / Predeterminada</option>
               {availableVoices.map((v) => (
@@ -92,6 +92,7 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
             type="button"
             onClick={onTestVoice}
             disabled={isTestingVoice}
+            className="min-h-[44px]"
           >
             {isTestingVoice ? (
               <VolumeX size={14} className="text-accent animate-pulse" />

@@ -51,23 +51,23 @@ export const DocumentImportModal: React.FC<DocumentImportModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="preview-title"
-        className="max-h-[90vh] w-full max-w-lg animate-fade-in space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-6 shadow-pop"
+        className="max-h-[90vh] w-full max-w-lg animate-fade-in space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-4 shadow-pop sm:p-6"
       >
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <h3 id="preview-title" className="type-section flex items-center gap-2 text-ink">
-            <FileUp size={17} className="text-accent" aria-hidden="true" /> Previsualización de importación
+        <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+          <h3 id="preview-title" className="type-section flex min-w-0 items-center gap-2 text-ink">
+            <FileUp size={17} className="shrink-0 text-accent" aria-hidden="true" /> Previsualización de importación
           </h3>
           <button
             onClick={onClose}
             aria-label={t('library.closePreview')}
-            className="text-faint hover:text-ink"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-2 text-faint hover:text-ink"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         <div className="space-y-2.5 text-body">
-          <dl className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-canvas p-3 text-meta">
+          <dl className="grid grid-cols-1 gap-2 rounded-lg border border-line bg-canvas p-3 text-meta sm:grid-cols-2">
             <div>
               <dt className="text-faint">Archivo:</dt>
               <dd className="break-all font-semibold text-ink">{previewDoc.parsed.fileName}</dd>
@@ -78,11 +78,11 @@ export const DocumentImportModal: React.FC<DocumentImportModalProps> = ({
             </div>
             <div>
               <dt className="text-faint">Título detectado:</dt>
-              <dd className="font-semibold text-ink">{previewDoc.parsed.title}</dd>
+              <dd className="break-words font-semibold text-ink">{previewDoc.parsed.title}</dd>
             </div>
             <div>
               <dt className="text-faint">Autor:</dt>
-              <dd className="text-muted">{previewDoc.parsed.author || 'No especificado'}</dd>
+              <dd className="break-words text-muted">{previewDoc.parsed.author || 'No especificado'}</dd>
             </div>
             <div>
               <dt className="text-faint">Páginas/Secciones:</dt>
@@ -144,7 +144,7 @@ export const DocumentImportModal: React.FC<DocumentImportModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-between rounded-lg border border-line bg-canvas p-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-canvas p-2.5">
             <label htmlFor="preview-semantic" className="text-meta font-medium text-ink">
               Indexación semántica en segundo plano
             </label>
@@ -153,17 +153,18 @@ export const DocumentImportModal: React.FC<DocumentImportModalProps> = ({
               type="checkbox"
               checked={previewEnableSemantic}
               onChange={(e) => onEnableSemanticChange(e.target.checked)}
-              className="h-4 w-4 cursor-pointer accent-accent"
+              className="h-5 w-5 shrink-0 cursor-pointer accent-accent"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
-          <Button variant="quiet" onClick={onClose}>
+        <div className="flex flex-col-reverse gap-2 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-end">
+          <Button variant="quiet" className="w-full sm:w-auto" onClick={onClose}>
             Cancelar
           </Button>
           <Button
             variant="solid"
+            className="min-h-[44px] w-full sm:w-auto"
             onClick={onConfirm}
             disabled={isImporting || previewDoc.isDuplicate}
           >

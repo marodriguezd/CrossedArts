@@ -346,7 +346,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         <button
           onClick={handleClose}
           aria-label="Cerrar panel del tutor"
-          className="rounded-lg p-1.5 text-faint transition hover:bg-canvas hover:text-ink"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-faint transition hover:bg-canvas hover:text-ink"
         >
           <X size={18} aria-hidden="true" />
         </button>
@@ -366,7 +366,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="shrink-0 font-medium text-accent hover:underline focus-visible:underline"
+              className="flex min-h-[44px] shrink-0 items-center px-1 font-medium text-accent hover:underline focus-visible:underline"
             >
               Activar WebGPU
             </button>
@@ -512,7 +512,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
             <button
               type="button"
               onClick={cancelGeneration}
-              className="shrink-0 rounded-md border border-line-strong px-2 py-0.5 text-meta font-medium text-ink transition-colors hover:bg-canvas"
+              className="min-h-[44px] shrink-0 rounded-md border border-line-strong px-3 py-1.5 text-meta font-medium text-ink transition-colors hover:bg-canvas"
             >
               Detener
             </button>
@@ -554,7 +554,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
             aria-modal="true"
             aria-labelledby="local-ai-consent-title"
             aria-describedby="local-ai-consent-description"
-            className="w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-pop"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-pop"
           >
             <div className="flex items-start gap-3">
               <div className="shrink-0 rounded-xl border border-accent/25 bg-accent-soft p-2.5 text-accent">
@@ -581,6 +581,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                 size="sm"
                 variant="quiet"
                 onClick={() => setConsentDismissed(true)}
+                className="min-h-[44px]"
               >
                 Ahora no
               </Button>
@@ -592,6 +593,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                   localAiRuntime.grantConsent();
                   void localAiRuntime.prepareForTutor('local');
                 }}
+                className="min-h-[44px]"
               >
                 Activar IA local
               </Button>
@@ -614,6 +616,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                 localAiRuntime.grantConsent();
                 void localAiRuntime.prepareForTutor('local');
               }}
+              className="min-h-[44px]"
             >
               Activar
             </Button>
@@ -623,7 +626,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
       {/* Quick action: explain this resource */}
       {activeContext && activeContext !== 'General' && activeContext !== 'dashboard' && activeContext !== 'settings' && (
-        <div className="flex items-center justify-between border-t border-line bg-canvas px-3 pb-1 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-3 pb-2 pt-2">
           <button
             type="button"
             onClick={async () => {
@@ -661,7 +664,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
               }
             }}
             disabled={loading}
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-meta font-medium text-muted transition hover:bg-accent-soft/60 hover:text-ink disabled:pointer-events-none disabled:bg-surface disabled:border-line disabled:text-faint"
+            className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-meta font-medium text-muted transition hover:bg-accent-soft/60 hover:text-ink disabled:pointer-events-none disabled:bg-surface disabled:border-line disabled:text-faint"
           >
             <Sparkles size={12} className="text-accent" aria-hidden="true" />
             <span>Explicar este recurso</span>
@@ -682,13 +685,13 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
           value={input}
           onChange={e => setInput(e.target.value)}
           placeholder="Pregunta sobre tus cursos, libros o notas…"
-          className="flex-1 rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
+          className="min-h-[44px] flex-1 rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
         />
         <button
           type="submit"
           disabled={loading || !input.trim() || sendBlocked}
           aria-label="Enviar mensaje"
-          className="rounded-lg bg-accent p-2.5 text-on-accent transition hover:opacity-90 disabled:pointer-events-none disabled:bg-line disabled:text-muted"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-accent p-2.5 text-on-accent transition hover:opacity-90 disabled:pointer-events-none disabled:bg-line disabled:text-muted"
         >
           <Send size={15} aria-hidden="true" />
         </button>

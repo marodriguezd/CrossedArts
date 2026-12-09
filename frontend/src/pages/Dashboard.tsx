@@ -247,7 +247,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div className="mt-2 sm:mt-0 flex shrink-0 flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <Button
                   variant="solid"
-                  className="w-full sm:w-auto"
+                  className="min-h-[44px] w-full sm:w-auto"
                   onClick={() => {
                     if (continueTarget.lessonId && onOpenLesson) {
                       onOpenLesson(continueTarget.lessonId);
@@ -266,7 +266,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </Button>
                 <Button
                   variant="outline"
-                  className="w-full sm:w-auto"
+                  className="min-h-[44px] w-full sm:w-auto"
                   onClick={() => onSelectCourse(continueTarget.course.id)}
                   title={t('dashboard.viewSyllabus')}
                 >
@@ -279,7 +279,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               title={t('dashboard.noCourses')}
               hint={t('dashboard.noCoursesHint')}
               action={
-                <Button variant="outline" onClick={() => onNavigate('library')}>
+                <Button variant="outline" className="min-h-[44px]" onClick={() => onNavigate('library')}>
                   {t('dashboard.exploreLibrary')}
                   <ArrowRight size={14} aria-hidden="true" />
                 </Button>
@@ -366,12 +366,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-3 pt-2">
             {onOpenDemoSelector && (
-              <Button variant="solid" onClick={onOpenDemoSelector}>
+              <Button variant="solid" className="min-h-[44px]" onClick={onOpenDemoSelector}>
                 <Sparkles size={15} aria-hidden="true" />
                 {t('dashboard.exploreDemos')}
               </Button>
             )}
-            <Button variant="outline" onClick={() => onNavigate('library')}>
+            <Button variant="outline" className="min-h-[44px]" onClick={() => onNavigate('library')}>
               <Library size={15} aria-hidden="true" />
               {t('dashboard.createFirstCourse')}
             </Button>
@@ -384,7 +384,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <p className="type-micro">{t('dashboard.totalResources')}</p>
           <p className="mt-1 text-xl font-mono font-semibold text-ink">{kpis?.total_resources ?? 0}</p>
         </div>
-        <div className="border-line px-5 py-4 md:border-0">
+        <div className="border-l border-line px-5 py-4 md:border-0">
           <p className="type-micro">{t('dashboard.completed')}</p>
           <p className="mt-1 text-xl font-mono font-semibold text-ink">{kpis?.completed_resources ?? 0}</p>
         </div>
@@ -392,7 +392,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <p className="type-micro">{t('dashboard.studyHours')}</p>
           <p className="mt-1 text-xl font-mono font-semibold text-ink">{kpis?.total_study_hours ?? 0} h</p>
         </div>
-        <div className="border-t border-line px-5 py-4 md:border-0">
+        <div className="border-l border-t border-line px-5 py-4 md:border-0">
           <p className="type-micro">{t('dashboard.activeStreak')}</p>
           <p className="mt-1 text-xl font-mono font-semibold text-ink">{t('dashboard.streakDays', { n: kpis?.active_streak_days ?? 0 })}</p>
         </div>
@@ -416,7 +416,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 type="button"
                 onClick={() => setChartMetric('minutes')}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-meta font-medium transition-colors',
+                  'min-h-[44px] rounded-md px-3 py-1 text-meta font-medium transition-colors',
                   chartMetric === 'minutes' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
                 )}
               >
@@ -426,7 +426,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 type="button"
                 onClick={() => setChartMetric('reviews')}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-meta font-medium transition-colors',
+                  'min-h-[44px] rounded-md px-3 py-1 text-meta font-medium transition-colors',
                   chartMetric === 'reviews' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
                 )}
               >
@@ -439,6 +439,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <Chip
                   key={r}
                   active={timeRange === r}
+                  className="min-h-[44px]"
                   onClick={() => setTimeRange(r)}
                 >
                   {r === '7d' ? t('dashboard.range7') : r === '30d' ? t('dashboard.range30') : t('dashboard.rangeAll')}

@@ -94,7 +94,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
           description="SQLite WASM e IndexedDB: tus datos nunca salen de este navegador."
         />
 
-        <div className="space-y-4 rounded-xl border border-line bg-surface p-5 shadow-card">
+        <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-item text-ink">
               <Database size={17} className="text-accent" aria-hidden="true" />
@@ -159,6 +159,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
                 variant="outline"
                 onClick={() => void onRequestPersistence()}
                 disabled={persistRequesting}
+                className="min-h-[44px]"
               >
                 <Database size={15} aria-hidden="true" />
                 {persistRequesting ? t('settings.storageRequesting') : t('settings.storageProtect')}
@@ -177,13 +178,13 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Button variant="outline" onClick={onExportSqlite}>
+            <Button variant="outline" onClick={onExportSqlite} className="min-h-[44px]">
               <Download size={15} aria-hidden="true" /> Exportar (.sqlite)
             </Button>
-            <Button variant="outline" onClick={() => void onExportJson()}>
+            <Button variant="outline" onClick={() => void onExportJson()} className="min-h-[44px]">
               <Download size={15} aria-hidden="true" /> Exportar JSON
             </Button>
-            <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
+            <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
               <Upload size={15} aria-hidden="true" /> Importar respaldo
               <input
                 type="file"
@@ -271,6 +272,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
                 <Button
                   variant="solid"
                   onClick={onExecuteMerge}
+                  className="min-h-[44px]"
                   disabled={
                     mergePreview.totalNew === 0 &&
                     mergePreview.totalUpdated === 0 &&
@@ -280,7 +282,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
                 >
                   {mergePreview.mode === 'replace' ? t('merge.modeReplace') : t('merge.confirm')}
                 </Button>
-                <Button variant="outline" onClick={onCloseMergePreview}>
+                <Button variant="outline" onClick={onCloseMergePreview} className="min-h-[44px]">
                   {t('merge.cancel')}
                 </Button>
               </div>
@@ -290,7 +292,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
           {/* Course packages */}
           <div className="rounded-lg border border-line bg-canvas p-3">
             <p className="type-micro mb-2">Paquete de curso</p>
-            <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
+            <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
               <Upload size={15} aria-hidden="true" /> Importar paquete (.json)
               <input
                 type="file"
@@ -348,7 +350,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
               <button
                 type="button"
                 onClick={onOpenDemoSelector}
-                className="flex items-center gap-2 text-meta font-medium text-accent hover:opacity-80 transition-opacity"
+                className="flex min-h-[44px] items-center gap-2 px-1 text-meta font-medium text-accent hover:opacity-80 transition-opacity"
               >
                 <Sparkles size={14} aria-hidden="true" /> {t('settings.demoSelectorButton')}
               </button>
@@ -356,7 +358,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             <button
               type="button"
               onClick={onOpenResetConfirm}
-              className="flex items-center gap-2 text-meta font-medium text-error hover:opacity-80 transition-opacity"
+              className="flex min-h-[44px] items-center gap-2 px-1 text-meta font-medium text-error hover:opacity-80 transition-opacity"
             >
               <RotateCcw size={13} aria-hidden="true" /> {t('settings.cleanDatabaseButton')}
             </button>

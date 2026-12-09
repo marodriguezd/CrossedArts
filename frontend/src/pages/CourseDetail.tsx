@@ -227,7 +227,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     onRefresh();
   };
 
-  const INPUT_CLS = 'rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
+  const INPUT_CLS = 'rounded-lg border border-line bg-canvas px-2.5 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
 
   // Course-scoped "Mountain": the SAME view as the dashboard, but with the real
   // modules as milestones. If the course has no modules with lessons, [] is
@@ -274,21 +274,22 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
 
           {/* Study actions reusing the existing flow */}
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
-            <Button size="sm" variant="solid" onClick={() => onStudyResource?.(course.id, 'mixed')}>
+            <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => onStudyResource?.(course.id, 'mixed')}>
               <Play size={13} aria-hidden="true" /> Estudiar
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onStudyResource?.(course.id, 'flashcards')}>
+            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource?.(course.id, 'flashcards')}>
               <Brain size={13} aria-hidden="true" /> Repasar
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onStudyResource?.(course.id, 'practice')}>
+            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource?.(course.id, 'practice')}>
               <ListChecks size={13} aria-hidden="true" /> Practicar
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onExplainResource?.(course.id, course.title)}>
+            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onExplainResource?.(course.id, course.title)}>
               <Sparkles size={13} aria-hidden="true" /> Explicar
             </Button>
             <Button
               size="sm"
               variant="danger"
+              className="min-h-[44px]"
               onClick={handleDeleteCourse}
               aria-label={`Eliminar curso ${course.title}`}
             >
@@ -307,7 +308,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
             </p>
             <p className="type-meta mt-0.5 truncate">{nextLesson.moduleTitle} › {nextLesson.title}</p>
           </div>
-          <Button size="sm" variant="solid" className="self-start" onClick={() => handleSelectLesson(nextLesson.id)}>
+          <Button size="sm" variant="solid" className="min-h-[44px] w-full sm:w-auto" onClick={() => handleSelectLesson(nextLesson.id)}>
             <ArrowRight size={13} aria-hidden="true" /> Continuar
           </Button>
         </div>
@@ -334,7 +335,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Study plan (left context) */}
         <aside className="lg:col-span-3" aria-label="Plan de estudio">
-          <div className="max-h-[760px] space-y-4 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card">
+          <div className="max-h-[480px] space-y-4 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card lg:max-h-[760px]">
             <h2 className="type-micro">Plan de estudio</h2>
 
             <div className="space-y-1.5">
@@ -351,7 +352,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                   <button
                     type="button"
                     onClick={() => setLessonQuery('')}
-                    className="underline text-faint hover:text-ink"
+                    className="min-h-[28px] py-1 underline text-faint hover:text-ink"
                   >
                     Limpiar
                   </button>
@@ -373,7 +374,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
               <button
                 onClick={handleCreateModule}
                 disabled={!newModuleTitle.trim()}
-                className="rounded-lg bg-accent p-1.5 text-on-accent transition hover:opacity-90 disabled:pointer-events-none disabled:bg-line disabled:text-muted"
+                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg bg-accent p-2 text-on-accent transition hover:opacity-90 disabled:pointer-events-none disabled:bg-line disabled:text-muted"
                 title={t('courseDetail.createModule')}
                 aria-label={t('courseDetail.createModule')}
               >
@@ -404,7 +405,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleModuleLessons(mod.id, !mod.lessons?.every(l => l.is_completed))}
-                          className="p-1 text-faint hover:text-accent text-micro transition-colors cursor-pointer"
+                          className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint hover:text-accent text-micro transition-colors cursor-pointer"
                           title={
                             mod.lessons.every(l => l.is_completed)
                               ? t('courseDetail.markModulePending')
@@ -421,7 +422,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                       )}
                       <button
                         onClick={() => handleDeleteModule(mod.id, mod.title)}
-                        className="p-1 text-faint transition-colors hover:text-error cursor-pointer"
+                        className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint transition-colors hover:text-error cursor-pointer"
                         title={t('courseDetail.deleteModule')}
                         aria-label={`Eliminar módulo ${mod.title}`}
                       >
@@ -456,7 +457,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                             aria-pressed={les.is_completed}
                             aria-label={les.is_completed ? `Lección «${les.title}» completada. Marcar como pendiente` : `Marcar lección «${les.title}» como completada`}
                             title={les.is_completed ? 'Marcar como pendiente' : 'Marcar como completada'}
-                            className="p-0.5 -m-0.5 rounded text-faint hover:text-success transition-colors cursor-pointer"
+                            className="rounded p-1.5 text-faint hover:text-success transition-colors cursor-pointer"
                           >
                             {les.is_completed ? (
                               <CheckCircle size={15} className="shrink-0 text-success" aria-hidden="true" />
@@ -478,7 +479,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                           <button
                             type="button"
                             onClick={() => handleMoveLesson(les.id, 'up')}
-                            className="p-0.5 text-faint opacity-0 transition hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                            className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-accent focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                             title="Mover arriba"
                             aria-label={`Mover la lección ${les.title} hacia arriba`}
                           >
@@ -487,7 +488,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                           <button
                             type="button"
                             onClick={() => handleMoveLesson(les.id, 'down')}
-                            className="p-0.5 text-faint opacity-0 transition hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                            className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-accent focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                             title="Mover abajo"
                             aria-label={`Mover la lección ${les.title} hacia abajo`}
                           >
@@ -496,7 +497,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                           <button
                             type="button"
                             onClick={() => handleDeleteLesson(les.id, les.title)}
-                            className="p-0.5 text-faint opacity-0 transition hover:text-error focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                            className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-error focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                             title={t('courseDetail.deleteLesson')}
                             aria-label={`Eliminar lección ${les.title}`}
                           >
@@ -521,7 +522,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                   value={newLessonModuleId}
                   onChange={e => setNewLessonModuleId(e.target.value)}
                   aria-label={t('courseDetail.newLessonModuleLabel')}
-                  className="w-full rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-meta text-ink focus:border-accent/50 focus:outline-none"
+                  className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-meta text-ink focus:border-accent/50 focus:outline-none"
                 >
                   {(course.modules || []).map(m => (
                     <option key={m.id} value={m.id}>{m.title}</option>
@@ -541,7 +542,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                   <button
                     onClick={handleCreateLesson}
                     disabled={!newLessonTitle.trim()}
-                    className="rounded-lg bg-accent p-1.5 text-on-accent transition hover:opacity-90 disabled:pointer-events-none disabled:bg-line disabled:text-muted"
+                    className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg bg-accent p-2 text-on-accent transition hover:opacity-90 disabled:pointer-events-none disabled:bg-line disabled:text-muted"
                     title={t('courseDetail.createLesson')}
                     aria-label={t('courseDetail.createLesson')}
                   >

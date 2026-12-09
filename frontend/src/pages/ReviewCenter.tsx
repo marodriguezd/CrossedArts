@@ -568,7 +568,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
       </header>
 
       {state.phase === 'idle' && pendingResume && (
-        <InlineStatus tone="warning" className="justify-between">
+        <InlineStatus tone="warning" className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <span className="flex min-w-0 items-start gap-3">
             <CalendarClock size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>
@@ -578,11 +578,11 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
               </span>
             </span>
           </span>
-          <span className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="solid" onClick={handleResume}>
+          <span className="flex w-full items-center justify-end gap-2 sm:w-auto sm:shrink-0">
+            <Button size="sm" variant="solid" className="min-h-[44px]" onClick={handleResume}>
               Reanudar
             </Button>
-            <Button size="sm" variant="outline" onClick={handleDiscardPending}>
+            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={handleDiscardPending}>
               Descartar
             </Button>
           </span>
@@ -641,11 +641,11 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="quiet" onClick={() => dispatch({ type: state.phase === 'paused' ? 'RESUME' : 'PAUSE' })}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => dispatch({ type: state.phase === 'paused' ? 'RESUME' : 'PAUSE' })}>
                 {state.phase === 'paused' ? <><Play size={12} aria-hidden="true" /> Reanudar</> : <><Pause size={12} aria-hidden="true" /> Pausar</>}
               </Button>
-              <Button size="sm" variant="danger" onClick={handleCancel}>
+              <Button size="sm" variant="danger" className="min-h-[44px]" onClick={handleCancel}>
                 <X size={12} aria-hidden="true" /> Cancelar sesión
               </Button>
             </div>
@@ -745,10 +745,10 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
                 {prepareError || t('review.emptyItems')}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" onClick={() => prepareItems(state.mode, state.resourceId, selectedResource?.title)}>
+                <Button variant="outline" className="min-h-[44px]" onClick={() => prepareItems(state.mode, state.resourceId, selectedResource?.title)}>
                   Reintentar preparación
                 </Button>
-                <Button variant="solid" onClick={handleFinishPartial}>
+                <Button variant="solid" className="min-h-[44px]" onClick={handleFinishPartial}>
                   Finalizar sesión
                 </Button>
               </div>

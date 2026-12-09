@@ -237,13 +237,13 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
     >
       <div className="relative flex flex-col w-full max-w-5xl max-h-[90vh] rounded-2xl border border-[var(--c-line)] bg-[var(--c-canvas)] text-[var(--c-ink)] shadow-2xl overflow-hidden">
         
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--c-line)] bg-[var(--c-surface)]">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-[var(--c-accent)]/15 text-[var(--c-accent)]">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--c-line)] bg-[var(--c-surface)] sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="p-2 rounded-lg bg-[var(--c-accent)]/15 text-[var(--c-accent)] shrink-0">
               <Layers className="w-5 h-5" />
             </div>
-            <div>
-              <h2 id="occlusion-editor-title" className="text-base font-semibold">
+            <div className="min-w-0">
+              <h2 id="occlusion-editor-title" className="text-base font-semibold break-words">
                 Crear Tarjeta de Oclusión de Imagen
               </h2>
               <p className="text-xs text-[var(--c-muted)]">
@@ -254,7 +254,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--c-muted)] hover:bg-[var(--c-raised)] hover:text-[var(--c-ink)] cursor-pointer"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--c-muted)] hover:bg-[var(--c-raised)] hover:text-[var(--c-ink)] cursor-pointer"
             aria-label="Cerrar editor"
           >
             <X className="w-5 h-5" />
@@ -262,13 +262,13 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mx-6 mt-4 p-3 rounded-lg border border-error/30 bg-error-soft text-meta text-error flex items-center gap-2" role="alert">
+          <div className="mx-4 mt-4 p-3 rounded-lg border border-error/30 bg-error-soft text-meta text-error flex items-center gap-2 sm:mx-6" role="alert">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 overflow-y-auto">
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 overflow-y-auto sm:gap-6 sm:p-6">
           <div className="lg:col-span-7 flex flex-col items-center justify-center">
             {imageDataUrl ? (
               <div className="flex flex-col items-center w-full">
@@ -324,8 +324,8 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
                   })}
                 </div>
 
-                <div className="mt-2 flex items-center justify-between w-full text-xs text-[var(--c-faint)]">
-                  <span>Arrastra el ratón sobre la imagen para crear una nueva máscara</span>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 w-full text-xs text-[var(--c-faint)]">
+                  <span className="min-w-0 break-words">Arrastra el ratón sobre la imagen para crear una nueva máscara</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -348,7 +348,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
                   if (file) handleProcessImage(file);
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex flex-col items-center justify-center w-full h-80 rounded-2xl border-2 border-dashed border-[var(--c-line)] hover:border-[var(--c-accent)] bg-[var(--c-surface)]/50 hover:bg-[var(--c-surface)] transition-all cursor-pointer p-6 text-center"
+                className="flex flex-col items-center justify-center w-full h-64 sm:h-80 rounded-2xl border-2 border-dashed border-[var(--c-line)] hover:border-[var(--c-accent)] bg-[var(--c-surface)]/50 hover:bg-[var(--c-surface)] transition-all cursor-pointer p-6 text-center"
               >
                 <input
                   ref={fileInputRef}
@@ -391,7 +391,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
               <label className="block text-xs font-semibold text-[var(--c-ink)] mb-1">
                 Modo de Revelación SM-2
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => setMode('hide_all_reveal_one')}
@@ -462,7 +462,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
                         value={mask.label || ''}
                         onChange={(e) => handleUpdateMaskLabel(mask.id, e.target.value)}
                         placeholder={`Respuesta ${idx + 1}`}
-                        className="flex-1 px-2 py-1 rounded border border-[var(--c-line)] bg-[var(--c-canvas)] text-xs text-[var(--c-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--c-accent)]"
+                        className="flex-1 min-w-0 px-2 py-1 rounded border border-[var(--c-line)] bg-[var(--c-canvas)] text-xs text-[var(--c-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--c-accent)]"
                       />
                       <button
                         type="button"
@@ -470,7 +470,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
                           e.stopPropagation();
                           handleDeleteMask(mask.id);
                         }}
-                        className="p-1 rounded text-faint hover:text-error cursor-pointer"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded text-faint hover:text-error cursor-pointer"
                         aria-label={`Eliminar máscara ${idx + 1}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -496,14 +496,15 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-6 py-3 border-t border-[var(--c-line)] bg-[var(--c-surface)]">
-          <Button variant="quiet" size="sm" onClick={onClose} disabled={isSaving}>
+        <div className="flex flex-col gap-2 px-4 py-3 border-t border-[var(--c-line)] bg-[var(--c-surface)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <Button variant="quiet" size="sm" className="min-h-[44px] w-full sm:w-auto" onClick={onClose} disabled={isSaving}>
             Cancelar
           </Button>
 
           <Button
             variant="solid"
             size="sm"
+            className="min-h-[44px] w-full sm:w-auto"
             onClick={handleSave}
             disabled={isSaving || !imageDataUrl || masks.length === 0 || !front.trim()}
           >
