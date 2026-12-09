@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { translateKey } from '../src/i18n/dictionaries.ts';
 import {
   buildRagContext,
   escapeContextAttribute,
@@ -110,19 +111,15 @@ test('P2.5: la paleta heredada `brand` no vuelve al tema', () => {
 });
 
 test('P2.5: Ajustes no afirma que los modelos vivan en IndexedDB', () => {
-  const sources = [readFileSync(new URL('../src/pages/SettingsView.tsx', import.meta.url), 'utf-8')];
-  try {
-    sources.push(readFileSync(new URL('../src/components/settings/LLMConfigSection.tsx', import.meta.url), 'utf-8'));
-  } catch {
-    // LLMConfigSection optional
-  }
-  const settings = sources.join('\n');
+  // El copy vive en el diccionario (settings.llm.cacheBody), no en el
+  // componente: se comprueba el texto resuelto que ve el usuario.
+  const cacheBody = translateKey('es', 'settings.llm.cacheBody');
   assert.ok(
-    settings.includes('Cache Storage'),
+    cacheBody.includes('Cache Storage'),
     'debe explicar que los pesos se guardan en la caché HTTP/Cache Storage'
   );
   assert.ok(
-    !/pesos[\s\S]{0,200}caché de IndexedDB/.test(settings),
+    !/pesos[\s\S]{0,200}caché de IndexedDB/.test(cacheBody),
     'los modelos no se guardan en IndexedDB'
   );
 });

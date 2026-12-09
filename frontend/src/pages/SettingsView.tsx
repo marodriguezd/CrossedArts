@@ -267,7 +267,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         setLoadingError(status.message);
       }
     } catch (err: any) {
-      setLoadingError(err?.message || 'Error cargando el modelo local');
+      setLoadingError(err?.message || t('settings.errLoadModelLocal'));
     }
   };
 
@@ -289,7 +289,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         setLoadingError(status.message);
       }
     } catch (err: any) {
-      setLoadingError(err?.message || 'Error cargando el modelo');
+      setLoadingError(err?.message || t('settings.errLoadModel'));
     }
   };
 
@@ -372,9 +372,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     try {
       const filename = await exportSqliteFile();
       setLastExported(filename);
-      setDbFeedback({ type: 'success', text: `Respaldo .sqlite descargado: ${filename}` });
+      setDbFeedback({
+        type: 'success',
+        text: t('settings.db.exportedSqlite', { file: filename })
+      });
     } catch (err: any) {
-      setDbFeedback({ type: 'error', text: 'Error exportando base de datos: ' + (err?.message || 'desconocido') });
+      setDbFeedback({
+        type: 'error',
+        text: t('settings.errExportDb', { error: err?.message || t('settings.errUnknown') })
+      });
     }
   };
 
@@ -419,7 +425,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         }
         setPendingMergeFile({ fileName: file.name, parsed: parsed as Record<string, any[]> });
       } catch (err: any) {
-        setDbFeedback({ type: 'error', text: 'Error importando respaldo: ' + (err?.message || 'desconocido') });
+        setDbFeedback({
+          type: 'error',
+          text: t('settings.errImportBackup', { error: err?.message || t('settings.errUnknown') })
+        });
       }
       return;
     }
@@ -464,7 +473,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       });
       onDataReset();
     } catch (err: any) {
-      setPackageFeedback({ type: 'error', text: 'Error importando el paquete: ' + (err?.message || 'desconocido') });
+      setPackageFeedback({
+        type: 'error',
+        text: t('settings.errImportPackage', { error: err?.message || t('settings.errUnknown') })
+      });
     }
   };
 
@@ -480,14 +492,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         // to freeze the tab with no explanation.
         const parsed = parseJsonBackupText(text, effective);
         await importJsonBackup(parsed as Record<string, any[]>, effective);
-        setDbFeedback({ type: 'success', text: `Respaldo JSON restaurado correctamente desde "${file.name}".` });
+        setDbFeedback({
+          type: 'success',
+          text: t('settings.db.restoredJson', { file: file.name })
+        });
       } else {
         await importSqliteFile(file, effective);
-        setDbFeedback({ type: 'success', text: `Base de datos restaurada desde "${file.name}".` });
+        setDbFeedback({
+          type: 'success',
+          text: t('settings.db.restoredSqlite', { file: file.name })
+        });
       }
       onDataReset();
     } catch (err: any) {
-      setDbFeedback({ type: 'error', text: 'Error importando respaldo: ' + (err?.message || 'desconocido') });
+      setDbFeedback({
+        type: 'error',
+        text: t('settings.errImportBackup', { error: err?.message || t('settings.errUnknown') })
+      });
     }
   };
 
@@ -509,7 +530,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       setLastExported(backupName);
       if (mergeMode === 'replace') {
         await importJsonBackup(pending.parsed, effective);
-        setDbFeedback({ type: 'success', text: `Respaldo JSON restaurado correctamente desde "${pending.fileName}".` });
+        setDbFeedback({
+          type: 'success',
+          text: t('settings.db.restoredJson', { file: pending.fileName })
+        });
       } else {
         const result = await importJsonBackupMerge(pending.parsed, {
           mode: mergeMode,
@@ -520,7 +544,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       }
       onDataReset();
     } catch (err: any) {
-      setDbFeedback({ type: 'error', text: 'Error importando respaldo: ' + (err?.message || 'desconocido') });
+      setDbFeedback({
+        type: 'error',
+        text: t('settings.errImportBackup', { error: err?.message || t('settings.errUnknown') })
+      });
     }
   };
 
@@ -532,7 +559,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       setDbFeedback({ type: 'success', text: t('presets.cleanDesc') });
       onDataReset();
     } catch (err: any) {
-      setDbFeedback({ type: 'error', text: 'Error vaciando la base de datos: ' + (err?.message || 'desconocido') });
+      setDbFeedback({
+        type: 'error',
+        text: t('settings.errResetDb', { error: err?.message || t('settings.errUnknown') })
+      });
     }
   };
 
@@ -541,14 +571,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
   const INPUT_CLS = 'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none disabled:opacity-50';
   const lastPersistedFormatted = storageReport.lastPersistedTimestamp
     ? formatLocalClockTime(storageReport.lastPersistedTimestamp)
-    : 'Al inicio';
+    : t('settings.db.persistedAtStart');
 
   return (
     <div className="mx-auto max-w-4xl animate-fade-in space-y-8 sm:space-y-10">
       <header className="border-b border-line pb-5">
-        <h1 className="type-display text-ink">Ajustes</h1>
+        <h1 className="type-display text-ink">{t('settings.page.title')}</h1>
         <p className="type-secondary mt-1">
-          Espacio de configuración local: almacenamiento, respaldos, apariencia, IA e índice semántico.
+          {t('settings.page.desc')}
         </p>
       </header>
 
@@ -648,11 +678,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         <div className="flex flex-wrap items-center justify-end gap-3">
           {savedSuccess && (
             <span className="flex items-center gap-1 text-meta text-success" role="status" aria-live="polite">
-              <Check size={14} aria-hidden="true" /> Preferencias guardadas correctamente
+              <Check size={14} aria-hidden="true" /> {t('settings.savedSuccess')}
             </span>
           )}
           <Button variant="solid" type="submit" className="min-h-[44px] w-full sm:w-auto">
-            Guardar configuración
+            {t('settings.saveButton')}
           </Button>
         </div>
       </form>
