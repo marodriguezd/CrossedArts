@@ -31,6 +31,7 @@ import {
   type PaletteNavigation,
 } from '../src/services/commandPalette.ts';
 import type { Book, Course, Note } from '../src/types/models.ts';
+import { makeCatalogInput } from './helpers/paletteFixtures.ts';
 
 function readSource(relativePath: string): string {
   return readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -131,22 +132,6 @@ const CONCEPTS: ConceptIndexRow[] = [
   { conceptId: 'cp1', conceptName: 'Memorización espaciada', conceptDescription: 'Técnica de repaso' },
   { conceptId: 'cp2', conceptName: 'Ciclo de vida de un componente' }
 ];
-
-function makeCatalogInput(overrides: Partial<PaletteCatalogInput> = {}): PaletteCatalogInput {
-  return {
-    courses: [],
-    books: [],
-    notes: [],
-    lessons: [],
-    concepts: [],
-    resources: [],
-    practiceWork: [],
-    pendingReviews: 0,
-    continueTarget: null,
-    isDarkTheme: false,
-    ...overrides
-  };
-}
 
 // A. Normalización y ranking
 

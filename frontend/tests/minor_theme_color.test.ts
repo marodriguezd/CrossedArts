@@ -7,21 +7,12 @@ import {
   THEME_COLORS,
   type ThemeMode
 } from '../src/hooks/useTheme.ts';
+import { CSS_SOURCE, themeBlock } from './helpers/cssTheme.ts';
 
 // (la regresión que dejó `#F3EEE3` fijo mientras los tokens pasaron a `#F6F7F9`).
 
 type RGB = readonly [number, number, number];
 
-const CSS_SOURCE = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
-
-/** Extrae el bloque de declaraciones de un selector concreto. */
-function themeBlock(selector: string): string {
-  const start = CSS_SOURCE.indexOf(selector);
-  assert.ok(start >= 0, `No se encontró el bloque de tema ${selector}`);
-  const open = CSS_SOURCE.indexOf('{', start);
-  const close = CSS_SOURCE.indexOf('}', open);
-  return CSS_SOURCE.slice(open + 1, close);
-}
 
 /** Lee `--c-canvas: R G B;` de un bloque de tema. */
 function canvasToken(selector: string): RGB {

@@ -1,3 +1,5 @@
+import { LOCALES } from './helpers/locales.ts';
+import { es } from '../src/i18n/locales/es.ts';
 // Punto 12 (menores), bloque TESTS DE RENDER — SettingsView.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,21 +13,7 @@ import {
   toMergePreview,
   type MergeBackupData
 } from '../src/services/mergeImport.ts';
-import { en } from '../src/i18n/locales/en.ts';
-import { es } from '../src/i18n/locales/es.ts';
-import { de } from '../src/i18n/locales/de.ts';
-import { fr } from '../src/i18n/locales/fr.ts';
-import { it } from '../src/i18n/locales/it.ts';
-import { zh } from '../src/i18n/locales/zh.ts';
 
-const LOCALES: Array<[string, Record<string, string>]> = [
-  ['en', en as Record<string, string>],
-  ['es', es as Record<string, string>],
-  ['de', de as Record<string, string>],
-  ['fr', fr as Record<string, string>],
-  ['it', it as Record<string, string>],
-  ['zh', zh as Record<string, string>]
-];
 
 const settingsSource = readFileSync(new URL('../src/pages/SettingsView.tsx', import.meta.url), 'utf8');
 const databaseSectionSource = readFileSync(new URL('../src/components/settings/DatabaseSection.tsx', import.meta.url), 'utf8');

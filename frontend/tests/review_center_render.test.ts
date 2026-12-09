@@ -1,3 +1,5 @@
+import { LOCALES } from './helpers/locales.ts';
+import { es } from '../src/i18n/locales/es.ts';
 // Punto 12 (menores), bloque TESTS DE RENDER — ReviewCenter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,22 +13,8 @@ import {
   summarizeStudySession,
   type StudyItemKind
 } from '../src/services/domainLogic.ts';
-import { en } from '../src/i18n/locales/en.ts';
-import { es } from '../src/i18n/locales/es.ts';
-import { de } from '../src/i18n/locales/de.ts';
-import { fr } from '../src/i18n/locales/fr.ts';
-import { it } from '../src/i18n/locales/it.ts';
-import { zh } from '../src/i18n/locales/zh.ts';
 import type { Flashcard } from '../src/types/models.ts';
 
-const LOCALES: Array<[string, Record<string, string>]> = [
-  ['en', en as Record<string, string>],
-  ['es', es as Record<string, string>],
-  ['de', de as Record<string, string>],
-  ['fr', fr as Record<string, string>],
-  ['it', it as Record<string, string>],
-  ['zh', zh as Record<string, string>]
-];
 
 const reviewCenterSource = readFileSync(new URL('../src/pages/ReviewCenter.tsx', import.meta.url), 'utf8');
 const ratingBarSource = readFileSync(new URL('../src/components/review/RatingBar.tsx', import.meta.url), 'utf8');

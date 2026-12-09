@@ -4,6 +4,7 @@ import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CommandPalette } from '../src/components/common/CommandPalette.ts';
 import { buildPaletteCatalog, type PaletteCatalogInput } from '../src/services/commandPalette.ts';
+import { makeCatalogInput as emptyCatalog } from './helpers/paletteFixtures.ts';
 
 // These tests assert Spanish copy, but `useLanguage()` resolves 'auto' from the runtime locale (Spanish dev machines vs C-locale CI runners). Pin it.
 try {
@@ -41,21 +42,6 @@ function render(open: boolean, { query = '', items }: RenderOptions = {}): strin
       items: buildPaletteCatalog(items ?? emptyCatalog()),
     })
   );
-}
-
-function emptyCatalog(): PaletteCatalogInput {
-  return {
-    courses: [],
-    books: [],
-    notes: [],
-    lessons: [],
-    concepts: [],
-    resources: [],
-    practiceWork: [],
-    pendingReviews: 0,
-    continueTarget: null,
-    isDarkTheme: false,
-  };
 }
 
 /** Atributo de una etiqueta del HTML renderizado. */

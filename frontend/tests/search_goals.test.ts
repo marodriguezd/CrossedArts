@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import { makeCatalogInput as catalogInput } from './helpers/paletteFixtures.ts';
 
 import {
   PALETTE_GROUP_LABELS,
@@ -16,22 +17,6 @@ import { dao, setDaoLanguage } from '../src/db/dao.ts';
 // This test asserts Spanish copy: pin the data layer explicitly instead of inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
 setDaoLanguage('es');
 import type { LearningGoal, SearchResult } from '../src/types/models.ts';
-
-function catalogInput(overrides: Partial<PaletteCatalogInput> = {}): PaletteCatalogInput {
-  return {
-    courses: [],
-    books: [],
-    notes: [],
-    lessons: [],
-    concepts: [],
-    resources: [],
-    practiceWork: [],
-    pendingReviews: 0,
-    continueTarget: null,
-    isDarkTheme: false,
-    ...overrides
-  };
-}
 
 function navigationSpy(): PaletteNavigation & { calls: Array<{ fn: string; arg?: string }> } {
   const calls: Array<{ fn: string; arg?: string }> = [];
