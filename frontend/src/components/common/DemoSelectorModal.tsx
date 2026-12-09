@@ -86,8 +86,9 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
         maxWidth="2xl"
         titleId="demo-selector-title"
         descriptionId="demo-selector-desc"
+        className="max-h-[90dvh] overflow-y-auto p-5 sm:p-6"
       >
-        <div className="flex flex-col gap-5 p-5 sm:p-6">
+        <div className="flex flex-col gap-5">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 id="demo-selector-title" className="type-title text-ink">
@@ -99,7 +100,7 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
             </div>
             <button
               onClick={onClose}
-              className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-ink transition-colors"
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-ink transition-colors"
               aria-label={t('shell.closeNav')}
             >
               <X size={18} aria-hidden="true" />
@@ -145,7 +146,7 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
                   <Button
                     variant="solid"
                     size="sm"
-                    className="w-full justify-center"
+                    className="min-h-[44px] w-full justify-center"
                     disabled={isLoading}
                     onClick={() => void handlePresetClick(meta.id)}
                   >
@@ -170,7 +171,7 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
             <Button
               variant="outline"
               size="sm"
-              className="shrink-0 text-error border-error/40 hover:bg-error/10"
+              className="min-h-[44px] w-full shrink-0 justify-center text-error border-error/40 hover:bg-error/10 sm:w-auto"
               disabled={isLoading}
               onClick={() => setIsCleanConfirmOpen(true)}
             >

@@ -131,26 +131,26 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
         aria-labelledby="gen-cards-title"
         className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-pop"
       >
-        <div className="flex items-center justify-between border-b border-line bg-surface p-4">
-          <div className="flex items-center gap-2">
-            <div className="rounded-lg border border-accent/25 bg-accent-soft p-2 text-accent">
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-surface p-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="shrink-0 rounded-lg border border-accent/25 bg-accent-soft p-2 text-accent">
               <Sparkles size={20} aria-hidden="true" />
             </div>
-            <div>
-              <h2 id="gen-cards-title" className="type-section text-ink">Generar flashcards fundamentadas</h2>
+            <div className="min-w-0">
+              <h2 id="gen-cards-title" className="type-section break-words text-ink">Generar flashcards fundamentadas</h2>
               <p className="type-meta">Creación pedagógica local basada en tus fuentes y notas</p>
             </div>
           </div>
           <button
             onClick={onClose}
             aria-label={t('flashcards.closeDialog')}
-            className="rounded-lg p-1.5 text-faint transition hover:bg-canvas hover:text-ink"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-canvas hover:text-ink"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
           <div className="space-y-4 rounded-xl border border-line bg-canvas p-4">
             <div>
               <label className="mb-1 block text-meta font-semibold text-muted" htmlFor="gen-topic">Tema o consulta guía</label>
@@ -165,7 +165,7 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-meta font-semibold text-muted" htmlFor="gen-count">
                   Cantidad ({count} tarjetas)
@@ -200,7 +200,7 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
                       onClick={() => setDifficulty(d)}
                       aria-pressed={difficulty === d}
                       className={cn(
-                        'rounded-lg py-1.5 text-meta capitalize transition-colors',
+                        'min-h-[44px] rounded-lg px-1 py-1.5 text-meta capitalize transition-colors',
                         difficulty === d ? 'bg-ink font-semibold text-canvas' : 'text-muted hover:text-ink'
                       )}
                     >
@@ -212,7 +212,7 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
             </div>
 
             <div className="pt-2">
-              <Button variant="solid" className="w-full" onClick={handleGenerate} disabled={isGenerating}>
+              <Button variant="solid" className="min-h-[44px] w-full" onClick={handleGenerate} disabled={isGenerating}>
                 <Sparkles size={14} className={isGenerating ? 'animate-spin' : ''} aria-hidden="true" />
                 {isGenerating ? 'Recuperando contexto y generando…' : 'Generar tarjetas'}
               </Button>
@@ -242,7 +242,7 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
               <span className="type-micro">Fuentes de aprendizaje respaldadas:</span>
               <div className="flex flex-wrap gap-1.5">
                 {sources.map((s, idx) => (
-                  <span key={idx} className="inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-0.5 text-meta text-muted">
+                  <span key={idx} className="inline-flex min-w-0 max-w-full items-center gap-1 break-words rounded-full border border-line bg-canvas px-2.5 py-0.5 text-meta text-muted">
                     <BookOpen size={11} aria-hidden="true" /> {s}
                   </span>
                 ))}
@@ -264,7 +264,7 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
                   <div key={c.id || i} className="relative space-y-2 rounded-xl border border-line bg-canvas p-3.5">
                     <button
                       onClick={() => handleDeleteCard(i)}
-                      className="absolute right-2.5 top-2.5 rounded p-1 text-faint transition hover:text-error"
+                      className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded text-faint transition hover:text-error"
                       title="Descartar esta tarjeta"
                       aria-label={`Descartar tarjeta ${i + 1}`}
                     >
@@ -298,15 +298,15 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
         </div>
 
         {previewCards.length > 0 && (
-          <div className="flex items-center justify-between border-t border-line bg-surface p-4">
-            <span className="text-meta text-muted">
+          <div className="flex flex-col gap-3 border-t border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-center text-meta text-muted sm:text-left">
               Se programarán con SM-2 (intervalo inicial: 1 día)
             </span>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="quiet" onClick={() => setPreviewCards([])}>
+            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+              <Button size="sm" variant="quiet" className="min-h-[44px] w-full sm:w-auto" onClick={() => setPreviewCards([])}>
                 Descartar todas
               </Button>
-              <Button size="sm" variant="solid" onClick={handleSaveToDeck} disabled={isSaving}>
+              <Button size="sm" variant="solid" className="min-h-[44px] w-full sm:w-auto" onClick={handleSaveToDeck} disabled={isSaving}>
                 <Check size={14} aria-hidden="true" />
                 {isSaving ? 'Guardando…' : `Guardar ${previewCards.length} tarjetas en SQLite`}
               </Button>

@@ -29,7 +29,7 @@ export const ThemeToggle: React.FC = () => {
         role="radio"
         aria-checked={currentTheme === 'light'}
         onClick={() => handleSelect('light')}
-        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
+        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
           currentTheme === 'light'
             ? 'bg-surface text-ink shadow-sm'
             : 'text-muted hover:text-ink'
@@ -43,7 +43,7 @@ export const ThemeToggle: React.FC = () => {
         role="radio"
         aria-checked={currentTheme === 'dark'}
         onClick={() => handleSelect('dark')}
-        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
+        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
           currentTheme === 'dark'
             ? 'bg-surface text-ink shadow-sm'
             : 'text-muted hover:text-ink'
@@ -67,7 +67,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = () => {
           title="Apariencia"
           description="El tema se guarda localmente y se aplica antes de la primera carga."
         />
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-5 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex items-start gap-3">
             <Palette size={17} className="mt-0.5 text-accent" aria-hidden="true" />
             <div>
@@ -90,7 +90,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = () => {
           title={t('settings.language.title')}
           description={t('settings.language.desc')}
         />
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-5 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <label className="text-item text-ink" htmlFor="app-language">
             {t('settings.language.title')}
           </label>
@@ -98,7 +98,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = () => {
             id="app-language"
             value={language}
             onChange={(e) => setLanguage(e.target.value as typeof language)}
-            className="rounded-lg border border-line bg-canvas px-3 py-2 text-secondary text-ink"
+            className="min-h-[44px] rounded-lg border border-line bg-canvas px-3 py-2 text-secondary text-ink"
           >
             <option value={AUTO_LANGUAGE}>{t('settings.language.auto')}</option>
             {SUPPORTED_LANGUAGES.map((lang) => (

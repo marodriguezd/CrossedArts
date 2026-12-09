@@ -31,16 +31,16 @@ export const DocumentProvenanceModal: React.FC<DocumentProvenanceModalProps> = (
         role="dialog"
         aria-modal="true"
         aria-labelledby="source-title"
-        className="w-full max-w-md animate-fade-in space-y-4 rounded-xl border border-line bg-raised p-6 shadow-pop"
+        className="max-h-[90vh] w-full max-w-md animate-fade-in space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-4 shadow-pop sm:p-6"
       >
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <h3 id="source-title" className="type-section flex items-center gap-2 text-ink">
-            <Bookmark size={17} className="text-accent" aria-hidden="true" /> Origen del recurso
+        <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+          <h3 id="source-title" className="type-section flex min-w-0 items-center gap-2 text-ink">
+            <Bookmark size={17} className="shrink-0 text-accent" aria-hidden="true" /> Origen del recurso
           </h3>
           <button
             onClick={onClose}
             aria-label="Cerrar visor de origen"
-            className="text-faint hover:text-ink"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-2 text-faint hover:text-ink"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -73,8 +73,8 @@ export const DocumentProvenanceModal: React.FC<DocumentProvenanceModalProps> = (
           </div>
         </dl>
 
-        <div className="flex justify-end pt-2">
-          <Button variant="outline" onClick={onClose}>
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" className="min-h-[44px] w-full sm:w-auto" onClick={onClose}>
             Cerrar
           </Button>
         </div>

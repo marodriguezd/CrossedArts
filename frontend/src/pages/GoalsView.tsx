@@ -271,6 +271,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
         </div>
         <Button
           variant="solid"
+          className="min-h-[44px] w-full sm:w-auto"
           onClick={() => { setFormError(null); setIsAdding(value => !value); }}
           aria-expanded={isAdding}
           aria-controls="goal-create-form"
@@ -374,9 +375,9 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
               </label>
             </div>
             {formError && <p role="alert" className="text-meta text-error">{formError}</p>}
-            <div className="flex justify-end gap-2">
-              <Button variant="quiet" onClick={() => { setIsAdding(false); setFormError(null); }}>{t('goals.page.cancel')}</Button>
-              <Button variant="solid" onClick={() => void handleCreate()}>{t('goals.page.create')}</Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="quiet" className="min-h-[44px]" onClick={() => { setIsAdding(false); setFormError(null); }}>{t('goals.page.cancel')}</Button>
+              <Button variant="solid" className="min-h-[44px]" onClick={() => void handleCreate()}>{t('goals.page.create')}</Button>
             </div>
           </div>
         </Panel>
@@ -388,7 +389,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
           title={t('goals.page.emptyTitle')}
           hint={t('goals.page.emptyHint')}
           action={
-            <Button variant="outline" onClick={() => setIsAdding(true)}>
+            <Button variant="outline" className="min-h-[44px]" onClick={() => setIsAdding(true)}>
               <Plus size={14} aria-hidden="true" /> {t('goals.page.firstGoal')}
             </Button>
           }
@@ -479,6 +480,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                       <Button
                         size="sm"
                         variant={progress.reachedTarget ? 'solid' : 'outline'}
+                        className="min-h-[44px]"
                         onClick={() => void handleComplete(goal)}
                         title={t('goals.page.completeTitle')}
                       >
@@ -488,6 +490,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                       <Button
                         size="sm"
                         variant="outline"
+                        className="min-h-[44px]"
                         onClick={() => void handleReopen(goal)}
                         title={t('goals.page.reopenTitle')}
                       >
@@ -497,6 +500,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                     <Button
                       size="sm"
                       variant="quiet"
+                      className="min-h-[44px]"
                       onClick={() => (isEditing ? setEditingId(null) : startEdit(goal))}
                       aria-label={isEditing ? t('goals.page.cancelEditSr', { title: goal.title }) : t('goals.page.editSr', { title: goal.title })}
                     >
@@ -507,7 +511,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                       onClick={() => setPendingDelete(goal)}
                       aria-label={t('goals.page.deleteSr', { title: goal.title })}
                       title={t('goals.page.deleteTitle')}
-                      className="rounded p-1.5 text-faint transition hover:text-error"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg text-faint transition hover:text-error"
                     >
                       <Trash2 size={14} aria-hidden="true" />
                     </button>
@@ -559,9 +563,9 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                         />
                       </label>
                     </div>
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="quiet" onClick={() => setEditingId(null)}>{t('goals.page.cancel')}</Button>
-                      <Button size="sm" variant="solid" onClick={() => void handleSaveEdit(goal)}>{t('goals.page.save')}</Button>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => setEditingId(null)}>{t('goals.page.cancel')}</Button>
+                      <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => void handleSaveEdit(goal)}>{t('goals.page.save')}</Button>
                     </div>
                   </div>
                 )}

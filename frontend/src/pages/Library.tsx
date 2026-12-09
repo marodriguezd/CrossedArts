@@ -540,18 +540,18 @@ export const Library: React.FC<LibraryProps> = ({
       >
 
       {isImporting && ingestionProgress && (
-        <InlineStatus tone="info" className="justify-between">
-          <span className="flex items-center gap-3">
+        <InlineStatus tone="info" className="flex-col gap-2 sm:flex-row sm:items-center justify-between">
+          <span className="flex min-w-0 items-center gap-3">
             <Loader2 size={16} className="animate-spin shrink-0" aria-hidden="true" />
-            <span>
+            <span className="min-w-0 break-words">
               Procesando archivo ({ingestionProgress.currentFileIndex}/{ingestionProgress.totalFiles}):{' '}
-              <strong className="font-mono">{ingestionProgress.fileName}</strong>
+              <strong className="font-mono break-all">{ingestionProgress.fileName}</strong>
               <span className="mt-0.5 block">{ingestionProgress.message}</span>
             </span>
           </span>
           <button
             onClick={handleCancelIngestion}
-            className="shrink-0 rounded-md border border-error/40 px-2 py-1 text-meta font-medium text-error hover:bg-error-soft"
+            className="min-h-[36px] shrink-0 rounded-md border border-error/40 px-3 py-1.5 text-meta font-medium text-error hover:bg-error-soft"
           >
             Cancelar
           </button>
@@ -559,7 +559,7 @@ export const Library: React.FC<LibraryProps> = ({
       )}
 
       {ingestionReport && (
-        <InlineStatus tone={ingestionReport.errors > 0 ? 'warning' : 'success'} className="justify-between">
+        <InlineStatus tone={ingestionReport.errors > 0 ? 'warning' : 'success'} className="flex-col gap-2 sm:flex-row sm:items-start justify-between">
           <span className="min-w-0">
             <strong>Resultado de importación ({ingestionReport.total} archivo{ingestionReport.total !== 1 ? 's' : ''})</strong>
             <span className="mt-1 flex flex-wrap gap-x-4">
@@ -576,7 +576,7 @@ export const Library: React.FC<LibraryProps> = ({
           <button
             onClick={() => setIngestionReport(null)}
             aria-label="Cerrar reporte"
-            className="shrink-0 opacity-70 hover:opacity-100"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center self-end rounded-lg p-2 opacity-70 hover:opacity-100 sm:self-start"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -584,7 +584,7 @@ export const Library: React.FC<LibraryProps> = ({
       )}
 
       {scanReport && (
-        <InlineStatus tone="info" className="justify-between">
+        <InlineStatus tone="info" className="flex-col gap-2 sm:flex-row sm:items-start justify-between">
           <span className="flex min-w-0 items-start gap-3">
             <FolderCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>
@@ -606,7 +606,7 @@ export const Library: React.FC<LibraryProps> = ({
             <button
               onClick={onDismissReport}
               aria-label="Cerrar aviso"
-              className="shrink-0 opacity-70 hover:opacity-100"
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center self-end rounded-lg p-2 opacity-70 hover:opacity-100 sm:self-start"
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -738,7 +738,7 @@ export const Library: React.FC<LibraryProps> = ({
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredCourses.map(course => (
                 <button
                   key={course.id}
@@ -760,7 +760,7 @@ export const Library: React.FC<LibraryProps> = ({
                   <span className="flex flex-1 flex-col p-4">
                     <span className="type-item line-clamp-1 text-ink group-hover:text-accent">{course.title}</span>
                     <span className="type-meta mt-1 line-clamp-2 flex-1">{course.description}</span>
-                    <span className="mt-3 flex items-center justify-between border-t border-line pt-3">
+                    <span className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                       <span className="text-meta text-muted">
                         {course.completed_lessons || 0}/{course.total_lessons || 0} lecciones
                       </span>
@@ -800,7 +800,7 @@ export const Library: React.FC<LibraryProps> = ({
                       <span className="type-micro">{book.category}</span>
                       <button
                         onClick={() => handleStartEdit(book)}
-                        className="text-meta text-muted underline underline-offset-2 hover:text-ink"
+                        className="min-h-[28px] py-1 text-meta text-muted underline underline-offset-2 hover:text-ink"
                         title={t('library.updatePageTitle')}
                       >
                         {editingBookId === book.id ? 'Cancelar' : 'Editar'}
@@ -822,19 +822,19 @@ export const Library: React.FC<LibraryProps> = ({
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                       <button
                         onClick={() => handleOpenSourceViewer(book.id)}
-                        className="text-meta text-accent underline underline-offset-2 hover:opacity-80"
+                        className="min-h-[28px] py-1 text-meta text-accent underline underline-offset-2 hover:opacity-80"
                       >
                         Origen del recurso
                       </button>
                       <button
                         onClick={() => onStudyResource?.(book.id, 'flashcards')}
-                        className="flex items-center gap-0.5 text-meta text-muted hover:text-ink"
+                        className="flex min-h-[28px] items-center gap-0.5 py-1 text-meta text-muted hover:text-ink"
                       >
                         <Brain size={11} aria-hidden="true" /> Repasar
                       </button>
                       <button
                         onClick={() => onStudyResource?.(book.id, 'practice')}
-                        className="flex items-center gap-0.5 text-meta text-muted hover:text-ink"
+                        className="flex min-h-[28px] items-center gap-0.5 py-1 text-meta text-muted hover:text-ink"
                       >
                         <ListChecks size={11} aria-hidden="true" /> Practicar
                       </button>
@@ -924,7 +924,7 @@ export const Library: React.FC<LibraryProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm pointer-events-none animate-fade-in"
           aria-hidden="true"
         >
-          <div className="m-6 flex max-w-lg flex-col items-center justify-center rounded-2xl border-4 border-dashed border-accent bg-surface/90 p-10 text-center shadow-overlay animate-scale-in">
+          <div className="m-6 flex max-w-lg flex-col items-center justify-center rounded-2xl border-4 border-dashed border-accent bg-surface/90 p-6 text-center shadow-overlay animate-scale-in sm:p-10">
             <div className="flex h-20 w-20 items-center justify-center rounded-full bg-accent-soft text-accent">
               <UploadCloud size={40} className="animate-bounce" />
             </div>

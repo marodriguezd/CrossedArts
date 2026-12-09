@@ -156,7 +156,7 @@ export const Shell: React.FC<ShellProps> = ({
             }}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'relative flex items-center gap-3 rounded-lg px-3 py-2 text-secondary transition-all duration-fast active:scale-[0.98]',
+              'relative flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-secondary transition-all duration-fast active:scale-[0.98]',
               active
                 ? 'bg-accent-soft text-ink font-semibold'
                 : 'text-muted hover:text-ink hover:bg-accent-soft/50'
@@ -199,7 +199,7 @@ export const Shell: React.FC<ShellProps> = ({
       onClick={() => exportSqliteFile()}
       title={t('shell.exportDb')}
       aria-label={t('shell.exportDb')}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line text-muted hover:text-ink hover:bg-accent-soft/60 transition-all duration-fast active:scale-[0.96]"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line text-muted hover:text-ink hover:bg-accent-soft/60 transition-all duration-fast active:scale-[0.96]"
     >
       <Download size={16} aria-hidden="true" />
     </button>
@@ -208,7 +208,7 @@ export const Shell: React.FC<ShellProps> = ({
   const aiButton = (
     <button
       onClick={onOpenAI}
-      className="inline-flex h-9 sm:h-10 items-center gap-2 rounded-lg bg-accent px-2.5 sm:px-3 text-on-accent text-secondary font-medium shadow-card hover:opacity-90 transition-all duration-fast active:scale-[0.97]"
+      className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-2.5 sm:px-3 text-on-accent text-secondary font-medium shadow-card hover:opacity-90 transition-all duration-fast active:scale-[0.97]"
       aria-label={t('shell.aiTutor')}
     >
       <Bot size={16} aria-hidden="true" />
@@ -232,7 +232,7 @@ export const Shell: React.FC<ShellProps> = ({
         setIsMobileNavOpen(false);
       }}
       aria-keyshortcuts={isAppleLike ? 'Meta+K' : 'Control+K'}
-      className="flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 sm:px-3 text-meta text-faint transition-all duration-fast hover:border-accent/50 hover:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.99]"
+      className="flex h-11 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 sm:px-3 text-meta text-faint transition-all duration-fast hover:border-accent/50 hover:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.99]"
     >
       <Search size={15} aria-hidden="true" className="shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">{t('shell.searchPlaceholder')}</span>
@@ -284,7 +284,7 @@ export const Shell: React.FC<ShellProps> = ({
                 autoFocus
                 onClick={() => setIsMobileNavOpen(false)}
                 aria-label={t('shell.closeNav')}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:text-ink"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:text-ink"
               >
                 <X size={18} aria-hidden="true" />
               </button>
@@ -311,7 +311,7 @@ export const Shell: React.FC<ShellProps> = ({
               aria-label={t('shell.openNav')}
               aria-expanded={isMobileNavOpen}
               aria-controls="mobile-nav"
-              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink lg:hidden"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink lg:hidden"
             >
               <Menu size={18} aria-hidden="true" />
             </button>
