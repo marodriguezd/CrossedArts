@@ -1095,7 +1095,6 @@ export const zh: Record<LocaleKey, string> = {
   'settings.cleanDatabaseDesc': '删除当前所有内容，使应用完全处于空白就绪状态。',
   'settings.providerGeminiOption': 'Google Gemini（gemini-3.5-flash-lite · 默认）',
   'settings.providerGeminiNote': '⚠️ 远程提供方：请求将发送至 Google Gemini（通过无服务器代理或你的直连密钥）。',
-  'settings.geminiDemoActive': '✓ 网页演示已通过部署密钥启用 Google Gemini（gemini-3.5-flash-lite）。你也可以填写自己的密钥或代理地址。',
   'settings.geminiModel': 'Gemini 模型',
   'settings.geminiProxyUrl': '无服务器代理 URL（可选）',
   'settings.geminiProxyHint': '配置无服务器代理后，API 密钥仅保存在 Cloudflare/GitHub，不会暴露到浏览器。',
