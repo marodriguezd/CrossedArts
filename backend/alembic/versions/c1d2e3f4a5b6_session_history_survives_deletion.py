@@ -123,10 +123,8 @@ def _create_session_table(
                 CHECK (scope IN ('global', 'resource', 'lesson')),
             CONSTRAINT ck_learning_session_scope
                 CHECK (scope <> 'global' OR (resource_id IS NULL AND lesson_id IS NULL)){extra_check},
-            FOREIGN KEY(resource_id) REFERENCES learning_resource (id)
-                ON DELETE {resource_ondelete},
-            FOREIGN KEY(lesson_id) REFERENCES lesson (id)
-                ON DELETE {lesson_ondelete}
+            FOREIGN KEY(resource_id) REFERENCES learning_resource (id) ON DELETE {resource_ondelete},
+            FOREIGN KEY(lesson_id) REFERENCES lesson (id) ON DELETE {lesson_ondelete}
         )
     """))
     # NOT NULL columns are copied through COALESCE: a legacy row may hold NULL
