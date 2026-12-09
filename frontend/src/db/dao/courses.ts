@@ -440,6 +440,38 @@ export const courseDao = {
     await graphDao.pruneDanglingConnections();
     await dbBridge.persist();
   },
+  /**
+   * What deleting this course removes and what survives it, so the confirm
+   * dialog can warn with exact numbers instead of a generic "this cannot be
+   * undone".
+   *
+   * Removed with the course: its modules, its lessons, and every flashcard
+   * anchored to it (`flashcard.resource_id … ON DELETE CASCADE`, with all
+   * SM-2 progress). Surviving, unlinked: notes and practice work anchored
+   * to it (both anchors are `ON DELETE SET NULL`).
+   */
+  async getCourseDeletionImpact(id: string): Promise<{ modules: number; lessons: number; flashcards: number; notes: number; practiceWork: number }> {
+    const db = dbBridge.getDatabase();
+    const count = (sql: string, params: unknown[] = [id]): number => {
+      const res = db.exec(sql, params as any[]);
+      return res.length && res[0].values.length ? Number(res[0].values[0][0]) || 0 : 0;
+    };
+    return {
+      modules: count('SELECT COUNT(*) FROM module WHERE course_id = ?'),
+      lessons: count('SELECT COUNT(*) FROM lesson WHERE module_id IN (SELECT id FROM module WHERE course_id = ?)'),
+      flashcards: count('SELECT COUNT(*) FROM flashcard WHERE resource_id = ?'),
+      notes: count('SELECT COUNT(*) FROM note WHERE resource_id = ?'),
+      practiceWork: count('SELECT COUNT(*) FROM practice_work WHERE resource_id = ?')
+    };
+  },
+  /**
+   * Deletes the course AND its flashcards. Deliberately kept as CASCADE,
+   * not SET NULL: the audit's fix for this is an explicit warning with the
+   * card count (see `getCourseDeletionImpact` + `describeDestructiveAction`),
+   * not silent orphaning — orphaned SM-2 cards without a course would keep
+   * surfacing in review queues with no context to study them from. The
+   * caller must show that warning before calling this.
+   */
   async deleteCourse(id: string): Promise<void> {
     const db = dbBridge.getDatabase();
     db.run('DELETE FROM learning_resource WHERE id = ?', [id]);

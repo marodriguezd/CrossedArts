@@ -22,16 +22,18 @@ import {
   User,
   Hash,
   Layers,
-  Download
+  Download,
+  Trash2
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
-import { GRAPH_RELATION_LABELS, graphNodeLabel, graphRelationLabel } from '../services/domainLogic.ts';
+import { GRAPH_RELATION_LABELS, graphNodeLabel, graphRelationLabel, describeDestructiveAction, type DestructiveAction } from '../services/domainLogic.ts';
 import type { GraphRelationType } from '../types/models.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { FlashcardGenerationModal } from '../components/study/FlashcardGenerationModal.tsx';
 import { PracticeWorkPanel } from '../components/practice/PracticeWorkPanel.tsx';
 import { downloadJsonFile, slugifyForFilename } from '../db/exportImport.ts';
 import { Button, Badge, InlineStatus, cn, ENTITY_ICONS } from '../components/ui/index.tsx';
+import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 
 interface ResourceDetailProps {
   resourceId: string;
@@ -62,6 +64,7 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [expandedFragment, setExpandedFragment] = useState<string | null>(null);
   const [isGenOpen, setIsGenOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ action: DestructiveAction; label: string; impact?: { flashcards: number } } | null>(null);
 
   const [isEditingBook, setIsEditingBook] = useState(false);
   const [bookForm, setBookForm] = useState({ author: '', pageCount: '', currentPage: '' });
@@ -87,6 +90,42 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
       console.warn('No se pudo exportar el paquete:', err);
       setPackageFeedback(t('res.exportFail'));
     }
+  };
+
+  /**
+   * Deletion entry point for books, imported documents / standalone resources
+   * and concepts — the entities that had no delete path at all. Courses are
+   * deleted from their own detail view (CourseDetail), with its own warning.
+   * The confirm dialog warns with the exact flashcard count, measured first.
+   */
+  const handleDeleteClick = async () => {
+    if (!detail) return;
+    const action: DestructiveAction = detail.kind === 'book' ? 'delete-book' : detail.kind === 'concept' ? 'delete-concept' : 'delete-resource';
+    if (action === 'delete-concept') {
+      setPendingDelete({ action, label: detail.resource.title });
+      return;
+    }
+    const impact = await dao.getResourceDeletionImpact(detail.resource.id);
+    setPendingDelete({ action, label: detail.resource.title, impact: { flashcards: impact.flashcards } });
+  };
+
+  const executePendingDelete = async () => {
+    const target = pendingDelete;
+    setPendingDelete(null);
+    if (!target) return;
+    if (target.action === 'delete-book') {
+      const res = await dao.deleteBook(resourceId);
+      if (!res.success) {
+        setError(res.error || t('res.deleteFail'));
+        return;
+      }
+    } else if (target.action === 'delete-concept') {
+      await dao.deleteConcept(resourceId);
+    } else {
+      await dao.deleteResource(resourceId);
+    }
+    onRefresh();
+    onBack();
   };
 
   const load = useCallback(async () => {
@@ -224,6 +263,17 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
               title={t('res.packageTitle')}
             >
               <Download size={13} aria-hidden="true" /> {t('res.material')}</Button>
+            {kind !== 'course' && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-[44px] text-error hover:border-error/50"
+                onClick={() => void handleDeleteClick()}
+                title={t('res.deleteSr', { title: resource.title })}
+                aria-label={t('res.deleteSr', { title: resource.title })}
+              >
+                <Trash2 size={13} aria-hidden="true" /> {t('res.delete')}</Button>
+            )}
           </div>
         </div>
 
@@ -457,6 +507,16 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           onRefresh();
           load();
         }}
+      />
+
+      {/* Accessible confirmation for deleting this book, resource or concept */}
+      <ConfirmDialog
+        isOpen={!!pendingDelete}
+        title={pendingDelete ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact).title : ''}
+        consequence={pendingDelete ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact).consequence : ''}
+        confirmLabel={pendingDelete ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact).confirmLabel : t('res.delete')}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void executePendingDelete()}
       />
     </div>
   );
