@@ -1,4 +1,5 @@
 import { dbBridge } from './sqliteBridge.ts';
+import type { Database } from 'sql.js';
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import {
@@ -132,13 +133,15 @@ export async function buildEmbeddingsExport(
 }
 
 /**
- * Dumps the canonical SQLite tables.
+ * Dumps the canonical SQLite tables of the given database.
  *
- * Deliberately synchronous: it is the backing store of the whole app, and the
- * derived vector cache is merged only by `generateJsonBackupWithEmbeddings`.
+ * Shared by the normal backup (`generateJsonBackup`, which reads through the
+ * staleness-guarded `getDatabase()`) and by the stale backup below (which
+ * reads the losing tab's in-memory database through
+ * `getDatabaseForRecovery()`). One implementation so the two dumps can never
+ * drift apart.
  */
-export function generateJsonBackup(): Record<string, any> {
-  const db = dbBridge.getDatabase();
+function dumpDatabaseTables(db: Database): Record<string, any> {
   const tables = getDatabaseTables();
   const dump: Record<string, any> = {
     [META_KEY]: {
@@ -163,6 +166,29 @@ export function generateJsonBackup(): Record<string, any> {
   }
 
   return dump;
+}
+
+/**
+ * Dumps the canonical SQLite tables.
+ *
+ * Deliberately synchronous: it is the backing store of the whole app, and the
+ * derived vector cache is merged only by `generateJsonBackupWithEmbeddings`.
+ */
+export function generateJsonBackup(): Record<string, any> {
+  return dumpDatabaseTables(dbBridge.getDatabase());
+}
+
+/**
+ * Dumps the losing tab's in-memory database after a multi-tab conflict, so
+ * the edit that could not be persisted can still be saved as a JSON backup
+ * before the next reload discards it. Returns `null` when this tab has no
+ * database at all (nothing to back up). The dump has exactly the shape of
+ * `generateJsonBackup()` and imports through the same validation.
+ */
+export function generateStaleBackupJson(): Record<string, any> | null {
+  const db = dbBridge.getDatabaseForRecovery();
+  if (!db) return null;
+  return dumpDatabaseTables(db);
 }
 
 /**
