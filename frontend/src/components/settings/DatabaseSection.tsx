@@ -13,6 +13,7 @@ import type { StorageReport } from '../../db/sqliteBridge.ts';
 import { Badge, Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
+import type { MergeImportMode, MergePreview } from '../../services/mergeImport.ts';
 
 export interface DatabaseSectionProps {
   storageReport: StorageReport;
@@ -36,6 +37,13 @@ export interface DatabaseSectionProps {
   pendingImport: File | null;
   onClosePendingImport: () => void;
   onExecuteImport: () => Promise<void>;
+  includeEmbeddings: boolean;
+  onIncludeEmbeddingsChange: (value: boolean) => void;
+  mergePreview: MergePreview | null;
+  onMergeModeChange: (mode: MergeImportMode) => void;
+  onMergeCopyConflictsChange: (value: boolean) => void;
+  onCloseMergePreview: () => void;
+  onExecuteMerge: () => void;
 }
 
 function formatBytes(bytes?: number): string {
@@ -67,6 +75,13 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
   pendingImport,
   onClosePendingImport,
   onExecuteImport,
+  includeEmbeddings,
+  onIncludeEmbeddingsChange,
+  mergePreview,
+  onMergeModeChange,
+  onMergeCopyConflictsChange,
+  onCloseMergePreview,
+  onExecuteMerge,
 }) => {
   const { t } = useLanguage();
 
@@ -178,6 +193,99 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
               />
             </label>
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-meta text-muted">
+            <input
+              type="checkbox"
+              checked={includeEmbeddings}
+              onChange={(e) => onIncludeEmbeddingsChange(e.target.checked)}
+            />
+            {t('merge.includeEmbeddings')}
+          </label>
+
+          {mergePreview && (
+            <div className="space-y-3 rounded-lg border border-line bg-canvas p-3">
+              <p className="type-micro">{t('merge.previewTitle')}</p>
+              <p className="font-mono text-meta text-ink">{mergePreview.fileName}</p>
+              <p className="text-meta text-muted">
+                {t('merge.summary', {
+                  created: mergePreview.totalNew,
+                  skipped: mergePreview.totalIdentical,
+                  conflicts: mergePreview.totalConflicts
+                })}
+              </p>
+              <ul className="space-y-1 text-meta text-muted">
+                {mergePreview.tables.map((row) => (
+                  <li key={row.table} className="flex flex-wrap gap-x-3">
+                    <span className="font-mono text-ink">{row.table}</span>
+                    <span>{t('merge.newItems', { n: row.toCreate })}</span>
+                    <span>{t('merge.identicalItems', { n: row.identical })}</span>
+                    {row.conflicts > 0 && <span>{t('merge.conflictItems', { n: row.conflicts })}</span>}
+                    {row.orphans > 0 && <span>{t('merge.orphanItems', { n: row.orphans })}</span>}
+                    {row.updated > 0 && <span>{t('merge.updatedItems', { n: row.updated })}</span>}
+                    {row.copies > 0 && <span>{t('merge.copyItems', { n: row.copies })}</span>}
+                  </li>
+                ))}
+              </ul>
+              {mergePreview.totalConflicts > 0 && (
+                <p className="text-meta text-muted">{t('merge.conflictNote')}</p>
+              )}
+              <p className="text-meta text-muted">{t('merge.autoBackupNote')}</p>
+              <fieldset className="space-y-2">
+                <legend className="type-micro">{t('merge.modeLabel')}</legend>
+                {(
+                  [
+                    { mode: 'add-only', label: t('merge.modeAddOnly'), desc: t('merge.modeAddOnlyDesc') },
+                    { mode: 'merge', label: t('merge.modeMerge'), desc: t('merge.modeMergeDesc') },
+                    { mode: 'replace', label: t('merge.modeReplace'), desc: t('merge.modeReplaceDesc') }
+                  ] as const
+                ).map((option) => (
+                  <label key={option.mode} className="flex cursor-pointer items-start gap-2 text-meta text-muted">
+                    <input
+                      type="radio"
+                      name="merge-import-mode"
+                      value={option.mode}
+                      checked={mergePreview.mode === option.mode}
+                      onChange={() => onMergeModeChange(option.mode)}
+                    />
+                    <span>
+                      <span className="block font-medium text-ink">{option.label}</span>
+                      <span className="block">{option.desc}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <label className="flex cursor-pointer items-center gap-2 text-meta text-muted">
+                <input
+                  type="checkbox"
+                  checked={mergePreview.copyConflicts}
+                  disabled={mergePreview.mode !== 'merge'}
+                  onChange={(e) => onMergeCopyConflictsChange(e.target.checked)}
+                />
+                {t('merge.copyConflicts')}
+              </label>
+              {mergePreview.totalNew === 0 && mergePreview.totalUpdated === 0 && mergePreview.totalCopies === 0 && (
+                <p className="text-meta text-muted">{t('merge.empty')}</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="solid"
+                  onClick={onExecuteMerge}
+                  disabled={
+                    mergePreview.totalNew === 0 &&
+                    mergePreview.totalUpdated === 0 &&
+                    mergePreview.totalCopies === 0 &&
+                    mergePreview.mode !== 'replace'
+                  }
+                >
+                  {mergePreview.mode === 'replace' ? t('merge.modeReplace') : t('merge.confirm')}
+                </Button>
+                <Button variant="outline" onClick={onCloseMergePreview}>
+                  {t('merge.cancel')}
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Course packages */}
           <div className="rounded-lg border border-line bg-canvas p-3">
