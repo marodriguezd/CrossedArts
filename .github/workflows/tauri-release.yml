@@ -1,0 +1,94 @@
+# DRAFT — UNTESTED. Do not rely on this workflow yet.
+#
+# CrossedArts desktop release (Tauri): builds the Windows, macOS and Linux
+# installers and uploads them to the GitHub Release, together with the
+# `latest.json` the in-app updater polls.
+#
+# Status: draft written in step 2 of the hub work (branch `feat/tauri-hub`).
+# It has NEVER run: no release has been published from it, the signing
+# secrets are not set, and the `tauri-action` input names below must be
+# re-checked against the action README before the first run. First use:
+# publish a TEST release (draft) from a throwaway tag and watch all three
+# jobs before announcing any version.
+#
+# DO NOT UPLOAD THIS FILE WITH snapshot-push: GitHub rejects creating
+# `.github/workflows/*` files through the git-data API (403). Workflow
+# files go through the browser / the web editor, like any other workflow
+# change. See `docs/tauri-hub.md` §2.
+#
+# Pending before the first real release (see `docs/tauri-hub.md` §2):
+# - Generate the signing keypair (`npx @tauri-apps/cli signer generate`)
+#   and set the secrets TAURI_SIGNING_PRIVATE_KEY /
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD on the repo. The PUBLIC key goes
+#   in `frontend/src-tauri/tauri.conf.json` (still a TODO there).
+# - `frontend/src-tauri/icons/icon.icns` is missing (macOS bundle fails
+#   without it); generate it on macOS (`iconutil`) or with `png2icns`.
+name: Tauri Release (draft)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v1.1.0). A draft release is created from it.'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows-latest, macos-latest, ubuntu-latest]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux system dependencies
+        if: matrix.platform == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            build-essential \
+            libssl-dev
+
+      - name: Install Frontend Dependencies
+        run: npm ci
+
+      - name: Build desktop installers and updater metadata
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: frontend
+          tagName: ${{ github.event.release.tag_name || inputs.tag }}
+          releaseName: 'CrossedArts ${{ github.event.release.tag_name || inputs.tag }}'
+          releaseDraft: true
+          prerelease: false
+          # Generates latest.json next to the installers; the updater
+          # endpoint in tauri.conf.json polls it from the release.
+          updaterJson: true
