@@ -1,7 +1,7 @@
 /**
  * Courses: courses, modules, lessons, course packages export/import, workspace queries.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
 import type {
   Course,
   CourseDifficulty,
@@ -44,7 +44,7 @@ import { graphDao } from './graph.ts';
  * that caused it.
  */
 async function recalculateCourseTotals(courseId: string): Promise<void> {
-  const db = dbBridge.getDatabase();
+  const db = platformAdapter.getDatabase();
   const res = db.exec(`
     SELECT COUNT(l.id), COALESCE(SUM(CASE WHEN l.is_completed = 1 THEN 1 ELSE 0 END), 0), COALESCE(SUM(l.duration_minutes), 0)
     FROM module m LEFT JOIN lesson l ON l.module_id = m.id
@@ -62,7 +62,7 @@ async function recalculateCourseTotals(courseId: string): Promise<void> {
  * whatever the number of courses.
  */
 function attachCourseHierarchy(
-  db: ReturnType<typeof dbBridge.getDatabase>,
+  db: DatabaseHandle,
   courses: Course[]
 ): void {
   if (!courses.length) return;
@@ -127,7 +127,7 @@ function attachCourseHierarchy(
 
 export const courseDao = {
   async getCourses(): Promise<Course[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT r.id, r.title, r.description, r.cover_path, r.category, r.status, r.source_path, r.type,
              c.instructor, c.difficulty, c.total_duration_minutes, c.total_lessons, c.completed_lessons
@@ -139,7 +139,7 @@ export const courseDao = {
     return res[0].values.map(mapCourseRow);
   },
   async getCourseById(id: string): Promise<Course | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT r.id, r.title, r.description, r.cover_path, r.category, r.status, r.source_path, r.type,
              c.instructor, c.difficulty, c.total_duration_minutes, c.total_lessons, c.completed_lessons
@@ -157,12 +157,12 @@ export const courseDao = {
     const courses = await courseDao.getCourses();
     if (!courses.length) return [];
 
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     attachCourseHierarchy(db, courses);
     return courses;
   },
   async toggleLessonCompleted(lessonId: string, completed: boolean): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run(
       'UPDATE lesson SET is_completed = ? WHERE id = ?',
       [completed ? 1 : 0, lessonId]
@@ -172,10 +172,10 @@ export const courseDao = {
     if (courseRes.length && courseRes[0].values.length) {
       await recalculateCourseTotals(String(courseRes[0].values[0][0]));
     }
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async toggleModuleLessonsCompleted(moduleId: string, completed: boolean): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run(
       'UPDATE lesson SET is_completed = ? WHERE module_id = ?',
       [completed ? 1 : 0, moduleId]
@@ -184,12 +184,12 @@ export const courseDao = {
     if (modRes.length && modRes[0].values.length) {
       await recalculateCourseTotals(String(modRes[0].values[0][0]));
     }
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async createCourse(input: { title: string; description?: string; category?: string; instructor?: string; difficulty?: CourseDifficulty }): Promise<{ success: boolean; id?: string; error?: string }> {
     const title = (input.title || '').trim();
     if (title.length < 3) return { success: false, error: translateKey(daoLang(), 'dao.err.courseShort') };
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const id = `course_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const difficulty = input.difficulty || 'BEGINNER';
     db.run(
@@ -200,14 +200,14 @@ export const courseDao = {
       `INSERT INTO course (id, instructor, difficulty, total_duration_minutes, total_lessons, completed_lessons) VALUES (?, ?, ?, 0, 0, 0)`,
       [id, input.instructor || '', difficulty]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true, id };
   },
   async createModule(input: { courseId: string; title: string }): Promise<{ success: boolean; id?: string; error?: string }> {
     const title = (input.title || '').trim();
     if (!input.courseId) return { success: false, error: translateKey(daoLang(), 'dao.err.needCourse') };
     if (title.length < 2) return { success: false, error: translateKey(daoLang(), 'dao.err.moduleShort') };
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const courseExists = db.exec('SELECT 1 FROM course WHERE id = ?', [input.courseId]);
     if (!courseExists.length || !courseExists[0].values.length) return { success: false, error: translateKey(daoLang(), 'dao.err.courseGone') };
     const id = `mod_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -215,14 +215,14 @@ export const courseDao = {
     const orderIndex = orderRes.length ? Number(orderRes[0].values[0][0]) : 1;
     db.run('INSERT INTO module (id, course_id, title, order_index) VALUES (?, ?, ?, ?)', [id, input.courseId, title, orderIndex]);
     await recalculateCourseTotals(input.courseId);
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true, id };
   },
   async createLesson(input: { moduleId: string; title: string; content?: string; durationMinutes?: number; lessonType?: LessonType; mediaUrl?: string }): Promise<{ success: boolean; id?: string; error?: string }> {
     const title = (input.title || '').trim();
     if (!input.moduleId) return { success: false, error: translateKey(daoLang(), 'dao.err.needModule') };
     if (title.length < 2) return { success: false, error: translateKey(daoLang(), 'dao.err.lessonShort') };
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const moduleRes = db.exec('SELECT course_id FROM module WHERE id = ?', [input.moduleId]);
     if (!moduleRes.length || !moduleRes[0].values.length) return { success: false, error: translateKey(daoLang(), 'dao.err.moduleGone') };
     const courseId = String(moduleRes[0].values[0][0]);
@@ -235,11 +235,11 @@ export const courseDao = {
       [id, input.moduleId, title, input.content ?? null, orderIndex, Math.max(0, input.durationMinutes || 0), input.lessonType || 'VIDEO', input.mediaUrl || null]
     );
     await recalculateCourseTotals(courseId);
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true, id };
   },
   async getLessonById(id: string): Promise<Lesson | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(
       `SELECT id, module_id, title, content, order_index, duration_minutes, lesson_type, media_url, is_completed FROM lesson WHERE id = ?`,
       [id]
@@ -259,7 +259,7 @@ export const courseDao = {
     };
   },
   async updateCourse(id: string, fields: { title?: string; description?: string; category?: string; instructor?: string; difficulty?: CourseDifficulty; status?: string }): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     if (fields.title !== undefined || fields.description !== undefined || fields.category !== undefined || fields.status !== undefined) {
       db.run(
         `UPDATE learning_resource SET title = COALESCE(?, title), description = COALESCE(?, description), category = COALESCE(?, category), status = COALESCE(?, status), updated_at = datetime('now') WHERE id = ?`,
@@ -270,12 +270,12 @@ export const courseDao = {
       `UPDATE course SET instructor = COALESCE(?, instructor), difficulty = COALESCE(?, difficulty) WHERE id = ?`,
       [fields.instructor ?? null, fields.difficulty ?? null, id]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async updateModule(id: string, fields: { title?: string }): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run('UPDATE module SET title = COALESCE(?, title) WHERE id = ?', [fields.title ?? null, id]);
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async updateLesson(id: string, fields: { title?: string; content?: string | null; durationMinutes?: number; lessonType?: LessonType; mediaUrl?: string }): Promise<{ success: boolean; error?: string }> {
     const title = fields.title !== undefined ? (fields.title || '').trim() : undefined;
@@ -285,7 +285,7 @@ export const courseDao = {
     if (fields.durationMinutes !== undefined && (typeof fields.durationMinutes !== 'number' || fields.durationMinutes < 0)) {
       return { success: false, error: translateKey(daoLang(), 'dao.err.durationNeg') };
     }
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run(
       `UPDATE lesson SET title = COALESCE(?, title),
          content = CASE WHEN ? = 1 THEN ? ELSE content END,
@@ -305,11 +305,11 @@ export const courseDao = {
     if (courseRes.length && courseRes[0].values.length) {
       await recalculateCourseTotals(String(courseRes[0].values[0][0]));
     }
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true };
   },
   async moveLesson(lessonId: string, direction: 'up' | 'down'): Promise<{ success: boolean; error?: string }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const lesson = await courseDao.getLessonById(lessonId);
     if (!lesson) return { success: false, error: translateKey(daoLang(), 'dao.err.lessonGone') };
 
@@ -330,11 +330,11 @@ export const courseDao = {
     for (let i = 0; i < reordered.length; i++) {
       db.run('UPDATE lesson SET order_index = ? WHERE id = ?', [i + 1, reordered[i].id]);
     }
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true };
   },
   async getNextLessonForCourse(courseId: string): Promise<{ lesson: Lesson; moduleTitle: string; allCompleted: boolean } | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const modRes = db.exec('SELECT id, title, order_index FROM module WHERE course_id = ? ORDER BY order_index ASC, id ASC', [courseId]);
     if (!modRes.length) return null;
 
@@ -370,7 +370,7 @@ export const courseDao = {
     const lesson = await courseDao.getLessonById(lessonId);
     if (!lesson) return null;
 
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const modRes = db.exec('SELECT id, title, course_id FROM module WHERE id = ?', [lesson.module_id]);
     const module = modRes.length && modRes[0].values.length
       ? { id: String(modRes[0].values[0][0]), title: String(modRes[0].values[0][1]), course_id: String(modRes[0].values[0][2]) }
@@ -424,22 +424,22 @@ export const courseDao = {
     };
   },
   async deleteModule(id: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const courseRes = db.exec('SELECT course_id FROM module WHERE id = ?', [id]);
     const courseId = courseRes.length && courseRes[0].values.length ? String(courseRes[0].values[0][0]) : null;
     db.run('DELETE FROM module WHERE id = ?', [id]);
     if (courseId) await recalculateCourseTotals(courseId);
     await graphDao.pruneDanglingConnections();
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async deleteLesson(id: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const courseRes = db.exec('SELECT m.course_id FROM lesson l JOIN module m ON l.module_id = m.id WHERE l.id = ?', [id]);
     const courseId = courseRes.length && courseRes[0].values.length ? String(courseRes[0].values[0][0]) : null;
     db.run('DELETE FROM lesson WHERE id = ?', [id]);
     if (courseId) await recalculateCourseTotals(courseId);
     await graphDao.pruneDanglingConnections();
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   /**
    * What deleting this course removes and what survives it, so the confirm
@@ -452,7 +452,7 @@ export const courseDao = {
    * to it (both anchors are `ON DELETE SET NULL`).
    */
   async getCourseDeletionImpact(id: string): Promise<{ modules: number; lessons: number; flashcards: number; notes: number; practiceWork: number }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const count = (sql: string, params: unknown[] = [id]): number => {
       const res = db.exec(sql, params as any[]);
       return res.length && res[0].values.length ? Number(res[0].values[0][0]) || 0 : 0;
@@ -474,23 +474,23 @@ export const courseDao = {
    * caller must show that warning before calling this.
    */
   async deleteCourse(id: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run('DELETE FROM learning_resource WHERE id = ?', [id]);
     await graphDao.pruneDanglingConnections();
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async getCourseIdForLesson(lessonId: string): Promise<string | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT m.course_id FROM lesson l JOIN module m ON l.module_id = m.id WHERE l.id = ?', [lessonId]);
     return res.length && res[0].values.length ? String(res[0].values[0][0]) : null;
   },
   async getCourseIdForModule(moduleId: string): Promise<string | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT course_id FROM module WHERE id = ?', [moduleId]);
     return res.length && res[0].values.length ? String(res[0].values[0][0]) : null;
   },
   async exportCoursePackage(resourceId: string): Promise<CoursePackage | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(
       'SELECT id, title, description, category, cover_path, type FROM learning_resource WHERE id = ?',
       [resourceId]
@@ -588,7 +588,7 @@ export const courseDao = {
       throw new Error(validation.error ?? translateKey(daoLang(), 'pkg.badFormat'));
     }
 
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
 
     const allIds = [
       pkg.resource.id,
@@ -762,7 +762,7 @@ export const courseDao = {
       throw err;
     }
 
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { created: plan.toCreate.length, skipped: plan.existing.length, conflicts };
   }
 };

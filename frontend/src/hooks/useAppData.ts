@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { dbBridge, type DbInitFailure } from '../db/sqliteBridge.ts';
+import { platformAdapter, type DbInitFailure } from '../platform/index.ts';
 import { dao } from '../db/dao.ts';
 import type { KPIMetrics, Course, Book, Flashcard, Note, LearningSession, LearningResource, PracticeWork, LearningGoal } from '../types/models.ts';
 
@@ -56,7 +56,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     try {
       // If another tab persisted a newer version, `ensureFresh()` reloads the
       // in-memory state BEFORE we read, so no stale reads are served.
-      await dbBridge.ensureFresh();
+      await platformAdapter.ensureFresh();
       // The knowledge graph loads lazily only when its view opens
       // (KnowledgeGraph.tsx), not at app startup.
       const [k, c, b, f, n, s, r, pw, g] = await Promise.all([
@@ -104,7 +104,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
   /**
    * Application initialization.
    *
-   * `dbBridge.init()` is concurrency-safe and returns a shared promise, so
+   * `platformAdapter.openDatabase()` is concurrency-safe and returns a shared promise, so
    * StrictMode's double mount (mount -> unmount -> mount) and any lazily mounted
    * view awaiting at the same time share the SAME operation.
    *
@@ -117,7 +117,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     let mounted = true;
     const initApp = async () => {
       try {
-        await dbBridge.init();
+        await platformAdapter.openDatabase();
         if (!mounted) return;
         await refreshData();
         if (mounted) setInitError(null);

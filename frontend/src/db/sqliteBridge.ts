@@ -1,6 +1,8 @@
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
+import { DatabaseInitializationError, StaleWriteError, setPlatformAdapterLanguage } from '../platform/platformAdapter.ts';
+import type { DbInitFailure, DbInitFailureCode, InitState, StorageState, StorageStatusReport } from '../platform/platformAdapter.ts';
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsConfig, SqlJsStatic } from 'sql.js';
 import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL, buildPracticeWorkTableSql, buildLearningSessionTableSql, PRACTICE_WORK_INDEX_SQL } from './schema.ts';
@@ -33,70 +35,15 @@ let dbLang: LanguageCode = resolveAppLanguage();
 /** Module-level UI language for DB failure messages (mirrors Settings). */
 export function setDbLanguage(lang: LanguageCode): void {
   dbLang = lang;
+  setPlatformAdapterLanguage(lang);
 }
 
-/**
- * Stale-write error (concurrency conflict). Thrown by `persist()` when the
- * persisted revision is no longer the one this tab knew. `persistedRevision`
- * is the actually persisted (winning) revision.
- */
-export class StaleWriteError extends Error {
-  public readonly persistedRevision: number;
-  constructor(persistedRevision: number) {
-    super(translateKey(dbLang, 'db.otherTab'));
-    this.name = 'StaleWriteError';
-    this.persistedRevision = persistedRevision;
-  }
-}
-
-export type StorageState =
-  | 'loading'
-  | 'ready'
-  | 'persisting'
-  | 'persisted'
-  | 'persistence-error'
-  | 'corrupt-storage'
-  | 'storage-unavailable'
-  | 'stale-other-tab';
-
-/**
- * Terminal SQLite-init lifecycle. `failed` is a real, observable state: the app
- * must not mount its views against a missing database (that was what made the
- * knowledge graph show "Database not initialized" inside the rendered app).
- */
-export type InitState = 'idle' | 'initializing' | 'ready' | 'failed';
-
-/** Known init-failure classes, with controlled Spanish-language text. */
-export type DbInitFailureCode =
-  | 'wasm-unavailable'
-  | 'storage-unavailable'
-  | 'corrupt-storage'
-  | 'schema-invalid'
-  | 'stale-other-tab'
-  | 'unknown';
-
-export interface DbInitFailure {
-  code: DbInitFailureCode;
-  /** User-facing message in Spanish. Never internal English text. */
-  message: string;
-  /** When true, retrying is worthwhile. Never implies data loss. */
-  retryable: boolean;
-  /** Technical detail for the developer console only. */
-  detail?: string;
-}
-
-/**
- * Init error carrying a controlled Spanish-language message. Keeps child views
- * from ever showing an inner exception's raw text.
- */
-export class DatabaseInitializationError extends Error {
-  public readonly failure: DbInitFailure;
-  constructor(failure: DbInitFailure) {
-    super(failure.message);
-    this.name = 'DatabaseInitializationError';
-    this.failure = failure;
-  }
-}
+// Shared platform types live in `platform/platformAdapter.ts` (the
+// interface must not import this bridge); they are re-exported here so
+// existing imports keep working.
+export { StaleWriteError, DatabaseInitializationError, setPlatformAdapterLanguage };
+export type { StorageState, StorageStatusReport, StorageReport } from '../platform/platformAdapter.ts';
+export type { InitState, DbInitFailureCode, DbInitFailure } from '../platform/platformAdapter.ts';
 
 function initFailureMessages(lang: LanguageCode = dbLang): Record<DbInitFailureCode, { message: string; retryable: boolean }> {
   const tr = (key: string): string => translateKey(lang, key);
@@ -156,26 +103,6 @@ function classifyInitError(err: unknown): DbInitFailure {
   }
   return { ...initFailureMessages()[code], code, detail };
 }
-
-export interface StorageStatusReport {
-  state: StorageState;
-  hasIndexedDB: boolean;
-  isPersistentGranted: boolean;
-  lastPersistedTimestamp: number | null;
-  lastError: string | null;
-  approximateStorageBytes?: number;
-  databaseSizeBytes: number;
-  /**
-   * True when an in-memory edit could not be persisted because another tab
-   * won the CAS write (`StaleWriteError`). The losing edit still lives in
-   * this tab's in-memory database until a reload discards it, so the user
-   * can still save a backup copy of it. Cleared on a successful persist or
-   * on a reload via `ensureFresh()`.
-   */
-  hasUnsavedStaleEdit: boolean;
-}
-
-export type StorageReport = StorageStatusReport;
 
 const SQLITE_HEADER_STRING = 'SQLite format 3\0';
 
@@ -804,6 +731,16 @@ class SQLiteBridge {
       () => { this.pendingPersists = Math.max(0, this.pendingPersists - 1); }
     );
     return next;
+  }
+
+  /**
+   * Persisted CAS revision: the shared source of truth across tabs,
+   * bumped on every successful persist. This is what the adapter
+   * exposes as `getRevision()`; it differs from `getDataRevision()`,
+   * which also advances on failed or non-persisted writes.
+   */
+  public getRevision(): number {
+    return this.persistedRevision;
   }
 
   /**

@@ -14,7 +14,7 @@
  */
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
 import {
   MAX_CHECKLIST_ITEMS,
   PRACTICE_WORK_KINDS,
@@ -25,7 +25,7 @@ import { PRACTICE_WORK_ORDER_SQL, PRACTICE_WORK_COLUMNS } from './practiceWorkQu
 import { mapPracticeWorkRow } from './sqlRows.ts';
 import type { PracticeWork } from '../../types/models.ts';
 
-type PracticeWorkDb = ReturnType<typeof dbBridge.getDatabase>;
+type PracticeWorkDb = DatabaseHandle;
 
 /**
  * Error thrown when a practice-work write fails DAO validation. The message
@@ -230,7 +230,7 @@ export const practiceWorkDao = {
     conceptId?: string;
     contextTitle?: string;
   }>> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT pw.id, pw.title, pw.description, pw.kind, pw.status,
              pw.resource_id, pw.lesson_id, pw.concept_id,
@@ -255,7 +255,7 @@ export const practiceWorkDao = {
     }));
   },
   async getPracticeWorkForResource(resourceId: string, lessonId?: string): Promise<PracticeWork[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     if (!resourceId) return [];
     const res = lessonId
       ? db.exec(
@@ -273,19 +273,19 @@ export const practiceWorkDao = {
     return res[0].values.map(mapPracticeWorkRow);
   },
   async getAllPracticeWork(): Promise<PracticeWork[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`SELECT ${PRACTICE_WORK_COLUMNS} FROM practice_work ${PRACTICE_WORK_ORDER_SQL}`);
     if (!res.length) return [];
     return res[0].values.map(mapPracticeWorkRow);
   },
   async getPracticeWorkById(id: string): Promise<PracticeWork | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`SELECT ${PRACTICE_WORK_COLUMNS} FROM practice_work WHERE id = ?`, [id]);
     if (!res.length || !res[0].values.length) return null;
     return mapPracticeWorkRow(res[0].values[0]);
   },
   async addPracticeWork(work: Partial<PracticeWork>): Promise<string> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const id = work.id || 'pw-' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
     // Validation runs before any write: a rejected payload leaves no row,
     // and a blank title no longer degrades to a generic fallback title.
@@ -312,14 +312,14 @@ export const practiceWorkDao = {
         serializePracticeChecklist(work.checklist)
       ]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return id;
   },
   async updatePracticeWork(
     id: string,
     fields: Partial<Omit<PracticeWork, 'id' | 'created_at'>>
   ): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     // Validate the patch before any write.
     assertPracticeWorkPatchValid(db, id, fields);
     const allowed = [
@@ -360,14 +360,14 @@ export const practiceWorkDao = {
     assignments.push('updated_at = CURRENT_TIMESTAMP');
     values.push(id);
     db.run(`UPDATE practice_work SET ${assignments.join(', ')} WHERE id = ?`, values);
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async deletePracticeWork(id: string): Promise<boolean> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const existing = db.exec('SELECT id FROM practice_work WHERE id = ?', [id]);
     if (!existing.length || !existing[0].values.length) return false;
     db.run('DELETE FROM practice_work WHERE id = ?', [id]);
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return true;
   },
   async getPracticeWorkStats(): Promise<{

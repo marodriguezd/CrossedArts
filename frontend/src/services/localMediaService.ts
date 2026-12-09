@@ -22,6 +22,13 @@ export interface MediaScanReport {
   ambiguousMatches: string[];
 }
 
+/** One entry of a mounted directory, listed by the adapter primitives. */
+export interface LocalDirectoryEntry {
+  name: string;
+  relativePath: string;
+  kind: 'file' | 'directory';
+}
+
 export interface MatchCandidate {
   id: string;
   title: string;
@@ -209,6 +216,124 @@ class LocalMediaService {
 
   public getDiscoveredFilesCount(): number {
     return this.discoveredFiles.length;
+  }
+
+  /**
+   * Adapter primitive: the directory mounted by any flow (folder scan or
+   * adapter pick), or null when none is mounted.
+   */
+  public getActiveDirectoryHandle(): FileSystemDirectoryHandle | null {
+    return this.activeDirectoryHandle;
+  }
+
+  /**
+   * Adapter primitive: opens the native directory picker and mounts the
+   * chosen folder, without scanning or matching anything (that stays in
+   * `pickAndScanDirectory`). Returns null when the user cancels the
+   * dialog; throws when the platform cannot pick a directory at all.
+   * Mounting a new folder discards the previous scan: discovered files,
+   * lesson matches and live object URLs belong to the old folder.
+   */
+  public async pickDirectoryHandle(): Promise<FileSystemDirectoryHandle | null> {
+    if (!this.isSupported()) {
+      throw new Error(translateKey(resolveAppLanguage(), 'media.fsUnsupported'));
+    }
+    let dirHandle: FileSystemDirectoryHandle;
+    try {
+      // @ts-ignore
+      dirHandle = await window.showDirectoryPicker();
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return null;
+      throw err;
+    }
+    this.activeDirectoryHandle = dirHandle;
+    this.revokeAllObjectUrls();
+    this.discoveredFiles = [];
+    this.lessonFileMap = new Map();
+    this.lastReport = null;
+    return dirHandle;
+  }
+
+  /**
+   * Adapter primitive: lists every entry of a directory, recursively.
+   * Hidden directories (dot-prefixed) are skipped, as in the media scan.
+   * Files are not filtered by extension: the caller decides what it needs.
+   */
+  public async listDirectoryEntries(
+    dirHandle: FileSystemDirectoryHandle
+  ): Promise<LocalDirectoryEntry[]> {
+    const entries: LocalDirectoryEntry[] = [];
+    await this.collectDirectoryEntries(dirHandle, '', entries);
+    return entries;
+  }
+
+  private async collectDirectoryEntries(
+    dirHandle: FileSystemDirectoryHandle,
+    currentPath: string,
+    out: LocalDirectoryEntry[]
+  ): Promise<void> {
+    // @ts-ignore
+    for await (const entry of dirHandle.values()) {
+      const entryPath = currentPath ? `${currentPath}/${entry.name}` : entry.name;
+      if (entry.kind === 'file') {
+        out.push({ name: entry.name, relativePath: entryPath, kind: 'file' });
+      } else if (entry.kind === 'directory') {
+        out.push({ name: entry.name, relativePath: entryPath, kind: 'directory' });
+        if (!entry.name.startsWith('.')) {
+          await this.collectDirectoryEntries(entry as FileSystemDirectoryHandle, entryPath, out);
+        }
+      }
+    }
+  }
+
+  /**
+   * Adapter primitive: reads one file inside a directory by relative
+   * path (`a/b/c.mp4`). Throws a clear error when the path escapes the
+   * directory (`..`), does not exist, or is not a file; never returns
+   * invented bytes.
+   */
+  public async readDirectoryFile(
+    dirHandle: FileSystemDirectoryHandle,
+    relativePath: string
+  ): Promise<Uint8Array> {
+    const file = await this.resolveDirectoryFile(dirHandle, relativePath);
+    if (!file) {
+      throw new Error(`Missing file "${relativePath}" inside the mounted directory.`);
+    }
+    const buffer = await file.arrayBuffer();
+    return new Uint8Array(buffer);
+  }
+
+  /**
+   * Adapter primitive: resolves a relative path inside the currently
+   * mounted folder to its `File`, or null when no folder is mounted or
+   * the path does not resolve to a file.
+   */
+  public async resolveMountedFile(relativePath: string): Promise<File | null> {
+    if (!this.activeDirectoryHandle) return null;
+    return this.resolveDirectoryFile(this.activeDirectoryHandle, relativePath);
+  }
+
+  private async resolveDirectoryFile(
+    dirHandle: FileSystemDirectoryHandle,
+    relativePath: string
+  ): Promise<File | null> {
+    const segments = relativePath.split('/').filter((s) => s.length > 0 && s !== '.');
+    if (segments.length === 0 || segments.some((s) => s === '..')) return null;
+    let current: FileSystemDirectoryHandle = dirHandle;
+    for (let i = 0; i < segments.length - 1; i++) {
+      try {
+        current = await current.getDirectoryHandle(segments[i]);
+      } catch {
+        return null;
+      }
+    }
+    try {
+      const fileHandle = await current.getFileHandle(segments[segments.length - 1]);
+      return await fileHandle.getFile();
+    } catch {
+      return null;
+    }
   }
 
   /**

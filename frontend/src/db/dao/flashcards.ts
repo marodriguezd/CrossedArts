@@ -1,7 +1,7 @@
 /**
  * Flashcards: deck queries, spaced repetition (SM-2) review persistence, CRUD operations.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
 import type { Flashcard, FlashcardType } from '../../types/models.ts';
 import { calculateSM2, type SM2Result } from '../../services/sm2.ts';
 import { mapFlashcardRow } from './sqlRows.ts';
@@ -18,7 +18,7 @@ import { graphDao } from './graph.ts';
  * card + session counter). Returns `null` when the card does not exist.
  */
 export function applySm2Review(
-  db: ReturnType<typeof dbBridge.getDatabase>,
+  db: DatabaseHandle,
   id: string,
   grade: number
 ): SM2Result | null {
@@ -64,7 +64,7 @@ export const flashcardDao = {
    * only a resource (or nothing) keep working unchanged.
    */
   async getDueFlashcards(resourceId?: string, lessonId?: string): Promise<Flashcard[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const conditions = [`datetime(due_date) <= datetime('now')`];
     const params: string[] = [];
     if (resourceId) {
@@ -84,16 +84,16 @@ export const flashcardDao = {
     return res[0].values.map(mapFlashcardRow);
   },
   async getFlashcards(): Promise<Flashcard[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, resource_id, front, back, repetition_count, interval_days, ease_factor, due_date, last_reviewed, lesson_id, card_type, extra_data FROM flashcard');
     if (!res.length) return [];
     return res[0].values.map(mapFlashcardRow);
   },
   async reviewFlashcardSM2(id: string, grade: number): Promise<SM2Result | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const updated = applySm2Review(db, id, grade);
     if (!updated) return null;
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return updated;
   },
   /**
@@ -110,7 +110,7 @@ export const flashcardDao = {
     grade: number,
     sessionId: string | null
   ): Promise<{ result: SM2Result | null; sessionUpdated: boolean }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const result = applySm2Review(db, id, grade);
     if (!result) return { result: null, sessionUpdated: false };
 
@@ -118,7 +118,7 @@ export const flashcardDao = {
     // being persisted.
     const sessionUpdated = sessionId ? applyStudyFlashcardReviewIncrement(db, sessionId) : false;
 
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { result, sessionUpdated };
   },
   /**
@@ -132,7 +132,7 @@ export const flashcardDao = {
    * @returns how many cards were cleaned (0 is the normal case: nothing to do).
    */
   async pruneDuplicateOcclusionImageUrls(): Promise<number> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(
       `SELECT id, extra_data FROM flashcard
        WHERE card_type = 'image_occlusion' AND extra_data IS NOT NULL AND extra_data LIKE '%imageUrl%'`
@@ -164,11 +164,11 @@ export const flashcardDao = {
     for (const update of updates) {
       db.run('UPDATE flashcard SET extra_data = ? WHERE id = ?', [update.data, update.id]);
     }
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return updates.length;
   },
   async getFlashcardsForLesson(lessonId: string): Promise<Flashcard[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     // Same column order as every other flashcard read, so ONE mapper reads them.
     const res = db.exec(
       `SELECT id, resource_id, front, back, repetition_count, interval_days, ease_factor, due_date, last_reviewed, lesson_id, card_type, extra_data
@@ -186,18 +186,18 @@ export const flashcardDao = {
     if (!front || !back) {
       return { success: false, error: translateKey(daoLang(), 'dao.err.cardsBoth') };
     }
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const id = `fc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     db.run(
       `INSERT INTO flashcard (id, resource_id, lesson_id, front, back, card_type, extra_data, repetition_count, interval_days, ease_factor, due_date)
        VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, 2.5, datetime('now'))`,
       [id, card.resource_id || null, card.lesson_id || null, front, back, card.card_type || 'standard', card.extra_data || null]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true, id };
   },
   async updateFlashcard(id: string, updates: { front?: string; back?: string; card_type?: FlashcardType; extra_data?: string | null }): Promise<{ success: boolean; error?: string }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const clauses: string[] = [];
     const params: any[] = [];
     if (updates.front !== undefined) {
@@ -223,21 +223,21 @@ export const flashcardDao = {
     if (clauses.length === 0) return { success: true };
     params.push(id);
     db.run(`UPDATE flashcard SET ${clauses.join(', ')} WHERE id = ?`, params);
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true };
   },
   async deleteFlashcard(id: string): Promise<{ success: boolean; error?: string }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run('DELETE FROM flashcard WHERE id = ?', [id]);
     // Flashcards are not graph nodes, but a deleted card can still be an
     // endpoint of an explicit connection; prune it here so it never dangles.
     await graphDao.pruneDanglingConnections();
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true };
   },
   async createFlashcards(cards: Array<{ resource_id?: string; lesson_id?: string; front: string; back: string; card_type?: FlashcardType; extra_data?: string | null }>): Promise<string[]> {
     if (!cards || cards.length === 0) return [];
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const insertedIds: string[] = [];
 
     for (const card of cards) {
@@ -250,7 +250,7 @@ export const flashcardDao = {
       insertedIds.push(id);
     }
 
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return insertedIds;
   }
 };

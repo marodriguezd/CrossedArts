@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { dao, setDaoLanguage } from './db/dao.ts';
-import { dbBridge, setDbLanguage } from './db/sqliteBridge.ts';
+import { platformAdapter } from './platform/index.ts';
 import { Shell } from './components/layout/Shell.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { CommandPalette } from './components/common/CommandPalette.ts';
@@ -82,7 +82,7 @@ export const App: React.FC = () => {
   const [graphVersion, setGraphVersion] = useState(0);
   const [appNotice, setAppNotice] = useState<string | null>(null);
   /** Latest storage report (multi-tab staleness + unsaved losing edit). */
-  const [storageReport, setStorageReport] = useState(() => dbBridge.getStorageReport());
+  const [storageReport, setStorageReport] = useState(() => platformAdapter.getStorageReport());
   /** The stale banner dismissed for the CURRENT stale episode only. */
   const [staleBannerDismissed, setStaleBannerDismissed] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
@@ -97,7 +97,7 @@ export const App: React.FC = () => {
   // user is told instead of retrying a destructive replacement.
   const handleSelectDemoPreset = async (presetId: DemoPresetId) => {
     try {
-      await dbBridge.loadDemoPreset(presetId);
+      await platformAdapter.loadDemoPreset(presetId);
     } catch (err) {
       showStaleNavNotice(err);
       return;
@@ -107,7 +107,7 @@ export const App: React.FC = () => {
 
   const handleResetClean = async () => {
     try {
-      await dbBridge.resetClean();
+      await platformAdapter.resetClean();
     } catch (err) {
       showStaleNavNotice(err);
       return;
@@ -160,7 +160,7 @@ export const App: React.FC = () => {
    * stale banner's Reload button.
    */
   const refreshAfterStale = useCallback(async () => {
-    await dbBridge.ensureFresh();
+    await platformAdapter.ensureFresh();
     await refreshData();
   }, [refreshData]);
 
@@ -336,7 +336,7 @@ export const App: React.FC = () => {
    * shows the banner again.
    */
   useEffect(() => {
-    const unsubscribe = dbBridge.subscribeStorage((report) => {
+    const unsubscribe = platformAdapter.subscribeStorage((report) => {
       setStorageReport(report);
     });
     return () => unsubscribe();
@@ -352,7 +352,7 @@ export const App: React.FC = () => {
   const handleStaleReload = async () => {
     try {
       await refreshAfterStale();
-      if (dbBridge.getStorageReport().state === 'stale-other-tab') {
+      if (platformAdapter.getStorageReport().state === 'stale-other-tab') {
         setAppNotice(t('app.staleReloadFailed'));
       }
     } catch {
@@ -379,7 +379,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     setDaoLanguage(effective);
-    setDbLanguage(effective);
+    platformAdapter.setLanguage(effective);
   }, [effective]);
 
   /**
@@ -418,7 +418,7 @@ export const App: React.FC = () => {
   }, [loading, initError]);
 
   const handleMountLocalFolder = async () => {
-    if (!localMediaService.isSupported()) {
+    if (!platformAdapter.supportsDirectoryPick()) {
       // Browser capability notice shown in the app UI itself (not a native alert()).
       setAppNotice(t('app.fsNotice'));
       return;
@@ -477,7 +477,7 @@ export const App: React.FC = () => {
   /**
    * Prepares the flat index of lessons, concepts, and imported resources so the
    * palette can filter in memory. It fires on open and is DEDUPLICATED: several
-   * consecutive opens share the same promise, just like `dbBridge.init`.
+   * consecutive opens share the same promise, just like `platformAdapter.openDatabase()`.
    *
    * It lives here and not in `useAppData` on purpose: these are screen indexes,
    * not startup data, and loading a PDF for every imported document at app start
@@ -696,7 +696,7 @@ export const App: React.FC = () => {
             {initError.code === 'corrupt-storage' && (
               <Button
                 variant="outline"
-                onClick={() => void dbBridge.exportPersistedRecovery()}
+                onClick={() => void platformAdapter.exportPersistedRecovery()}
               >
                 {t('app.saveRecovery')}
               </Button>

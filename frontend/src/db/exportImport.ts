@@ -1,5 +1,4 @@
-import { dbBridge } from './sqliteBridge.ts';
-import type { Database } from 'sql.js';
+import { platformAdapter, type DatabaseHandle } from '../platform/index.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import {
@@ -216,7 +215,7 @@ export async function buildEmbeddingsExport(
  * `getDatabaseForRecovery()`). One implementation so the two dumps can never
  * drift apart.
  */
-function dumpDatabaseTables(db: Database): Record<string, any> {
+function dumpDatabaseTables(db: DatabaseHandle): Record<string, any> {
   const tables = getDatabaseTables();
   const dump: Record<string, any> = {
     [META_KEY]: {
@@ -250,7 +249,7 @@ function dumpDatabaseTables(db: Database): Record<string, any> {
  * derived vector cache is merged only by `generateJsonBackupWithEmbeddings`.
  */
 export function generateJsonBackup(): Record<string, any> {
-  return dumpDatabaseTables(dbBridge.getDatabase());
+  return dumpDatabaseTables(platformAdapter.getDatabase());
 }
 
 /**
@@ -261,7 +260,7 @@ export function generateJsonBackup(): Record<string, any> {
  * `generateJsonBackup()` and imports through the same validation.
  */
 export function generateStaleBackupJson(): Record<string, any> | null {
-  const db = dbBridge.getDatabaseForRecovery();
+  const db = platformAdapter.getDatabaseForRecovery();
   if (!db) return null;
   return dumpDatabaseTables(db);
 }
@@ -448,7 +447,7 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
   }
 
   const payload = data as Record<string, unknown>;
-  const db = dbBridge.getDatabase();
+  const db = platformAdapter.getDatabase();
 
   // 3. No unknown tables (explicit compatibility: `__meta` and, from version 2,
   // the optional `embeddings` cache section).
@@ -683,7 +682,7 @@ export async function importJsonBackup(
     throw new Error(validation.error || translateKey(lang, 'backup.err.invalidFile'));
   }
 
-  const db = dbBridge.getDatabase();
+  const db = platformAdapter.getDatabase();
   const tables = getDatabaseTables();
   const clearedTables: string[] = [];
 
@@ -735,7 +734,7 @@ export async function importJsonBackup(
     // integrity off for everything after.
     db.run('PRAGMA foreign_keys = ON;');
   }
-  await dbBridge.persist();
+  await platformAdapter.persist();
 
   // The vector cache is DERIVED data: it is restored AFTER the canonical
   // database, and a failure here never invalidates an otherwise good restore.
@@ -773,7 +772,7 @@ export async function importJsonBackup(
  * no embeddings section: the planner only compares canonical tables.
  */
 function readLocalBackup(): Record<string, any[]> {
-  const db = dbBridge.getDatabase();
+  const db = platformAdapter.getDatabase();
   const dump: Record<string, any[]> = {};
   for (const table of getDatabaseTables()) {
     const res = db.exec(`SELECT * FROM ${table}`);
@@ -833,7 +832,7 @@ export async function importJsonBackupMerge(
   const plan = planMergeBackup(data, local, { mode, copyConflicts });
   const embeddingsDiscarded = validation.embeddings?.section !== undefined;
 
-  const db = dbBridge.getDatabase();
+  const db = platformAdapter.getDatabase();
   const incomingById = new Map<string, Map<string, Record<string, any>>>();
   for (const table of MERGE_TABLE_ORDER) {
     const rows = data[table];
@@ -918,7 +917,7 @@ export async function importJsonBackupMerge(
     // integrity off for everything after.
     db.run('PRAGMA foreign_keys = ON;');
   }
-  await dbBridge.persist();
+  await platformAdapter.persist();
 
   return {
     created: plan.totalNew,
@@ -932,7 +931,7 @@ export async function importJsonBackupMerge(
 }
 
 export async function exportSqliteFile(): Promise<string> {
-  const bytes = dbBridge.exportDatabase();
+  const bytes = platformAdapter.exportDatabase();
   const filename = `crossedarts-backup-${new Date().toISOString().slice(0, 10)}.crossedarts.sqlite`;
   if (typeof document !== 'undefined') {
     const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/x-sqlite3' });
@@ -954,7 +953,7 @@ export async function importSqliteFile(file: File, lang: LanguageCode = 'es'): P
   }
   const arrayBuffer = await file.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
-  await dbBridge.importDatabase(bytes);
+  await platformAdapter.importDatabase(bytes);
 }
 
 export async function exportJsonBackup(options: { includeEmbeddings?: boolean; minify?: boolean } = {}): Promise<void> {

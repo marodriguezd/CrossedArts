@@ -1,4 +1,4 @@
-import type { StorageState, StorageStatusReport } from '../db/sqliteBridge.ts';
+import type { StorageState, StorageStatusReport } from '../platform/platformAdapter.ts';
 
 /**
  * Multi-tab staleness recovery: the pure, testable decisions behind the

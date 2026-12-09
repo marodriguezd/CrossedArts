@@ -9,7 +9,7 @@ import {
   Upload,
   Sparkles,
 } from 'lucide-react';
-import type { StorageReport } from '../../db/sqliteBridge.ts';
+import type { StorageReport } from '../../platform/platformAdapter.ts';
 import { Badge, Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
