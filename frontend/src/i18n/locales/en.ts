@@ -1077,7 +1077,6 @@ export const en = {
   'settings.cleanDatabaseDesc': 'Removes all current content and leaves the application completely empty.',
   'settings.providerGeminiOption': 'Google Gemini (gemini-3.5-flash-lite · default)',
   'settings.providerGeminiNote': '⚠️ REMOTE provider: your query travels to Google Gemini (via serverless proxy or your direct key).',
-  'settings.geminiDemoActive': '✓ Web demo active with Google Gemini (gemini-3.5-flash-lite) using the deployment secret. Optionally set your own key or serverless proxy.',
   'settings.geminiModel': 'Gemini model',
   'settings.geminiProxyUrl': 'Serverless proxy URL (optional)',
   'settings.geminiProxyHint': 'When a serverless proxy is set, your API key lives on Cloudflare/GitHub and never enters the browser.',

@@ -1074,7 +1074,6 @@ export const es: Record<LocaleKey, string> = {
   'settings.cleanDatabaseDesc': 'Elimina todo el contenido actual y deja la aplicación completamente vacía.',
   'settings.providerGeminiOption': 'Google Gemini (gemini-3.5-flash-lite · predeterminado)',
   'settings.providerGeminiNote': '⚠️ Proveedor REMOTO: tu consulta viaja a Google Gemini (vía proxy serverless o con tu clave directa).',
-  'settings.geminiDemoActive': '✓ Demo web activa con Google Gemini (gemini-3.5-flash-lite) usando el secreto configurado en el despliegue. Opcionalmente puedes indicar tu propia clave o un proxy serverless.',
   'settings.geminiModel': 'Modelo de Gemini',
   'settings.geminiProxyUrl': 'URL del proxy serverless (opcional)',
   'settings.geminiProxyHint': 'Cuando hay un proxy serverless configurado, la API key vive en Cloudflare/GitHub y nunca se expone en el navegador.',

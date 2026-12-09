@@ -3,7 +3,6 @@ declare module '*.css';
 
 interface ImportMetaEnv {
   readonly VITE_GEMINI_PROXY_URL?: string;
-  readonly VITE_GEMINI_API_KEY?: string;
 }
 
 interface ImportMeta {

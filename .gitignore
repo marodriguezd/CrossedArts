@@ -105,6 +105,11 @@ backend/crossedarts.db
 *.pem
 *.key
 
+# Cloudflare Wrangler: estado local y secretos de `wrangler dev`
+# (`.dev.vars` guarda secretos en texto plano). Nunca commitear.
+.wrangler/
+**/.dev.vars
+
 # --- Operating Systems ---
 .DS_Store
 .DS_Store?
