@@ -1,0 +1,389 @@
+//! Embedded hub server (contract §6).
+//!
+//! Serves the compiled frontend (`dist/`, SPA fallback to `index.html`)
+//! plus the JSON API on port 18731, bound to `0.0.0.0` (LAN, never
+//! internet; the client IP is never validated, so Tailscale/WireGuard
+//! keep working). The server shares the `Arc<DbConn>` and `Arc<Hub>`
+//! with the Tauri commands, so desktop and mobile see the same database.
+//!
+//! Startup decision: the server starts **on demand**, on the first
+//! `hub_info` call, idempotently. Rationale: binding a LAN port (and
+//! triggering the OS firewall prompt) at every launch would be noisy
+//! for users who never use the hub; the hub panel calls `hub_info`
+//! (`getHubLanUrl()`), so the server is up exactly when the URL is
+//! shown. If that proves inconvenient it is a one-line change to also
+//! call `ensure_server_started` from the app `setup` hook.
+//!
+//! After a successful `POST /api/database` the server emits the Tauri
+//! event `hub-database-changed` (payload `{ "revision": number }`) so
+//! the desktop adapter can reload (`db_export` + bump `dataRevision`).
+//!
+//! `dist/` resolution order (first directory containing `index.html`
+//! wins); the order is a documented fallback because Tauri does not
+//! expose the served frontend directory directly:
+//! 1. `$CROSSEDARTS_DIST` (escape hatch for dev/tests)
+//! 2. `<cwd>/../dist` — `tauri dev` / `cargo run` from `src-tauri/`
+//! 3. `<cwd>/dist`
+//! 4. `<exe-dir>/../dist`, `<exe-dir>/dist`
+//! 5. `<resource-dir>/dist`, `<resource-dir>/_up_/dist` (bundled app:
+//!    Tauri copies `frontendDist` under the resource dir)
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use base64::Engine as _;
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use sha2::Digest;
+use tauri::{AppHandle, Emitter, Manager};
+use tower_http::services::{ServeDir, ServeFile};
+
+use crate::store::*;
+
+const HUB_PORT: u16 = 18731;
+const TOKEN_BYTES: usize = 32;
+
+/// State shared between the axum handlers and the Tauri commands.
+#[derive(Clone)]
+pub struct ApiState {
+    pub db: Arc<DbConn>,
+    pub hub: Arc<Hub>,
+    pub app: AppHandle,
+}
+
+// ---------------------------------------------------------------------------
+// Startup
+// ---------------------------------------------------------------------------
+
+/// LAN IP without sending any traffic: a UDP `connect` only picks the
+/// route to 8.8.8.8 and reads the local address of that route.
+pub fn lan_ip() -> String {
+    std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|socket| {
+            socket.connect("8.8.8.8:80")?;
+            socket.local_addr()
+        })
+        .map(|addr| addr.ip().to_string())
+        .unwrap_or_else(|_| "127.0.0.1".to_string())
+}
+
+pub fn resolve_dist_dir(app: &AppHandle) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(from_env) = std::env::var("CROSSEDARTS_DIST") {
+        candidates.push(PathBuf::from(from_env));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("../dist"));
+        candidates.push(cwd.join("dist"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("../dist"));
+            candidates.push(dir.join("dist"));
+        }
+    }
+    if let Ok(resources) = app.path().resource_dir() {
+        candidates.push(resources.join("dist"));
+        candidates.push(resources.join("_up_/dist"));
+    }
+    candidates
+        .into_iter()
+        .find(|dir| dir.join("index.html").is_file())
+}
+
+/// Start the hub server once. Returns the LAN URL. Idempotent: later
+/// calls return the stored URL without binding again. The `Hub` mutex
+/// is never held across an await (a std `MutexGuard` is not `Send`,
+/// and this future is spawned on the async runtime).
+pub async fn ensure_server_started(app: &AppHandle, hub: &Arc<Hub>) -> Result<String, String> {
+    {
+        let guard = hub
+            .inner
+            .lock()
+            .map_err(|_| "hub state lock poisoned".to_string())?;
+        if guard.server_started {
+            return Ok(guard
+                .lan_url
+                .clone()
+                .unwrap_or_else(|| format!("http://127.0.0.1:{HUB_PORT}")));
+        }
+    }
+    let ip = lan_ip();
+    let url = format!("http://{ip}:{HUB_PORT}");
+    let dist_dir = resolve_dist_dir(app);
+    let state = ApiState {
+        db: app.state::<Arc<DbConn>>().inner().clone(),
+        hub: Arc::clone(hub),
+        app: app.clone(),
+    };
+    let router = build_router(state, dist_dir.clone());
+    let listener = match tokio::net::TcpListener::bind(format!("0.0.0.0:{HUB_PORT}")).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            // Another concurrent `hub_info` may have won the race and
+            // bound the port first; then the stored URL is the answer.
+            let guard = hub
+                .inner
+                .lock()
+                .map_err(|_| "hub state lock poisoned".to_string())?;
+            if guard.server_started {
+                if let Some(url) = &guard.lan_url {
+                    return Ok(url.clone());
+                }
+            }
+            return Err(format!("cannot bind hub server on port {HUB_PORT}: {e}"));
+        }
+    };
+    let mut guard = hub
+        .inner
+        .lock()
+        .map_err(|_| "hub state lock poisoned".to_string())?;
+    if guard.server_started {
+        // Lost the race after binding; drop our listener, use theirs.
+        return Ok(guard
+            .lan_url
+            .clone()
+            .unwrap_or_else(|| format!("http://127.0.0.1:{HUB_PORT}")));
+    }
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = axum::serve(listener, router).await {
+            eprintln!("hub server error: {e}");
+        }
+    });
+    guard.server_started = true;
+    guard.lan_url = Some(url.clone());
+    if dist_dir.is_none() {
+        eprintln!("hub server: no dist/ directory found; API works, the frontend will 404");
+    }
+    Ok(url)
+}
+
+fn build_router(state: ApiState, dist_dir: Option<PathBuf>) -> Router {
+    let api = Router::new()
+        .route("/status", get(api_status))
+        .route("/pair", post(api_pair))
+        .route("/database", get(api_get_database).post(api_post_database))
+        .route("/revision", get(api_revision));
+    let mut router = Router::new().nest("/api", api);
+    if let Some(dir) = dist_dir {
+        let index = dir.join("index.html");
+        // ServeDir handles the static files; a missing file falls back
+        // to index.html so the SPA router owns every non-/api route.
+        let files = ServeDir::new(dir).not_found_service(ServeFile::new(index));
+        router = router.fallback_service(files);
+    }
+    router.with_state(state)
+}
+
+// ---------------------------------------------------------------------------
+// Auth helpers
+// ---------------------------------------------------------------------------
+
+fn hash_token(token: &str) -> String {
+    to_hex(&sha2::Sha256::digest(token.as_bytes()))
+}
+
+fn bearer_token(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix("Bearer ")
+        .map(|t| t.trim().to_string())
+}
+
+fn token_is_valid(hub: &Hub, headers: &HeaderMap) -> bool {
+    let Some(token) = bearer_token(headers) else {
+        return false;
+    };
+    let guard = match hub.inner.lock() {
+        Ok(g) => g,
+        Err(_) => return false,
+    };
+    match &guard.token_hash {
+        Some(expected) => hash_token(&token) == *expected,
+        None => false,
+    }
+}
+
+fn require_auth(hub: &Hub, headers: &HeaderMap) -> Result<(), Response> {
+    if token_is_valid(hub, headers) {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "unauthorized" })),
+        )
+            .into_response())
+    }
+}
+
+fn error_json(status: StatusCode, error: &str) -> Response {
+    (status, Json(json!({ "error": error }))).into_response()
+}
+
+// ---------------------------------------------------------------------------
+// API handlers (contract §6)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize)]
+struct StatusResponse {
+    app: &'static str,
+    version: &'static str,
+    revision: u64,
+    paired: bool,
+}
+
+/// `GET /api/status` — no auth; `paired` says whether *this* request
+/// carries a valid token.
+async fn api_status(State(state): State<ApiState>, headers: HeaderMap) -> Json<StatusResponse> {
+    ensure_hub_loaded(&state.hub).ok();
+    let (revision, paired) = {
+        let guard = state.hub.inner.lock().map(|g| g.revision).unwrap_or(0);
+        (guard, token_is_valid(&state.hub, &headers))
+    };
+    Json(StatusResponse {
+        app: "crossedarts",
+        version: env!("CARGO_PKG_VERSION"),
+        revision,
+        paired,
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct PairRequest {
+    code: String,
+}
+
+#[derive(Debug, Serialize)]
+struct PairResponse {
+    token: String,
+}
+
+/// `POST /api/pair` `{ code }` -> `{ token }` or 401. The token is
+/// 32 random bytes (hex); only its SHA-256 is stored, in the sidecar.
+async fn api_pair(
+    State(state): State<ApiState>,
+    Json(body): Json<PairRequest>,
+) -> Result<Json<PairResponse>, Response> {
+    ensure_hub_loaded(&state.hub).map_err(|e| error_json(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+    let expected = {
+        let guard = state.hub.inner.lock().map_err(|_| {
+            error_json(StatusCode::INTERNAL_SERVER_ERROR, "hub state lock poisoned")
+        })?;
+        guard.pairing_code.clone()
+    };
+    if expected.as_deref() != Some(body.code.trim()) {
+        return Err(error_json(StatusCode::UNAUTHORIZED, "invalid pairing code"));
+    }
+    let mut bytes = [0u8; TOKEN_BYTES];
+    rand::thread_rng().fill_bytes(&mut bytes);
+    let token = base64::engine::general_purpose::STANDARD.encode(bytes);
+    {
+        let mut guard = state.hub.inner.lock().map_err(|_| {
+            error_json(StatusCode::INTERNAL_SERVER_ERROR, "hub state lock poisoned")
+        })?;
+        guard.token_hash = Some(hash_token(&token));
+    }
+    persist_hub(&state.hub).map_err(|e| error_json(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+    Ok(Json(PairResponse { token }))
+}
+
+/// `GET /api/database` — raw SQLite bytes, token required.
+async fn api_get_database(State(state): State<ApiState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = require_auth(&state.hub, &headers) {
+        return resp;
+    }
+    if let Err(e) = checkpoint(&state.db) {
+        return error_json(StatusCode::INTERNAL_SERVER_ERROR, &e);
+    }
+    let path = match db_path() {
+        Ok(p) => p,
+        Err(e) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    };
+    match fs::read(&path) {
+        Ok(bytes) => (
+            StatusCode::OK,
+            [(header::CONTENT_TYPE, "application/x-sqlite3")],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => error_json(StatusCode::NOT_FOUND, "no-database"),
+    }
+}
+
+#[derive(Debug, Serialize)]
+struct RevisionResponse {
+    revision: u64,
+}
+
+/// `GET /api/revision` — token required.
+async fn api_revision(State(state): State<ApiState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = require_auth(&state.hub, &headers) {
+        return resp;
+    }
+    ensure_hub_loaded(&state.hub).ok();
+    let revision = state.hub.inner.lock().map(|g| g.revision).unwrap_or(0);
+    (StatusCode::OK, Json(RevisionResponse { revision })).into_response()
+}
+
+/// `POST /api/database` — replace the database, token required.
+/// `X-Hub-Base-Revision` must match the current revision or the call
+/// fails with 409 `{ error: "revision-conflict", revision }`.
+async fn api_post_database(
+    State(state): State<ApiState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if let Err(resp) = require_auth(&state.hub, &headers) {
+        return resp;
+    }
+    let base_revision: u64 = match headers
+        .get("X-Hub-Base-Revision")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse().ok())
+    {
+        Some(rev) => rev,
+        None => return error_json(StatusCode::BAD_REQUEST, "missing-revision"),
+    };
+    ensure_hub_loaded(&state.hub).ok();
+    let current = state.hub.inner.lock().map(|g| g.revision).unwrap_or(0);
+    if base_revision != current {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({ "error": "revision-conflict", "revision": current })),
+        )
+            .into_response();
+    }
+    if let Err(e) = replace_db_bytes(&state.db, &body) {
+        // A bad header reads as "not a SQLite database"; surface it as
+        // a 400, anything else as a 500.
+        let status = if e.contains("invalid SQLite header") {
+            StatusCode::BAD_REQUEST
+        } else {
+            StatusCode::INTERNAL_SERVER_ERROR
+        };
+        return error_json(status, &e);
+    }
+    let revision = match bump_revision(&state.hub) {
+        Ok(rev) => rev,
+        Err(e) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    };
+    // Tell the desktop app its database changed (the adapter reloads).
+    // A failed emit is only logged: the write already succeeded.
+    if let Err(e) = state
+        .app
+        .emit("hub-database-changed", json!({ "revision": revision }))
+    {
+        eprintln!("hub: failed to emit hub-database-changed: {e}");
+    }
+    (StatusCode::OK, Json(RevisionResponse { revision })).into_response()
+}

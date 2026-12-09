@@ -27,6 +27,7 @@ import {
   AppearanceSection,
   VoiceSection,
   DatabaseSection,
+  HubSection,
   LLMConfigSection,
   SemanticIndexSection,
 } from '../components/settings/index.ts';
@@ -646,6 +647,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         onCloseMergePreview={() => setPendingMergeFile(null)}
         onExecuteMerge={() => { void executeMerge(); }}
       />
+
+      {/* Desktop only: HubSection renders nothing unless kind === 'tauri'. */}
+      <HubSection onDataReset={onDataReset} />
 
       <AppearanceSection
         theme={getTheme()}
