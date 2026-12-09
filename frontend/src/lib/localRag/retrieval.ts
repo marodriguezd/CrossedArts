@@ -11,11 +11,7 @@ import { THRESHOLDS } from './types.ts';
 import type { RetrievedDocument, RetrievalResult, RetrievalScope } from './types.ts';
 
 /**
- * Canonical local-retrieval types.
- *
- * They live in `types.ts` so retrieval, diversification, fusion, and context
- * packing share EXACTLY the same contract. They are only re-exported here,
- * keeping the historic import path (`localRag/retrieval.ts`) callers use.
+ * Canonical retrieval types live in `types.ts` (shared contract); re-exported here to keep the historic import path.
  */
 export type {
   RetrievedSourceType,
@@ -24,9 +20,6 @@ export type {
   RetrievalScope
 } from './types.ts';
 
-/**
- * Normalize and tokenize a string for accent/case-insensitive lexical matching.
- */
 export function tokenizeLexical(text: string): string[] {
   if (!text) return [];
   return text
@@ -39,33 +32,19 @@ export function tokenizeLexical(text: string): string[] {
 }
 
 /**
- * Closed-class Spanish function words (articles, prepositions, conjunctions,
- * pronouns/quantifiers and auxiliaries), already normalized like
- * `tokenizeLexical` output: lowercase and accent-free.
- *
- * They are a LEXICAL resource, not a heuristic: a corpus cannot reveal that
- * «sin» is grammatical when it appears in one of 45 documents. Measured on the
- * demo library with pure IDF weights, «sin bloquear a los escritores» made the
- * SQLite WAL card rank 3rd for «¿…horas sin perder el hilo?», and the
- * «como»+«una» React lesson 2nd. The list decides WHAT is a candidate; IDF
- * decides how much each surviving content term weighs.
+ * Closed-class Spanish function words, normalized like `tokenizeLexical` output. A lexical resource for candidate selection only: `tokenizeLexical` itself stays raw because grounding calibrates on it.
  */
 const SPANISH_FUNCTION_WORDS = new Set<string>([
-  // Articles and contractions (the 1–2 letter ones already fail the length filter).
   'una', 'unas', 'unos', 'los', 'las', 'del',
-  // Prepositions.
   'ante', 'bajo', 'con', 'contra', 'desde', 'durante', 'entre', 'hacia', 'hasta',
   'mediante', 'para', 'por', 'segun', 'sin', 'sobre', 'tras', 'via',
-  // Conjunctions and relatives.
   'que', 'como', 'cuando', 'donde', 'mientras', 'aunque', 'porque', 'pues', 'pero',
   'sino', 'tanto', 'cuanto', 'cual', 'cuales', 'quien', 'quienes', 'cuyo', 'cuya',
-  // Pronouns, determiners and quantifiers.
   'este', 'esta', 'estos', 'estas', 'ese', 'esa', 'esos', 'esas', 'aquel', 'aquella',
   'ellos', 'ellas', 'nosotros', 'vosotros', 'usted', 'ustedes', 'todo', 'toda',
   'todos', 'todas', 'otro', 'otra', 'otros', 'otras', 'mismo', 'misma', 'cada',
   'algun', 'alguna', 'algunos', 'algunas', 'ningun', 'ninguna', 'nada', 'algo',
   'muy', 'mas', 'menos', 'tan', 'tambien', 'aqui', 'alli', 'ahora',
-  // Auxiliaries: ser / estar / haber / tener / poder / deber / hacer.
   'ser', 'son', 'era', 'eran', 'fue', 'fueron', 'sea', 'sean', 'sido', 'siendo',
   // «estado» queda fuera a propósito: como sustantivo («estado de la materia»)
   // es contenido, y perderlo cuesta más recuerdo que el ruido que añade.
@@ -78,14 +57,7 @@ const SPANISH_FUNCTION_WORDS = new Set<string>([
 
 /**
  * Query tokenization for retrieval: content words only.
- *
- * `tokenizeLexical` stays untouched because `checkGrounding` calibrates its
- * threshold on that raw tokenization; only candidate selection filters here.
- *
- * When the query is made EXCLUSIVELY of function words (e.g. «¿cómo es?»)
- * there is no content signal, so the raw tokens are returned rather than an
- * empty list: the caller then scores them with IDF exactly as before instead
- * of losing the query.
+ * `tokenizeLexical` stays untouched because `checkGrounding` calibrates its threshold on that raw tokenization; only candidate selection filters here.
  */
 export function tokenizeQuery(text: string): string[] {
   const tokens = tokenizeLexical(text);
@@ -93,20 +65,12 @@ export function tokenizeQuery(text: string): string[] {
   return contentTokens.length > 0 ? contentTokens : tokens;
 }
 
-/**
- * Accent- and case-insensitive form of a text, shared by scoring and document
- * frequency so both compare EXACTLY the same characters.
- */
 function normalizeForMatch(text: string): string {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
 /**
- * Whole-word regexes for query tokens, compiled ONCE per token.
- *
- * They used to be built inside the double loop (token x document), so one query
- * over 5k documents compiled tens of thousands of identical `RegExp` objects.
- * The cache is bounded because query tokens are user input.
+ * Whole-word regexes compiled ONCE per token: building them inside the token x document loop compiled tens of thousands of identical `RegExp` objects per query.
  */
 const WORD_REGEX_CACHE = new Map<string, RegExp>();
 const WORD_REGEX_CACHE_MAX = 512;
@@ -126,17 +90,7 @@ function wordBoundaryRegex(token: string): RegExp {
 
 /**
  * IDF weight per query token, computed over the documents of THIS retrieval.
- *
- * Raw hit counting made a single article decisive: `scoreLexicalRelevance`
- * awards 2.5 points for a whole-word hit, so «como» + «una» scored 5.0 against a
- * React lesson and pushed it above the genuinely relevant material in fusion.
- * A frequency-based weight fixes that without a hard-coded word list: a term
- * present in most documents (a function word) weighs close to zero, a rare term
- * (the content word the question is about) weighs the most.
- *
- * BM25 IDF: `ln(1 + (N - df + 0.5) / (df + 0.5))`, always positive, so the
- * weight never erases a hit — it only ranks it. Deterministic: `df` comes from
- * the caller's fixed document order and `N` from the document count.
+ * Raw hit counting made common words decisive (a whole-word hit scores 2.5, so «como» + «una» could outscore real content); weighting by rarity ranks hits instead.
  */
 export function computeLexicalIdf(
   queryTokens: string[],
@@ -159,11 +113,7 @@ export function computeLexicalIdf(
 }
 
 /**
- * Deterministic lexical-similarity score between a query and a target text.
- *
- * With `weights` (from `computeLexicalIdf`) each hit counts by term rarity;
- * without them every hit counts 1.0 (+1.5 for a whole word), the historic
- * unweighted scale callers and tests still rely on.
+ * Lexical-similarity score. With `weights` (from `computeLexicalIdf`) each hit counts by term rarity; without them every hit counts 1.0 (+1.5 for a whole word).
  */
 export function scoreLexicalRelevance(
   queryTokens: string[],
@@ -187,8 +137,7 @@ export function scoreLexicalRelevance(
 }
 
 /**
- * A hit is substantive when query tokens appear in the artifact's CONTENT (not
- * just its title). Deterministic and conservative.
+ * A hit is substantive when query tokens appear in the artifact's CONTENT, not just its title.
  */
 function isSubstantiveMatch(
   queryTokens: string[],
@@ -200,11 +149,6 @@ function isSubstantiveMatch(
   return scoreLexicalRelevance(queryTokens, text, weights) > 0;
 }
 
-/**
- * Meaningful body of a practice-work item: description, content and notes.
- * Shared by the scored text and the IDF document collection so both weigh the
- * same words.
- */
 function buildPracticeBody(work: {
   description?: string | null;
   content?: string | null;
@@ -217,21 +161,14 @@ function buildPracticeBody(work: {
 }
 
 /**
- * Explicit, calibrated relevance thresholds.
- *
- * The contract lives in `types.ts` (single definition) and is re-exported here
- * to keep the historic import path.
+ * Relevance thresholds: the contract lives in `types.ts`; re-exported for the historic import path.
  */
 export { THRESHOLDS } from './types.ts';
-// Fusion lives in `fusion.ts`; re-exported here because retrieval and its
-// historic tests imported it from this module.
+// Fusion lives in `fusion.ts`; re-exported for the historic import path.
 export { computeRrfScore, normalizeScore } from './fusion.ts';
 
 /**
- * Cached-vector freshness contract: usable only when its `contentHash` matches
- * the material's current hash. A content change (e.g. editing a lesson) lazily
- * invalidates the old vector, without rebuilding the whole index or touching
- * unchanged chunks.
+ * Cached-vector freshness: usable only when its `contentHash` matches the material's current hash. A content change lazily invalidates the old vector without rebuilding the whole index.
  */
 export function isCachedVectorFresh(
   entry: { contentHash: string; pipelineVersion?: string },
@@ -245,11 +182,7 @@ export function isCachedVectorFresh(
 }
 
 /**
- * Canonical candidate diversification.
- *
- * A stable alias of the single policy (`diversification.ts`), which counts by
- * source BASE ID, not chunk id. The historic name stays because several callers
- * and tests import it from this module; the logic lives in one place.
+ * Diversification alias of the single policy in `diversification.ts`, which counts by source BASE ID, not chunk id.
  */
 export function deduplicateAndDiversify(
   candidates: RetrievedDocument[],
@@ -258,27 +191,12 @@ export function deduplicateAndDiversify(
   return diversifyResults(candidates, { maxChunksPerSource });
 }
 
-/**
- * Retrieve relevant documents from the local CrossedArts SQLite database with a
- * HYBRID strategy (lexical + on-device-embedding semantic).
- */
 export interface RetrievalOptions {
-  /**
-   * Request semantic retrieval when it adds value. Embedding warm-up and
-   * missing-content indexing happen automatically; when impossible, lexical
-   * retrieval stays intact.
-   */
   semantic?: boolean;
 }
 
 /**
- * Retrieval mode of a RESULT, derived from the documents actually returned.
- *
- * It used to be derived from the candidate channels: a semantic channel whose
- * candidates were all filtered out by scope or by the acceptance threshold made
- * a purely lexical answer advertise itself as "hybrid". The drawer renders this
- * value as a badge next to the citations, so it must describe the sources the
- * user actually sees.
+ * Result mode derives from the documents actually RETURNED, not from the candidate channels: a semantic channel whose candidates were all filtered out by scope or threshold must not label the result 'semantic'.
  */
 export function describeRetrievalMode(
   documents: Array<Pick<RetrievedDocument, 'retrievalMode'>>
@@ -323,9 +241,7 @@ export async function retrieveLocalContext(
   let lessonIndex: Awaited<ReturnType<typeof dao.getLessonIndex>> = [];
 
   try {
-    // Every source resolves in parallel with a FIXED query count. `getLessonIndex()`
-    // replaces the N+1 pattern (`getCourseById()` per course, which also
-    // re-scanned every resource).
+    // Fixed query count, all sources in parallel: `getLessonIndex()` replaces the N+1 pattern (`getCourseById()` per course).
     const results = await Promise.all([
       dao.getCourses(),
       dao.getBooks(),
@@ -346,11 +262,9 @@ export async function retrieveLocalContext(
     return emptyResult();
   }
 
-  /**
-   * Document collection of THIS retrieval, used only to weight terms by rarity.
-   * Same texts the loops below score, in the same fixed order, so `df` is
-   * deterministic and needs no persisted statistics.
-   */
+  // Document collection of THIS retrieval, used only to weight terms by rarity.
+  // Same texts the loops below score, in the same fixed order, so `df` is
+  // deterministic and needs no persisted statistics.
   const lexicalWeights = computeLexicalIdf(tokens, [
     ...courses.map(course => ({ text: `${course.title} ${course.description || ''} ${course.category}` })),
     ...lessonIndex.map(entry => ({ text: `${entry.lessonTitle} ${entry.moduleTitle} ${entry.lessonContent || ''}` })),
@@ -363,7 +277,6 @@ export async function retrieveLocalContext(
 
   const lexicalCandidates: Map<string, RetrievedDocument> = new Map();
 
-  // Courses metadata
   for (const course of courses) {
     const courseText = `${course.title} ${course.description || ''} ${course.category}`;
     const score = scoreLexicalRelevance(tokens, courseText, lexicalWeights);
@@ -381,7 +294,6 @@ export async function retrieveLocalContext(
     }
   }
 
-  // Lessons from flat index
   for (const entry of lessonIndex) {
     const lesText = `${entry.lessonTitle} ${entry.moduleTitle} ${entry.lessonContent || ''}`;
     const lScore = scoreLexicalRelevance(tokens, lesText, lexicalWeights);
@@ -402,7 +314,6 @@ export async function retrieveLocalContext(
     }
   }
 
-  // Books
   for (const book of books) {
     const bookText = `${book.title} ${book.author || ''} ${book.description || ''} ${book.category}`;
     const score = scoreLexicalRelevance(tokens, bookText, lexicalWeights);
@@ -446,7 +357,6 @@ export async function retrieveLocalContext(
     }
   }
 
-  // Flashcards
   for (const fc of flashcards) {
     const fcText = `${fc.front} ${fc.back}`;
     const score = scoreLexicalRelevance(tokens, fcText, lexicalWeights);
@@ -457,7 +367,6 @@ export async function retrieveLocalContext(
         title: `Tarjeta: ${fc.front}`,
         snippet: `Anverso: ${fc.front} | Reverso: ${fc.back}`,
         score,
-        // Front and back ARE the card content.
         substantive: true,
         resourceId: fc.resource_id || undefined,
         lessonId: fc.lesson_id || undefined
@@ -465,7 +374,6 @@ export async function retrieveLocalContext(
     }
   }
 
-  // Knowledge graph concepts
   for (const node of graph.nodes) {
     const conceptText = `${node.name} ${node.description || ''}`;
     const score = scoreLexicalRelevance(tokens, conceptText, lexicalWeights);
@@ -481,7 +389,6 @@ export async function retrieveLocalContext(
     }
   }
 
-  // Learner practice work
   for (const work of practiceWork) {
     const bodySource = buildPracticeBody(work);
     const workText = `${work.title} ${bodySource}`;
@@ -500,7 +407,6 @@ export async function retrieveLocalContext(
     }
   }
 
-  // Semantic retrieval over the vector cache
   let semanticMatches: { chunkId: string; score: number; entry: any }[] = [];
   let isSemanticReady = localEmbeddingEngine.getStatus() === 'ready';
 
@@ -522,29 +428,15 @@ export async function retrieveLocalContext(
   if (isSemanticReady) {
     try {
       const modelId = localEmbeddingEngine.getLoadedModelId() || DEFAULT_EMBEDDING_MODEL_ID;
-      // Query with the explicit query: prefix.
       const queryVector = await localEmbeddingEngine.embedText(query, true);
       const allCached = await embeddingCache.getAllEntriesForModel(modelId);
 
       if (allCached.length > 0) {
-        // Semantic mode is only advertised once acceptable semantic hits exist.
 
-        // Content-hash freshness (staleness) check: a cached vector is usable
-        // only when its `contentHash` matches the material's CURRENT hash.
-        // Editing lesson A thus invalidates its old vector (excluded from
-        // retrieval) without rebuilding the whole index or touching lesson B
-        // and other unchanged resources.
         const currentHashes = new Map<string, string>();
         try {
-          // Reuse what this same retrieval already loaded: it used to rebuild
-          // the whole library via getAllLearningResources(), re-querying
-          // courses/modules and risking N+1 work.
-          //
-          // Content identity resolves through the canonical boundary (domain
-          // entities -> KnowledgeDocument -> chunks) and the local manifest:
-          // unchanged documents reuse their SHA-256, so a semantic query never
-          // rehashes the whole library. Correctness does NOT depend on the
-          // manifest: the returned hash always matches the current text.
+          // Reuse what this same retrieval already loaded (it used to rebuild the whole library and risk N+1 work).
+          // Content identity resolves through the canonical boundary (domain entities -> KnowledgeDocument -> chunks) and the local manifest: unchanged documents reuse their SHA-256. Correctness does NOT depend on the manifest: the returned hash always matches the current text.
           const lessonGroups = new Map<string, Map<string, any[]>>();
           for (const entry of lessonIndex) {
             if (!lessonGroups.has(entry.courseId)) lessonGroups.set(entry.courseId, new Map());
@@ -582,18 +474,15 @@ export async function retrieveLocalContext(
           /* When hashes cannot be recomputed, potentially stale vectors go unused. */
         }
 
+        // Content-hash freshness check: editing lesson A invalidates only its
+        // old vector, without rebuilding the whole index or touching lesson B.
         for (const entry of allCached) {
           const expectedHash = currentHashes.get(entry.chunkId);
-          // No known current hash (deleted or unhashable material): the vector
-          // counts as stale and is excluded, never treated as fresh. The
-          // expected version is the runtime's, never the entry's own: a
-          // version-mismatched entry must expire even when it deems itself
-          // fresh.
+          // No known current hash (deleted or unhashable material): the vector counts as stale and is excluded, never treated as fresh. The expected version is the runtime's, never the entry's own.
           if (!isCachedVectorFresh(entry, expectedHash, EMBEDDING_PIPELINE_VERSION)) {
             continue;
           }
           const sim = cosineSimilarity(queryVector, entry.vector);
-          // Calibrated minimum semantic threshold.
           if (sim >= THRESHOLDS.MIN_SEMANTIC_SIMILARITY) {
             semanticMatches.push({ chunkId: entry.chunkId, score: sim, entry });
           }
@@ -604,8 +493,7 @@ export async function retrieveLocalContext(
     }
   }
 
-  // FUSION (canonical implementation in `fusion.ts`): RRF as the primary signal,
-  // normalized similarity as the quality tiebreak.
+  // FUSION (canonical implementation in `fusion.ts`): RRF as the primary signal, normalized similarity as the quality tiebreak.
   const lexicalEligible = Array.from(lexicalCandidates.entries())
     .filter(([, cand]) => cand.score >= THRESHOLDS.MIN_LEXICAL_CANDIDATE)
     .sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0]));
@@ -620,42 +508,33 @@ export async function retrieveLocalContext(
 
   const allMerged = fused.candidates;
 
-  // SCOPE CONTRACT (hard boundary): under a requested scope, only material
-  // inside the resolved perimeter (anchors + connected graph nodes) may become
-  // context. A high-scoring foreign document NEVER enters on score alone;
-  // scopeless search stays global and intact.
+  // SCOPE CONTRACT (hard boundary): under a requested scope, only material inside the resolved perimeter may become context. A high-scoring foreign document NEVER enters on score alone.
   let scopeIds: Set<string> | null = null;
   if (scope && (scope.resourceId || scope.lessonId)) {
     scopeIds = await resolveScopeIds(scope);
   }
 
-  // Final acceptance threshold.
   let filtered = allMerged.filter(c => c.score >= THRESHOLDS.MIN_FINAL_ACCEPTANCE);
 
   if (scopeIds) {
     filtered = filtered.filter(c => isWithinScope({ sourceId: c.id, resourceId: c.resourceId, lessonId: c.lessonId }, scopeIds!));
     for (const cand of filtered) {
-      // Deterministic scope boost, only for candidates already inside the perimeter.
       cand.score = Math.min(1, cand.score + THRESHOLDS.SCOPE_BOOST);
     }
   }
 
-  // Sort deterministically.
   filtered.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     return a.id.localeCompare(b.id);
   });
 
-  // Smart dedup (max 2 chunks per resource for diversity).
   const diversified = diversifyResults(filtered, { maxChunksPerSource: DEFAULT_MAX_CHUNKS_PER_SOURCE });
 
   const selected = diversified.slice(0, Math.min(limit, 5));
 
   const finalMode = describeRetrievalMode(selected);
 
-  // `totalCandidates` is the ACCEPTED candidate set before diversification;
-  // `diversifiedCandidates` is what survives it. Each count stays faithful to
-  // its phase.
+  // `totalCandidates` is the ACCEPTED candidate set before diversification; `diversifiedCandidates` is what survives it. Each count stays faithful to its phase.
   return {
     documents: selected,
     hasContext: selected.length > 0,

@@ -86,9 +86,7 @@ test('32.4 deleting the learning context keeps the practice work node (orphaned 
     db.run('DELETE FROM learning_resource WHERE id = ?', [courseId]);
     await dbBridge.persist();
 
-    // El trabajo práctico es evidencia del estudiante (ON DELETE SET NULL): el
-    // nodo permanece en el grafo aunque su recurso ya no exista, y se eliminan
-    // las conexiones hacia el padre desaparecido.
+    // El trabajo práctico es evidencia del estudiante (ON DELETE SET NULL): el nodo permanece en el grafo aunque su recurso ya no exista, y se eliminan las conexiones hacia el padre desaparecido.
     graph = await dao.getKnowledgeGraph();
     assert.ok(
       graph.nodes.some((n) => n.id === workId),
@@ -137,7 +135,6 @@ const edges: ConceptEdge[] = [
 test('32.6 explainIsolation separates "globally disconnected" from "isolated in this view"', () => {
   const visibleNodes = nodes.filter((n) => n.node_type === 'course' || n.node_type === 'concept');
   // Al filtrar, una arista cuyos extremos no están ambos visibles desaparece:
-  // la nota `c` queda oculta, así que `a` se queda sin aristas EN LA VISTA.
   const visibleIds = new Set(visibleNodes.map((n) => n.id));
   const visibleEdges = edges.filter(
     (e) => visibleIds.has(e.source_id) && visibleIds.has(e.target_id)
@@ -156,9 +153,7 @@ test('32.7 explainIsolation is honest when nothing is filtered', () => {
 });
 
 test('32.8 the graph page offers the practice filter and explains view isolation', () => {
-  // La lista de tipos filtrables vive en el módulo de presentación del grafo
-  // (extracción pura) y la redacción en español vive en el catálogo i18n: cada
-  // hecho se audita en su fuente real, no en un comentario del componente.
+  // La lista de tipos filtrables vive en el módulo de presentación del grafo (extracción pura) y la redacción en español vive en el catálogo i18n: cada hecho se audita en su fuente real, no en un comentario del componente.
   const page = readSource('../src/pages/KnowledgeGraph.tsx')
     + readSource('../src/components/graph/graphPresentation.ts');
   assert.ok(page.includes('explainIsolation'), 'Debe distinguir aislamiento real de aislamiento en la vista');

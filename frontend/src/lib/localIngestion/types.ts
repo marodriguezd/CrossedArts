@@ -8,9 +8,7 @@ export interface DocumentSection {
 }
 
 /**
- * Reasons a local extraction can fail. Exposed as a stable code (not text) so
- * the UI and tests can tell an encrypted PDF from a scanned one without
- * comparing Spanish strings.
+ * Reasons a local extraction can fail. Exposed as a stable code (not text) so the UI and tests can tell an encrypted PDF from a scanned one without comparing Spanish strings.
  */
 export type ExtractionFailureCode =
   | 'malformed'
@@ -36,14 +34,10 @@ export class DocumentExtractionError extends Error {
 }
 
 /**
- * Explicit extraction state. `ok` means the WHOLE document contributed text;
- * `partial` means some pages/chapters were omitted (e.g. scanned pages inside a
- * mixed PDF). A document with extracted text never comes back without
- * `extraction`.
+ * Explicit extraction state. `ok` means the WHOLE document contributed text; `partial` means some pages/chapters were omitted (e.g. scanned pages inside a mixed PDF).
  */
 export interface ExtractionInfo {
   status: 'ok' | 'partial';
-  /** Pages (PDF) or chapters (EPUB) with no usable text. */
   skippedSections: number;
   warning?: string;
 }
@@ -71,14 +65,7 @@ export interface ResourceDestination {
 }
 
 /**
- * Anything the ingestion pipeline can read.
- *
- * `bufferedBytes` and `cachedFingerprint` are MEMOIZED reads: the caller reads
- * the file once, hashes it once, and every parser reuses both. Before, the
- * service hashed the file and the parser read and hashed it again.
- *
- * The names avoid `bytes`/`fingerprint` because `Blob.bytes()` would be
- * shadowed by an unrelated field on a real `File`.
+ * Anything the ingestion pipeline can read. `bufferedBytes` and `cachedFingerprint` are MEMOIZED reads: the caller reads the file once, hashes it once, and every parser reuses both. The names avoid `bytes`/`fingerprint` because `Blob.bytes()` would be shadowed by an unrelated field on a real `File`.
  */
 export interface IngestionSource {
   name: string;

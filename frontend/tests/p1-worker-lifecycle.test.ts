@@ -3,14 +3,7 @@ import assert from 'node:assert/strict';
 import { WasmWorkerClient, abortError, isAbortError } from '../src/lib/localLlm/wasmWorkerClient.ts';
 import { localLlmEngine, localLlmInternals } from '../src/lib/localLlm/engine.ts';
 
-/**
- * P1.6 — Ningún fallo del worker deja la UI esperando para siempre, y cerrar el
- * tutor detiene el trabajo.
- *
- * Antes: `onerror` rechazaba los pendientes pero dejaba `this.worker` apuntando a
- * un hilo muerto (las llamadas siguientes colgaban), `unload()` podía esperar
- * eternamente y no existía cancelación.
- */
+// P1.6 — Ningún fallo del worker deja la UI esperando para siempre, y cerrar el tutor detiene el trabajo.
 
 /** Worker falso con la superficie que usa el cliente. */
 class FakeWorker {
@@ -203,8 +196,7 @@ test('SP3: cancelar en WebGPU no se reporta como error aunque el stream falle co
       interruptGenerate: () => { controller.abort(); },
       chat: {
         completions: {
-          // `interruptGenerate()` (disparado por el botón Detener) hace que el
-          // backend rechace el stream con SU error, no con un AbortError.
+          // `interruptGenerate()` (disparado por el botón Detener) hace que el backend rechace el stream con SU error, no con un AbortError.
           create: async function* () {
             yield { choices: [{ delta: { content: 'uno' } }] };
             controller.abort();

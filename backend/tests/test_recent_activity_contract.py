@@ -163,14 +163,7 @@ def test_note_linked_to_a_resource_reports_that_resource(
 def test_finalized_session_without_end_stamp_is_skipped_not_a_500(
     db: Session, client: TestClient
 ):
-    """A legal legacy row must not take the whole feed down.
-
-    `learning_session.ended_at` is nullable and `finalized` is the formal close
-    marker, so a row can be finalized with no end stamp (legacy data, and an
-    INSERT that never went through `end_session`). The query used to filter on
-    `finalized` alone: building the item raised ValidationError and the endpoint
-    answered 500 for everyone, not just for that entry.
-    """
+    """A legal legacy row must not take the whole feed down."""
     book = Book(id=uuid.uuid4(), title="Libro Sin Cierre", reading_percentage=0.0)
     db.add(book)
     db.commit()

@@ -1,36 +1,3 @@
-/**
- * Hub-client implementation of `PlatformAdapter`: the phone / tablet
- * browser talking to the desktop hub over `fetch`.
- *
- * Whole-database sync, same model as export/import: `openDatabase()`
- * does `GET /api/database` and loads the bytes into an in-memory sql.js
- * database (no IndexedDB here — the hub PC owns the truth), and
- * `persist()` does `POST /api/database` with the base revision the
- * client opened. A `409` means the hub moved under this client and
- * surfaces as `StaleWriteError` carrying the server revision, exactly
- * like the web CAS conflict.
- *
- * Pairing: the token lives in `localStorage` under
- * `HUB_TOKEN_STORAGE_KEY`. When there is no token, or the hub says the
- * token is not paired, `openDatabase()` rejects with
- * `DatabaseInitializationError` code `hub-pairing` (the one interface
- * extension of this step) and the pairing UI asks for the 6-digit code
- * and calls `pairHub()` below, which stores the token. The message for
- * that code reuses the generic `db.initFail` key until the UI agent
- * adds a dedicated `hub.*` key; the code itself is what the UI keys on.
- *
- * Everything else runs against the in-memory database, same pattern as
- * the web bridge minus local persistence: `getDataRevision()` advances
- * on every `persist()` attempt and on every whole-database replacement
- * / reload; `ensureFresh()` polls `GET /api/revision` and reloads when
- * the hub is ahead.
- *
- * What the hub client cannot do (no endpoint for it in the contract):
- * pick a media directory, read local files, or resolve lesson media —
- * those throw a clear error instead of returning a dead URL. Media
- * streaming from the hub is a later step. `getHubLanUrl()` returns
- * null: this client is already on the hub.
- */
 
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsStatic } from 'sql.js';
@@ -59,10 +26,8 @@ import {
   type StorageStatusReport
 } from './platformAdapter.ts';
 
-/** Where the pairing token is kept (same key the pairing UI writes). */
 export const HUB_TOKEN_STORAGE_KEY = 'crossedarts_hub_token';
 
-/** Minimal storage surface: the real `localStorage`, or an in-memory map in tests. */
 export interface HubTokenStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -83,7 +48,6 @@ function defaultTokenStorage(): HubTokenStorage {
   };
 }
 
-/** Full DDL for a locally built fresh database (schema + dependent indexes). */
 const HUB_FRESH_SQL = [
   SCHEMA_SQL,
   KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL,
@@ -105,7 +69,6 @@ function initFailureMessages(): Record<DbInitFailureCode, { message: string; ret
   };
 }
 
-/** Same keyword rules as `classifyInitError` in the web bridge. */
 function classifyInitError(err: unknown): DbInitFailure {
   const detail = err instanceof Error ? err.message : String(err);
   const lower = detail.toLowerCase();
@@ -155,12 +118,6 @@ export interface HubPairOptions {
   storage?: HubTokenStorage;
 }
 
-/**
- * Pairs this device with a hub: `POST /api/pair` with the 6-digit code
- * from the desktop app. On success stores the token and returns it;
- * returns null when the code is wrong (401). The pairing UI calls this,
- * then `openDatabase()`.
- */
 export async function pairHub(code: string, options: HubPairOptions = {}): Promise<string | null> {
   const fetchFn = options.fetchFn ?? globalThis.fetch;
   const baseUrl = options.baseUrl ?? defaultBaseUrl();
@@ -184,14 +141,17 @@ function defaultBaseUrl(): string {
   return '';
 }
 
+// Cliente hub: sync de base ENTERA (mismo modelo que export/import). openDatabase =
+// GET /api/database a una sql.js en memoria (sin IndexedDB: el PC posee la verdad);
+// persist = POST con la revisión base, y un 409 sale como StaleWriteError con la revisión
+// del servidor, igual que el CAS web. Sin token (o token no emparejado), openDatabase
+// rechaza con DatabaseInitializationError código hub-pairing y la UI pide el código de
+// 6 dígitos vía pairHub(). ensureFresh hace polling de GET /api/revision. Lo que el hub
+// no tiene endpoint para hacer (elegir directorio, leer archivos locales, media de
+// lección) lanza un error claro en vez de devolver una URL muerta.
 export class HubAdapter implements PlatformAdapter {
-  /**
-   * The hub client runs in a browser, so its kind is `web`: the
-   * `PlatformKind` union has no `hub` member (deliberately — the only
-   * interface extension of this step is the `hub-pairing` failure
-   * code). Callers that need to know this client is on a hub look at
-   * the `hub-pairing` failure or at the port, never at `kind`.
-   */
+  // kind es web a propósito: PlatformKind no tiene miembro hub (la única extensión de
+  // interfaz es el código hub-pairing); quien necesite saberlo mira ese código o el puerto.
   readonly kind = 'web' as const;
 
   private readonly fetchFn: typeof fetch;
@@ -205,7 +165,6 @@ export class HubAdapter implements PlatformAdapter {
   private storageState: StorageState = 'loading';
   private lastError: string | null = null;
   private lastPersistedAt: number | null = null;
-  /** Revision the server reported last (the base for the next POST). */
   private serverRevision = 0;
   private dataRevision = 0;
   private databaseSizeBytes = 0;
@@ -220,7 +179,6 @@ export class HubAdapter implements PlatformAdapter {
     this.storage = options.storage ?? defaultTokenStorage();
   }
 
-  // --- Database ---------------------------------------------------------
 
   public async openDatabase(): Promise<void> {
     if (this.db) return;
@@ -254,10 +212,9 @@ export class HubAdapter implements PlatformAdapter {
       this.hasUnsavedStaleEditFlag = false;
       try {
         this.serverRevision = await this.fetchRevision(token);
+      // Un fallo al leer la revisión se autocura en el siguiente persist: una base stale da
+      // un 409 con la revisión real del servidor.
       } catch {
-        // The database is already loaded; a failed revision read
-        // self-heals on the next persist (a stale base yields a 409
-        // carrying the real server revision).
       }
       this.initState = 'ready';
       this.setStorageState('ready');
@@ -356,8 +313,6 @@ export class HubAdapter implements PlatformAdapter {
     try {
       serverRevision = await this.fetchRevision(token);
     } catch {
-      // Transient network failure: keep serving the loaded database
-      // rather than breaking reads over a hiccup.
       return;
     }
     if (serverRevision <= this.serverRevision) return;
@@ -387,7 +342,6 @@ export class HubAdapter implements PlatformAdapter {
 
   public async persist(): Promise<void> {
     if (!this.db) return;
-    // Every persist attempt invalidates derived caches, win or lose.
     this.dataRevision += 1;
     const token = this.storage.getItem(HUB_TOKEN_STORAGE_KEY);
     if (!token) {
@@ -498,7 +452,6 @@ export class HubAdapter implements PlatformAdapter {
   }
 
   public async requestPersistentStorage(): Promise<boolean> {
-    // The hub server persists the database file itself.
     return true;
   }
 
@@ -576,7 +529,6 @@ export class HubAdapter implements PlatformAdapter {
     return this.db;
   }
 
-  // --- Files --------------------------------------------------------------
 
   public supportsDirectoryPick(): boolean {
     return false;
@@ -611,32 +563,27 @@ export class HubAdapter implements PlatformAdapter {
     URL.revokeObjectURL(url);
   }
 
-  // --- Media --------------------------------------------------------------
 
+  // Sin endpoint de media en el hub todavía: nunca devolver una URL muerta.
   public async mediaUrl(_ref: MediaRef): Promise<string> {
-    // No hub endpoint serves media yet: never return a dead URL.
     throw new Error('HubAdapter cannot resolve media: the hub does not serve media files yet.');
   }
 
   public revokeMediaUrl(_url: string): void {
-    // This adapter never issues a media URL, so there is nothing to revoke.
   }
 
   public revokeAllMediaUrls(): void {
-    // This adapter never issues a media URL, so there is nothing to revoke.
   }
 
   public getMountedDirectoryName(): string | null {
     return null;
   }
 
-  // --- Desktop hub only -----------------------------------------------------
 
   public async getHubLanUrl(): Promise<{ url: string; pairingCode: string } | null> {
     return null;
   }
 
-  // --- Hub HTTP -------------------------------------------------------------
 
   private authHeaders(token: string): Record<string, string> {
     return { Authorization: `Bearer ${token}` };
@@ -681,11 +628,6 @@ export class HubAdapter implements PlatformAdapter {
     return new Uint8Array(await res.arrayBuffer());
   }
 
-  /**
-   * Uploads whole-database bytes. Returns the new server revision, or
-   * rejects with `StaleWriteError` (carrying the server revision) on a
-   * 409, exactly like the web CAS conflict.
-   */
   private async postDatabase(token: string, bytes: Uint8Array, baseRevision: number): Promise<number> {
     const res = await this.fetchFn(`${this.baseUrl}/api/database`, {
       method: 'POST',
@@ -705,7 +647,6 @@ export class HubAdapter implements PlatformAdapter {
         const body = (await res.json()) as { revision: number };
         serverRevision = body.revision;
       } catch {
-        // Keep the base revision when the server sends no usable body.
       }
       throw new StaleWriteError(serverRevision);
     }
@@ -733,5 +674,4 @@ export class HubAdapter implements PlatformAdapter {
   }
 }
 
-/** The adapter the app uses when served by the hub (port 18731). */
 export const hubAdapter = new HubAdapter();

@@ -1,10 +1,3 @@
-/**
- * Safe sql.js row reads and sensitive-entity mapping.
- *
- * Split out of the dao.ts monolith so the domain modules (sessions, notes,
- * practice work, goals) share ONE row-reading implementation: the same SQLite
- * value converts exactly one way.
- */
 
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
@@ -33,6 +26,13 @@ import type {
 
 type SqlValue = unknown;
 
+// UNA sola implementación de lectura de filas para todos los módulos DAO: el mismo
+// valor SQLite se convierte exactamente de una manera. strOr degrada a fallback en vez
+// de lanzar (I3): varias columnas de timestamp son nullable y los imports aceptaban
+// NULL explícitos, así que una fila mala rompía la lectura de toda su tabla. Solo para
+// columnas que toleran «desconocido»: el contenido requerido (id, título, front, back)
+// sigue lanzando vía str(), porque un NULL ahí es corrupción. El fallback vacío deja
+// due_date fuera de la cola de vencidas (datetime de vacío es NULL).
 export class SqlRow {
   private readonly row: readonly SqlValue[];
 
@@ -53,16 +53,6 @@ export class SqlRow {
     return v === null || v === undefined ? undefined : this.str(index);
   }
 
-  /**
-   * A required string that degrades to a fallback instead of throwing on
-   * NULL (audit I3). The schema leaves several timestamp columns nullable
-   * and imports used to accept explicit NULLs, so one bad row broke the
-   * read of its whole table. Only columns whose type tolerates "unknown"
-   * use this: genuinely required content (id, title, front, back) still
-   * throws through `str()`, because a NULL there is corruption, not a
-   * missing timestamp. The empty-string fallback keeps the row readable
-   * and, for `due_date`, out of the due queue (`datetime('')` is NULL).
-   */
   strOr(index: number, fallback = ''): string {
     const v = this.row[index];
     return v === null || v === undefined ? fallback : this.str(index);
@@ -74,7 +64,6 @@ export class SqlRow {
     return Number.isFinite(n) ? n : fallback;
   }
 
-  /** An absent number stays absent instead of becoming `0`. */
   optionalNum(index: number): number | undefined {
     return this.optionalStr(index) === undefined ? undefined : this.num(index);
   }
@@ -84,19 +73,16 @@ export class SqlRow {
   }
 }
 
-/** Coerces a sql.js value to a nullable string (or null). */
 export function asNullableString(value: unknown): string | null {
   return value === null || value === undefined ? null : String(value);
 }
 
-/** Coerces a sql.js value to a nullable number, rejecting non-numeric input. */
 export function asNullableNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
 }
 
-/** Maps a raw `practice_work` row to a typed domain object. */
 export function mapPracticeWorkRow(row: readonly unknown[]): PracticeWork {
   const r = new SqlRow(row);
   return {
@@ -119,11 +105,9 @@ export function mapPracticeWorkRow(row: readonly unknown[]): PracticeWork {
   };
 }
 
-/**
- * Canonical flashcard projection:
- * `id, resource_id, front, back, repetition_count, interval_days, ease_factor,
- * due_date, last_reviewed, lesson_id, card_type, extra_data`.
- */
+// Lee por posición: el orden es el de la proyección canónica de flashcards. SM-2 no
+// admite intervalo 0 y su ease tiene suelo 1.30: un cero almacenado (import legacy)
+// conserva los defaults previos.
 export function mapFlashcardRow(row: readonly unknown[]): Flashcard {
   const r = new SqlRow(row);
   return {
@@ -132,8 +116,6 @@ export function mapFlashcardRow(row: readonly unknown[]): Flashcard {
     front: r.str(2),
     back: r.str(3),
     repetition_count: r.num(4),
-    // SM-2 cannot schedule a zero-day interval and its ease factor has a 1.30
-    // floor: a stored zero (legacy import) keeps the previous defaults.
     interval_days: r.num(5) || 1,
     ease_factor: r.num(6) || 2.5,
     due_date: r.strOr(7),
@@ -144,17 +126,9 @@ export function mapFlashcardRow(row: readonly unknown[]): Flashcard {
   };
 }
 
-/**
- * Canonical course projection:
- * `r.id, r.title, r.description, r.cover_path, r.category, r.status,
- * r.source_path, r.type, c.instructor, c.difficulty, c.total_duration_minutes,
- * c.total_lessons, c.completed_lessons`.
- *
- * `category` and `status` are nullable columns whose schema default is the
- * meaning of a NULL written by an older database (the app always inserts both);
- * returning that default is what keeps `course.category.toLowerCase()` from
- * throwing on legacy rows.
- */
+// category/status son nullable con default en el esquema (eso significa un NULL escrito
+// por una base vieja): devolver ese default evita que course.category.toLowerCase()
+// lance sobre filas legacy.
 export function mapCourseRow(row: readonly unknown[]): Course {
   const r = new SqlRow(row);
   return {
@@ -174,12 +148,6 @@ export function mapCourseRow(row: readonly unknown[]): Course {
   };
 }
 
-/**
- * Canonical book projection:
- * `r.id, r.title, r.description, r.cover_path, r.category, r.status,
- * r.source_path, r.type, b.author, b.isbn, b.page_count, b.current_page,
- * b.reading_percentage`.
- */
 export function mapBookRow(row: readonly unknown[]): Book {
   const r = new SqlRow(row);
   return {
@@ -199,7 +167,6 @@ export function mapBookRow(row: readonly unknown[]): Book {
   };
 }
 
-/** Canonical fragment projection: `id, title, content, tags, created_at` of a note. */
 export function mapResourceFragmentRow(row: readonly unknown[]): ResourceFragment {
   const r = new SqlRow(row);
   return {
@@ -212,14 +179,13 @@ export function mapResourceFragmentRow(row: readonly unknown[]): ResourceFragmen
 }
 
 
+// El scope persistido manda, con re-derivación honesta: si su ancla desapareció (historia
+// conservada) o una fila legacy no declara ninguno, el efectivo se deriva de las anclas
+// reales con la misma regla canónica (services/sessionScope.ts).
 export function mapLearningSessionRow(row: readonly unknown[]): LearningSession {
   const r = new SqlRow(row);
   const resourceId = r.optionalStr(1);
   const lessonId = r.optionalStr(12);
-  // The persisted scope is the source of truth, with honest re-derivation: when
-  // its anchor is gone (material deleted, history kept) or a legacy row declares
-  // none, the effective scope derives from the real anchors under the same
-  // canonical rule (`services/sessionScope.ts`).
   const declaredScope = r.optionalStr(14);
   const scope = resolveEffectiveStudySessionScope(
     STUDY_SESSION_SCOPES.includes(declaredScope as StudySessionScope)
@@ -246,7 +212,6 @@ export function mapLearningSessionRow(row: readonly unknown[]): LearningSession 
   };
 }
 
-/** Maps a raw `note` row to a typed domain object. */
 export function mapNoteRow(row: readonly unknown[]): Note {
   const r = new SqlRow(row);
   return {

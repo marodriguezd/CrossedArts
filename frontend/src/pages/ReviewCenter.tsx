@@ -51,11 +51,8 @@ import { Button, InlineStatus, ProgressBar, Kbd, Chip, cn } from '../components/
 interface ReviewCenterProps {
   flashcards: Flashcard[];
   onRefresh: () => void;
-  /** Resource preselected when study starts from another view. */
   initialResourceId?: string | null;
-  /** Preselected lesson: activates lesson-level study/retrieval scope. */
   initialLessonId?: string | null;
-  /** Mode preselected from the origin view. */
   initialMode?: StudySessionMode;
 }
 
@@ -63,11 +60,7 @@ type StudyItem =
   | { key: string; kind: 'flashcard'; card: Flashcard }
   | { key: string; kind: 'practice'; question: GeneratedQuestion };
 
-/**
- * SM-2 grade tones: 0-2 are memory failure (error), 3 is hard (warning), 4
- * good (informative), and 5 perfect (success). Color never stands alone: each
- * button shows grade, label, and description.
- */
+/** SM-2 grade tones. Color never stands alone: each button shows grade, label and description. */
 const GRADE_OPTIONS: Array<{ grade: number; labelKey: string; hintKey: string; tone: string }> = [
   { grade: 0, labelKey: 'review.grade.0.label', hintKey: 'review.grade.0.hint', tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70' },
   { grade: 1, labelKey: 'review.grade.1.label', hintKey: 'review.grade.1.hint', tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70' },
@@ -115,12 +108,9 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
   const [isPreparing, setIsPreparing] = useState(false);
   const [prepareError, setPrepareError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  // In-flight guards: the SM-2 write and the session counter are one await,
-  // and the grade buttons stay mounted until it resolves. A second click (or
-  // a repeated shortcut key) in that window used to apply SM-2 twice and
-  // increment `cards_reviewed` twice. The refs guard synchronously — a state
-  // flag alone would still see the stale closure on the second invocation —
-  // while the state drives the disabled buttons.
+  // In-flight guards: a second click (or repeated shortcut) used to apply SM-2 twice and
+  // increment cards_reviewed twice. Refs guard synchronously (a state flag would see the
+  // stale closure); the state drives the disabled buttons.
   const gradingRef = useRef(false);
   const [isGrading, setIsGrading] = useState(false);
   const submittingRef = useRef(false);
@@ -210,8 +200,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
       let questions: GeneratedQuestion[] = [];
 
       if (sessionMode === 'flashcards' || sessionMode === 'mixed') {
-        // Lesson scope reaches the DAO: a lesson session reviews only that
-        // lesson's due cards, not the whole resource.
+        // Lesson scope reaches the DAO: a lesson session reviews only that lesson's due cards.
         const rawDue = await dao.getDueFlashcards(resourceId, lessonId);
         dueCards = filterFlashcardsByOrigin(rawDue, originFilter, resourceKindMap);
       }
@@ -380,8 +369,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
     setIsGrading(true);
     setActionError(null);
     try {
-      // One compound write: the card's SM-2 schedule and the session counter
-      // share a single snapshot export instead of exporting the database twice.
+      // One compound write: SM-2 schedule and session counter share a single snapshot export.
       const { result, sessionUpdated } = await dao.reviewFlashcardInSession(
         currentCard.id,
         grade,
@@ -425,12 +413,10 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
     if (state.phase !== 'active' || isPreparing || isFlashcardModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Modified combos do NOT belong to this shortcut: they belong to the app
-      // or the OS (e.g. Ctrl+K / Cmd+K open the global command palette). Without
-      // this guard, Cmd+K would grade the current card while opening the palette.
+      // Modified combos belong to the app/OS (Ctrl+K opens the palette): without this guard,
+      // Cmd+K would grade the current card while opening the palette.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      // Ignore when focus sits in an interactive text field
       const target = e.target as HTMLElement | null;
       if (target) {
         const tag = target.tagName.toLowerCase();
@@ -485,14 +471,12 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
             setSelectedOption(optIdx);
             return;
           }
-          // Enter to check the answer when an option is chosen
           if (e.key === 'Enter' && selectedOption !== null) {
             e.preventDefault();
             handleSubmitAnswer();
             return;
           }
         } else {
-          // Already checked: Enter or Space to advance
           if (e.key === 'Enter' || e.code === 'Space') {
             e.preventDefault();
             advance();

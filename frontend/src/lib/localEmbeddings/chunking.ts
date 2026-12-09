@@ -10,10 +10,7 @@ export interface SemanticChunk {
   page?: number;
   chapter?: string;
   /**
-   * The chunk carries real BODY content, not just a header/metadata line.
-   *
-   * The provenance gate uses this: metadata alone can never satisfy "there is
-   * substantive context", even when the vector similarity is high.
+   * The chunk carries real BODY content, not just a header/metadata line. The provenance gate uses this: metadata alone can never satisfy «there is substantive context».
    */
   substantive?: boolean;
   /** Owning resource (course or book), so scoped retrieval keeps the artifact. */
@@ -22,7 +19,6 @@ export interface SemanticChunk {
   lessonId?: string;
 }
 
-/** Normalized inputs for semantic chunking (external-data boundary). */
 export interface LessonChunkInput {
   id: string;
   title: string;
@@ -77,9 +73,7 @@ export interface ConceptChunkInput {
 }
 
 /**
- * Practice work: learner-PRODUCED evidence. A first-class knowledge source,
- * not a resource appendix: indexed with its meaningful fields (title,
- * description, content, notes) for local-search recall with provenance intact.
+ * Practice work: learner-PRODUCED evidence, a first-class knowledge source (not a resource appendix), indexed with its meaningful fields with provenance intact.
  */
 export interface PracticeChunkInput {
   id: string;
@@ -101,7 +95,6 @@ export interface ChunkableResources {
   practiceWork?: PracticeChunkInput[];
 }
 
-// SHA-256 constants and fallback for environments lacking crypto.subtle.
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -118,9 +111,7 @@ function rotr(x: number, n: number): number {
 }
 
 /**
- * Pure SHA-256 implementation (FIPS 180-4) over UTF-8. Deterministic and
- * dependency-free: yields exactly the WebCrypto digest, so both paths are
- * interchangeable.
+ * Pure SHA-256 (FIPS 180-4) over UTF-8: yields exactly the WebCrypto digest, so both paths are interchangeable.
  */
 export function sha256Hex(input: string): string {
   const data = new TextEncoder().encode(input);
@@ -168,9 +159,7 @@ export function sha256Hex(input: string): string {
 }
 
 /**
- * Cryptographic SHA-256 content hash. Returns 64 hex chars. Uses WebCrypto
- * when available and the identical pure fallback otherwise: both paths yield
- * the same digest.
+ * SHA-256 content hash (64 hex chars): WebCrypto when available, the identical pure fallback otherwise.
  */
 export async function computeSha256ContentHash(input: string): Promise<string> {
   if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
@@ -179,15 +168,13 @@ export async function computeSha256ContentHash(input: string): Promise<string> {
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
     } catch {
-      // Degraded-subtle contexts: fall back to the pure implementation.
     }
   }
   return sha256Hex(input);
 }
 
 /**
- * Fast synchronous hash (FNV-1a 32-bit) for UI ids or light compat. NOT a
- * cryptographic hash and never presented as SHA-256.
+ * Fast FNV-1a 32-bit hash for UI ids or light compat. NOT cryptographic, and never presented as SHA-256.
  */
 export function computeContentHash(input: string): string {
   let hash = 0x811c9dc5;
@@ -198,30 +185,17 @@ export function computeContentHash(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Target chars per chunk. Bounded to fit the active embedding model's context. */
 const CHUNK_CHAR_LIMIT = 600;
-/** Overlap between adjacent chunks: keeps coherence without excess duplication. */
 const CHUNK_OVERLAP_CHARS = 80;
-/** A tail shorter than this merges into the previous chunk (avoids crumbs). */
 const MIN_TAIL_CHARS = 60;
 
 /**
- * Absolute end index of the chunk starting at `cursor`.
- *
- * The search window starts AT the cursor, so every candidate boundary is
- * compared as an offset INSIDE that window: a boundary is only accepted when
- * it still leaves a chunk of at least half the target size. Measuring the
- * boundary against the absolute limit instead accepted, from the second chunk
- * on, the very line break the overlap had just re-read: those chunks were
- * 11–80 characters long and the loop advanced one character per iteration, so
- * a 2 KB note produced hundreds of near-duplicate fragments (one vector and
- * one citation each).
+ * Absolute end index of the chunk starting at `cursor`. Boundaries are measured RELATIVE to the chunk's start: the search window starts AT the cursor, so every candidate boundary is compared as an offset inside that window.
  */
 function splitAtBoundary(text: string, cursor: number, limit: number): number {
   const maxEnd = cursor + limit;
   if (text.length <= maxEnd) return text.length;
   const window = text.slice(cursor, maxEnd + 1);
-  // Prefer paragraph boundary, then sentence end, then space.
   const paragraph = window.lastIndexOf('\n');
   if (paragraph >= Math.floor(limit * 0.5)) return cursor + paragraph + 1;
   const sentence = Math.max(window.lastIndexOf('. '), window.lastIndexOf('.\n'), window.lastIndexOf('? '), window.lastIndexOf('! '));
@@ -232,8 +206,7 @@ function splitAtBoundary(text: string, cursor: number, limit: number): number {
 }
 
 /**
- * Splits `text` into bounded deterministic chunks with controlled overlap.
- * Empty or short text yields exactly one chunk (no cache bloat).
+ * Splits `text` into bounded deterministic chunks with controlled overlap. Empty or short text yields exactly one chunk (no cache bloat).
  */
 export function splitIntoBoundedParts(text: string): string[] {
   const trimmed = text.trim();
@@ -247,11 +220,9 @@ export function splitIntoBoundedParts(text: string): string[] {
     const part = trimmed.slice(cursor, end).trim();
     if (part) parts.push(part);
     if (end >= trimmed.length) break;
-    // Overlapped step-back to preserve context across chunks.
     cursor = Math.max(end - CHUNK_OVERLAP_CHARS, cursor + 1);
   }
 
-  // Merge an undersized tail into the previous chunk.
   if (parts.length > 1 && parts[parts.length - 1].length < MIN_TAIL_CHARS) {
     const tail = parts.pop()!;
     parts[parts.length - 1] = `${parts[parts.length - 1]} ${tail}`.trim();
@@ -277,7 +248,6 @@ function buildChunksForSource(args: BuildChunkArgs): SemanticChunk[] {
   const { baseId, sourceType, sourceId, title, headerText, bodyText, page, chapter, resourceId, lessonId } = args;
   const bodyParts = splitIntoBoundedParts(bodyText);
   if (bodyParts.length === 0) {
-    // Bodiless: the chunk is just the header (resource metadata).
     const text = headerText.trim();
     if (!text) return [];
     return [{
@@ -344,8 +314,6 @@ export function createSemanticChunksFromResources(resources: ChunkableResources)
     for (const m of c.modules || []) {
       for (const l of m.lessons || []) {
         const lessonHeader = `Lección: ${l.title} en módulo ${m.title} del curso ${c.title}. Duración: ${l.duration_minutes || 0}m.`;
-        // Editable lesson content belongs to the canonical text: a content change
-        // yields a new hash and invalidates only these chunks.
         chunks.push(...buildChunksForSource({
           baseId: `lesson_${l.id}`,
           sourceType: 'lesson',
@@ -414,8 +382,7 @@ export function createSemanticChunksFromResources(resources: ChunkableResources)
 
   for (const pw of resources.practiceWork || []) {
     const practiceHeader = `Trabajo práctico: ${pw.title}. Tipo: ${pw.kind || 'exercise'}.`;
-    // Fields merge into one canonical text: a change in any of them alters the
-    // hash and invalidates only this artifact's chunks.
+    // Fields merge into one canonical text: a change in any of them alters the hash and invalidates only this artifact's chunks.
     const bodyText = [pw.description, pw.content, pw.notes]
       .map((value) => (value || '').trim())
       .filter(Boolean)
@@ -465,9 +432,6 @@ export function createSemanticChunksFromKnowledgeDocument(doc: {
   });
 }
 
-/**
- * Chunks a KnowledgeDocument set synchronously and deterministically.
- */
 export function createSemanticChunksFromKnowledgeDocuments(
   docs: Array<{
     id: string;
@@ -486,8 +450,7 @@ export function createSemanticChunksFromKnowledgeDocuments(
 }
 
 /**
- * Async variant: recomputes each chunk hash with real SHA-256. Vector-cache
- * content identity depends on this property.
+ * Async variant: recomputes each chunk hash with real SHA-256. Vector-cache content identity depends on this property.
  */
 export async function createSemanticChunksFromResourcesAsync(
   resources: ChunkableResources
@@ -502,9 +465,7 @@ export async function createSemanticChunksFromResourcesAsync(
 }
 
 /**
- * Minimal `KnowledgeDocument` shape chunking needs. Declared structurally
- * (not by importing the type) so chunking stays the low-level boundary and
- * `ai/knowledge` can depend on it with no runtime cycle.
+ * Minimal `KnowledgeDocument` shape chunking needs, declared structurally (not by importing the type) so chunking stays the low-level boundary and `ai/knowledge` can depend on it with no runtime cycle.
  */
 export interface ChunkableKnowledgeDocument {
   id: string;
@@ -518,9 +479,7 @@ export interface ChunkableKnowledgeDocument {
 }
 
 /**
- * Chunks ALREADY-ADAPTED canonical documents and hashes their content identity
- * with real SHA-256. Production path: `KnowledgeDocument` is the semantic
- * boundary, and only bounded chunking applies here.
+ * Chunks ALREADY-ADAPTED canonical documents with real SHA-256 content identity. Production path: `KnowledgeDocument` is the semantic boundary, and only bounded chunking applies here.
  */
 export async function createSemanticChunksFromKnowledgeDocumentsAsync(
   documents: ChunkableKnowledgeDocument[]

@@ -52,13 +52,7 @@ def test_progress_on_a_missing_book_names_the_book(client: TestClient):
 
 
 def test_percentage_out_of_range_is_not_a_missing_book(client: TestClient, db: Session):
-    """The book exists; the number is what is wrong.
-
-    Over HTTP the range is rejected by Pydantic (`ge=0.0, le=100.0`), so the
-    answer is a 422 validation body — never the 404 `BOOK_NOT_FOUND` the blanket
-    handler used to return. The service keeps its own guard for direct callers,
-    which carries `READING_PERCENTAGE_INVALID` (asserted separately below).
-    """
+    """The book exists; the number is what is wrong."""
     book = Book(id=uuid.uuid4(), title="Libro existente", reading_percentage=0.0)
     db.add(book)
     db.commit()

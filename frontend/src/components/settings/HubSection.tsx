@@ -24,25 +24,11 @@ const MIGRATED_KEY = 'crossedarts_tauri_migrated';
 
 type MigrationState = 'checking' | 'show' | 'done';
 
-/**
- * Desktop-only Settings section: the hub panel plus the first-run
- * migration notice (contract §7).
- *
- * The section renders nothing on web: the hub and the migration only
- * exist when `adapter.kind === 'tauri'`. The migration notice appears
- * when the native database is freshly created and empty — decided with
- * a lesson count of 0 after `openDatabase()` plus the `localStorage`
- * flag above (the `db_init.fresh` value never reaches TS, so the count
- * is the observable side of it). Any of the three actions marks the
- * migration done, so the notice is asked exactly once.
- *
- * Imports reuse the existing paths, no logic is rewritten here:
- * `.sqlite` goes through `importSqliteFile` (validation + adapter
- * `importDatabase`), JSON through `parseJsonBackupText` /
- * `validateJsonBackup` / `importJsonBackup`. "Start fresh" only
- * dismisses the notice; demo data still comes from the demo selector
- * in the database section.
- */
+/** Desktop-only hub section + first-run migration notice; renders nothing unless
+ * adapter.kind === 'tauri'. The notice appears when the native DB is freshly created and
+ * empty, decided by lesson count 0 + the localStorage flag (db_init.fresh never reaches
+ * TS). Any action marks migration done, so it is asked exactly once. Imports reuse the
+ * existing paths (.sqlite / JSON) — no logic is rewritten here. */
 export const HubSection: React.FC<HubSectionProps> = ({
   adapter = platformAdapter,
   onDataReset,
@@ -87,7 +73,6 @@ export const HubSection: React.FC<HubSectionProps> = ({
     };
   }, [adapter]);
 
-  // Not the desktop app: no hub section at all.
   if (adapter.kind !== 'tauri') return null;
 
   const markMigrated = (): void => {

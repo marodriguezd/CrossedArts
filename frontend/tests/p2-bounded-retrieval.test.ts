@@ -8,13 +8,7 @@ import { buildCurrentChunkHashes, invalidateCurrentChunkHashes } from '../src/li
 import { scoreLexicalRelevance } from '../src/lib/localRag/retrieval.ts';
 import { fuseRankedCandidates } from '../src/lib/localRag/fusion.ts';
 
-/**
- * P2.1 — caché de vectores acotada y recuperación más barata.
- *
- * Antes: `inMemoryCache` crecía sin límite, el mapa `chunkId -> hash` se
- * reconstruía en cada consulta semántica, se compilaba un `RegExp` por token y
- * documento, y `Math.max(...spread)` desbordaba la pila con muchas candidatas.
- */
+// P2.1 — caché de vectores acotada y recuperación más barata.
 
 const MODEL = 'Xenova/all-MiniLM-L6-v2';
 const DIMS = 384;

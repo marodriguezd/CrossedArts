@@ -15,7 +15,6 @@ def get_course_detail(course_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Return a course's full hierarchy (modules, lessons, tasks).
     """
-    # SQLAlchemy maps relationships automatically; direct lookup is enough.
     course = db.get(Course, course_id)
     if not course:
         raise get_http_exception("COURSE_NOT_FOUND", f"El curso con ID {course_id} no existe.")

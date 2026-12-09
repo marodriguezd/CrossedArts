@@ -43,11 +43,7 @@ router = APIRouter(prefix="/content", tags=["Content Management"])
 
 @router.post("/import", response_model=ImportResultResponse, status_code=status.HTTP_201_CREATED)
 def import_resource(payload: ImportResourceRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
-    """
-    Import a learning resource (course or book) from a local system folder.
-    Supports symlink, direct reference, or physical copy. No size limits in
-    symlink/reference mode (files stay at their original location).
-    """
+    """Import a learning resource (course or book) from a local system folder."""
     try:
         service = IngestionService(db)
         return service.import_resource(payload, background_tasks=background_tasks)
@@ -81,14 +77,7 @@ async def import_from_upload(
     structure_strategy: str = Form("auto_hierarchical"),
     cover_path: Optional[str] = Form(None),
 ):
-    """
-    Import a resource from user-uploaded files via the native picker. Files are
-    always copied to the server ('copy' mode: symlink/reference cannot apply
-    here because files come from the browser, not a server path).
-
-    Enforces size caps (2 GB/file, 10 GB total) and extension validation.
-    Cleans temp directories deterministically on any error.
-    """
+    """Import a resource from user-uploaded files via the native picker."""
     upload_dir = settings.data_dir / "uploads" / "imports" / f"{uuid.uuid4().hex[:12]}"
     upload_dir.mkdir(parents=True, exist_ok=True)
 
@@ -200,11 +189,7 @@ async def upload_cover(
     local_path: Optional[str] = Form(None),
     strategy: str = Form("copy"),  # "copy" or "symlink"
 ):
-    """
-    Upload or link a resource cover image. A given `file` is stored under
-    `static/covers/` (20 MB cap); a given `local_path` is copied or symlinked
-    per `strategy`.
-    """
+    """Upload or link a resource cover image."""
     static_dir = settings.covers_dir
     static_dir.mkdir(parents=True, exist_ok=True)
 
@@ -282,7 +267,6 @@ async def upload_cover(
                 status_code=status.HTTP_400_BAD_REQUEST
             )
 
-        # Reject disallowed image extensions.
         if src_path.suffix.lower() not in ALLOWED_COVER_EXTENSIONS:
             raise get_http_exception(
                 "INVALID_IMAGE_EXTENSION",
@@ -333,10 +317,7 @@ async def upload_cover(
 
 @router.get("/cover-image/{filename}")
 def serve_cover_image(filename: str):
-    """
-    Serve a cover file from static/covers/ directly, safely following symlinks
-    that point outside the root directory.
-    """
+    """Serve a cover file from static/covers/ directly, safely following symlinks that point outside the root directory."""
     if ".." in filename or "/" in filename or "\\" in filename:
         raise get_http_exception(
             "INVALID_FILENAME",
@@ -378,7 +359,6 @@ def serve_cover_image(filename: str):
             status_code=status.HTTP_404_NOT_FOUND
         )
 
-    # Validar que el tipo MIME del archivo resuelto sea realmente una imagen
     mime_type, _ = mimetypes.guess_type(real_path)
     if not mime_type or not mime_type.startswith("image/"):
         raise get_http_exception(

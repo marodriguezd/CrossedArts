@@ -1,9 +1,4 @@
-/**
- * Barrera final anti-alucinación en el camino conversacional.
- *
- * Verifica que la respuesta que ve el usuario nunca afirma una fuente que el
- * modelo no tenía, y que el contexto débil no se presenta como sólido.
- */
+// Barrera final anti-alucinación en el camino conversacional.
 import test from 'node:test';
 import assert from 'node:assert';
 
@@ -106,8 +101,7 @@ test('barrera: camino conversacional real — sin contexto, la cita inventada no
   });
 
   try {
-    // Sin material recuperable: el proveedor falla, y la barrera deja la
-    // respuesta en un estado controlado y honesto (nunca una cita inventada).
+    // Sin material recuperable: el proveedor falla, y la barrera deja la respuesta en un estado controlado y honesto (nunca una cita inventada).
     const response = await aiService.askTutor(
       [{ role: 'user', content: 'zzzznadaexactoparecido9999' }],
       '',

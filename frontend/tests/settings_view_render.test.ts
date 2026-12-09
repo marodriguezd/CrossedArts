@@ -1,46 +1,4 @@
-/**
- * Punto 12 (menores), bloque TESTS DE RENDER — SettingsView.
- *
- * LÍMITE ESTRUCTURAL (verificado, no supuesto): `SettingsView.tsx` es un
- * `.tsx` y el runner (`node --test --experimental-strip-types`) no puede
- * importarlo: `import '../src/pages/SettingsView.tsx'` aborta el fichero con
- * `TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".tsx"`.
- * Lo mismo les pasa a sus secciones (`DatabaseSection`, `AppearanceSection`,
- * `VoiceSection`, `LLMConfigSection`, `SemanticIndexSection`: todas `.tsx`).
- * El test 12.9.11 fija este límite como tripwire: si el runner gana soporte
- * JSX, ese test falla y estos tests pueden subir a `renderToStaticMarkup`
- * real de la vista.
- *
- * Lo que este fichero SÍ cubre, sin forzar lo inverificable:
- *  - el único render estático real alcanzable en el árbol de SettingsView:
- *    `SectionHeading` (`.ts`, `ui/primitives.ts`), con el título y la
- *    descripción de la página resueltos del diccionario;
- *  - la lógica pura que gobierna la vista previa de fusión (punto 7): el
- *    cálculo de `replaceClearsTables` —qué tablas vaciaría un reemplazo
- *    total— y su transporte por `toMergePreview` hasta `DatabaseSection`;
- *  - la condición de render del aviso de reemplazo total: solo en modo
- *    `replace` y solo cuando hay tablas que vaciar;
- *  - que toda clave `t('…')` que SettingsView y sus secciones usan existe,
- *    no vacía, en los seis idiomas (punto 9: el banner/estado traducido no
- *    puede mostrar un literal fuera de diccionario por una clave ausente).
- *
- * Lo que queda SIN cubrir y por qué (no se fuerza):
- *  - el HTML renderizado de `SettingsView` y sus secciones: imposible sin
- *    JSX en el runner (ver 12.9.11);
- *  - interacción y efectos (File System Access, `showDirectoryPicker`,
- *    lectura de ficheros, `localStorage`, suscripciones a los motores
- *    locales): `renderToStaticMarkup` no ejecuta efectos y no hay jsdom;
- *  - el flujo completo subir-fichero → vista previa → ejecutar: depende de
- *    `File`/`file.text()` y de descargas, no simulables en render estático.
- *
- * NOTA (deriva de documentación, no de comportamiento): `MergePreview`
- * documenta `replaceClearsTables` como «Empty for the additive modes», pero
- * `toMergePreview` lo transporta tal cual se le pasa y `SettingsView` lo
- * calcula siempre, en los tres modos. El aviso no se muestra en los modos
- * aditivos porque `DatabaseSection` lo condiciona a `mode === 'replace'`
- * (test 12.9.16), así que el usuario no ve nada incorrecto; solo el
- * comentario de la interfaz promete más de lo que el código hace.
- */
+// Punto 12 (menores), bloque TESTS DE RENDER — SettingsView.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
@@ -79,18 +37,12 @@ const SETTINGS_SECTIONS = [
   'SemanticIndexSection.tsx'
 ];
 
-/** Claves `t('…')` literales que un fichero usa, extraídas de su fuente. El
- * lookbehind evita el falso positivo de `handleSelect('light')`, que
- * contiene la subcadena `t('light')` sin ser una llamada a `t`. */
+// Claves `t('…')` literales que un fichero usa, extraídas de su fuente. El lookbehind evita el falso positivo de `handleSelect('light')`, que contiene la subcadena `t('light')` sin ser una llamada a `t`.
 function literalKeys(source: string): string[] {
   return [...source.matchAll(/(?<![A-Za-z0-9_$])t\('([^']+)'/g)].map(m => m[1]);
 }
 
-/**
- * Réplica exacta del cálculo de `SettingsView` (useMemo de `mergePreview`):
- * un reemplazo es TOTAL (punto 7), así que nombra las tablas que el respaldo
- * no trae pero que hoy tienen filas. Una tabla vacía nunca alarma.
- */
+// Réplica exacta del cálculo de `SettingsView` (useMemo de `mergePreview`):
 function computeReplaceClearsTables(
   parsed: Record<string, unknown>,
   localDump: Record<string, unknown[] | undefined>
@@ -107,8 +59,7 @@ function computeReplaceClearsTables(
 /* -------------------------------------------------------------------------- */
 
 test('12.9.11 SettingsView.tsx no se puede importar en el runner (tripwire .tsx)', async () => {
-  // Especificador construido en runtime para que el tipado no intente
-  // resolver el módulo: lo que se comprueba es el comportamiento del runner.
+  // Especificador construido en runtime para que el tipado no intente resolver el módulo: lo que se comprueba es el comportamiento del runner.
   const spec = `../src/pages/SettingsView${'.tsx'}`;
   await assert.rejects(
     import(spec),
@@ -124,9 +75,7 @@ test('12.9.11 SettingsView.tsx no se puede importar en el runner (tripwire .tsx)
 /* -------------------------------------------------------------------------- */
 
 test('12.9.12 El encabezado de Ajustes se renderiza con título y descripción del diccionario', () => {
-  // SettingsView encabeza la página con t('settings.page.title') y
-  // t('settings.page.desc'); SectionHeading es la primitiva .ts que los
-  // muestra con el id al que apunta aria-labelledby.
+  // SettingsView encabeza la página con t('settings.page.title') y t('settings.page.desc'); SectionHeading es la primitiva .ts que los muestra con el id al que apunta aria-labelledby.
   const title = (es as Record<string, string>)['settings.page.title'];
   const desc = (es as Record<string, string>)['settings.page.desc'];
   assert.ok(title && title.trim().length > 0, 'la clave settings.page.title debe existir');
@@ -229,8 +178,7 @@ test('12.9.15 La vista previa transporta la lista de tablas a vaciar hasta el av
 });
 
 test('12.9.16 El aviso de reemplazo solo aparece en modo reemplazo y con tablas que vaciar', () => {
-  // DatabaseSection condiciona el aviso; no hay render real del .tsx, así
-  // que se fija el contrato en la fuente (patrón del repo para .tsx).
+  // DatabaseSection condiciona el aviso; no hay render real del .tsx, así que se fija el contrato en la fuente (patrón del repo para .tsx).
   assert.ok(
     /\{mergePreview\.mode === 'replace' && mergePreview\.replaceClearsTables\.length > 0 && \(/.test(databaseSectionSource),
     'el aviso debe exigar modo replace Y lista no vacía'
@@ -260,8 +208,7 @@ test('12.9.17 Cada clave que SettingsView y sus secciones usan existe en los sei
     for (const key of literalKeys(source)) keys.add(key);
   }
   assert.ok(keys.size >= 60, `se esperaban al menos 60 claves, hay ${keys.size}`);
-  // Se recogen TODOS los fallos antes de afirmar, para que el informe
-  // nombre cada clave ausente en vez de solo la primera.
+  // Se recogen TODOS los fallos antes de afirmar, para que el informe nombre cada clave ausente en vez de solo la primera.
   const missing: string[] = [];
   const blankOrEcho: string[] = [];
   for (const key of keys) {
@@ -293,8 +240,7 @@ test('12.9.18 La vista previa ofrece los tres modos y en reemplazo ejecuta aunqu
     /\{ mode: 'add-only', label: t\('merge\.modeAddOnly'\)[\s\S]*?\{ mode: 'merge', label: t\('merge\.modeMerge'\)[\s\S]*?\{ mode: 'replace', label: t\('merge\.modeReplace'\)/.test(databaseSectionSource),
     'los tres modos deben ofrecerse como radios con su clave'
   );
-  // En reemplazo el botón no se deshabilita por falta de novedades: el
-  // reemplazo siempre hace algo (vaciar y restaurar).
+  // En reemplazo el botón no se deshabilita por falta de novedades: el reemplazo siempre hace algo (vaciar y restaurar).
   assert.ok(
     /disabled=\{[\s\S]*?mergePreview\.mode !== 'replace'[\s\S]*?\}/.test(databaseSectionSource),
     'el botón de ejecutar debe quedar habilitado en modo replace aunque totalNew sea 0'

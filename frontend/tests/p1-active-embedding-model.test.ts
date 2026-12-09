@@ -16,12 +16,7 @@ import {
 } from '../src/services/embeddingModelPreference.ts';
 import { getLocalModelById } from '../src/lib/localLlm/registry.ts';
 
-/**
- * P1.2 — La indexación automática respeta el modelo de embeddings elegido.
- *
- * Antes cargaba SIEMPRE el modelo por defecto y purgaba todo lo demás, de modo
- * que la selección del usuario se perdía y su caché se borraba en cada pasada.
- */
+// Antes cargaba SIEMPRE el modelo por defecto y purgaba todo lo demás, de modo que la selección del usuario se perdía y su caché se borraba en cada pasada.
 
 const SELECTED = 'Xenova/multilingual-e5-small';
 

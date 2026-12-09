@@ -8,20 +8,7 @@ import {
   type ThemeMode
 } from '../src/hooks/useTheme.ts';
 
-/**
- * 12.x — `theme-color` sincronizado con el tema.
- *
- * `applyTheme` (y por tanto `setThemeMode`) debe actualizar el
- * `<meta name="theme-color">` con el color de lienzo del tema activo, para
- * que el cromo del navegador coincida con el fondo de la página. Los valores
- * esperados NO se hardcodean: se derivan de `--c-canvas` en `src/index.css`,
- * así que el test también protege contra la deriva entre el meta y los tokens
- * (la regresión que dejó `#F3EEE3` fijo mientras los tokens pasaron a
- * `#F6F7F9`).
- *
- * El documento se stubbea con un fake mínimo (convención del repo, véase
- * `local_database_lifecycle_recovery.test.ts`): no hay jsdom en el runner.
- */
+// (la regresión que dejó `#F3EEE3` fijo mientras los tokens pasaron a `#F6F7F9`).
 
 type RGB = readonly [number, number, number];
 

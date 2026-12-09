@@ -1,17 +1,4 @@
-/**
- * Point 7 of the audit list (data I1/I2/I3).
- *
- * I1: `validateJsonBackup()` checked shape only. It now validates content:
- * duplicate ids, missing / NULL NOT NULL fields, wrong-typed values and
- * invalid enums are rejected before anything is written, and the error
- * names the table, the row and the column.
- *
- * I2: a replace-all restore is TOTAL: tables the payload does not carry are
- * emptied (and reported), never silently mixed with old rows.
- *
- * I3: a NULL timestamp no longer breaks the read of its whole table: the
- * mappers fall back to '' (session mode/status to their defaults).
- */
+// Point 7 of the audit list (data I1/I2/I3).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dbBridge } from '../src/db/sqliteBridge.ts';
@@ -36,9 +23,7 @@ function cloneDump(): Record<string, any[]> {
   return JSON.parse(JSON.stringify(generateJsonBackup())) as Record<string, any[]>;
 }
 
-// ---------------------------------------------------------------------------
 // I1: content validation
-// ---------------------------------------------------------------------------
 
 test('I1: a valid backup still validates, including after a JSON roundtrip', async () => {
   await dbBridge.init();
@@ -140,8 +125,7 @@ test('I1: an invalid session scope enum is rejected, a missing scope is still de
   assert.ok(validation.error!.includes('learning_session'));
   assert.ok(validation.error!.includes('scope'));
 
-  // Legacy backup: a session without scope is still valid, and the scope is
-  // derived from the anchors on import (existing behaviour, kept).
+  // Legacy backup: a session without scope is still valid, and the scope is derived from the anchors on import (existing behaviour, kept).
   try {
     const noScope = cloneDump();
     const resourceId = String((generateJsonBackup().learning_resource[0] as any).id);
@@ -191,18 +175,13 @@ test('I1: merge import rejects a duplicate-id payload too (shared validation)', 
   assert.equal(await countRows('note'), before, 'Ninguna fila debe cambiar tras un rechazo');
 });
 
-// ---------------------------------------------------------------------------
 // I2: total replace semantics
-// ---------------------------------------------------------------------------
 
 test('I2: a replace restore empties tables the backup does not carry', async () => {
   await dbBridge.init();
   const initialDump = generateJsonBackup();
   const db = dbBridge.getDatabase();
-  // learning_goal is a leaf table: nothing references it, so omitting it
-  // from the payload is a clean partial-restore case (omitting `concept`
-  // while practice-work rows point at concepts would fail the FK check
-  // instead — a loud failure, covered by the comment on importJsonBackup).
+  // learning_goal is a leaf table: nothing references it, so omitting it from the payload is a clean partial-restore case (omitting `concept` while practice-work rows point at concepts would fail the FK check
   db.run(
     "INSERT INTO learning_goal (id, title, description, kind, resource_id, target_value, " +
     "target_date, status) VALUES ('goal-i2', 'Meta I2', 'Solo para esta prueba', 'course', NULL, NULL, NULL, 'active')"
@@ -224,10 +203,7 @@ test('I2: a table present but empty in the payload is emptied, but only absent t
   await dbBridge.init();
   const initialDump = generateJsonBackup();
   try {
-    // learning_goal present but empty: emptied, yet NOT reported — the
-    // payload declared it empty, so nothing was cleared "although the
-    // backup did not contain it". media_asset is absent AND empty locally:
-    // emptied (nothing to delete) but likewise not reported.
+    // learning_goal present but empty: emptied, yet NOT reported — the payload declared it empty, so nothing was cleared "although the backup did not contain it". media_asset is absent AND empty locally:
     const partial = cloneDump();
     partial.learning_goal = [];
     delete partial.media_asset;
@@ -244,8 +220,7 @@ test('I2: a payload whose rows dangle from an omitted table fails loudly and rol
   await dbBridge.init();
   const before = await countRows('practice_work');
   assert.ok(before > 0, 'Hay trabajo práctico de demostración');
-  // practice_work rows point at concepts; omitting `concept` leaves them
-  // dangling, so the restore must refuse instead of mixing silently.
+  // practice_work rows point at concepts; omitting `concept` leaves them dangling, so the restore must refuse instead of mixing silently.
   const partial = cloneDump();
   delete partial.concept;
   await assert.rejects(
@@ -268,9 +243,7 @@ test('I2: the merge preview names the tables a replace would empty', async () =>
   assert.deepEqual(additive.replaceClearsTables, [], 'Los modos aditivos no vacían tablas');
 });
 
-// ---------------------------------------------------------------------------
 // I3: NULL timestamps must not break table reads
-// ---------------------------------------------------------------------------
 
 test('I3: the row mappers tolerate NULL timestamps directly', () => {
   const note = mapNoteRow(['n1', null, null, 'Título', 'Contenido', null, null, null]);

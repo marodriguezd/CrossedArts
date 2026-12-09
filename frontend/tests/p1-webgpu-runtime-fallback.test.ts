@@ -6,13 +6,7 @@ import { localLlmEngine, localLlmInternals } from '../src/lib/localLlm/engine.ts
 import { DEFAULT_WASM_MODEL_ID, getLocalModelById } from '../src/lib/localLlm/registry.ts';
 import { isWebGpuFatalError } from '../src/lib/localLlm/capabilities.ts';
 
-/**
- * P1.4 — Un fallo de WebGPU no deja la IA inutilizable hasta cambiar de modelo.
- *
- * Antes solo se reintentaba en WASM si fallaba la CREACIÓN del pipeline; un
- * fallo de shader en la primera inferencia (o al inicializar WebLLM) dejaba el
- * motor en error y exigía intervención manual.
- */
+// P1.4 — Un fallo de WebGPU no deja la IA inutilizable hasta cambiar de modelo.
 
 const GPU_CAPS = { state: 'supported', backend: 'webgpu' } as any;
 const WASM_CAPS = { state: 'supported', backend: 'wasm' } as any;
@@ -195,8 +189,7 @@ test('P1.4: un fallback CPU obsoleto no secuestra el pipeline de la carga siguie
     }
     wasmBuilds += 1;
     const build = wasmBuilds;
-    // El primer CPU es lento: sigue construyéndose mientras el motor se
-    // descarga y se vuelve a cargar.
+    // El primer CPU es lento: sigue construyéndose mientras el motor se descarga y se vuelve a cargar.
     if (build === 1) await fallbackGate;
     const pipe: any = async () => {
       const vector = new Float32Array(384);

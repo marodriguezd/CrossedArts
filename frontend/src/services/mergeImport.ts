@@ -1,36 +1,20 @@
 /**
- * Merge import for JSON backups (add-only / merge).
+ * Merge import for JSON backups (add-only). Unlike a restore (which
+ * REPLACES the whole database), a merge UNIONS: new rows are inserted,
+ * identical rows skipped, and id collisions with different content are
+ * CONFLICTS — local content always wins, nothing is overwritten silently.
  *
- * A backup restore REPLACES the whole local database. A merge import UNIONS
- * it with the local database instead: rows that do not exist yet are
- * inserted, rows that are identical are skipped, and rows whose id already
- * exists locally with different content are CONFLICTS. Local content always
- * wins a conflict: nothing the user already has is ever overwritten
- * silently, exactly like course packages (`coursePackage.ts`).
- *
- * The logic lives here, outside React and SQLite, so it can be tested
- * separately. It never writes anything: `planMergeBackup` only computes a
- * plan from two plain dumps (incoming backup, local database). The write
- * side lives in `db/exportImport.ts` (`importJsonBackupMerge`), which
+ * This module only PLANS (`planMergeBackup`, pure, writes nothing); the
+ * write side is `db/exportImport.ts` (`importJsonBackupMerge`), which
  * validates first and applies the plan in a single transaction.
  *
- * Only four tables carry `updated_at` (learning_resource, note,
- * practice_work, learning_goal), so there is no generic last-write-wins by
- * timestamp. Comparison is by CONTENT SIGNATURE (FNV-1a, reused from
- * coursePackage.ts), with progress-like fields deliberately excluded so a
- * difference in progress alone is never a conflict:
- *  - learning_resource: `status` and `source_path` (device-local) excluded.
- *  - course: `completed_lessons` excluded (derived progress).
- *  - book: `current_page` / `reading_percentage` excluded (progress).
- *  - lesson: `is_completed` excluded (progress).
- *  - practice_work: `status` excluded (learner progress, as in packages).
- *  - flashcard: SM-2 state is handled separately, never by signature.
- *  - every table: `created_at` / `updated_at` excluded (timestamps are not
- *    content; a re-export of the same row must compare identical).
- *
- * Embeddings are NEVER merged: the vector cache is derived data. A merge
- * discards the incoming embeddings section and the index is rebuilt on the
- * next indexing pass.
+ * Comparison is by CONTENT SIGNATURE (FNV-1a), with progress-like fields
+ * deliberately excluded so a progress difference alone is never a conflict:
+ * resource `status`/`source_path`, course `completed_lessons`, book
+ * `current_page`/`reading_percentage`, lesson `is_completed`, practice_work
+ * `status`; `created_at`/`updated_at` excluded everywhere. Flashcard SM-2
+ * state is handled separately, never by signature. Embeddings are NEVER
+ * merged: the vector cache is derived data and is rebuilt on reindexing.
  */
 
 import { contentSignature } from './coursePackage.ts';
@@ -40,19 +24,13 @@ import type { LanguageCode } from '../i18n/languages.ts';
 
 export type MergeMode = 'add-only' | 'merge';
 
-/** UI-level import mode: the two merge modes plus the previous replace-all. */
 export type MergeImportMode = MergeMode | 'replace';
 
 export type MergeRow = Record<string, unknown>;
 
-/** A full JSON backup dump: table name -> rows. `__meta` / `embeddings` ignored. */
 export type MergeBackupData = Record<string, MergeRow[]>;
 
-/**
- * Tables in foreign-key-safe insertion order. The SET must always match
- * `getDatabaseTables()` in `db/exportImport.ts` (enforced by a test); only
- * the order differs here so parents are inserted before their children.
- */
+/** Foreign-key-safe insertion order. The SET must always match `getDatabaseTables()` in `db/exportImport.ts` (enforced by a test); only the order differs here. */
 export const MERGE_TABLE_ORDER: readonly string[] = [
   'learning_resource',
   'course',
@@ -73,9 +51,7 @@ export interface MergeConflict {
   table: string;
   id: string;
   label: string;
-  /** Why the row conflicts. `name-taken` / `triple-taken` are the unique-key cases. */
   reason: 'content-differs' | 'name-taken' | 'triple-taken';
-  /** Id of the duplicate created for this row, when copy-on-conflict applied. */
   copiedTo?: string;
 }
 
@@ -83,7 +59,6 @@ export interface MergeOrphan {
   table: string;
   id: string;
   label: string;
-  /** Id of the parent that is missing from both the local DB and the backup. */
   missingParent: string;
 }
 
@@ -92,25 +67,17 @@ export interface MergeCopy {
   fromId: string;
   toId: string;
   label: string;
-  /** Full row to insert, with id (and remapped anchors) already applied. */
   row: MergeRow;
 }
 
 export interface MergeTablePlan {
   table: string;
-  /** Rows present in the incoming backup for this table. */
   incoming: number;
-  /** Ids that will be inserted as new rows. */
   toCreate: string[];
-  /** Ids already present locally with identical content. */
   identical: string[];
-  /** Rows that already exist locally with different content (local wins). */
   conflicts: MergeConflict[];
-  /** Rows skipped because a required parent exists nowhere. */
   orphans: MergeOrphan[];
-  /** Flashcard ids whose SM-2 state will be advanced (merge mode only). */
   updated: string[];
-  /** Copies created for conflicts (merge mode + copyConflicts only). */
   copies: MergeCopy[];
 }
 
@@ -126,17 +93,14 @@ export interface MergePlan {
   totalCopies: number;
   hasConflicts: boolean;
   hasOrphans: boolean;
-  /** True when the backup holds nothing the local DB does not already have. */
   isEmpty: boolean;
 }
 
 export interface MergePlanOptions {
   mode?: MergeMode;
-  /** Duplicate conflicting rows as new rows (merge mode only). Default false. */
   copyConflicts?: boolean;
 }
 
-/** Compact, serializable preview for the Settings UI. */
 export interface MergePreviewTable {
   table: string;
   incoming: number;
@@ -159,12 +123,7 @@ export interface MergePreview {
   totalOrphans: number;
   totalUpdated: number;
   totalCopies: number;
-  /**
-   * Tables that a 'replace' restore would EMPTY because the backup does not
-   * carry them, restricted to tables that currently hold rows (audit I2:
-   * replace is total, so the preview must name what it will delete before
-   * the user confirms). Empty for the additive modes.
-   */
+/** Tables a 'replace' restore would EMPTY because the backup does not carry them (only those currently holding rows): replace is total, so the preview must name what it will delete before the user confirms. */
   replaceClearsTables: string[];
 }
 
@@ -211,7 +170,6 @@ function asNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** Parse a datetime loosely; unparseable / absent counts as the epoch. */
 function asTime(value: unknown): number {
   if (value === null || value === undefined || value === '') return 0;
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -219,20 +177,13 @@ function asTime(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** Readable label for a row in a plan / conflict list (data, never UI copy). */
 export function mergeRowLabel(table: string, row: MergeRow): string {
   const title = row.title ?? row.name;
   if (typeof title === 'string' && title.trim()) return title.trim();
   return `${table}:${asString(row.id)}`;
 }
 
-/**
- * Content signature of a row, or null for tables compared by other rules.
- *
- * `learning_session` has no signature: sessions are history and are only
- * ever unioned by id, never compared or updated.
- */
-/** Coerce a row value to a signature part: strings/numbers pass through. */
+/** `learning_session` has no signature: sessions are history, only ever unioned by id, never compared or updated. */
 function sigPart(value: unknown): string | number | null | undefined {
   if (typeof value === 'string' || typeof value === 'number') return value;
   if (value === null || value === undefined) return null;
@@ -300,13 +251,7 @@ export function mergeRowSignature(table: string, row: MergeRow): string | null {
   }
 }
 
-/**
- * Is the incoming flashcard SM-2 state strictly more advanced than local?
- *
- * Later `last_reviewed` wins; ties break on higher `repetition_count`, then
- * on a later `due_date`. Advancing never regresses: an older incoming state
- * is never applied.
- */
+/** Is the incoming SM-2 state strictly more advanced? Later `last_reviewed` wins; ties break on higher `repetition_count`, then later `due_date`. Advancing never regresses. */
 export function isFlashcardMoreAdvanced(incoming: MergeRow, local: MergeRow): boolean {
   const incomingReviewed = asTime(incoming.last_reviewed);
   const localReviewed = asTime(local.last_reviewed);
@@ -364,10 +309,7 @@ function buildLocalIndex(local: MergeBackupData): LocalIndex {
     byId.set(table, tableIndex);
   }
   for (const row of local.concept ?? []) {
-    // Keyed by NORMALIZED name (trim + casefold): a local `React` must
-    // match an incoming `react` / `  React  `. First row wins when the
-    // local dump itself holds two names that fold together (BINARY allowed
-    // both); the winner is deterministic in dump order.
+// Keyed by NORMALIZED name (see signature note above). First row wins when the local dump itself holds two names that fold together; the winner is deterministic in dump order.
     const name = normalizeConceptName(asString(row.name));
     if (name && !conceptByName.has(name)) conceptByName.set(name, row);
   }
@@ -382,13 +324,6 @@ function connectionTripleKey(row: MergeRow): string {
   return `${asString(row.source_id)}|${asString(row.target_id)}|${asString(row.connection_type)}`;
 }
 
-/**
- * Plans a merge of an incoming JSON backup into the local database dump.
- *
- * Pure and side-effect free: it reads `incoming` and `local` and returns
- * the plan, writing nothing. `local` is a dump in the same shape as
- * `generateJsonBackup()` (table name -> rows).
- */
 export function planMergeBackup(
   incoming: MergeBackupData,
   local: MergeBackupData,
@@ -430,7 +365,6 @@ export function planMergeBackup(
 
   const tables: MergeTablePlan[] = [];
 
-  // Copy remapping built in the copy pass: `table:id` -> new id.
   const copyMap = new Map<string, string>();
   const copyRows: Map<string, MergeCopy[]> = new Map();
   for (const table of MERGE_TABLE_ORDER) copyRows.set(table, []);
@@ -464,7 +398,6 @@ export function planMergeBackup(
     orphanedIds.get(entry.table)?.add(asString(row.id));
   };
 
-  // -- Pass 1: classify every incoming row, in FK order. -------------------
   for (const table of MERGE_TABLE_ORDER) {
     const entry = planFor(table);
     const localTable = index.byId.get(table) ?? new Map<string, MergeRow>();
@@ -472,8 +405,6 @@ export function planMergeBackup(
       const id = asString(row.id);
       if (!id) continue;
 
-      // Orphan check first: a child whose parent exists nowhere can never
-      // be inserted, whatever its disposition would otherwise be.
       let missingParent: string | null = null;
       if (table === 'course' || table === 'book') {
         if (!parentPresent('learning_resource', id)) missingParent = asString(id);
@@ -520,9 +451,6 @@ export function planMergeBackup(
         continue;
       }
 
-      // Concept is keyed by UNIQUE name as well as by id. The same name
-      // with the same content under another id is the same concept, not a
-      // conflict: inserting it would violate the UNIQUE constraint.
       if (table === 'concept') {
         const byName = index.conceptByName.get(normalizeConceptName(asString(row.name)));
         if (byName && asString(byName.id) !== id) {
@@ -539,9 +467,6 @@ export function planMergeBackup(
           continue;
         }
       }
-      // Knowledge connections are keyed by their triple as well as by id.
-      // The same triple with the same weight under another id is the same
-      // connection, not a conflict.
       if (table === 'knowledge_connection') {
         const byTriple = index.connectionByTriple.get(connectionTripleKey(row));
         if (byTriple && asString(byTriple.id) !== id) {
@@ -581,8 +506,6 @@ export function planMergeBackup(
         }
         continue;
       }
-      // Same content signature but different SM-2 state is handled above;
-      // a different signature is a genuine content conflict. Local wins.
       entry.conflicts.push({
         table,
         id,
@@ -592,7 +515,6 @@ export function planMergeBackup(
     }
   }
 
-  // -- Pass 2: copies for conflicts (merge mode + copyConflicts only). ------
   // A copy gets a deterministic id from the incoming row's signature, so
   // merging the same backup twice creates the same copy id and the second
   // merge skips it: the operation stays idempotent.
@@ -688,7 +610,6 @@ export function planMergeBackup(
       });
       if (!resourceCopy) return;
       const newResourceId = resourceCopy.toId;
-      // The course / book row shares the resource id as its primary key.
       for (const childTable of ['course', 'book'] as const) {
         const child = incomingRowById(childTable, resourceId);
         if (child) {
@@ -735,8 +656,6 @@ export function planMergeBackup(
       }
     };
 
-    // Resources first (deep copy), then modules, then single rows. A lesson
-    // already copied as part of a resource/module subtree is not copied twice.
     for (const entry of tables) {
       if (entry.table !== 'learning_resource') continue;
       for (const conflict of entry.conflicts) {
@@ -799,7 +718,6 @@ export function planMergeBackup(
   };
 }
 
-/** One-line summary of a plan, for the preview / result feedback. */
 export function describeMergePlan(plan: MergePlan, lang: LanguageCode = 'es'): string {
   return translateKey(lang, 'merge.summary', {
     created: plan.totalNew,
@@ -815,7 +733,6 @@ export interface MergeExecutionResult {
   conflicts: number;
   orphans: number;
   copies: number;
-  /** True when the backup carried an embeddings section (always discarded). */
   embeddingsDiscarded: boolean;
 }
 

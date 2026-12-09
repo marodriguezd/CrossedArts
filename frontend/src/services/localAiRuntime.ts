@@ -11,24 +11,17 @@ import { buildSemanticCorpus } from '../lib/localEmbeddings/corpus.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 
-/** User-facing status copy, resolved in the active UI language. */
 function tr(key: string, params?: Record<string, string | number | null | undefined>): string {
   return translateKey(resolveAppLanguage(), key, params);
 }
 
 /**
- * CrossedArts — Local AI runtime with automatic preparation.
- *
- * Minimal coordination layer orchestrating the existing engines
- * (`localLlmEngine`, `localEmbeddingEngine`) without replacing them or adding a
- * global store. The user expresses intent (open the tutor, ask, explain,
- * generate material) and this runtime decides and prepares everything needed.
- *
- * Guarantees:
- *  - one preparation in flight per resource (shared promises);
- *  - explicit provider boundaries: `gemini`/`demo`/`ollama`/`openai` NEVER load WebLLM;
- *  - first-download consent stored once and persistently (never secrets);
- *  - honest degradation: when preparation fails, an actionable status is reported.
+ * Local AI runtime: minimal coordination over the existing engines
+ * (`localLlmEngine`, `localEmbeddingEngine`) — it replaces neither and adds
+ * no global store. Guarantees: one preparation in flight per resource
+ * (shared promises); explicit provider boundaries (`gemini`/`demo`/`ollama`/
+ * `openai` NEVER load WebLLM); first-download consent stored once (never
+ * secrets); honest degradation with an actionable status on failure.
  */
 
 export type LocalProviderId = 'gemini' | 'demo' | 'local' | 'ollama' | 'openai';
@@ -101,7 +94,6 @@ export interface LocalAiRuntimeDeps {
     markDirty?(): void;
     isDirty?(): boolean;
     clearDirty?(): void;
-    /** Optional: purges vectors from old models before indexing. */
     pruneStaleCache?(activeModelId?: string): Promise<number>;
   };
   detectCapabilities: () => Promise<WebGPUCapabilityReport>;
@@ -109,10 +101,8 @@ export interface LocalAiRuntimeDeps {
   isBrowser: () => boolean;
   storage: LocalAiStorage;
   loadResources: () => Promise<any>;
-  /** Chunks are built FOR a concrete model: ids/budgets may depend on it. */
   buildChunks: (resources: any, modelId: string) => Promise<SemanticChunk[]>;
   getModelDefinition: (id: string) => LocalModelDefinition | undefined;
-  /** Model the person selected in settings (defaults to the registry default). */
   getSelectedEmbeddingModelId?: () => string;
 }
 
@@ -305,18 +295,13 @@ export class LocalAiRuntime {
   public async ensureLocalAiReady(options?: {
     provider?: LocalProviderId;
     overrideModelId?: string;
-    /**
-     * Tutoring task motivating the load. It only ORDERS preference among models
-     * already eligible by hardware; it never allows using a model the device
-     * does not support.
-     */
+/** The task only ORDERS preference among models already eligible by hardware; it never allows a model the device does not support. */
     task?: AIModelTask;
   }): Promise<LocalAiStatus> {
     const provider = options?.provider ?? 'local';
     // All other providers NEVER load WebLLM.
     if (provider !== 'local') return this.llmStatus;
 
-    // Reuse an already loaded engine: no reload between consecutive actions.
     if (this.deps.llmEngine.getStatus() === 'ready') {
       const loadedId = this.deps.llmEngine.getLoadedModelId();
       return this.setLlmStatus({
@@ -353,8 +338,6 @@ export class LocalAiRuntime {
       deviceTier: cap.deviceTier ?? 'unknown' as 'high' | 'unknown'
     };
 
-    // CANONICAL SELECTION: a single task-aware policy applied against the
-    // device's REAL capabilities.
     const taskModel = selectBestLocalModelForTask(capabilities, options?.task ?? 'tutor');
 
     if (!taskModel) {
@@ -392,7 +375,6 @@ export class LocalAiRuntime {
       });
     }
 
-    // First-download consent: without it nothing is downloaded.
     if (!this.hasConsent()) {
       return this.setLlmStatus({
         stage: 'consent-required',
@@ -483,10 +465,6 @@ export class LocalAiRuntime {
     throw lastError instanceof Error ? lastError : new Error(tr('ai.local.prepareFailed'));
   }
 
-  /**
-   * Entry point from the tutor and AI actions. Provider-aware: it only
-   * prepares for `local`.
-   */
   public async prepareForTutor(
     provider: LocalProviderId,
     overrideModelId?: string,
@@ -523,14 +501,7 @@ export class LocalAiRuntime {
     return this.inFlightSemantic;
   }
 
-  /**
-   * Model the indexing pass must bind to.
-   *
-   * A model already loaded in the engine wins: its vectors are cached under that
-   * identity, so switching identity mid-session would silently invalidate them.
-   * Otherwise the model the person selected (persisted) is used, and only with
-   * no preference at all does the registry default apply.
-   */
+/** A model already loaded in the engine wins: its vectors are cached under that identity, so switching identity mid-session would silently invalidate them. Otherwise the person's selected model, and only with no preference the registry default. */
   private resolveActiveEmbeddingModelId(): string {
     return (
       this.deps.embeddingEngine.getLoadedModelId() ||
@@ -561,9 +532,6 @@ export class LocalAiRuntime {
         passCount++;
         this.deps.embeddingEngine.clearDirty?.();
 
-        // The model is resolved ONCE per pass and binds every step below:
-        // an already loaded engine keeps its identity (vectors are cached under
-        // it), and a cold engine uses the model the person selected.
         const activeModelId = this.resolveActiveEmbeddingModelId();
 
         const resources = await this.deps.loadResources();
@@ -603,7 +571,6 @@ export class LocalAiRuntime {
           });
         });
 
-        // When no changes were flagged during indexing, we are done
         if (!this.deps.embeddingEngine.isDirty?.()) {
           break;
         }
@@ -619,10 +586,7 @@ export class LocalAiRuntime {
     }
   }
 
-  /**
-   * Background indexing after importing content. Never throws: on failure,
-   * lexical retrieval keeps working.
-   */
+/** Background indexing after importing content. Never throws: on failure, lexical retrieval keeps working. */
   public scheduleIndexing(provider: LocalProviderId): void {
     if (this.inFlightSemantic) {
       this.deps.embeddingEngine.markDirty?.();

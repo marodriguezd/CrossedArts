@@ -1,7 +1,4 @@
-"""
-LLM Service using LangChain.
-Provides chat model abstraction with Mock, Ollama, and OpenAI providers.
-"""
+"""LLM Service using LangChain."""
 from typing import Optional, AsyncGenerator, Dict
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -108,11 +105,7 @@ class LLMService:
 
     @classmethod
     def initialize_from_env(cls, client=None) -> None:
-        """Initialize from environment settings (backward compatibility).
-
-        The client parameter is ignored in LangChain implementation as LangChain
-        manages its own HTTP clients.
-        """
+        """Initialize from environment settings (backward compatibility)."""
         cls.initialize()
 
     @classmethod

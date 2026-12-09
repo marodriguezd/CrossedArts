@@ -1,12 +1,8 @@
 /**
- * Embedding-model memory lifecycle.
- *
- * A 300M embedding model stays resident after the last query (~300 MB), which is
- * a large, invisible cost on a laptop. The model is released after a period of
- * inactivity, but NEVER while it is indexing or loading: dropping the pipeline
- * mid-pass would cancel real work.
- *
- * All timing is injected so the policy is testable without real clocks.
+ * Embedding-model memory lifecycle: a ~300M model stays resident after the
+ * last query (~300 MB, an invisible cost), so it is released after an
+ * inactivity window — but NEVER while indexing or loading, which would
+ * cancel real work. All timing is injected for testability.
  */
 
 import { localEmbeddingEngine } from '../lib/localEmbeddings/engine.ts';
@@ -23,19 +19,14 @@ export interface EmbeddingMemoryTimers {
 
 export interface EmbeddingMemoryReleaserOptions {
   engine: EmbeddingEngineLike;
-  /** Inactivity window before the model is released. */
   idleMs?: number;
   timers?: EmbeddingMemoryTimers;
-  /** Called after a release (UI refresh). */
   onRelease?: () => void;
 }
 
 export interface EmbeddingMemoryReleaser {
-  /** Restarts the inactivity window (any embedding activity calls this). */
   touch(): void;
-  /** Releases now when it is safe; returns whether it did. */
   releaseNow(): Promise<boolean>;
-  /** Cancels the pending timer (page teardown). */
   dispose(): void;
 }
 
@@ -46,7 +37,6 @@ const browserTimers: EmbeddingMemoryTimers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)
 };
 
-/** States in which releasing the model would destroy in-flight work. */
 const BUSY_STATES = new Set(['loading', 'checking', 'embedding', 'unloading']);
 
 export function createEmbeddingMemoryReleaser(
@@ -101,24 +91,13 @@ export function createEmbeddingMemoryReleaser(
   return { touch, releaseNow, dispose: clear };
 }
 
-/**
- * `pagehide` policy: cancel the pending timer and release right away.
- *
- * Closing or backgrounding the tab is the last chance to give back the ~300 MB
- * of a loaded model. `releaseNow()` refuses while the engine is loading or
- * indexing, so an in-flight pass is never destroyed.
- */
+/** `pagehide`: last chance to give back the ~300 MB. `releaseNow()` still refuses while loading/indexing, so an in-flight pass is never destroyed. */
 export function releaseOnPageHide(releaser: EmbeddingMemoryReleaser): Promise<boolean> {
   releaser.dispose();
   return releaser.releaseNow();
 }
 
-/**
- * Process-wide policy instance bound to the real engine.
- *
- * It is a singleton on purpose: two releasers would arm two timers and release
- * the model twice.
- */
+/** Singleton on purpose: two releasers would arm two timers and release the model twice. */
 export const embeddingMemoryReleaser = createEmbeddingMemoryReleaser({
   engine: localEmbeddingEngine
 });

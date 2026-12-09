@@ -29,24 +29,12 @@ class SearchService:
         limit: int = DEFAULT_SEARCH_LIMIT,
         offset: int = 0,
     ) -> List[Dict[str, Any]]:
-        """
-        Plain full-text search across:
-        - course and book titles/descriptions
-        - study-note contents
-        - video-lesson transcripts
-        - extracted PDF/EPUB metadata and content
-
-        Pagination: `limit`/`offset` apply over the combined ranking. Each source
-        query loads at most `limit + offset` rows straight from the database
-        (SQL LIMIT), so returning a page never materializes every match. The
-        default stays sensible for small libraries.
-        """
+        """Plain full-text search across: - course and book titles/descriptions - study-note contents - video-lesson transcripts - extracted PDF/EPUB metadata and content Pagination: `limit`/`offset` apply over the combined ranking."""
         if not query or not query.strip():
             return []
 
         safe_limit = max(0, min(int(limit), MAX_SEARCH_LIMIT))
         safe_offset = max(0, int(offset))
-        # Rows each source must load to fill the requested page.
         fetch_per_source = safe_limit + safe_offset
         if fetch_per_source == 0:
             return []
@@ -55,7 +43,6 @@ class SearchService:
         search_pattern = f"%{clean_query}%"
         results = []
 
-        # 1. LearningResources (course/book) search.
         stmt_resources = (
             select(LearningResource)
             .where(
@@ -71,7 +58,6 @@ class SearchService:
             if resource_type and r.type != resource_type:
                 continue
 
-            # Title hit outranks a description hit.
             is_title_match = SearchService._clean_str(clean_query) in SearchService._clean_str(r.title)
             snippet = r.title if is_title_match else (r.description[:150] + "..." if r.description else "")
             score = 10.0 if is_title_match else 5.0
@@ -85,7 +71,6 @@ class SearchService:
                 "score": score
             })
 
-        # 2. Study-note search.
         stmt_notes = (
             select(Note)
             .options(joinedload(Note.resource))
@@ -98,7 +83,6 @@ class SearchService:
             if resource_type and (not res or res.type != resource_type):
                 continue
 
-            # Snippet around the match.
             snippet = SearchService._get_snippet(n.content, clean_query)
 
             results.append({
@@ -110,7 +94,6 @@ class SearchService:
                 "score": 4.0
             })
 
-        # 3. Transcript search.
         stmt_segments = (
             select(TranscriptSegment)
             .options(
@@ -142,7 +125,6 @@ class SearchService:
                 "score": 3.0
             })
 
-        # 4. Extracted/indexed content (PDF/EPUB) search.
         stmt_indices = (
             select(ContentIndex)
             .options(
@@ -173,7 +155,6 @@ class SearchService:
                 "score": 2.0
             })
 
-        # Rank by score, then slice the requested page.
         results.sort(key=lambda x: x["score"], reverse=True)
         return results[safe_offset:safe_offset + safe_limit]
 

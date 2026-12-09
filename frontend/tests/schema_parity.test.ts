@@ -4,31 +4,10 @@ import initSqlJs from 'sql.js';
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { SCHEMA_SQL } from '../src/db/schema.ts';
 
-/**
- * Frontend equivalent of the backend
- * `test_fresh_create_all_and_migrated_schema_agree` (backend/tests/test_migrations.py).
- *
- * A fresh install runs `SCHEMA_SQL` (`buildFreshDatabase`); an existing
- * install runs the same `SCHEMA_SQL` PLUS the idempotent migrations in
- * `sqliteBridge.applyMigrationsAndCompleteSchema` (ADD COLUMNs, table
- * rebuilds, dedup, backfills). Both paths must land on the SAME schema:
- * AGENTS.md section 3 makes this a contract, because a migration once left
- * `note.created_at`/`updated_at` nullable only on migrated installs.
- *
- * The comparison is table by table over the same four keys as the backend
- * test: columns (name + nullability), foreign keys (with ON DELETE), CHECKs
- * and indexes. Column ORDER is deliberately not compared: SQLite appends an
- * `ADD COLUMN` migration at the end of the table, so a migrated table lists
- * e.g. `note.lesson_id` last while a fresh one lists it third. The contract
- * is the SET of columns, exactly as the backend test compares sets.
- *
- * How each side is built, using only public bridge API (no new exports):
- * - Fresh: `dbBridge.resetClean()` builds the canonical database.
- * - Migrated: a legacy database is built with a standalone sql.js instance
- *   (the shape an old install had), exported to bytes and fed through
- *   `dbBridge.importDatabase()`, which runs the exact migration path the
- *   bridge runs on boot (`applyMigrationsAndCompleteSchema`).
- */
+// Frontend equivalent of the backend `test_fresh_create_all_and_migrated_schema_agree` (backend/tests/test_migrations.py).
+// Contract (AGENTS.md §3): fresh (SCHEMA_SQL) and migrated installs must land on the SAME schema —
+// a migration once left `note.created_at`/`updated_at` nullable only on migrated installs.
+// Column ORDER is deliberately not compared: ADD COLUMN appends at the end, so the contract is the SET.
 
 interface TableSchema {
   columns: string[];
@@ -99,8 +78,7 @@ function snapshotSchema(db: any): SchemaSnapshot {
       }
     }
 
-    // Foreign keys: constrained columns (in order), referred table/columns,
-    // ON DELETE action, uppercased. Composite keys are grouped by their id.
+    // Foreign keys: constrained columns (in order), referred table/columns, ON DELETE action, uppercased. Composite keys are grouped by their id.
     const foreignKeys: string[] = [];
     const fkRes = db.exec(`PRAGMA foreign_key_list(${table})`);
     if (fkRes.length) {
@@ -120,8 +98,7 @@ function snapshotSchema(db: any): SchemaSnapshot {
       }
     }
 
-    // Indexes: name, uniqueness flag and column list. sqlite_autoindex entries
-    // are kept: they are the visible form of UNIQUE constraints.
+    // Indexes: name, uniqueness flag and column list. sqlite_autoindex entries are kept: they are the visible form of UNIQUE constraints.
     const indexes: string[] = [];
     const idxRes = db.exec(`PRAGMA index_list(${table})`);
     if (idxRes.length) {
@@ -170,23 +147,7 @@ function assertSchemasAgree(fresh: SchemaSnapshot, migrated: SchemaSnapshot): vo
   assert.deepStrictEqual(divergent, {}, `Schema diverges between a fresh and a migrated install: ${JSON.stringify(divergent, null, 2)}`);
 }
 
-/**
- * Legacy database: the shape an install from before the migrations had.
- * Every migration in `sqliteBridge.applyMigrationsAndCompleteSchema` must
- * fire on it at least once:
- * - `learning_resource` without `source_path`
- * - `lesson` without `content`
- * - `flashcard` without `lesson_id`, `card_type`, `extra_data`
- * - `note` without `lesson_id`
- * - `knowledge_connection` without `connection_type`/`weight`, without any
- *   index, and with an exact-duplicate triplet (dedup keeps the lowest id)
- * - `practice_work` with `ON DELETE CASCADE` parents and without
- *   `content`/`checklist` (table rebuild)
- * - `learning_session` in its pre-scope shape: `resource_id NOT NULL`, no
- *   `mode`, `lesson_id` or `scope` (table rebuild + `ended_at` backfill)
- * - `learning_goal` and `media_asset` absent (created by `SCHEMA_SQL`)
- * A few user rows are included so the migrations run over real data.
- */
+// Legacy database: the shape an install from before the migrations had.
 async function buildLegacyDatabaseBytes(): Promise<Uint8Array> {
   const SQL = await initSqlJs();
   const legacy = new SQL.Database();
@@ -307,15 +268,7 @@ async function buildLegacyDatabaseBytes(): Promise<Uint8Array> {
   return bytes;
 }
 
-/**
- * Legacy database carrying the RETIRED session scope CHECK
- * (`scope <> 'resource' OR resource_id IS NOT NULL`): that CHECK made
- * `ON DELETE SET NULL` fail, so deleting a resource became impossible
- * instead of unlinking the session. A database still carrying it must be
- * rebuilt exactly once, and the rebuild must preserve the declared scope of
- * every row. Everything else is already current, so only the session table
- * exercises a migration here.
- */
+// Legacy database carrying the RETIRED session scope CHECK (`scope <> 'resource' OR resource_id IS NOT NULL`): that CHECK made `ON DELETE SET NULL` fail, so deleting a resource became impossible
 async function buildRetiredCheckDatabaseBytes(): Promise<Uint8Array> {
   const SQL = await initSqlJs();
   const legacy = new SQL.Database();
@@ -410,9 +363,7 @@ test('I8.3 an empty persisted database boots onto the fresh schema', async () =>
   await dbBridge.resetClean();
   const fresh = snapshotSchema(dbBridge.getDatabase());
 
-  // An empty SQLite file, as a brand-new install would persist before any
-  // table exists. A separate bridge instance with stubbed storage reproduces
-  // the boot path (`runInit` -> `applyMigrationsAndCompleteSchema`).
+  // An empty SQLite file, as a brand-new install would persist before any table exists. A separate bridge instance with stubbed storage reproduces the boot path (`runInit` -> `applyMigrationsAndCompleteSchema`).
   const SQL = await initSqlJs();
   const empty = new SQL.Database();
   const emptyBytes = empty.export();

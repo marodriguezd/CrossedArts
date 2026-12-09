@@ -1,17 +1,11 @@
 /**
- * Service worker update lifecycle.
- *
- * The shell worker must never take over a running tab on its own: a deploy can
- * delete the chunks the open page is about to request, so activating
- * immediately is what used to blank the app mid-session. Here the new worker is
- * kept in `waiting`, the UI offers the update, and the page reloads exactly once
- * after the person confirms.
- *
- * Dependencies are injected so the whole contract stays testable without a real
- * ServiceWorkerContainer.
+ * Service worker update lifecycle. The new worker must never take over a
+ * running tab on its own: a deploy can delete the chunks the open page is
+ * about to request, which used to blank the app mid-session. The worker stays
+ * in `waiting`, the UI offers the update, and the page reloads exactly once
+ * after the person confirms. Dependencies are injected for testability.
  */
 
-/** Cache prefix owned by the shell worker (see `public/sw.js`). */
 export const SHELL_CACHE_PREFIX = 'crossedarts-shell-';
 
 export type ServiceWorkerUpdateStatus =
@@ -24,18 +18,15 @@ export type ServiceWorkerUpdateStatus =
 
 export interface ServiceWorkerUpdateState {
   status: ServiceWorkerUpdateStatus;
-  /** True while a new version sits in `waiting` until the person accepts it. */
   hasUpdate: boolean;
 }
 
-/** Minimal shape of the Worker object the watcher reads. */
 export interface WorkerLike {
   state: string;
   postMessage(message: unknown): void;
   addEventListener(type: string, listener: () => void): void;
 }
 
-/** Minimal shape of a ServiceWorkerRegistration. */
 export interface RegistrationLike {
   waiting: WorkerLike | null;
   installing: WorkerLike | null;
@@ -51,27 +42,19 @@ export interface ServiceWorkerContainerLike {
 export interface ServiceWorkerUpdaterDeps {
   container?: ServiceWorkerContainerLike | null;
   scriptUrl?: string;
-  /** Called when the accepted update took control; must reload the page. */
   reload?: () => void;
   onChange?: (state: ServiceWorkerUpdateState) => void;
 }
 
 export interface ServiceWorkerUpdater {
   start(): Promise<void>;
-  /** Sends `SKIP_WAITING` to the waiting worker (user gesture). */
   acceptUpdate(): void;
   getState(): ServiceWorkerUpdateState;
   subscribe(listener: (state: ServiceWorkerUpdateState) => void): () => void;
   dispose(): void;
 }
 
-/**
- * Detects a failed dynamic `import()`.
- *
- * These errors mean the running page outlived its own deploy: the chunk it
- * wanted is gone. They are the only case where clearing the shell cache and
- * reloading is the right recovery.
- */
+/** A failed dynamic `import()` means the running page outlived its deploy (its chunk is gone): the ONLY case where clearing the shell cache and reloading is the right recovery. */
 export function isChunkLoadError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Loading chunk \S+ failed|ChunkLoadError/i.test(
@@ -79,10 +62,6 @@ export function isChunkLoadError(error: unknown): boolean {
   );
 }
 
-/**
- * Deletes every shell cache so the next load re-fetches the current deployment.
- * Never throws: a blocked/absent Cache Storage simply means nothing to clear.
- */
 export async function clearShellCaches(
   storage: { keys(): Promise<string[]>; delete(name: string): Promise<boolean> } | undefined | null = typeof caches !== 'undefined' ? caches : null
 ): Promise<number> {
@@ -152,7 +131,6 @@ export function createServiceWorkerUpdater(deps: ServiceWorkerUpdaterDeps): Serv
     try {
       worker.addEventListener('statechange', onStateChange);
     } catch {
-      /* un fake sin addEventListener no rompe el flujo */
     }
     onStateChange();
   };
@@ -185,7 +163,6 @@ export function createServiceWorkerUpdater(deps: ServiceWorkerUpdaterDeps): Serv
       container.addEventListener('controllerchange', onControllerChange);
       teardown.push(() => containerWithRemoval.removeEventListener?.('controllerchange', onControllerChange));
     } catch {
-      /* contenedor mínimo de test */
     }
 
     try {
@@ -198,7 +175,6 @@ export function createServiceWorkerUpdater(deps: ServiceWorkerUpdaterDeps): Serv
         reg.addEventListener('updatefound', onUpdateFound);
         teardown.push(() => (reg as any).removeEventListener?.('updatefound', onUpdateFound));
       } catch {
-        /* registro mínimo de test */
       }
 
       // A version that was already waiting (page opened after the deploy).
@@ -243,7 +219,6 @@ export function createServiceWorkerUpdater(deps: ServiceWorkerUpdaterDeps): Serv
         try {
           off();
         } catch {
-          /* ignorado */
         }
       }
       teardown.length = 0;

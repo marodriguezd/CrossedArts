@@ -20,12 +20,7 @@ function discovered(name: string, relativePath: string): DiscoveredMediaFile {
   return { name, relativePath, fileHandle: dummyHandle };
 }
 
-/**
- * Simulates a folder mounted before the restore: the File System Access
- * picker is unavailable in Node, so the discovered files and the directory
- * handle are injected directly (TS `private` is erased at runtime).
- * Every test that touches the singleton resets it first.
- */
+// Simulates a folder mounted before the restore: the File System Access picker is unavailable in Node, so the discovered files and the directory handle are injected directly (TS `private` is erased at runtime).
 function mountTestFolder(files: DiscoveredMediaFile[]): void {
   const service = localMediaService as any;
   service.activeDirectoryHandle = { name: 'media' };
@@ -119,8 +114,7 @@ test('5.5 Relink: after a restore, lessons with a matching file are linked again
     discovered('02-usetransition.mp4', '02-usetransition.mp4')
   ]);
   try {
-    // The restore replaced the lesson ids, but the files on disk are the
-    // same: matching by recorded media_url must re-link the new rows.
+    // The restore replaced the lesson ids, but the files on disk are the same: matching by recorded media_url must re-link the new rows.
     const restored: MatchCandidate[] = [
       { id: 'new-l1', title: '01. Introducción', media_url: '01-virtual-dom-fiber.mp4' },
       { id: 'new-l2', title: '02. useTransition', media_url: '02-usetransition.mp4' }
@@ -184,8 +178,7 @@ test('5.7 Relink: a title-only match does not count as a relinked video', () => 
       { id: 'new-l3', title: '03. Server Components vs Client' }
     ];
     const outcome = assessMediaRelink(restored);
-    // Nothing had a recorded video, so there is nothing to report — but the
-    // file must still be linked for playback.
+    // Nothing had a recorded video, so there is nothing to report — but the file must still be linked for playback.
     assert.strictEqual(outcome.status, 'nothing-to-relink');
     assert.strictEqual(localMediaService.hasLinkedFile('new-l3'), true);
   } finally {

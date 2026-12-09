@@ -10,20 +10,14 @@ export interface RetrievedDocument {
   page?: number;
   chapter?: string;
   /**
-   * True when the match rests on real CONTENT (note/lesson body, resource
-   * description, practice work, or a semantic vector), not metadata such as
-   * the title alone. A title-only hit must never pose as solid grounding.
+   * True when the match rests on real CONTENT (note/lesson body, resource description, practice work, or a semantic vector), not metadata such as the title alone. A title-only hit must never pose as solid grounding.
    */
   substantive?: boolean;
   /**
-   * Navigable provenance path, e.g. `[Course, Module, Lesson]`. Only filled
-   * when retrieval knows the fragment's REAL context: never reconstructed or
-   * guessed.
+   * Navigable provenance path, e.g. `[Course, Module, Lesson]`. Only filled when retrieval knows the fragment's REAL context: never reconstructed or guessed.
    */
   path?: string[];
-  /** Owning resource of the fragment (course, book, or the note's resource). */
   resourceId?: string;
-  /** Source lesson when the fragment belongs to one. */
   lessonId?: string;
 }
 
@@ -31,17 +25,12 @@ export interface RetrievalResult {
   documents: RetrievedDocument[];
   hasContext: boolean;
   /**
-   * ACCEPTED candidates after the acceptance threshold and scope filter,
-   * BEFORE diversification and truncation to `limit`. This is the real size of
-   * the candidate set considered, not the number of returned results.
+   * ACCEPTED candidates after the acceptance threshold and scope filter, BEFORE diversification and truncation to `limit`. This is the real size of the candidate set considered, not the number of returned results.
    */
   totalCandidates: number;
-  /** Candidates surviving diversification (<=2 fragments per source). */
   diversifiedCandidates: number;
   /**
-   * True only when at least one returned document rests on real content (not a
-   * weak title/metadata match). When false, generation must not claim solid
-   * grounding.
+   * True only when at least one returned document rests on real content (not a weak title/metadata match). When false, generation must not claim solid grounding.
    */
   hasSubstantiveContext: boolean;
   modeUsed: 'lexical' | 'hybrid' | 'semantic';

@@ -7,15 +7,7 @@ import {
   SQLITE_WASM_FILENAME
 } from '../src/db/sqliteWasmUrl.ts';
 
-// ---------------------------------------------------------------------------
-// H. Resolución de la URL del WASM de SQLite en producción
-//
-// Defecto real: Vite resuelve `sql.js` por su condición `browser` del
-// package.json, cuya build de Emscripten pide `sql-wasm-browser.wasm` (un
-// fichero que no desplegamos), y el `locateFile` anterior devolvía una ruta
-// `./${file}` anclada al bundle en lugar del documento desplegado. El navegador
-// recibía un 404 del WASM y mostraba "No se pudo cargar el motor SQLite".
-// ---------------------------------------------------------------------------
+// Defecto real: Vite resuelve `sql.js` por su condición `browser` del package.json, cuya build de Emscripten pide `sql-wasm-browser.wasm` (un fichero que no desplegamos), y el `locateFile` anterior devolvía una ruta
 
 test('18.1 Resolves the shipped WASM against the GitHub Pages project base', () => {
   const url = resolveSqliteWasmUrl(
@@ -50,8 +42,7 @@ test('18.3 Browser resolution is anchored to the document, not to the JS bundle 
 });
 
 test('18.4 The sql.js browser-build filename is normalized to the deployed file', () => {
-  // La build `browser` de sql.js (la que Vite resuelve en el cliente) pide
-  // `sql-wasm-browser.wasm`; debemos pedir el fichero realmente desplegado.
+  // La build `browser` de sql.js (la que Vite resuelve en el cliente) pide `sql-wasm-browser.wasm`; debemos pedir el fichero realmente desplegado.
   assert.equal(deployedSqliteWasmFilename('sql-wasm-browser.wasm'), SQLITE_WASM_FILENAME);
   assert.equal(deployedSqliteWasmFilename('sql-wasm.wasm'), SQLITE_WASM_FILENAME);
   assert.equal(SQLITE_WASM_FILENAME, 'sql-wasm.wasm');

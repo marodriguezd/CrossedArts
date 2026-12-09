@@ -37,7 +37,6 @@ const customTwMerge = extendTailwindMerge({
   },
 });
 
-/** Merges conditional classes without losing tailwind-merge overrides. */
 export function cn(...inputs: ClassValue[]): string {
   return customTwMerge(clsx(inputs));
 }
@@ -45,10 +44,7 @@ export function cn(...inputs: ClassValue[]): string {
 export interface ProgressBarProps {
   value: number;
   max?: number;
-  /**
-   * Accessible label. Required: a nameless progress bar is mute for a screen
-   * reader.
-   */
+  /** Accessible label. Required: a nameless progress bar is mute for a screen reader. */
   label: string;
   className?: string;
   tone?: 'accent' | 'success';
@@ -63,15 +59,8 @@ export interface ResolvedProgress {
   percent: number;
 }
 
-/**
- * Derives both the visual value and the ARIA value from ONE clamped source.
- *
- * Previously `aria-valuenow` got the raw value while the width used a clamped
- * percentage: with `value > max` (or negative) the bar showed 100%/0% and the
- * tree announced a contradictory value (`aria-valuenow > aria-valuemax`). Here
- * both come from the same clamped value. Pure, and living in a `.ts` so the
- * test runner can verify it.
- */
+/** Both the visual value and the ARIA value derive from ONE clamped source: previously
+ * aria-valuenow got the raw value while the width was clamped, announcing contradictions. */
 export function resolveProgress(value: number, max: number = 100): ResolvedProgress {
   const safeMax = Number.isFinite(max) && max > 0 ? max : 100;
   const safeValue = Number.isFinite(value) ? value : 0;
@@ -83,7 +72,6 @@ export function resolveProgress(value: number, max: number = 100): ResolvedProgr
   };
 }
 
-/** Progress with full accessible state (value, range, and label). */
 export function ProgressBar({ value, max = 100, label, className, tone = 'accent' }: ProgressBarProps) {
   const progress = resolveProgress(value, max);
   return createElement(
@@ -111,20 +99,13 @@ export interface SectionHeadingProps {
   description?: string;
   action?: ReactNode;
   className?: string;
-  /**
-   * Id del encabezado, para que la sección que lo rodea pueda nombrarse con
-   * `aria-labelledby`. Sin este id, una sección declarada
-   * `aria-labelledby="x"` no tiene nombre accesible: la referencia apunta a un
-   * elemento que no existe.
-   */
+  /** Heading id, so the surrounding section can be named with aria-labelledby: without
+   * it the reference points at an element that does not exist. */
   id?: string;
 }
 
-/**
- * Section heading. Lives in a `.ts` (written with `createElement`) because the
- * id that `aria-labelledby` resolves against must be assertable on the HTML
- * rendered by the test runner, which cannot import `.tsx`.
- */
+/** Section heading in a .ts (createElement) because its id must be assertable on HTML
+ * rendered by the test runner, which cannot import .tsx. */
 export function SectionHeading({ title, description, action, className, id }: SectionHeadingProps) {
   return createElement(
     'div',
@@ -140,16 +121,11 @@ export function SectionHeading({ title, description, action, className, id }: Se
 }
 
 export interface KbdProps {
-  /**
-   * Optional on purpose: it reproduces `React.FC` semantics (which added
-   * `children?: ReactNode`), letting callers use `createElement(Kbd, props,
-   * child)` without listing `children` inside props.
-   */
+  /** Optional on purpose: reproduces React.FC semantics (children?: ReactNode). */
   children?: ReactNode;
   className?: string;
 }
 
-/** Visual keyboard shortcut. A `<kbd>` styled with the design-system type scale. */
 export function Kbd({ children, className }: KbdProps) {
   return createElement(
     'kbd',

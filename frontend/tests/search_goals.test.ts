@@ -13,8 +13,7 @@ import { resolveSearchResultDestination } from '../src/services/domainLogic.ts';
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao, setDaoLanguage } from '../src/db/dao.ts';
 
-// This test asserts Spanish copy: pin the data layer explicitly instead of
-// inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
+// This test asserts Spanish copy: pin the data layer explicitly instead of inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
 setDaoLanguage('es');
 import type { LearningGoal, SearchResult } from '../src/types/models.ts';
 

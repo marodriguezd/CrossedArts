@@ -1,17 +1,4 @@
-/**
- * Paridad del contrato de ámbito de sesión entre las dos capas.
- *
- * `services/sessionScope.ts` y `models/activity.py` implementan la MISMA regla:
- * el ámbito se deriva de las anclas presentes y el declarado sólo se conserva
- * cuando sigue siendo representable. Hasta ahora ningún test ataba las dos
- * implementaciones: una podía cambiar una rama y las dos suites seguían en
- * verde mientras la UI y el backend contaban historias distintas.
- *
- * `shared/session-scope-cases.json` es la atadura. Este test comprueba la
- * implementación del navegador contra esa tabla; `backend/tests/
- * test_session_scope_parity.py` comprueba la del backend contra las MISMAS
- * filas.
- */
+// Paridad del contrato de ámbito de sesión entre las dos capas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

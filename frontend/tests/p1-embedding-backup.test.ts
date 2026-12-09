@@ -16,13 +16,7 @@ import {
 import { EMBEDDING_PIPELINE_VERSION, embeddingCache } from '../src/lib/localEmbeddings/cache.ts';
 import { DEFAULT_EMBEDDING_MODEL_ID } from '../src/lib/localEmbeddings/registry.ts';
 
-/**
- * P1.7 — la caché de embeddings viaja en el respaldo JSON.
- *
- * Antes: el respaldo exportaba las 13 tablas y nada más, así que restaurar en
- * el mismo navegador costaba volver a ejecutar el modelo sobre toda la
- * biblioteca; y una sección desconocida abortaba la validación.
- */
+// P1.7 — la caché de embeddings viaja en el respaldo JSON.
 
 const DIMENSIONS = 256;
 

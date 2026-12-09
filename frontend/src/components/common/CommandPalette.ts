@@ -42,26 +42,10 @@ import {
 } from '../../services/commandPalette.ts';
 
 /**
- * Global command palette (Ctrl+K / Cmd+K), in `.ts` with `createElement`. It
- * stays out of `.tsx` on purpose: `node --test --experimental-strip-types`
- * strips types but not JSX, so a `.tsx` file **cannot be imported from the
- * suite**. JSX-free code lets `tests/command_palette_render.test.ts` render it
- * with `renderToStaticMarkup` and assert on real HTML instead of auditing
- * source strings. Same treatment as `MarkdownMessage.ts`. `cn` and `Kbd` live
- * in `components/ui/primitives.ts` for the same reason: importing them from
- * `ui/index.tsx` (a `.tsx`) would break the runner. `h` aliases `createElement`
- * only to keep six-level nesting readable. No new abstraction: every element
- * keeps the same classes and ARIA attributes as its JSX version.
- *
- * Accessibility:
- * - `role="dialog"` + `aria-modal` with `useId`-linked title.
- * - The field is a `combobox` with `aria-expanded`, `aria-controls`,
- *   `aria-autocomplete`, and `aria-activedescendant`; the list is a `listbox`
- *   with one `option` per row. First combobox semantics in the project,
- *   following the `ui/index.tsx` rule: state is never color-only.
- * - Escape closes and focus returns to the palette opener.
- * - Focus stays trapped inside the dialog on Tab.
- * - An `aria-live` region announces the result count.
+ * Command palette in `.ts` with `createElement`, on purpose: the test runner
+ * strips types but not JSX, so a `.tsx` file cannot be imported from the
+ * suite; JSX-free code lets the render test assert on real HTML. Same reason
+ * `cn`/`Kbd` live in `components/ui/primitives.ts`, not `ui/index.tsx`.
  */
 
 const h = createElement;
@@ -69,18 +53,10 @@ const h = createElement;
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Full catalog already built by the parent (actions + entities). */
   items: PaletteItem[];
-  /** Runs the chosen item. The parent decides what each id does. */
   onExecute: (item: PaletteItem) => void;
-  /** Handoff to full Library search with the current query. */
   onSearchAll?: (query: string) => void;
-  /**
-   * Initial query, seeded on every palette open. Exists for testability:
-   * without it `<mark>` highlighting is unreachable from a static render
-   * because `useState('')` always starts empty. Standard React way to open a
-   * component with initial state; it also enables opening with a typed query.
-   */
+/** Initial query, seeded on every open. Exists for testability: without it `<mark>` highlighting is unreachable from a static render, since state would always start empty. */
   initialQuery?: string;
 }
 
@@ -131,9 +107,6 @@ export function CommandPalette({
     return map;
   }, [results]);
 
-  // Resets query and selection on every open: reopening never shows the prior
-  // search state, unless the parent explicitly requests otherwise via
-  // `initialQuery`.
   useEffect(() => {
     if (!isOpen) return;
     setQuery(initialQuery ?? '');
@@ -162,11 +135,7 @@ export function CommandPalette({
     };
   }, [isOpen, onClose, initialQuery]);
 
-  /**
-   * Paints text by wrapping matches in `<mark>`. Segments render as React
-   * children, which escape them: a note may hold `<script>` or Markdown and
-   * must SHOW as text, never execute. Hence no `dangerouslySetInnerHTML` here.
-   */
+/** Segments render as React children, which ESCAPE them: a note may hold `<script>` or Markdown and must SHOW as text, never execute. Hence no `dangerouslySetInnerHTML`. */
   const highlighted = (text: string, ranges: PaletteMatch['titleRanges']): ReactNode => {
     if (!text) return null;
     const segments: HighlightSegment[] = segmentForHighlight(text, ranges);
@@ -253,7 +222,6 @@ export function CommandPalette({
           isActive ? 'bg-accent-soft' : 'hover:bg-accent-soft/50'
         ),
       },
-      // Active indicator: shape and position, not color alone.
       h('span', {
         key: 'marca',
         'aria-hidden': 'true',
@@ -303,7 +271,6 @@ export function CommandPalette({
     h(
       'div',
       { key: group.group, role: 'group', 'aria-label': group.label },
-      // The visible caption hides from screen readers: the group already announces via aria-label.
       h(
         'p',
         {
@@ -335,7 +302,6 @@ export function CommandPalette({
       },
       h('h2', { key: 'titulo', id: titleId, className: 'sr-only' }, 'Paleta de comandos'),
 
-      // Query field: combobox with the full ARIA pattern.
       h(
         'div',
         { key: 'campo', className: 'flex items-center gap-2 border-b border-line px-3' },
@@ -374,11 +340,7 @@ export function CommandPalette({
         )
       ),
 
-      // Grouped results. The `listbox` ALWAYS mounts, even empty: the field's
-      // `aria-controls` must point at a real id; previously the id only existed
-      // with results, leaving a dangling reference exactly in the "no results"
-      // case when screen-reader state matters most. The empty message sits
-      // OUTSIDE the listbox because its content is not options.
+// The `listbox` ALWAYS mounts, even empty: the field's `aria-controls` must point at a real id; previously it only existed with results, leaving a dangling reference exactly in the "no results" case. The empty message sits OUTSIDE the listbox (its content is not options).
       h(
         'div',
         { key: 'resultados', className: 'min-h-0 flex-1 overflow-y-auto' },
@@ -401,7 +363,6 @@ export function CommandPalette({
             )
           ),
 
-        // Handoff to full search, for users who find nothing here.
         query.trim() &&
           onSearchAll &&
           h(
@@ -428,7 +389,6 @@ export function CommandPalette({
           )
       ),
 
-      // Footer: keyboard legend and result counter.
       h(
         'div',
         { key: 'pie', className: 'flex items-center justify-between gap-3 border-t border-line px-3 py-2' },

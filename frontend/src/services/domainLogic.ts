@@ -12,9 +12,6 @@ export type BookProgressResult =
   | { valid: true; data: BookProgressCalculation; error?: never }
   | { valid: false; error: string; data?: never };
 
-/**
- * Purely and deterministically validates and computes book reading progress.
- */
 export function calculateBookProgress(
   currentPage: number,
   totalPages: number,
@@ -48,9 +45,6 @@ export function calculateBookProgress(
   };
 }
 
-/**
- * Clamps a book's current page after applying a delta to [0, totalPages].
- */
 export function adjustBookPage(currentPage: number, delta: number, totalPages: number): number {
   if (typeof totalPages !== 'number' || isNaN(totalPages) || totalPages <= 0) return 0;
   const current = typeof currentPage === 'number' && !isNaN(currentPage) ? currentPage : 0;
@@ -91,14 +85,7 @@ export { generateDailyActivitySeries } from './analytics.ts';
 
 export type StudyItemKind = 'flashcard' | 'practice';
 
-/**
- * Deterministic plan for mixed study mode: due SM-2 cards and generated
- * practice questions are interleaved round-robin (one card, one question,
- * …) instead of running all cards first and then all questions, so the
- * session alternates between recall and practice. Totals and the internal
- * order of each kind are preserved; when one kind runs out, the other
- * continues alone. No adaptivity or dynamic weighting.
- */
+/** Mixed study plan: due SM-2 cards and practice questions interleaved round-robin instead of all cards first, so the session alternates recall and practice. No adaptivity or dynamic weighting. */
 export function buildMixedStudyPlan(flashcardCount: number, questionCount: number): StudyItemKind[] {
   const plan: StudyItemKind[] = [];
   const cards = Number.isFinite(flashcardCount) ? Math.max(0, Math.floor(flashcardCount)) : 0;
@@ -111,13 +98,7 @@ export function buildMixedStudyPlan(flashcardCount: number, questionCount: numbe
   return plan;
 }
 
-/**
- * Parses a SQLite-stored timestamp (`YYYY-MM-DD HH:MM:SS`, UTC) as a UTC
- * instant, not browser-local time.
- *
- * Returns `NaN` for unparseable input so the caller can degrade gracefully
- * without inventing a valid date.
- */
+/** Parses a SQLite timestamp (`YYYY-MM-DD HH:MM:SS`, UTC) as a UTC instant, not browser-local. `NaN` for unparseable input: degrade gracefully, never invent a date. */
 export function parseUtcTimestamp(value: string | null | undefined): number {
   if (typeof value !== 'string' || value.trim() === '') return NaN;
   // Canonical SQLite format (`CURRENT_TIMESTAMP`) carries no timezone;
@@ -143,11 +124,7 @@ export interface StudySessionSummary {
   durationMinutes: number;
 }
 
-/**
- * Builds a session summary. SM-2 grades never count as correct/wrong: only
- * practice questions report hits and misses, and no universal "knowledge
- * score" is ever computed.
- */
+/** SM-2 grades never count as correct/wrong (only practice questions report hits/misses), and no universal "knowledge score" is ever computed. */
 export function summarizeStudySession(counters: StudySessionCounters): StudySessionSummary {
   const flashcards = Math.max(0, Math.floor(counters.cards_reviewed || 0));
   const questions = Math.max(0, Math.floor(counters.questions_answered || 0));
@@ -175,10 +152,6 @@ export const GRAPH_RELATION_TYPES: readonly GraphRelationType[] = [
   'about'
 ];
 
-/**
- * Normalizes and validates a relation type. Returns null when the typed model
- * does not support it (avoids storing new arbitrary strings).
- */
 export function normalizeGraphRelation(relationType: string): GraphRelationType | null {
   if (!relationType) return null;
   const normalized = relationType.trim().toLowerCase();
@@ -203,10 +176,6 @@ export interface KnowledgeConnectionValidationResult {
   error?: string;
 }
 
-/**
- * Purely validates a manual graph connection: supported type, existing nodes,
- * no self-links, no duplicates. No database access.
- */
 export function validateKnowledgeConnection(
   candidate: KnowledgeConnectionCandidate,
   context: KnowledgeConnectionValidationContext,
@@ -252,12 +221,10 @@ export const GRAPH_NODE_LABELS: Record<GraphNodeType, string> = {
   resource: translateKey('es', 'graph.node.resource')
 };
 
-/** Localized node-type label. Defaults to Spanish (existing callers omit it). */
 export function graphNodeLabel(type: GraphNodeType, lang: LanguageCode = 'es'): string {
   return translateKey(lang, `graph.node.${type}`);
 }
 
-/** Localized relation label. Defaults to Spanish (existing callers omit it). */
 export function graphRelationLabel(relation: GraphRelationType, lang: LanguageCode = 'es'): string {
   return translateKey(lang, `graph.rel.${relation}`);
 }
@@ -280,14 +247,7 @@ export interface ArtifactContextRefs {
   conceptId?: string;
 }
 
-/**
- * Target for an artifact WITHOUT its own view (practice work): it opens in
- * its origin learning context. Without context, the Library is the honest
- * fallback.
- *
- * Single source used by the graph, local search, and command palette so all
- * three routes open exactly the same place.
- */
+/** Target for an artifact WITHOUT its own view: it opens in its origin learning context (Library is the fallback). Single source for graph, local search and command palette, so all three routes open exactly the same place. */
 export function resolveArtifactContextDestination(refs: ArtifactContextRefs): ResourceDestination {
   if (refs.resourceId) return { tab: 'resource', resourceId: refs.resourceId };
   if (refs.lessonId) return { tab: 'course', resourceId: refs.lessonId };
@@ -295,10 +255,6 @@ export function resolveArtifactContextDestination(refs: ArtifactContextRefs): Re
   return { tab: 'library' };
 }
 
-/**
- * Resolves the navigation target of a local search hit. Every supported type
- * has a deterministic action with no AI or network involved.
- */
 export function resolveSearchResultDestination(result: SearchResult): ResourceDestination {
   switch (result.type) {
     case 'course':
@@ -314,23 +270,17 @@ export function resolveSearchResultDestination(result: SearchResult): ResourceDe
     case 'concept':
       return { tab: 'concept', conceptId: result.id };
     case 'practice':
-      // Practice work opens in the context it evidences.
       return resolveArtifactContextDestination({
         resourceId: result.resourceId,
         lessonId: result.lessonId
       });
     case 'goal':
-      // Goals have no graph node: their own view is their target.
       return { tab: 'goals', goalId: result.id };
     default:
       return { tab: 'library' };
   }
 }
 
-/**
- * Resolves the navigation target of a graph node. Modules open through their
- * parent course; concepts use their detail view.
- */
 export function resolveGraphNodeDestination(node: Pick<ConceptNode, 'id' | 'node_type' | 'meta'>): ResourceDestination {
   switch (node.node_type) {
     case 'course':
@@ -349,8 +299,6 @@ export function resolveGraphNodeDestination(node: Pick<ConceptNode, 'id' | 'node
       if (node.meta?.course_id) return { tab: 'course', resourceId: node.meta.course_id };
       return { tab: 'library' };
     case 'practice':
-      // Practice work has no dedicated view: it opens in its origin context
-      // (resource -> detail, lesson/concept -> its view).
       return resolveArtifactContextDestination({
         resourceId: node.meta?.resource_id,
         lessonId: node.meta?.lesson_id,
@@ -364,16 +312,11 @@ export function resolveGraphNodeDestination(node: Pick<ConceptNode, 'id' | 'node
 export type DestructiveAction = 'delete-course' | 'delete-module' | 'delete-lesson' | 'delete-connection' | 'delete-book' | 'delete-resource' | 'delete-concept';
 
 /**
- * Explicit honest description of a destructive action for the confirm dialog:
- * what is removed, what may remain, and whether it is reversible.
- *
- * Deleting a course, book or resource DESTROYS its flashcards: the schema
- * declares `flashcard.resource_id … ON DELETE CASCADE`, so the cards and
- * their SM-2 progress go away with the resource. Notes and practice work
- * survive (both anchors are `ON DELETE SET NULL`) and only lose the link.
- * That asymmetry used to be invisible — the old course copy even claimed the
- * cards were kept — so the consequence must say it out loud, with the exact
- * card count when the caller measured it (`impact.flashcards`).
+ * Honest description of a destructive action. Asymmetry that must be said
+ * out loud: deleting a course/book/resource DESTROYS its flashcards
+ * (`flashcard.resource_id … ON DELETE CASCADE`, SM-2 progress included),
+ * while notes and practice work SURVIVE (`ON DELETE SET NULL`) and only
+ * lose the link. The old course copy even claimed the cards were kept.
  */
 export function describeDestructiveAction(
   action: DestructiveAction,
@@ -443,10 +386,6 @@ export function describeDestructiveAction(
   }
 }
 
-/**
- * Maps a keypress ('1'-'9' or case-insensitive 'A'-'Z') to a 0-based
- * multiple-choice index, or null when the key does not apply.
- */
 export function resolveShortcutOptionIndex(key: string, maxOptions: number): number | null {
   if (!key || maxOptions <= 0) return null;
   const num = parseInt(key, 10);
@@ -469,10 +408,6 @@ export interface MarkdownInlineToken {
   seconds?: number;
 }
 
-/**
- * Parses a text fragment into inline-markdown tokens and interactive timestamps.
- * Pure function with no DOM or React dependencies for Node testability.
- */
 export function parseInlineMarkdownTokens(text: string): MarkdownInlineToken[] {
   if (!text) return [];
   const timestampParts = extractTimestampParts(text);
@@ -508,9 +443,6 @@ export function parseInlineMarkdownTokens(text: string): MarkdownInlineToken[] {
   return result;
 }
 
-/**
- * Filters knowledge-graph nodes by lexical match on name or description.
- */
 export function searchGraphNodes(
   nodes: ConceptNode[],
   query: string,
@@ -523,9 +455,6 @@ export function searchGraphNodes(
     .slice(0, limit);
 }
 
-/**
- * Exports an HTMLCanvasElement to a PNG file with an opaque background and triggers download.
- */
 export function exportCanvasAsImage(
   canvas: HTMLCanvasElement,
   backgroundColor = '#FAF7F2',
@@ -541,11 +470,9 @@ export function exportCanvasAsImage(
   const ctx = offscreen.getContext('2d');
   if (!ctx) return false;
 
-  // Opaque themed background
   ctx.fillStyle = backgroundColor;
   ctx.fillRect(0, 0, offscreen.width, offscreen.height);
 
-  // Paints the original graph over the background
   ctx.drawImage(canvas, 0, 0);
 
   const dataUrl = offscreen.toDataURL('image/png');
@@ -558,14 +485,8 @@ export function exportCanvasAsImage(
   return true;
 }
 
-/**
- * File extensions accepted for local document ingestion.
- */
 export const SUPPORTED_INGESTION_EXTENSIONS = ['.txt', '.md', '.markdown', '.pdf', '.epub'] as const;
 
-/**
- * Keeps only supported formats from a file list (.txt, .md, .markdown, .pdf, .epub).
- */
 export function filterSupportedFiles(files: File[] | FileList | null | undefined): File[] {
   if (!files) return [];
   const list = Array.isArray(files) ? files : Array.from(files);
@@ -575,9 +496,6 @@ export function filterSupportedFiles(files: File[] | FileList | null | undefined
   });
 }
 
-/**
- * Converts one note to Markdown with frontmatter metadata and a local watermark.
- */
 export function exportNoteToMarkdown(note: Note, contextInfo?: { resourceTitle?: string; lessonTitle?: string }, lang: LanguageCode = 'es'): string {
   const lines: string[] = [];
   lines.push('---');
@@ -598,9 +516,6 @@ export function exportNoteToMarkdown(note: Note, contextInfo?: { resourceTitle?:
   return lines.join('\n');
 }
 
-/**
- * Converts a batch of notes into one consolidated Markdown document with separators.
- */
 export function exportNotesToSingleMarkdown(notes: Note[], lang: LanguageCode = 'es'): string {
   const lines: string[] = [];
   lines.push(`# ${translateKey(lang, 'export.md.notebook')}`);
@@ -628,9 +543,6 @@ export function exportNotesToSingleMarkdown(notes: Note[], lang: LanguageCode = 
   return lines.join('\n');
 }
 
-/**
- * Triggers a text-file download in the user browser.
- */
 export function triggerTextDownload(content: string, filename: string, mimeType = 'text/markdown;charset=utf-8'): boolean {
   if (typeof document === 'undefined') return false;
   const blob = new Blob([content], { type: mimeType });
@@ -645,13 +557,6 @@ export function triggerTextDownload(content: string, filename: string, mimeType 
   return true;
 }
 
-/**
- * Filters flashcards by origin type:
- * - 'all': every available card.
- * - 'course': only cards linked to structured courses.
- * - 'book': only cards linked to books or readings.
- * - 'general': orphan cards with no specific linked resource.
- */
 export function filterFlashcardsByOrigin(
   cards: Flashcard[],
   originType: 'all' | 'course' | 'book' | 'general',
@@ -671,10 +576,6 @@ export function filterFlashcardsByOrigin(
   });
 }
 
-/**
- * Filters a course's modules and lessons by lexical query. Returns only
- * modules with matching lessons (or a matching title).
- */
 export function filterCourseLessons(
   modules: Module[] | undefined | null,
   query: string
@@ -712,11 +613,6 @@ export function filterCourseLessons(
   return { filteredModules: filtered, totalMatchingLessons: totalMatching };
 }
 
-/**
- * Extracts every unique tag from a note collection with occurrence counts.
- * Trims and normalizes whitespace; drops empty values and technical tags
- * such as 'sha256:*'.
- */
 export function extractUniqueTagsWithCounts(notes: Note[]): Array<{ tag: string; count: number }> {
   const counts = new Map<string, number>();
 
@@ -724,7 +620,6 @@ export function extractUniqueTagsWithCounts(notes: Note[]): Array<{ tag: string;
     if (!n.tags) continue;
     const parts = n.tags.split(',').map(t => t.trim()).filter(Boolean);
     for (const rawTag of parts) {
-      // Skip low-level hash fingerprints in the visual UI
       if (rawTag.startsWith('sha256:')) continue;
       const tag = rawTag.toLowerCase();
       counts.set(tag, (counts.get(tag) || 0) + 1);
@@ -736,25 +631,12 @@ export function extractUniqueTagsWithCounts(notes: Note[]): Array<{ tag: string;
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-/**
- * Accent- and case-insensitive form of a text, for matching.
- *
- * Lowercase first, then NFD splits each base letter from its diacritic so the
- * combining marks can be dropped. SQLite's `lower()` folds ASCII only, which is
- * why a query for «ética» never matched a stored «Ética aplicada».
- */
+/** Accent/case folding for matching: lowercase, then NFD splits base letter from diacritic so combining marks can be dropped. SQLite `lower()` folds ASCII only — why «ética» never matched a stored «Ética aplicada». */
 export function foldForSearch(text: string): string {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-/**
- * Filters notes by combined text query and exact tag filter.
- *
- * The free-text query is folded on BOTH sides (see `foldForSearch`), so
- * «etica» finds «Ética aplicada»; the selected tag stays an exact,
- * case-insensitive comparison — it is picked from the note's own tags, so
- * folding it could only blur what was selected.
- */
+/** The free-text query is folded on BOTH sides; the selected tag stays an exact case-insensitive comparison — it is picked from the note's own tags, so folding it could only blur what was selected. */
 export function filterNotesByQueryAndTag(
   notes: Note[],
   query: string,
@@ -764,7 +646,6 @@ export function filterNotesByQueryAndTag(
   const targetTag = selectedTag ? selectedTag.trim().toLowerCase() : null;
 
   return notes.filter(n => {
-    // 1. Tag filter when selected
     if (targetTag) {
       const noteTags = (n.tags || '')
         .split(',')
@@ -772,7 +653,6 @@ export function filterNotesByQueryAndTag(
       if (!noteTags.includes(targetTag)) return false;
     }
 
-    // 2. Query filter when present
     if (!q) return true;
     return (
       foldForSearch(n.title).includes(q) ||

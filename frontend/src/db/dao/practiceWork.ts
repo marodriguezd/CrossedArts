@@ -1,17 +1,3 @@
-/**
- * Practice work: learner-PRODUCED evidence.
- *
- * A first-class knowledge source, not a resource appendix: linked with
- * `ON DELETE SET NULL` so reorganizing the library never destroys user work.
- *
- * Writes are validated HERE, in the DAO, not only in the panel: any caller
- * (panel, command palette, future import paths) gets the same rules, and a
- * rejected write never touches the database. The rules mirror the panel's
- * `validatePracticeWorkDraft` (services/practiceWork.ts) with two deliberate
- * differences, both documented on the validators below:
- * - no mandatory linkage on create (the schema allows orphan artifacts);
- * - kind/status enums are checked (the UI validator trusts its controls).
- */
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
 import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
@@ -27,12 +13,12 @@ import type { PracticeWork } from '../../types/models.ts';
 
 type PracticeWorkDb = DatabaseHandle;
 
-/**
- * Error thrown when a practice-work write fails DAO validation. The message
- * is a localized, user-facing string from the dictionaries, so the panel can
- * show it directly; any other failure (SQLite, stale write) keeps its own
- * error and the panel falls back to a generic message.
- */
+// Trabajo producido por el alumno: fuente de conocimiento de primera clase, no apéndice
+// de un recurso. Enlaces SET NULL: reorganizar la biblioteca nunca destruye su trabajo.
+// La validación vive AQUÍ, no solo en el panel: cualquier llamante recibe las mismas
+// reglas y un rechazo nunca toca la base. Difiere del validador UI en dos cosas
+// deliberadas: sin enlace obligatorio al crear (el esquema permite huérfanos) y con los
+// enums kind/status comprobados (la UI confía en sus controles).
 export class PracticeWorkValidationError extends Error {
   constructor(message: string) {
     super(message);
@@ -44,19 +30,15 @@ function validationError(key: string, params?: Record<string, string | number>):
   throw new PracticeWorkValidationError(translateKey(daoLang(), key, params));
 }
 
-/** Type failure on a scalar column, reusing the parameterized backup message. */
 function badType(row: string, column: string, expected: string): never {
   validationError('backup.err.badType', { row, table: 'practice_work', column, expected });
 }
 
 type PracticeWorkAnchor = 'resource_id' | 'lesson_id' | 'concept_id';
 
-/**
- * Parent table and "gone" message per anchor. A non-null anchor must
- * reference a real row: the schema enforces it with a foreign key, but the
- * DAO checks first so the failure names the anchor instead of surfacing
- * SQLite's bare `FOREIGN KEY constraint failed`.
- */
+// Un ancla no nula debe referenciar una fila real: la FK lo forzaría, pero comprobarlo
+// en la DAO hace que el error nombre el ancla en vez del FOREIGN KEY constraint failed
+// crudo de SQLite. Nulo, undefined y cadena vacía significan «sin ancla».
 const ANCHOR_PARENTS: Record<PracticeWorkAnchor, { table: string; messageKey: string }> = {
   resource_id: { table: 'learning_resource', messageKey: 'res.goneError' },
   lesson_id: { table: 'lesson', messageKey: 'dao.err.lessonGone' },
@@ -72,7 +54,6 @@ function assertAnchorsExist(
 ): void {
   for (const key of ANCHOR_KEYS) {
     const id = anchors[key];
-    // Null, undefined and '' all mean "no anchor" (add normalizes with `|| null`).
     if (id === null || id === undefined || id === '') continue;
     if (typeof id !== 'string') badType(row, key, 'string');
     const { table, messageKey } = ANCHOR_PARENTS[key];
@@ -118,11 +99,10 @@ function assertStatus(value: unknown, row: string): void {
   }
 }
 
+// Misma escala que el validador UI (y SM-2): número finito 0–5. No se exige entero: la
+// regla de la UI es el rango y la columna guarda lo que la afinidad INTEGER conserve.
 function assertSelfRating(value: unknown): void {
   if (value === null || value === undefined) return;
-  // Same scale as the UI validator (and SM-2): a finite number from 0 to 5.
-  // An integer is not required: the UI rule is the range, and the column
-  // stores whatever SQLite's INTEGER affinity keeps.
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 5) {
     validationError('practice.errRating');
   }
@@ -139,6 +119,8 @@ function assertContent(value: unknown): void {
   if (typeof value !== 'string') validationError('practice.errContent');
 }
 
+// Un id/done ausente se tolera (el lector sintetiza ids y pone done a false); uno
+// presente debe tener el tipo correcto.
 function assertChecklist(value: unknown): void {
   if (value === null || value === undefined) return;
   if (!Array.isArray(value)) validationError('practice.errChecklistFormat');
@@ -151,8 +133,6 @@ function assertChecklist(value: unknown): void {
     if (typeof entry.text !== 'string' || !entry.text.trim()) {
       validationError('practice.errChecklistItem');
     }
-    // An absent id/done is tolerated (the reader synthesizes ids and
-    // defaults `done` to false); a present one must have the right type.
     if (entry.id !== undefined && entry.id !== null &&
         (typeof entry.id !== 'string' || !entry.id)) {
       validationError('practice.errChecklistFormat');
@@ -163,18 +143,6 @@ function assertChecklist(value: unknown): void {
   }
 }
 
-/**
- * Validates a full create payload. Mirrors the panel's
- * `validatePracticeWorkDraft` rules (title, rating 0-5, no `blob:`
- * artifacts, checklist shape and cap, text content) plus the enum domains
- * and anchor existence the UI trusts its controls for.
- *
- * Deliberately NOT mirrored: the UI's "at least one anchor" rule. The
- * schema allows orphan practice work on purpose (`ON DELETE SET NULL`:
- * deleting a resource must not destroy the learner's work), so a row with
- * no anchor is a legal state — and the search suite creates unlinked work.
- * Linkage stays a panel rule, where a resource is always in context.
- */
 function assertPracticeWorkCreateValid(db: PracticeWorkDb, work: Partial<PracticeWork>): void {
   const row = typeof work.id === 'string' && work.id ? work.id : 'new';
   if (work.id !== undefined && typeof work.id !== 'string') badType(row, 'id', 'string');
@@ -191,13 +159,10 @@ function assertPracticeWorkCreateValid(db: PracticeWorkDb, work: Partial<Practic
   assertAnchorsExist(db, work, row);
 }
 
-/**
- * Validates only the fields present in a partial update, against the same
- * per-field rules as a create. Linkage is NOT re-checked on the merged row:
- * an artifact orphaned by a parent delete stays editable (its checklist,
- * rating and content must remain writable), and unsetting the last anchor
- * is the same legal state a delete produces.
- */
+// Valida solo los campos presentes, con las mismas reglas por campo que al crear. El
+// enlace NO se revalida sobre la fila fusionada: un artefacto huérfano por el borrado
+// de su padre debe seguir editable, y quitar el último ancla es el mismo estado legal
+// que produce un borrado.
 function assertPracticeWorkPatchValid(
   db: PracticeWorkDb,
   id: string,
@@ -287,8 +252,6 @@ export const practiceWorkDao = {
   async addPracticeWork(work: Partial<PracticeWork>): Promise<string> {
     const db = platformAdapter.getDatabase();
     const id = work.id || 'pw-' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-    // Validation runs before any write: a rejected payload leaves no row,
-    // and a blank title no longer degrades to a generic fallback title.
     assertPracticeWorkCreateValid(db, { ...work, id });
     const title = (work.title || '').trim();
     db.run(
@@ -309,6 +272,7 @@ export const practiceWorkDao = {
         typeof work.self_rating === 'number' ? work.self_rating : null,
         work.completed_at || null,
         work.content || null,
+        // El checklist se persiste como JSON; vacío o ausente, como NULL.
         serializePracticeChecklist(work.checklist)
       ]
     );
@@ -320,7 +284,6 @@ export const practiceWorkDao = {
     fields: Partial<Omit<PracticeWork, 'id' | 'created_at'>>
   ): Promise<void> {
     const db = platformAdapter.getDatabase();
-    // Validate the patch before any write.
     assertPracticeWorkPatchValid(db, id, fields);
     const allowed = [
       'title', 'description', 'resource_id', 'lesson_id', 'concept_id',
@@ -335,13 +298,11 @@ export const practiceWorkDao = {
         assignments.push(`${key} = ?`);
         const value = (fields as any)[key];
         if (key === 'checklist') {
-          // The checklist is persisted as JSON; empty or absent -> NULL.
           values.push(serializePracticeChecklist(Array.isArray(value) ? value : null));
         } else if (
           (key === 'resource_id' || key === 'lesson_id' || key === 'concept_id') &&
           value === ''
         ) {
-          // An empty anchor is "no anchor", like in add.
           values.push(null);
         } else {
           values.push(value === undefined ? null : value);
@@ -350,7 +311,7 @@ export const practiceWorkDao = {
     }
     if (assignments.length === 0) return;
 
-    // Deterministic transition: marking DONE stamps `completed_at` unless provided.
+    // Transición determinista: marcar DONE sella completed_at salvo que venga dado.
     if (fields.status === 'DONE' && !('completed_at' in fields)) {
       assignments.push('completed_at = COALESCE(completed_at, datetime(\'now\'))');
     } else if (fields.status && fields.status !== 'DONE') {

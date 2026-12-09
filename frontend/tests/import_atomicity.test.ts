@@ -1,14 +1,4 @@
-/**
- * G1 + G2 — Atomicidad de la importación y validación del paquete de curso.
- *
- * G1: `importCoursePackage` e `importDocument` insertaban varias filas y solo
- * al final hacían `persist()`; si un INSERT intermedio fallaba, la mutación
- * parcial quedaba en memoria y el siguiente `persist()` la consolidaba.
- * Ahora las dos escriben dentro de UNA transacción con ROLLBACK.
- *
- * G2: `validateCoursePackage` no validaba los campos obligatorios de lección,
- * el `practiceWork.lesson_id`, los ids duplicados ni la versión exacta 1.
- */
+// G1 + G2 — Atomicidad de la importación y validación del paquete de curso.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -176,8 +166,7 @@ test('40.7 importCoursePackage hace rollback si un INSERT intermedio falla', asy
     restore();
   }
 
-  // Ni rastro de la importación parcial: ni recurso, ni curso, ni módulos,
-  // ni lecciones, ni trabajo práctico.
+  // Ni rastro de la importación parcial: ni recurso, ni curso, ni módulos, ni lecciones, ni trabajo práctico.
   assert.equal(countWhere(db, 'SELECT COUNT(*) FROM learning_resource WHERE id = ?', [pkg.resource.id]), 0);
   assert.equal(countWhere(db, 'SELECT COUNT(*) FROM course WHERE id = ?', [pkg.resource.id]), 0);
   assert.equal(countWhere(db, 'SELECT COUNT(*) FROM module WHERE id = ?', [pkg.modules[0].id]), 0);
@@ -199,8 +188,7 @@ test('40.7 importCoursePackage hace rollback si un INSERT intermedio falla', asy
 test('40.8 importCoursePackage rechaza módulos sin curso antes de escribir nada', async () => {
   await dbBridge.init();
   const db = dbBridge.getDatabase();
-  // Módulos válidos, pero ni sección de curso ni fila de curso local a la
-  // que colgarlos: module.course_id es FK a course(id).
+  // Módulos válidos, pero ni sección de curso ni fila de curso local a la que colgarlos: module.course_id es FK a course(id).
   const pkg = samplePackage('nocourse', { course: null, book: null });
 
   // El idioma del DAO en tests es el inglés: el mensaje llega en inglés.
@@ -238,8 +226,7 @@ test('40.9 importDocument hace rollback si un INSERT de nota falla', async () =>
     restore();
   }
 
-  // El recurso y el libro ya estaban insertados cuando falló la nota: el
-  // rollback debe haberlos retirado también.
+  // El recurso y el libro ya estaban insertados cuando falló la nota: el rollback debe haberlos retirado también.
   assert.equal(countWhere(db, 'SELECT COUNT(*) FROM learning_resource', []), resourcesBefore);
   assert.equal(countWhere(db, 'SELECT COUNT(*) FROM note', []), notesBefore);
   assert.equal(

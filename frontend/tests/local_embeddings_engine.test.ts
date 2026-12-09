@@ -21,11 +21,7 @@ import type { SemanticChunk } from '../src/lib/localEmbeddings/chunking.ts';
 const NATIVE_DIMENSION = 768; // EmbeddingGemma 300M nativo
 const EFFECTIVE_DIMENSION = 256; // Truncado MRL
 
-/**
- * Vector determinista de 768d tipo bolsa de palabras: los dos fragmentos que
- * comparten vocabulario quedan más cerca en coseno que los que no. No es un
- * modelo real, pero reproduce la propiedad semántica que consume el retrieval.
- */
+// Vector determinista de 768d tipo bolsa de palabras: los dos fragmentos que comparten vocabulario quedan más cerca en coseno que los que no. No es un modelo real, pero reproduce la propiedad semántica que consume el retrieval.
 function fakeNativeVector(text: string): Float32Array {
   const body = text.replace(
     /^(task: search result \| query:\s+|title: none \| text:\s+|query:\s+|passage:\s+)/i,
@@ -52,10 +48,7 @@ interface FakePipelineCalls {
   dtypes: string[];
 }
 
-/**
- * Fábrica de pipeline falsa: registra las entradas reales (prefijos incluidos)
- * y devuelve un tensor NATIVO de 768d, igual que el export ONNX real.
- */
+// Fábrica de pipeline falsa: registra las entradas reales (prefijos incluidos) y devuelve un tensor NATIVO de 768d, igual que el export ONNX real.
 function makeFakePipelineFactory(calls: FakePipelineCalls) {
   return async ({ dtype, device }: { dtype: string; device: string }) => {
     calls.devices.push(device);

@@ -9,12 +9,7 @@ import {
 } from '../src/lib/localLlm/contextBudget.ts';
 import { MAX_SUMMARIZE_INPUT_CHARS, buildSummarizePrompt } from '../src/lib/localLlm/prompts.ts';
 
-/**
- * P2.3 — la conversación larga no desborda el contexto del modelo local.
- *
- * Antes: el drawer enviaba TODO el historial a modelos de 2048/4096 tokens, sin
- * recorte ni aviso; y `summarizeText` pegaba el material completo.
- */
+// P2.3 — la conversación larga no desborda el contexto del modelo local.
 
 const SYSTEM = { role: 'system' as const, content: 'sistema' };
 

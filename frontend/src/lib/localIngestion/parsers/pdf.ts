@@ -4,22 +4,7 @@ import { readSourceBytes, resolveSourceFingerprint } from '../fingerprint.ts';
 import { normalizeExtractedText } from '../textUtils.ts';
 
 /**
- * PDF text extractor based on pdf.js (Mozilla), running locally.
- *
- * The previous scraper read the file as latin1 and looked for `( ... ) Tj`
- * literals inside the binary. That failed on real PDFs for two reasons:
- *
- *  1. Most streams are compressed with `/FlateDecode`; the regex never saw the
- *     text operators.
- *  2. Strings may arrive in hexadecimal (`<...> Tj`), with `TJ` arrays, fonts
- *     using non-standard `/Encoding`, ToUnicode CMaps, and so on.
- *
- * pdf.js solves all of that (decompression, CMaps, encodings, content-based
- * reading order) with no network and no canvas: only its text-extraction layer
- * is used. Text extraction needs no glyph rendering, so font/offscreen-canvas
- * support stays disabled.
- *
- * The PDF is never written to disk: it is handed over in memory as a `Uint8Array`.
+ * PDF text extractor based on pdf.js (Mozilla), running locally. The previous scraper read the file as latin1 looking for `( ... ) Tj` literals: most streams are FlateDecode-compressed, and strings may be hexadecimal, `TJ` arrays, or use non-standard encodings and ToUnicode CMaps. pdf.js solves all of that with no network and no canvas: only its text-extraction layer is used, so font/offscreen-canvas support stays disabled. The PDF is never written to disk: it is handed over in memory as a `Uint8Array`.
  */
 
 /** PDF header signature; it may sit up to 1024 bytes in when leading junk exists. */
@@ -44,10 +29,7 @@ type PdfJsModule = typeof import('pdfjs-dist');
 let pdfjsModulePromise: Promise<PdfJsModule> | null = null;
 
 /**
- * Loads pdf.js lazily and memoized. The `legacy` build is the only one that
- * behaves the same on Node (tests) and in the browser: the modern build uses
- * `Promise.try`, absent on somewhat older runtimes, and its worker would break
- * the test runner.
+ * Loads pdf.js lazily and memoized. The `legacy` build is the only one that behaves the same on Node (tests) and in the browser: the modern build uses `Promise.try`, absent on somewhat older runtimes, and its worker would break the test runner.
  */
 async function getPdfjs(): Promise<PdfJsModule> {
   if (!pdfjsModulePromise) {
@@ -57,9 +39,7 @@ async function getPdfjs(): Promise<PdfJsModule> {
 }
 
 /**
- * In the browser pdf.js needs a real worker; on Node it uses the "fake worker"
- * (main thread) and nothing needs configuring. The worker resolves from the
- * local bundle (`?url`), never from a CDN.
+ * In the browser pdf.js needs a real worker; on Node it uses the «fake worker» (main thread). The worker resolves from the local bundle (`?url`), never from a CDN.
  */
 async function ensureWorkerConfigured(pdfjs: PdfJsModule): Promise<void> {
   if (typeof window === 'undefined') return;
@@ -69,11 +49,9 @@ async function ensureWorkerConfigured(pdfjs: PdfJsModule): Promise<void> {
     const workerModule: { default: string } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
     workerOptions.workerSrc = workerModule.default;
   } catch {
-    // Without an explicit worker pdf.js degrades to main-thread execution.
   }
 }
 
-/** Maps pdf.js exceptions to typed errors carrying a user-facing message. */
 function mapPdfError(err: unknown, fileName: string): DocumentExtractionError {
   const name = (err as { name?: string })?.name ?? '';
   switch (name) {
@@ -97,11 +75,6 @@ function mapPdfError(err: unknown, fileName: string): DocumentExtractionError {
   }
 }
 
-/**
- * Joins a page's text items honoring the line breaks pdf.js marks with
- * `hasEOL`. pdf.js delivers items in page content-stream order (the usual
- * reading order).
- */
 export function joinTextItems(items: ReadonlyArray<{ str?: string; hasEOL?: boolean }>): string {
   const parts: string[] = [];
   for (const item of items) {
@@ -159,7 +132,6 @@ export async function parsePdfFile(
       useSystemFonts: false,
       useWorkerFetch: false,
       isOffscreenCanvasSupported: false,
-      // Silences warnings about missing standard fonts (they do not affect text).
       verbosity: 0
     });
     doc = await loadingTask.promise;
@@ -228,14 +200,11 @@ export async function parsePdfFile(
 }
 
 /**
- * Releases the loading task (and with it the worker and document structures).
- * `destroy()` lives on the loading task, not on the document proxy; a failed
- * release must never mask the real extraction result.
+ * Releases the loading task (and with it the worker and document structures). `destroy()` lives on the loading task, not on the document proxy; a failed release must never mask the real extraction result.
  */
 async function safeDestroy(loadingTask: any): Promise<void> {
   try {
     await loadingTask?.destroy?.();
   } catch {
-    /* no-op */
   }
 }

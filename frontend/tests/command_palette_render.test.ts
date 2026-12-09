@@ -5,8 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CommandPalette } from '../src/components/common/CommandPalette.ts';
 import { buildPaletteCatalog, type PaletteCatalogInput } from '../src/services/commandPalette.ts';
 
-// These tests assert Spanish copy, but `useLanguage()` resolves 'auto' from
-// the runtime locale (Spanish dev machines vs C-locale CI runners). Pin it.
+// These tests assert Spanish copy, but `useLanguage()` resolves 'auto' from the runtime locale (Spanish dev machines vs C-locale CI runners). Pin it.
 try {
   Object.defineProperty(globalThis, 'navigator', {
     value: { language: 'es-ES', languages: ['es-ES'] },
@@ -25,17 +24,7 @@ try {
   }
 }
 
-/**
- * Pruebas de RENDER de la paleta, sobre el HTML realmente producido.
- *
- * Estas sustituyen a las auditorías de fuente que solo comprobaban que una cadena
- * apareciera en el archivo. Esa era exactamente la debilidad que dejó pasar seis
- * defectos de accesibilidad: la cadena `aria-controls` estaba, el árbol no.
- *
- * Es posible gracias a una decisión de la Fase 1: `CommandPalette` está escrito en
- * `.ts` con `createElement`, porque `node --test --experimental-strip-types` elimina
- * tipos pero no JSX y por tanto no puede importar un `.tsx`.
- */
+// defectos de accesibilidad: la cadena `aria-controls` estaba, el árbol no.
 
 interface RenderOptions {
   query?: string;
@@ -83,11 +72,7 @@ function attrOf(html: string, attrName: string, attrValue: string, name: string)
   return new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag[0])?.[1] ?? null;
 }
 
-/**
- * Texto realmente visible para el usuario: sin etiquetas y con las entidades
- * des-escapadas. Es la lectura honesta del HTML: si una nota trae `<script>`, lo
- * que el ojo ve es literalmente `<script>`, no una etiqueta ejecutable.
- */
+// Texto realmente visible para el usuario: sin etiquetas y con las entidades des-escapadas. Es la lectura honesta del HTML: si una nota trae `<script>`, lo que el ojo ve es literalmente `<script>`, no una etiqueta ejecutable.
 function visibleText(html: string): string {
   return html
     .replace(/<[^>]*>/g, '')
@@ -125,8 +110,7 @@ test('19.27 El diálogo se renderiza con su contrato ARIA real', () => {
 });
 
 test('19.28 El listbox existe SIEMPRE, aunque no haya nada que mostrar', () => {
-  // Este es el defecto 1, y el más grave: con cero resultados `aria-controls`
-  // quedaba apuntando a un id inexistente, justo cuando más se necesita leer.
+  // Este es el defecto 1, y el más grave: con cero resultados `aria-controls` quedaba apuntando a un id inexistente, justo cuando más se necesita leer.
   const html = render(true, { items: emptyCatalog(), query: 'nada de esto existe' });
 
   const listboxId = attrOf(html, 'role', 'listbox', 'id');
@@ -189,9 +173,7 @@ test('19.31 El resaltado marca el tramo EXACTO, con los acentos intactos', () =>
     },
   });
 
-  // "Introducción" mide 12 caracteres en NFC y 13 en NFD. Si el resaltado se
-  // calculara sobre la forma normalizada, el <mark> se desplazaría y partiría la
-  // palabra. Aquí el <mark> contiene exactamente "React".
+  // "Introducción" mide 12 caracteres en NFC y 13 en NFD. Si el resaltado se calculara sobre la forma normalizada, el <mark> se desplazaría y partiría la palabra. Aquí el <mark> contiene exactamente "React".
   assert.ok(html.includes('<mark'), 'El resaltado debe usar <mark>');
   assert.ok(html.includes('>React</mark>'), 'El <mark> debe contener el tramo original');
 
@@ -225,8 +207,7 @@ test('19.32 Un título con HTML se ESCAPA: se muestra, no se interpreta', () => 
     },
   });
 
-  // Lo que el usuario lee es el texto original, punto por punto: el <mark> parte
-  // la entidad escapada pero el conjunto es idéntico al título real.
+  // Lo que el usuario lee es el texto original, punto por punto: el <mark> parte la entidad escapada pero el conjunto es idéntico al título real.
   assert.ok(
     visibleText(html).includes('<script>alert(1)</script>'),
     'El título debe mostrarse literal, sin alterar un solo carácter'
@@ -236,8 +217,7 @@ test('19.32 Un título con HTML se ESCAPA: se muestra, no se interpreta', () => 
   assert.ok(!/<script[\s>]/i.test(html), 'No puede aparecer una etiqueta script real');
   assert.ok(!/<img[\s>]/i.test(html), 'No puede aparecer una etiqueta img real');
 
-  // `onerror=` sí aparece, pero como TEXTO escapado. Lo que no puede pasar es que
-  // viva dentro de una etiqueta, que es donde el navegador lo ejecutaría.
+  // `onerror=` sí aparece, pero como TEXTO escapado. Lo que no puede pasar es que viva dentro de una etiqueta, que es donde el navegador lo ejecutaría.
   const etiquetas = html.match(/<[^>]*>/g) ?? [];
   for (const etiqueta of etiquetas) {
     assert.ok(!/onerror/i.test(etiqueta), `Un manejador sobrevivió dentro de una etiqueta: ${etiqueta}`);
@@ -264,8 +244,7 @@ test('19.33 El fragmento del cuerpo aparece cuando la coincidencia pasa del resu
     },
   });
 
-  // El término está en el cuerpo, muy lejos del título: sin el nivel `body` la
-  // paleta no lo encontraría, y sin el fragmento el usuario no sabría por qué sale.
+  // El término está en el cuerpo, muy lejos del título: sin el nivel `body` la paleta no lo encontraría, y sin el fragmento el usuario no sabría por qué sale.
   assert.ok(html.includes('SuperMemo'), 'Debe mostrarse el fragmento que casó');
   assert.ok(html.includes('…'), 'El fragmento se recorta con elipsis');
   assert.ok(!html.includes(filler), 'El cuerpo entero no debe volverse el subtítulo');
@@ -291,8 +270,7 @@ test('19.34 El subtítulo de una nota es un resumen, no el cuerpo entero', () =>
     },
   });
 
-  // El CSS trunca visualmente, pero el cuerpo entero seguiría siendo miles de nodos
-  // de texto en el DOM y taparía además el nivel `body`.
+  // El CSS trunca visualmente, pero el cuerpo entero seguiría siendo miles de nodos de texto en el DOM y taparía además el nivel `body`.
   assert.ok(html.includes('palabra'), 'El resumen debe conservar contenido');
   assert.ok(!html.includes(largo), 'El cuerpo completo no debe estar en el DOM');
 });
@@ -322,8 +300,7 @@ test('19.38 El contador announced en singular y en plural', () => {
   assert.ok(!uno.includes('1 resultados'), 'Nunca "1 resultados"');
 
   const varios = render(true, { items: emptyCatalog() });
-  // El total se deriva del catálogo real: añadir una acción nueva no debe
-  // romper el contador ni obligar a cuadrar un número mágico a mano.
+  // El total se deriva del catálogo real: añadir una acción nueva no debe romper el contador ni obligar a cuadrar un número mágico a mano.
   const esperados = buildPaletteCatalog(emptyCatalog()).length;
   assert.ok(
     varios.includes(`${esperados} resultados`),
@@ -353,9 +330,7 @@ test('19.40 Sin resultados no hay referencias ARIA colgantes', () => {
 });
 
 test('19.41 Ninguna nota puede inyectar etiquetas en el DOM', () => {
-  // El <mark> solo puede salir de un hijo de React. Si alguien reintrodujera
-  // `dangerouslySetInnerHTML`, este título volvería a ejecutarse; la reconstrucción
-  // del texto visible lo detecta sin depender de una auditoría de fuente.
+  // El <mark> solo puede salir de un hijo de React. Si alguien reintrodujera `dangerouslySetInnerHTML`, este título volvería a ejecutarse; la reconstrucción del texto visible lo detecta sin depender de una auditoría de fuente.
   const titulo = '<img src=x onerror="alert(1)">';
   const html = render(true, {
     query: 'img',
@@ -381,9 +356,7 @@ test('19.41 Ninguna nota puede inyectar etiquetas en el DOM', () => {
 });
 
 test('19.42 El componente renderiza en el servidor sin tocar el DOM', () => {
-  // `renderToStaticMarkup` no ejecuta `useEffect`: si el render tocara `document`
-  // o `window` fuera del efecto, esto reventaría. Es la garantía de que la paleta
-  // es estructuralmente segura antes de que exista el navegador.
+  // `renderToStaticMarkup` no ejecuta `useEffect`: si el render tocara `document` o `window` fuera del efecto, esto reventaría. Es la garantía de que la paleta es estructuralmente segura antes de que exista el navegador.
   const el: ReactElement = createElement(CommandPalette, {
     isOpen: true,
     onClose: () => {},
@@ -394,8 +367,7 @@ test('19.42 El componente renderiza en el servidor sin tocar el DOM', () => {
 });
 
 test('19.43 Un recurso importado se renderiza con su grupo y su icono', () => {
-  // El grupo nuevo obliga a tocar `GROUP_ICONS`: sin entrada ahí, el icono sería
-  // `undefined` y React reventaría al renderizar. Esta prueba lo cubre de verdad.
+  // El grupo nuevo obliga a tocar `GROUP_ICONS`: sin entrada ahí, el icono sería `undefined` y React reventaría al renderizar. Esta prueba lo cubre de verdad.
   const html = render(true, {
     query: 'supermemo',
     items: {
@@ -413,8 +385,7 @@ test('19.43 Un recurso importado se renderiza con su grupo y su icono', () => {
   });
 
   assert.ok(html.includes('Repetición'), 'El recurso debe mostrarse');
-  // La consulta casó con el CUERPO, así que el subtítulo muestra el fragmento que
-  // explica el resultado, no la categoría. Es el comportamiento correcto.
+  // La consulta casó con el CUERPO, así que el subtítulo muestra el fragmento que explica el resultado, no la categoría. Es el comportamiento correcto.
   assert.ok(html.includes('SuperMemo'), 'El subtítulo debe ser el fragmento que casó');
 
   // El grupo se anuncia con su etiqueta y es un `group` de verdad.
@@ -426,8 +397,7 @@ test('19.43 Un recurso importado se renderiza con su grupo y su icono', () => {
 });
 
 test('19.44 Ningun grupo se queda sin nombre accesible', () => {
-  // Los rótulos visibles se ocultan al lector de pantalla porque el
-  // `role="group"` ya los lleva en `aria-label`. Ninguno debe quedarse mudo.
+  // Los rótulos visibles se ocultan al lector de pantalla porque el `role="group"` ya los lleva en `aria-label`. Ninguno debe quedarse mudo.
   const html = render(true, {
     query: 'repetición',
     items: {

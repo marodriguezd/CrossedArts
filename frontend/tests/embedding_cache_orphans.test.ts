@@ -1,15 +1,4 @@
-/**
- * Vectores huérfanos: el material que se borra libera sus vectores.
- *
- * El caché no tiene integridad referencial. `indexChunks` sólo visita los
- * fragmentos que EXISTEN, así que los vectores de una nota, lección o recurso
- * borrado se quedaban en IndexedDB para siempre, y no había forma de liberarlos:
- * `deleteEntry` no tenía ni un llamador.
- *
- * La reconciliación es UN punto (`pruneChunksNotIn`) contra el corpus vivo, no
- * un gancho en cada ruta de borrado: una ruta nueva no puede olvidarse de
- * liberar. Se comprueba también que respeta otros modelos y que es idempotente.
- */
+// Vectores huérfanos: el material que se borra libera sus vectores.
 import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';

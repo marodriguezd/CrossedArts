@@ -6,12 +6,8 @@ import { useLanguage } from '../../hooks/useLanguage.ts';
 export interface HubPairingProps {
   /** Called after a successful pairing so the caller retries the init. */
   onPaired: () => void;
-  /**
-   * Optional pairing implementation (a test double, or the hub adapter
-   * once it exposes pairing). Defaults to the contract flow: `POST
-   * /api/pair` on this same origin — the hub client is served by the hub
-   * itself — and the returned token is kept in `localStorage`.
-   */
+  /** Pairing implementation; defaults to POST /api/pair on this same origin (the hub
+   * serves its own client) and keeps the returned token in localStorage. */
   onPair?: (code: string) => Promise<void>;
 }
 
@@ -20,11 +16,7 @@ export const HUB_TOKEN_KEY = 'crossedarts_hub_token';
 
 type PairOutcome = { ok: true } | { ok: false; reason: 'wrong-code' | 'error'; detail?: string };
 
-/**
- * Pairs this device with the hub: `POST /api/pair { code }` answers
- * `{ token }` (or 401 when the code is wrong). The token is stored under
- * `HUB_TOKEN_KEY`; the `HubAdapter` reads it on `openDatabase()`.
- */
+/** Pairs this device: POST /api/pair { code } -> { token } (401 on a wrong code). */
 async function pairWithHub(code: string): Promise<PairOutcome> {
   let response: Response;
   try {
@@ -49,19 +41,13 @@ async function pairWithHub(code: string): Promise<PairOutcome> {
   try {
     window.localStorage.setItem(HUB_TOKEN_KEY, token);
   } catch {
-    // Storage unavailable: the session still continues, but the token
-    // will not survive a reload and pairing will be asked again.
+    // Storage unavailable: the session continues, but the token will not survive a reload.
   }
   return { ok: true };
 }
 
-/**
- * Pairing screen for a hub client without a token yet.
- *
- * Shown by `App` when `openDatabase()` rejects with code `hub-pairing`
- * (contract §5): the `HubAdapter` reports it when this device has no
- * token yet, and the pairing screen replaces the generic failure card.
- */
+/** Pairing screen shown when openDatabase() rejects with code 'hub-pairing' (contract §5):
+ * this device has no token yet; it replaces the generic failure card. */
 export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair }) => {
   const { t } = useLanguage();
   const [code, setCode] = useState('');

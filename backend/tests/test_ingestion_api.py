@@ -182,9 +182,7 @@ def test_import_book_reference_and_copy(client: TestClient, db: Session):
 
 
 def test_ingestion_service_pending_asset_ids_initialized(db: Session):
-    """Regression: pending_asset_ids must be initialized in __init__ so that
-    _register_asset_for_extraction never raises AttributeError when called
-    before import_resource."""
+    """Regression: pending_asset_ids must be initialized in __init__ so that _register_asset_for_extraction never raises AttributeError when called before import_resource."""
     from backend.app.services.ingestion import IngestionService
     import uuid as uuid_mod
 
