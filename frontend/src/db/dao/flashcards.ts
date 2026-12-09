@@ -8,6 +8,7 @@ import { mapFlashcardRow } from './sqlRows.ts';
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
 import { applyStudyFlashcardReviewIncrement } from './sessions.ts';
+import { graphDao } from './graph.ts';
 
 /**
  * SM-2 write without persisting.
@@ -203,6 +204,9 @@ export const flashcardDao = {
   async deleteFlashcard(id: string): Promise<{ success: boolean; error?: string }> {
     const db = dbBridge.getDatabase();
     db.run('DELETE FROM flashcard WHERE id = ?', [id]);
+    // Flashcards are not graph nodes, but a deleted card can still be an
+    // endpoint of an explicit connection; prune it here so it never dangles.
+    await graphDao.pruneDanglingConnections();
     await dbBridge.persist();
     return { success: true };
   },
