@@ -145,17 +145,51 @@ test('goals: el ciclo de respaldo completo conserva las metas', async () => {
 
 test('analytics DAO: sesiones y minutos se leen sin estructuras paralelas', async () => {
   await dbBridge.init();
+  const db = dbBridge.getDatabase();
 
   const sessions = await dao.getSessionsForAnalytics();
   assert.ok(sessions.length >= 4, 'La semilla registra al menos 4 sesiones completadas');
   for (const session of sessions) {
     assert.strictEqual(session.status, 'completed');
+    assert.ok(session.ended_at, 'Toda sesión de analítica lleva ended_at (predicado canónico)');
     assert.ok(typeof session.duration_minutes === 'number');
   }
 
   const totalMinutes = await dao.getStudyMinutesSince();
   const sum = sessions.reduce((acc, session) => acc + session.duration_minutes, 0);
   assert.strictEqual(totalMinutes, sum, 'getStudyMinutesSince debe sumar las mismas sesiones');
+
+  // F1, fijado conscientemente: ni una cancelada con trabajo, ni una activa
+  // con trabajo, ni una completada sin `ended_at` (legado) cuentan como
+  // estudio, aunque su `duration_minutes` siga guardado como historia.
+  // Antes este test igualaba `getStudyMinutesSince` a la suma de completadas
+  // sin que la semilla tuviera canceladas ni activas, así que fijaba sin
+  // querer el comportamiento que F1 cambia.
+  db.run(
+    `INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, status)
+     VALUES ('f1-cancelled', 'c1-react', 'resource', datetime('now'), datetime('now', '+60 minutes'), 60, 'flashcards', 10, 'cancelled')`
+  );
+  db.run(
+    `INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes, mode, cards_reviewed, status)
+     VALUES ('f1-active', 'c1-react', 'resource', datetime('now'), 30, 'flashcards', 5, 'active')`
+  );
+  db.run(
+    `INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes, mode, cards_reviewed, status)
+     VALUES ('f1-legacy-completed', 'c1-react', 'resource', datetime('now', '-1 day'), 40, 'flashcards', 7, 'completed')`
+  );
+  try {
+    assert.strictEqual(await dao.getStudyMinutesSince(), sum, 'Canceladas, activas y completadas sin ended_at no suman minutos');
+    const analytics = await dao.getSessionsForAnalytics();
+    assert.deepStrictEqual(
+      analytics.map((s) => s.id).sort(),
+      sessions.map((s) => s.id).sort(),
+      'La analítica no incluye canceladas, activas ni completadas sin ended_at'
+    );
+    assert.ok(!analytics.some((s) => s.id === 'f1-cancelled' || s.id === 'f1-active' || s.id === 'f1-legacy-completed'));
+  } finally {
+    db.run("DELETE FROM learning_session WHERE id IN ('f1-cancelled', 'f1-active', 'f1-legacy-completed')");
+    await dbBridge.persist();
+  }
 
   const future = await dao.getStudyMinutesSince('2999-01-01 00:00:00');
   assert.strictEqual(future, 0, 'Sin actividad futura no se inventan minutos');

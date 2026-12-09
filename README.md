@@ -157,6 +157,14 @@ CrossedArts is a monorepo with two independent components:
 
 The frontend is fully functional without the backend. The backend provides additional services for heavy processing workflows.
 
+> **The backend is a parallel store, not a sync target.** It keeps its own
+> SQLite database (`<data_dir>/crossedarts.db`) with its own copies of courses,
+> notes, sessions, quizzes and the rest, and the browser never reads it (nor
+> does the frontend call the backend at all). The two copies can diverge:
+> there is no synchronization, and none is planned — the browser stays the
+> single source of truth for learning state. See the product decision in
+> `docs/ARCHITECTURE.md` §1.7.
+
 ## Backend Companion
 
 The optional Python backend provides:

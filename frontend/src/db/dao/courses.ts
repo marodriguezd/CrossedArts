@@ -26,6 +26,7 @@ import {
   planCoursePackageImport,
   practiceWorkSignature,
   resourceSignature,
+  validateCoursePackage,
   type CoursePackage,
   type CoursePackageConflict
 } from '../../services/coursePackage.ts';
@@ -440,6 +441,38 @@ export const courseDao = {
     await graphDao.pruneDanglingConnections();
     await dbBridge.persist();
   },
+  /**
+   * What deleting this course removes and what survives it, so the confirm
+   * dialog can warn with exact numbers instead of a generic "this cannot be
+   * undone".
+   *
+   * Removed with the course: its modules, its lessons, and every flashcard
+   * anchored to it (`flashcard.resource_id … ON DELETE CASCADE`, with all
+   * SM-2 progress). Surviving, unlinked: notes and practice work anchored
+   * to it (both anchors are `ON DELETE SET NULL`).
+   */
+  async getCourseDeletionImpact(id: string): Promise<{ modules: number; lessons: number; flashcards: number; notes: number; practiceWork: number }> {
+    const db = dbBridge.getDatabase();
+    const count = (sql: string, params: unknown[] = [id]): number => {
+      const res = db.exec(sql, params as any[]);
+      return res.length && res[0].values.length ? Number(res[0].values[0][0]) || 0 : 0;
+    };
+    return {
+      modules: count('SELECT COUNT(*) FROM module WHERE course_id = ?'),
+      lessons: count('SELECT COUNT(*) FROM lesson WHERE module_id IN (SELECT id FROM module WHERE course_id = ?)'),
+      flashcards: count('SELECT COUNT(*) FROM flashcard WHERE resource_id = ?'),
+      notes: count('SELECT COUNT(*) FROM note WHERE resource_id = ?'),
+      practiceWork: count('SELECT COUNT(*) FROM practice_work WHERE resource_id = ?')
+    };
+  },
+  /**
+   * Deletes the course AND its flashcards. Deliberately kept as CASCADE,
+   * not SET NULL: the audit's fix for this is an explicit warning with the
+   * card count (see `getCourseDeletionImpact` + `describeDestructiveAction`),
+   * not silent orphaning — orphaned SM-2 cards without a course would keep
+   * surfacing in review queues with no context to study them from. The
+   * caller must show that warning before calling this.
+   */
   async deleteCourse(id: string): Promise<void> {
     const db = dbBridge.getDatabase();
     db.run('DELETE FROM learning_resource WHERE id = ?', [id]);
@@ -547,6 +580,14 @@ export const courseDao = {
   async importCoursePackage(
     pkg: CoursePackage
   ): Promise<{ created: number; skipped: number; conflicts: CoursePackageConflict[] }> {
+    // Validate before ANY write: the UI validates too, but the DAO must be
+    // safe for direct callers as well. A malformed package fails here, with
+    // a readable error, instead of halfway through the inserts.
+    const validation = validateCoursePackage(pkg, daoLang());
+    if (!validation.valid) {
+      throw new Error(validation.error ?? translateKey(daoLang(), 'pkg.badFormat'));
+    }
+
     const db = dbBridge.getDatabase();
 
     const allIds = [
@@ -612,78 +653,113 @@ export const courseDao = {
     );
     const conflicts = detectCoursePackageConflicts(pkg, localSignatures);
 
-    if (!existing.has(pkg.resource.id)) {
-      db.run(
-        'INSERT INTO learning_resource (id, title, description, cover_path, category, status, type) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [
-          pkg.resource.id,
-          pkg.resource.title,
-          pkg.resource.description ?? null,
-          pkg.resource.cover_path ?? null,
-          pkg.resource.category ?? 'General',
-          'NOT_STARTED',
-          pkg.resource.type
-        ]
-      );
-
-      if (pkg.course) {
-        db.run(
-          'INSERT INTO course (id, instructor, difficulty, total_duration_minutes, total_lessons, completed_lessons) VALUES (?, ?, ?, ?, ?, 0)',
-          [
-            pkg.resource.id,
-            pkg.course.instructor ?? null,
-            pkg.course.difficulty ?? 'BEGINNER',
-            pkg.course.total_duration_minutes ?? 0,
-            pkg.course.total_lessons ?? (pkg.lessons || []).length
-          ]
-        );
-      } else if (pkg.book) {
-        db.run(
-          'INSERT INTO book (id, author, isbn, page_count, current_page, reading_percentage) VALUES (?, ?, ?, ?, 0, 0)',
-          [pkg.resource.id, pkg.book.author ?? null, pkg.book.isbn ?? null, pkg.book.page_count ?? null]
-        );
+    // Pre-write check only the database can answer: a module hangs off
+    // `course(id)`, so modules can only be created when the course row will
+    // exist — either imported with this package or already local. Failing
+    // here writes nothing; failing at the module INSERT would only be caught
+    // by the transaction below.
+    const modulesToCreate = (pkg.modules || []).filter((m) => !existing.has(m.id));
+    if (modulesToCreate.length > 0) {
+      let courseWillExist = pkg.course != null && !existing.has(pkg.resource.id);
+      if (!courseWillExist) {
+        const courseRow = db.exec('SELECT 1 FROM course WHERE id = ?', [pkg.resource.id]);
+        courseWillExist = courseRow.length > 0 && courseRow[0].values.length > 0;
+      }
+      if (!courseWillExist) {
+        throw new Error(translateKey(daoLang(), 'pkg.missingCourse', { id: pkg.resource.id }));
       }
     }
 
-    for (const module of pkg.modules || []) {
-      if (existing.has(module.id)) continue;
-      db.run('INSERT INTO module (id, course_id, title, order_index) VALUES (?, ?, ?, ?)', [
-        module.id, pkg.resource.id, module.title, module.order_index ?? 0
-      ]);
-    }
+    // G1: every write runs inside ONE transaction. A failure halfway used to
+    // leave the partial import in memory and the next persist() consolidated
+    // it; now the transaction rolls back and nothing is written.
+    db.run('BEGIN TRANSACTION;');
+    try {
+      if (!existing.has(pkg.resource.id)) {
+        db.run(
+          'INSERT INTO learning_resource (id, title, description, cover_path, category, status, type) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [
+            pkg.resource.id,
+            pkg.resource.title,
+            pkg.resource.description ?? null,
+            pkg.resource.cover_path ?? null,
+            pkg.resource.category ?? 'General',
+            'NOT_STARTED',
+            pkg.resource.type
+          ]
+        );
 
-    for (const lesson of pkg.lessons || []) {
-      if (existing.has(lesson.id)) continue;
-      db.run(
-        'INSERT INTO lesson (id, module_id, title, content, order_index, duration_minutes, lesson_type, media_url, is_completed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
-        [
-          lesson.id,
-          lesson.module_id,
-          lesson.title,
-          lesson.content ?? null,
-          lesson.order_index ?? 0,
-          lesson.duration_minutes ?? 0,
-          lesson.lesson_type || 'VIDEO',
-          lesson.media_url ?? null
-        ]
-      );
-    }
+        if (pkg.course) {
+          db.run(
+            'INSERT INTO course (id, instructor, difficulty, total_duration_minutes, total_lessons, completed_lessons) VALUES (?, ?, ?, ?, ?, 0)',
+            [
+              pkg.resource.id,
+              pkg.course.instructor ?? null,
+              pkg.course.difficulty ?? 'BEGINNER',
+              pkg.course.total_duration_minutes ?? 0,
+              pkg.course.total_lessons ?? (pkg.lessons || []).length
+            ]
+          );
+        } else if (pkg.book) {
+          db.run(
+            'INSERT INTO book (id, author, isbn, page_count, current_page, reading_percentage) VALUES (?, ?, ?, ?, 0, 0)',
+            [pkg.resource.id, pkg.book.author ?? null, pkg.book.isbn ?? null, pkg.book.page_count ?? null]
+          );
+        }
+      }
 
-    for (const work of pkg.practiceWork || []) {
-      if (existing.has(work.id)) continue;
-      db.run(
-        'INSERT INTO practice_work (id, title, description, resource_id, lesson_id, kind, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          work.id,
-          work.title,
-          work.description ?? null,
-          pkg.resource.id,
-          work.lesson_id ?? null,
-          work.kind || 'exercise',
-          work.status || 'PLANNED',
-          work.notes ?? null
-        ]
-      );
+      for (const module of pkg.modules || []) {
+        if (existing.has(module.id)) continue;
+        db.run('INSERT INTO module (id, course_id, title, order_index) VALUES (?, ?, ?, ?)', [
+          module.id, pkg.resource.id, module.title, module.order_index ?? 0
+        ]);
+      }
+
+      for (const lesson of pkg.lessons || []) {
+        if (existing.has(lesson.id)) continue;
+        db.run(
+          'INSERT INTO lesson (id, module_id, title, content, order_index, duration_minutes, lesson_type, media_url, is_completed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+          [
+            lesson.id,
+            lesson.module_id,
+            lesson.title,
+            lesson.content ?? null,
+            lesson.order_index ?? 0,
+            lesson.duration_minutes ?? 0,
+            lesson.lesson_type || 'VIDEO',
+            lesson.media_url ?? null
+          ]
+        );
+      }
+
+      for (const work of pkg.practiceWork || []) {
+        if (existing.has(work.id)) continue;
+        db.run(
+          'INSERT INTO practice_work (id, title, description, resource_id, lesson_id, kind, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            work.id,
+            work.title,
+            work.description ?? null,
+            pkg.resource.id,
+            work.lesson_id ?? null,
+            work.kind || 'exercise',
+            work.status || 'PLANNED',
+            work.notes ?? null
+          ]
+        );
+      }
+
+      // Belt and braces: the pre-write checks above should have caught every
+      // dangling reference, but the check runs before COMMIT either way, so a
+      // foreign-key violation can never slip into a committed import.
+      const fk = db.exec('PRAGMA foreign_key_check;');
+      if (fk.length && fk[0].values.length > 0) {
+        throw new Error(translateKey(daoLang(), 'dao.err.unsafeRef'));
+      }
+      db.run('COMMIT;');
+    } catch (err) {
+      try { db.run('ROLLBACK;'); } catch { /* defensive rollback */ }
+      throw err;
     }
 
     await dbBridge.persist();

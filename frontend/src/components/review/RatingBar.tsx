@@ -17,13 +17,16 @@ export interface RatingBarProps {
   onGrade: (grade: number) => void;
   onAdvance: () => void;
   isLastItem: boolean;
+  /** While a grade is being persisted the 0–5 buttons must not accept a second grade. */
+  disabled?: boolean;
 }
 
 export const RatingBar: React.FC<RatingBarProps> = ({
   gradeFeedback,
   onGrade,
   onAdvance,
-  isLastItem
+  isLastItem,
+  disabled = false
 }) => {
   const { t } = useLanguage();
 
@@ -50,9 +53,10 @@ export const RatingBar: React.FC<RatingBarProps> = ({
           <button
             key={opt.grade}
             onClick={() => onGrade(opt.grade)}
+            disabled={disabled}
             aria-label={t('review.gradeAria', { label: t(opt.labelKey), hint: t(opt.hintKey) })}
             className={cn(
-              'flex flex-col justify-between rounded-xl border p-3 text-meta font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+              'flex flex-col justify-between rounded-xl border p-3 text-meta font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50',
               opt.tone
             )}
           >

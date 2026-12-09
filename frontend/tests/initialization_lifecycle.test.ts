@@ -210,10 +210,11 @@ test('16.11 A completed lesson-only session appears in the recent study history'
 
   // Sesión con `lesson_id` pero SIN `resource_id`: el filtro anterior
   // (`resource_id IS NOT NULL`) la excluía del historial reciente.
+  // Completada y con `ended_at`, como exige el predicado canónico de estudio.
   const sid = 'test-ss-lesson-only-16';
   db.run(
-    `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, duration_minutes, mode, cards_reviewed, questions_answered, correct_answers, status)
-     VALUES (?, NULL, ?, 'lesson', datetime('now'), 12, 'flashcards', 3, 0, 0, 'completed')`,
+    `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, questions_answered, correct_answers, status)
+     VALUES (?, NULL, ?, 'lesson', datetime('now'), datetime('now', '+12 minutes'), 12, 'flashcards', 3, 0, 0, 'completed')`,
     [sid, lesson.id]
   );
 
@@ -227,8 +228,8 @@ test('16.11 A completed lesson-only session appears in the recent study history'
   // La sesión de curso sigue apareciendo (comportamiento preservado).
   const courseSession = 'test-ss-course-16';
   db.run(
-    `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, duration_minutes, mode, cards_reviewed, status)
-     VALUES (?, ?, NULL, 'resource', datetime('now'), 8, 'mixed', 1, 'completed')`,
+    `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, status)
+     VALUES (?, ?, NULL, 'resource', datetime('now'), datetime('now', '+8 minutes'), 8, 'mixed', 1, 'completed')`,
     [courseSession, courseId]
   );
   const after = await dao.getRecentStudySessions(50);
@@ -240,8 +241,8 @@ test('16.11 A completed lesson-only session appears in the recent study history'
   // El repaso transversal (ámbito GLOBAL) es un ámbito explícito y de primera
   // clase: aparece en el historial con scope='global' y sin inventar anclas.
   db.run(
-    `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, duration_minutes, mode, cards_reviewed, status)
-     VALUES ('test-ss-scope-less-16', NULL, NULL, 'global', datetime('now'), 5, 'practice', 1, 'completed')`
+    `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, status)
+     VALUES ('test-ss-scope-less-16', NULL, NULL, 'global', datetime('now'), datetime('now', '+5 minutes'), 5, 'practice', 1, 'completed')`
   );
   const scoped = await dao.getRecentStudySessions(50);
   const globalSession = scoped.find(s => s.id === 'test-ss-scope-less-16');
@@ -366,10 +367,11 @@ test('16.17 Today summary and streak stay consistent across the local day bounda
   const db = dbBridge.getDatabase();
   const { day: localToday, utcOffsetModifier } = resolveLocalDay();
 
-  // Una sesión de hace 3 días (en días UTC) cuenta como actividad real.
+  // Una sesión de hace 3 días (en días UTC) cuenta como actividad real:
+  // completada y con `ended_at`, como exige el predicado de estudio.
   db.run(
-    `INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes, mode, cards_reviewed, status)
-     VALUES ('test-ss-dayboundary-16', 'c1-react', 'resource', datetime('now', '-3 days'), 25, 'flashcards', 2, 'completed')`
+    `INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, status)
+     VALUES ('test-ss-dayboundary-16', 'c1-react', 'resource', datetime('now', '-3 days'), datetime('now', '-3 days', '+25 minutes'), 25, 'flashcards', 2, 'completed')`
   );
 
   // Esa sesión NO es de hoy: el resumen de hoy debe excluirla.

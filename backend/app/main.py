@@ -73,12 +73,20 @@ async def lifespan(app: FastAPI):
         logger.info("Inicio en modo migración Alembic (validación desactivada por entorno).")
 
     # Initialize shared HTTP client pool (async for LLM calls)
+    # `trust_env=False`: the clients must not inherit proxy settings from the
+    # environment. httpx 0.29.0 misparses a `no_proxy` holding bracketed IPv6
+    # literals (e.g. `[::1]`) and raises `InvalidURL: Invalid port: ':1]'`
+    # while building the client, so the backend could not start at all on
+    # such a machine. The backend only calls explicitly configured LLM /
+    # embedding endpoints, so it has no use for env proxies; a deployment
+    # that needs an outbound proxy must pass one explicitly (`proxy=`),
+    # not rely on the environment.
     limits = httpx.Limits(max_keepalive_connections=20, max_connections=100)
-    app.state.http_client = httpx.AsyncClient(limits=limits, timeout=60.0)
+    app.state.http_client = httpx.AsyncClient(limits=limits, timeout=60.0, trust_env=False)
 
     # Initialize shared HTTP client pool (sync for embedding calls)
     sync_limits = httpx.Limits(max_keepalive_connections=10, max_connections=50)
-    app.state.http_client_sync = httpx.Client(limits=sync_limits, timeout=60.0)
+    app.state.http_client_sync = httpx.Client(limits=sync_limits, timeout=60.0, trust_env=False)
 
     # Init AI providers from environment.
     from backend.app.services.llm import LLMService
