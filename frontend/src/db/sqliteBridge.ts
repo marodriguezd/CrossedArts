@@ -4,6 +4,7 @@ import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsConfig, SqlJsStatic } from 'sql.js';
 import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL, buildPracticeWorkTableSql, buildLearningSessionTableSql, PRACTICE_WORK_INDEX_SQL } from './schema.ts';
+import { SESSION_ENDED_AT_BACKFILL_SQL } from './dao/sessionQueries.ts';
 import { SEED_SQL } from './seedDemo.ts';
 import { getDemoPresetSql, type DemoPresetId } from './demoPresets.ts';
 import { resolveSqliteWasmUrl, deployedSqliteWasmFilename } from './sqliteWasmUrl.ts';
@@ -956,6 +957,15 @@ class SQLiteBridge {
       // 2. Create any missing new base table/index (IF NOT EXISTS).
       db.run(SCHEMA_SQL);
 
+      // 2b. Backfill `ended_at` for legacy completed sessions (F2). Runs even
+      // when `migrateLearningSession` did not rebuild the table: with the
+      // current schema it returns false, but an old database can still hold
+      // completed rows whose `ended_at` was never written. Runs AFTER the
+      // rebuild above (which preserves rows) and after SCHEMA_SQL (which
+      // guarantees the table exists), and BEFORE the caller decides whether
+      // to persist: its return value joins the `migrated` flag.
+      const backfilledSessionEndedAt = this.backfillCompletedSessionEndedAt(db);
+
       // 3. Re-check indexes depending on migrated columns.
       db.run('CREATE INDEX IF NOT EXISTS idx_flashcard_lesson ON flashcard(lesson_id);');
       db.run(KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL);
@@ -969,7 +979,8 @@ class SQLiteBridge {
         migratedNote ||
         migratedGraph ||
         migratedPractice ||
-        migratedPracticeCascade
+        migratedPracticeCascade ||
+        backfilledSessionEndedAt
       );
     } finally {
       // Ninguna migración puede dejar `foreign_keys` apagado: se reasserta
@@ -1139,6 +1150,30 @@ class SQLiteBridge {
     db.run('CREATE INDEX IF NOT EXISTS idx_knowledge_connection_target ON knowledge_connection(target_id);');
     db.run(KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL);
     return true;
+  }
+
+  /**
+   * Idempotent backfill of `ended_at` for completed sessions (F2).
+   *
+   * Sessions completed by older versions never wrote `ended_at`, so the
+   * canonical study predicate (`status = 'completed' AND ended_at IS NOT
+   * NULL`) would silently drop real history. The end stamp is reconstructed
+   * as `started_at + duration_minutes` (see `SESSION_ENDED_AT_BACKFILL_SQL`
+   * in `dao/sessionQueries.ts`): a row whose `started_at` is missing or
+   * unparseable keeps `ended_at` NULL and stays excluded, and `ended_at`
+   * is never invented as "now". Cancelled and active sessions are untouched.
+   * Runs on every open / reload / `.sqlite` import through
+   * `applyMigrationsAndCompleteSchema`, whether or not the table was
+   * rebuilt.
+   * @returns true when at least one row was backfilled and must persist.
+   */
+  private backfillCompletedSessionEndedAt(db: Database): boolean {
+    const info = db.exec('PRAGMA table_info(learning_session)');
+    if (!info.length || !info[0].values.length) return false;
+    const columns = new Set(info[0].values.map((row) => String(row[1])));
+    if (!columns.has('ended_at') || !columns.has('started_at') || !columns.has('status')) return false;
+    db.run(SESSION_ENDED_AT_BACKFILL_SQL);
+    return db.getRowsModified() > 0;
   }
 
   /**

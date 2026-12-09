@@ -72,10 +72,10 @@ VALUES
   ('l-py1', 'm1-python', '01. Representación Matricial y Operaciones Vectoriales', 'Las operaciones matriciales vectorizadas con NumPy aprovechan instrucciones SIMD para acelerar el procesamiento de datos multidimensionales.', 1, 30, 'VIDEO', '01-numpy-vectors.mp4', 1),
   ('l-py2', 'm2-python', '02. Embeddings Semánticos y Espacios Vectoriales', 'Los modelos de embeddings proyectan texto a vectores en un espacio continuo donde la proximidad angular refleja afinidad conceptual.', 1, 45, 'VIDEO', '02-embeddings-space.mp4', 0);
 
-INSERT INTO learning_session (id, resource_id, lesson_id, scope, duration_minutes, inactive_seconds, mode, cards_reviewed, questions_answered, correct_answers, status)
+INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, inactive_seconds, mode, cards_reviewed, questions_answered, correct_answers, status)
 VALUES
-  ('s-ai1', 'c2-python', NULL, 'resource', 45, 60, 'flashcards', 15, 0, 0, 'completed'),
-  ('s-ai2', 'b2-pragmatic', NULL, 'resource', 35, 0, 'mixed', 5, 4, 3, 'completed');
+  ('s-ai1', 'c2-python', NULL, 'resource', datetime('now'), datetime('now', '+45 minutes'), 45, 60, 'flashcards', 15, 0, 0, 'completed'),
+  ('s-ai2', 'b2-pragmatic', NULL, 'resource', datetime('now'), datetime('now', '+35 minutes'), 35, 0, 'mixed', 5, 4, 3, 'completed');
 
 INSERT INTO flashcard (id, resource_id, front, back, card_type, extra_data, repetition_count, interval_days, ease_factor, due_date)
 VALUES
@@ -114,9 +114,9 @@ VALUES
   ('b1-deepwork', 'Cal Newport', '978-1455586691', 304, 106, 34.8),
   ('b3-atomic', 'James Clear', '978-0735211292', 320, 320, 100.0);
 
-INSERT INTO learning_session (id, resource_id, lesson_id, scope, duration_minutes, inactive_seconds, mode, cards_reviewed, questions_answered, correct_answers, status)
+INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, inactive_seconds, mode, cards_reviewed, questions_answered, correct_answers, status)
 VALUES
-  ('s-rd1', 'b1-deepwork', NULL, 'resource', 50, 0, 'practice', 0, 8, 6, 'completed');
+  ('s-rd1', 'b1-deepwork', NULL, 'resource', datetime('now'), datetime('now', '+50 minutes'), 50, 0, 'practice', 0, 8, 6, 'completed');
 
 INSERT INTO flashcard (id, resource_id, front, back, card_type, extra_data, repetition_count, interval_days, ease_factor, due_date)
 VALUES

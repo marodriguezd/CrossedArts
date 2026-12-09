@@ -47,14 +47,19 @@ VALUES
 
 -- Learning sessions (Pomodoro / study history)
 -- The scope column is explicit and coherent with the anchors.
-INSERT INTO learning_session (id, resource_id, lesson_id, scope, duration_minutes, inactive_seconds, mode, cards_reviewed, questions_answered, correct_answers, status)
+-- Every completed session carries ended_at = started_at +
+-- duration_minutes (the canonical "counts as study" predicate requires
+-- status = 'completed' AND ended_at IS NOT NULL): started_at defaults
+-- to CURRENT_TIMESTAMP ("today"), so ended_at is expressed from the same
+-- datetime('now') plus the session's duration.
+INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, inactive_seconds, mode, cards_reviewed, questions_answered, correct_answers, status)
 VALUES
-  ('s1', 'c1-react', NULL, 'resource', 45, 120, 'flashcards', 12, 0, 0, 'completed'),
-  ('s2', 'c1-react', NULL, 'resource', 60, 30, 'mixed', 8, 6, 4, 'completed'),
-  ('s3', 'b1-deepwork', NULL, 'resource', 50, 0, 'practice', 0, 8, 6, 'completed'),
-  ('s4', 'c2-python', NULL, 'resource', 90, 180, 'flashcards', 20, 0, 0, 'completed'),
+  ('s1', 'c1-react', NULL, 'resource', datetime('now'), datetime('now', '+45 minutes'), 45, 120, 'flashcards', 12, 0, 0, 'completed'),
+  ('s2', 'c1-react', NULL, 'resource', datetime('now'), datetime('now', '+60 minutes'), 60, 30, 'mixed', 8, 6, 4, 'completed'),
+  ('s3', 'b1-deepwork', NULL, 'resource', datetime('now'), datetime('now', '+50 minutes'), 50, 0, 'practice', 0, 8, 6, 'completed'),
+  ('s4', 'c2-python', NULL, 'resource', datetime('now'), datetime('now', '+90 minutes'), 90, 180, 'flashcards', 20, 0, 0, 'completed'),
   -- Cross-cutting review (explicit global scope, no anchors).
-  ('s5', NULL, NULL, 'global', 25, 0, 'mixed', 9, 4, 3, 'completed');
+  ('s5', NULL, NULL, 'global', datetime('now'), datetime('now', '+25 minutes'), 25, 0, 'mixed', 9, 4, 3, 'completed');
 
 -- Flashcards for active recall and the SM-2 algorithm
 INSERT INTO flashcard (id, resource_id, front, back, card_type, extra_data, repetition_count, interval_days, ease_factor, due_date)

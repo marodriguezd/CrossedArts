@@ -15,6 +15,7 @@ import {
   type MergeMode,
   type MergePlan
 } from '../services/mergeImport.ts';
+import { SESSION_ENDED_AT_BACKFILL_SQL } from './dao/sessionQueries.ts';
 
 export type { MergeExecutionResult, MergeMode, MergePlan };
 
@@ -541,6 +542,13 @@ export async function importJsonBackup(data: Record<string, any[]>, lang: Langua
         db.run(`INSERT INTO ${table} (${cols}) VALUES (${placeholders});`, values);
       }
     }
+    // A backup predating `ended_at` must not reintroduce completed sessions
+    // without it: the canonical study predicate would drop real history.
+    // The backfill reconstructs `ended_at` as `started_at + duration_minutes`
+    // (see `SESSION_ENDED_AT_BACKFILL_SQL`); a row whose `started_at` is
+    // missing or unparseable keeps NULL and stays excluded. Runs inside the
+    // same transaction, before the foreign-key check and COMMIT.
+    db.run(SESSION_ENDED_AT_BACKFILL_SQL);
     const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
     if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
       throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
@@ -712,6 +720,12 @@ export async function importJsonBackupMerge(
         insertRow(table, copy.row);
       }
     }
+    // Same backfill as the replace-all restore (see above): a legacy backup
+    // must not reintroduce completed sessions without `ended_at`. Runs
+    // inside the same transaction, before the foreign-key check and COMMIT.
+    // `normalizeRestoredRow` (used by `insertRow`) only derives `scope`, so
+    // the SQL backfill is the single place that rebuilds `ended_at`.
+    db.run(SESSION_ENDED_AT_BACKFILL_SQL);
     const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
     if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
       throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
