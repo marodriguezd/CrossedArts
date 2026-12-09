@@ -76,7 +76,11 @@ jobs:
       - name: Build Web Application
         env:
           VITE_GEMINI_PROXY_URL: ${{ vars.GEMINI_PROXY_URL }}
-          VITE_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # La clave de Gemini NUNCA se inyecta en el build: viviría incrustada
+          # en el JS público de GitHub Pages (extraíble, cuota compartida).
+          # El secreto GEMINI_API_KEY solo se usa en el workflow
+          # Deploy Gemini Proxy Worker, que lo sincroniza como secreto del
+          # Worker de Cloudflare; el frontend solo conoce la URL del proxy.
         run: npm run build
 
       # La QA visual se ejecuta SOBRE EL MISMO build de producción que se va a
