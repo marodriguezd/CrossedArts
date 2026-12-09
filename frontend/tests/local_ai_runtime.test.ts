@@ -159,7 +159,10 @@ test('26.6 First-use consent blocks download and shows approximate size', async 
   const { runtime, llmEngine } = makeRuntime({}, { storage });
   const status = await runtime.ensureLocalAiReady({ provider: 'local' });
   assert.strictEqual(status.stage, 'consent-required');
-  assert.ok(status.message.includes('aproximadamente'));
+  // El mensaje se resuelve en el idioma activo de la UI: en Node es inglés,
+  // así que se comprueba que muestre el tamaño (lo que el test quiere probar)
+  // en vez de fijar la palabra española.
+  assert.ok(status.message.includes(status.downloadSize!));
   assert.ok(status.downloadSize && status.downloadSize.length > 0);
   assert.ok(status.modelId, 'Debe indicarse el modelo que se prepararía tras el consentimiento');
   assert.strictEqual(llmEngine.calls.length, 0, 'No download before consent');
@@ -344,7 +347,12 @@ test('26.21 High-capability device falls back to a lighter model after resource 
   });
   assert.strictEqual(status.stage, 'ready');
   assert.notStrictEqual(status.modelId, 'Qwen3-1.7B-q4f16_1-MLC');
-  assert.ok(status.message.includes('ligera'));
+  // El mensaje se resuelve en el idioma activo de la UI (en Node, inglés):
+  // debe explicar que se usa una configuración más ligera, en ese idioma.
+  assert.ok(
+    status.message.includes('ligera') || status.message.includes('lighter'),
+    'El mensaje debe explicar que se usa una configuración más ligera'
+  );
   // La llamada al modelo pesado se intercepta antes del fake interno, por eso solo la carga de fallback queda registrada.
   assert.strictEqual(llmEngine.calls.length, 1);
   assert.notStrictEqual(llmEngine.calls[0], 'Qwen3-1.7B-q4f16_1-MLC');

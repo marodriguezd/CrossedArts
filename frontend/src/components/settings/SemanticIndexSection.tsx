@@ -3,6 +3,7 @@ import { Database, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { EMBEDDING_MODELS_REGISTRY } from '../../lib/localEmbeddings/registry.ts';
 import type { EmbeddingRuntimeBackend, EmbeddingEngineStatus } from '../../lib/localEmbeddings/engine.ts';
 import { Badge, Button, INPUT_CLS } from '../ui/index.tsx';
+import { useLanguage } from '../../hooks/useLanguage.ts';
 
 const LABEL_CLS = 'block text-meta font-medium text-ink mb-1';
 
@@ -35,28 +36,29 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
   indexingText,
   embError,
 }) => {
+  const { t } = useLanguage();
+
   return (
     <div className="space-y-3 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="flex items-center gap-1.5 text-item text-ink">
             <Database size={14} className="text-accent" aria-hidden="true" />
-            Índice semántico local (embeddings en navegador)
+            {t('settings.semantic.title')}
           </h4>
           <p className="type-meta mt-0.5 max-w-xl">
-            La búsqueda semántica se prepara e indexa automáticamente al usarla o al importar
-            contenido. Este panel es una acción avanzada de mantenimiento o recuperación.
+            {t('settings.semantic.desc')}
           </p>
         </div>
         <div className="flex items-center gap-2 text-meta">
           <span className="font-mono text-muted">{embCount}</span>
-          <span className="text-faint">fragmentos en caché</span>
+          <span className="text-faint">{t('settings.semantic.cachedFragments')}</span>
         </div>
       </div>
 
       <div className="space-y-2">
         <label className={LABEL_CLS} htmlFor="embedding-model">
-          Modelo de embeddings para búsqueda semántica
+          {t('settings.semantic.modelLabel')}
         </label>
         <select
           id="embedding-model"
@@ -64,17 +66,17 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
           onChange={(e) => onSelectEmbeddingModel(e.target.value)}
           className={`${INPUT_CLS} min-h-[44px]`}
         >
-          <optgroup label="Recomendados y multilingües">
+          <optgroup label={t('settings.semantic.recommendedGroup')}>
             {EMBEDDING_MODELS_REGISTRY.filter((m) => m.recommended || m.tier === 'advanced').map(
               (m) => (
                 <option key={m.id} value={m.id}>
                   {m.name} · {m.downloadSizeApprox} ({m.dimensions || m.dimension}d)
-                  {m.recommended ? ' · RECOMENDADO' : ''}
+                  {m.recommended ? t('settings.semantic.recommendedSuffix') : ''}
                 </option>
               )
             )}
           </optgroup>
-          <optgroup label="Otros modelos de embeddings">
+          <optgroup label={t('settings.semantic.otherGroup')}>
             {EMBEDDING_MODELS_REGISTRY.filter((m) => !m.recommended && m.tier !== 'advanced').map(
               (m) => (
                 <option key={m.id} value={m.id}>
@@ -93,16 +95,19 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
                   ? 'WebGPU (GPU)'
                   : embBackend === 'wasm'
                     ? 'CPU · WASM'
-                    : 'Sin cargar'}
+                    : t('settings.semantic.backendNotLoaded')}
               </Badge>
               {selectedEmbeddingModelDef.preferredBackend === 'wasm' && (
-                <span>Este modelo se ejecuta siempre en CPU/WASM.</span>
+                <span>{t('settings.semantic.wasmOnly')}</span>
               )}
             </p>
             <p className="mt-1 text-micro text-faint">
-              Dimensión vectorial:{' '}
-              {selectedEmbeddingModelDef.dimensions || selectedEmbeddingModelDef.dimension}d · Idiomas:{' '}
-              {selectedEmbeddingModelDef.languages} · Licencia: {selectedEmbeddingModelDef.license}
+              {t('settings.semantic.modelMeta', {
+                dimension:
+                  selectedEmbeddingModelDef.dimensions || selectedEmbeddingModelDef.dimension,
+                languages: selectedEmbeddingModelDef.languages,
+                license: selectedEmbeddingModelDef.license
+              })}
             </p>
           </div>
         )}
@@ -111,25 +116,25 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
       <div className="space-y-2 rounded-lg border border-line bg-canvas p-3 text-meta text-muted">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <strong className="text-ink">Aislamiento de vectores:</strong> Los embeddings se
-            persisten en una base de datos IndexedDB dedicada (
-            <span className="font-mono text-accent">CrossedArts_Embeddings</span>). Tu SQLite
-            canónico permanece ligero y libre de matrices binarias.
+            <strong className="text-ink">{t('settings.semantic.isolationTitle')}</strong>{' '}
+            {t('settings.semantic.isolationBodyStart')}
+            <span className="font-mono text-accent">CrossedArts_Embeddings</span>
+            {t('settings.semantic.isolationBodyEnd')}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {embStatus === 'ready' && (
               <Button size="sm" variant="quiet" onClick={onReleaseMemory} className="min-h-[44px]">
-                <Trash2 size={12} aria-hidden="true" /> Liberar memoria
+                <Trash2 size={12} aria-hidden="true" /> {t('settings.releaseMemory')}
               </Button>
             )}
             {embCount > 0 && (
               <Button size="sm" variant="quiet" onClick={onClearCache} className="min-h-[44px]">
-                <Trash2 size={12} aria-hidden="true" /> Vaciar caché
+                <Trash2 size={12} aria-hidden="true" /> {t('settings.semantic.clearCache')}
               </Button>
             )}
             {embStatus === 'embedding' ? (
               <Button size="sm" variant="danger" onClick={onCancelIndexing} className="min-h-[44px]">
-                <RotateCcw size={12} aria-hidden="true" /> Cancelar
+                <RotateCcw size={12} aria-hidden="true" /> {t('settings.semantic.cancelIndexing')}
               </Button>
             ) : (
               <Button
@@ -144,7 +149,9 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
                 ) : (
                   <Database size={12} aria-hidden="true" />
                 )}
-                {embStatus === 'loading' ? 'Preparando…' : 'Reindexar contenido (avanzado)'}
+                {embStatus === 'loading'
+                  ? t('settings.semantic.preparing')
+                  : t('settings.semantic.reindex')}
               </Button>
             )}
           </div>

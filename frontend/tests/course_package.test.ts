@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
+import { translateKey } from '../src/i18n/dictionaries.ts';
 import {
   COURSE_PACKAGE_FORMAT,
   COURSE_PACKAGE_VERSION,
@@ -247,5 +248,9 @@ test('30.11 the resource detail exports a package and Settings imports it', () =
   const settings = settingsSources.join('\n');
   assert.ok(settings.includes('validateCoursePackage'), 'Ajustes debe validar el paquete antes de escribir');
   assert.ok(settings.includes('importCoursePackage'), 'Ajustes debe importar el paquete');
-  assert.ok(settings.includes('Importar paquete'), 'Debe existir el control de importación de paquetes');
+  // El copy del control vive en el diccionario, no en el componente.
+  assert.ok(
+    translateKey('es', 'settings.db.importPackage').includes('Importar paquete'),
+    'Debe existir el control de importación de paquetes'
+  );
 });
