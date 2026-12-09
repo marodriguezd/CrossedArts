@@ -808,6 +808,11 @@ export const es: Record<LocaleKey, string> = {
   'ui.searchPlaceholder': 'Buscar…',
   'media.unsupportedFormat': 'Formato no soportado ("{ext}"). Formatos permitidos: {formats}.',
   'media.noExtension': 'sin extensión',
+  'media.relinkRestored': 'Vídeos locales revinculados: {linked} de {total}.',
+  'media.relinkUnlinked': 'Tras la restauración, {count} lecciones quedaron sin vídeo: {titles}{more}. Vincula de nuevo la carpeta de medios desde la biblioteca o asocia el archivo a cada lección.',
+  'media.relinkMore': ' y {count} más',
+  'media.relinkNoFolder': 'No hay ninguna carpeta de medios vinculada: {count} lecciones con vídeo no se han podido revincular. Vincula la carpeta desde la biblioteca para recuperar los vídeos.',
+  'media.relinkEmptyFolder': 'La carpeta de medios vinculada no contiene archivos multimedia: {count} lecciones con vídeo quedaron sin vincular.',
 
   'lessonWorkspace.playbackSpeedTitle': 'Velocidad de reproducción ([ y ] para ajustar)',
   'lessonWorkspace.attachMediaLabel': 'Asociar archivo multimedia local a la lección',

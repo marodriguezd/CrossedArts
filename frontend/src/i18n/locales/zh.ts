@@ -808,6 +808,11 @@ export const zh: Record<LocaleKey, string> = {
   'ui.searchPlaceholder': '搜索…',
   'media.unsupportedFormat': '不支持的格式（“{ext}”）。允许的格式：{formats}。',
   'media.noExtension': '无扩展名',
+  'media.relinkRestored': '已重新链接本地视频：{linked}/{total}。',
+  'media.relinkUnlinked': '恢复后，{count} 个课时没有视频：{titles}{more}。请从资料库重新链接媒体文件夹，或为每个课时关联文件。',
+  'media.relinkMore': ' 等另外 {count} 个',
+  'media.relinkNoFolder': '未链接任何媒体文件夹：{count} 个带视频的课时无法重新链接。请从资料库链接文件夹以恢复视频。',
+  'media.relinkEmptyFolder': '已链接的媒体文件夹中没有媒体文件：{count} 个带视频的课时未链接。',
 
   'lessonWorkspace.playbackSpeedTitle': '播放速度（用 [ 和 ] 调整）',
   'lessonWorkspace.attachMediaLabel': '为课程关联本地媒体文件',

@@ -808,6 +808,11 @@ export const de: Record<LocaleKey, string> = {
   'ui.searchPlaceholder': 'Suchen…',
   'media.unsupportedFormat': 'Nicht unterstütztes Format („{ext}“). Erlaubte Formate: {formats}.',
   'media.noExtension': 'ohne Erweiterung',
+  'media.relinkRestored': 'Lokale Videos neu verknüpft: {linked} von {total}.',
+  'media.relinkUnlinked': 'Nach der Wiederherstellung blieben {count} Lektionen ohne Video: {titles}{more}. Verknüpfe den Medienordner erneut über die Bibliothek oder ordne jeder Lektion die Datei zu.',
+  'media.relinkMore': ' und {count} weitere',
+  'media.relinkNoFolder': 'Es ist kein Medienordner verknüpft: {count} Lektionen mit Video konnten nicht neu verknüpft werden. Verknüpfe den Ordner über die Bibliothek, um die Videos wiederherzustellen.',
+  'media.relinkEmptyFolder': 'Der verknüpfte Medienordner enthält keine Mediendateien: {count} Lektionen mit Video blieben unverknüpft.',
 
   'lessonWorkspace.playbackSpeedTitle': 'Wiedergabegeschwindigkeit ([ und ] zum Anpassen)',
   'lessonWorkspace.attachMediaLabel': 'Lokale Mediendatei mit der Lektion verknüpfen',

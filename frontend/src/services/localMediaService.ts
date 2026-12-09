@@ -290,6 +290,34 @@ class LocalMediaService {
   }
 
   /**
+   * Returns true when the lesson already has a playable local file, either
+   * matched by folder scan or associated individually for this session.
+   */
+  public hasLinkedFile(lessonId: string): boolean {
+    return this.lessonFileMap.has(lessonId) || this.individualFileMap.has(lessonId);
+  }
+
+  /**
+   * Re-matches already discovered in-memory files against a new lesson list
+   * (e.g. after restoring a backup, when lesson ids may have changed but the
+   * files on disk are the same). Returns the scan report plus the lessons
+   * left without a file, or null when there is no mounted folder to rematch
+   * against. A missing folder is not an error: the caller decides how to
+   * guide the user to link one.
+   */
+  public relinkLessons(lessons: MatchCandidate[]): {
+    report: MediaScanReport;
+    unlinkedLessons: MatchCandidate[];
+  } | null {
+    const report = this.remapLessons(lessons);
+    if (!report) return null;
+    return {
+      report,
+      unlinkedLessons: lessons.filter(l => !this.hasLinkedFile(l.id))
+    };
+  }
+
+  /**
    * Re-matches already discovered in-memory files against a new lesson list.
    */
   public remapLessons(lessons: MatchCandidate[]): MediaScanReport | null {
