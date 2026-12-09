@@ -34,6 +34,7 @@
  */
 
 import { contentSignature } from './coursePackage.ts';
+import { normalizeConceptName } from './conceptName.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 
@@ -275,7 +276,11 @@ export function mergeRowSignature(table: string, row: MergeRow): string | null {
       return contentSignature([p(row.mime_type), data.length, head, tail]);
     }
     case 'concept':
-      return contentSignature([p(row.name), p(row.description)]);
+      // The name is compared case- and whitespace-insensitively (audit
+      // point 12, graph block 1): `react` against a local `React` with the
+      // same description is the same concept, not a conflict. The stored
+      // name is never rewritten; only the comparison is normalized.
+      return contentSignature([normalizeConceptName(p(row.name)), p(row.description)]);
     case 'knowledge_connection':
       return contentSignature([
         p(row.source_id), p(row.target_id), p(row.connection_type), p(row.weight)
@@ -359,8 +364,12 @@ function buildLocalIndex(local: MergeBackupData): LocalIndex {
     byId.set(table, tableIndex);
   }
   for (const row of local.concept ?? []) {
-    const name = asString(row.name);
-    if (name) conceptByName.set(name, row);
+    // Keyed by NORMALIZED name (trim + casefold): a local `React` must
+    // match an incoming `react` / `  React  `. First row wins when the
+    // local dump itself holds two names that fold together (BINARY allowed
+    // both); the winner is deterministic in dump order.
+    const name = normalizeConceptName(asString(row.name));
+    if (name && !conceptByName.has(name)) conceptByName.set(name, row);
   }
   for (const row of local.knowledge_connection ?? []) {
     const key = `${asString(row.source_id)}|${asString(row.target_id)}|${asString(row.connection_type)}`;
@@ -515,7 +524,7 @@ export function planMergeBackup(
       // with the same content under another id is the same concept, not a
       // conflict: inserting it would violate the UNIQUE constraint.
       if (table === 'concept') {
-        const byName = index.conceptByName.get(asString(row.name));
+        const byName = index.conceptByName.get(normalizeConceptName(asString(row.name)));
         if (byName && asString(byName.id) !== id) {
           if (mergeRowSignature(table, row) === mergeRowSignature(table, byName)) {
             entry.identical.push(id);

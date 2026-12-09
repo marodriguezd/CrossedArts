@@ -573,18 +573,50 @@ class SQLiteBridge {
     }
     // Nothing readable: keep the current state. Serving possibly-stale data
     // beats losing the session over a transient failure.
-    if (!bytes || !bytes.length || !isValidSqliteBuffer(bytes)) return;
+    if (!bytes || !bytes.length) return;
+    // Bytes ARE present but carry no valid SQLite header: that is corruption
+    // of the peer snapshot, not a transient read failure. Propagate instead
+    // of silently keeping a stale tab that can never reload.
+    if (!isValidSqliteBuffer(bytes)) {
+      this.setStorageState('stale-other-tab', translateKey(dbLang, 'db.badHeader'));
+      throw new Error(translateKey(dbLang, 'db.badHeader'));
+    }
     // Never overwrite with a revision older than the one already held.
     if (effectiveTargetRevision !== target && effectiveTargetRevision <= this.persistedRevision) return;
 
     const options = await this.getSqlJsOptions();
     const SQL = await initSqlJs(options);
-    const reloaded = new SQL.Database(bytes);
-    reloaded.run('PRAGMA foreign_keys = ON;');
+    let reloaded: Database | null = null;
     try {
+      reloaded = new SQL.Database(bytes);
+      reloaded.run('PRAGMA foreign_keys = ON;');
+      // I6: verify the peer snapshot BEFORE adopting it. `init()` already
+      // does this for the boot snapshot; a reload used to adopt blindly, so
+      // a corrupt or half-migrated peer database silently became this tab's
+      // truth. Any failure here keeps the current in-memory database, keeps
+      // the stale marker (a later Recargar can retry), and PROPAGATES: the
+      // old `console.warn` left the tab on a doubtful database.
+      const integrity = reloaded.exec('PRAGMA quick_check;');
+      if (integrity.length && integrity[0].values.length && integrity[0].values[0][0] !== 'ok') {
+        throw new Error(`Integridad SQLite comprometida: ${String(integrity[0].values[0][0])}`);
+      }
+      // Una base sin NINGUNA tabla de CrossedArts no es una base antigua a
+      // migrar: `applyMigrationsAndCompleteSchema` crearía el esquema
+      // completo con `SCHEMA_SQL` y la validación posterior ya no podría
+      // distinguirla de una base legítima. Misma regla de marcadores que
+      // `importDatabase()`: al menos una tabla conocida debe existir.
+      const markers = reloaded.exec(`SELECT name FROM sqlite_master WHERE type='table' AND name IN ('learning_resource', 'learning_session', 'note', 'course', 'book', 'lesson')`);
+      if (!markers.length || markers[0].values.length === 0) {
+        throw new Error('El snapshot de la otra pestaña no contiene las tablas de CrossedArts (learning_resource ausente).');
+      }
       this.applyMigrationsAndCompleteSchema(reloaded);
+      this.validateDatabaseSchema(reloaded);
     } catch (err) {
-      console.warn('[CrossedArts Storage] Advertencia durante migración de recarga:', err);
+      if (reloaded) {
+        try { reloaded.close(); } catch { /* ya cerrada */ }
+      }
+      this.setStorageState('stale-other-tab', err instanceof Error ? err.message : String(err));
+      throw err;
     }
 
     if (this.db) {
@@ -824,10 +856,88 @@ class SQLiteBridge {
     return filename;
   }
 
+  /**
+   * I5 — guard shared by every whole-database replacement (`resetDemo`,
+   * `resetClean`, `importDatabase`): refuse to destroy the in-memory
+   * database while this tab is known to be behind another tab.
+   *
+   * Two sources, in order: the in-memory BroadcastChannel hint
+   * (`remoteRevision`) and the authoritative persisted revision re-read
+   * from IndexedDB (covers a missed channel message). Either one ahead of
+   * `persistedRevision` throws `StaleWriteError` BEFORE anything is
+   * replaced, leaves the in-memory database intact, and marks the tab
+   * `stale-other-tab` so the point-2 banner offers Recargar. The caller
+   * (or the user, via the banner) reloads the winning snapshot first and
+   * retries the replacement deliberately — the demo/reset/import never
+   * silently overwrites another tab's work.
+   *
+   * The CAS inside `commitPersistedBytes` stays as the atomic backstop for
+   * a peer write landing between this check and the commit.
+   */
+  private async assertFreshBeforeReplace(): Promise<void> {
+    if (this.remoteRevision > this.persistedRevision) {
+      this.setStorageState('stale-other-tab', translateKey(dbLang, 'db.otherTab'));
+      throw new StaleWriteError(this.remoteRevision);
+    }
+    const meta = await this.loadPersistedMeta();
+    if (meta && meta.revision > this.persistedRevision) {
+      this.remoteRevision = Math.max(this.remoteRevision, meta.revision);
+      this.setStorageState('stale-other-tab', translateKey(dbLang, 'db.otherTab'));
+      throw new StaleWriteError(meta.revision);
+    }
+  }
+
+  /**
+   * I5 — marks a replacement that lost the CAS write as stale, without
+   * touching the in-memory database. Unlike `runPersist()` there is no
+   * unsaved in-memory edit to preserve here: the CURRENT database is
+   * intact and the LOST thing is the replacement intent, so
+   * `hasUnsavedStaleEdit` stays false.
+   */
+  private markStaleAfterFailedReplace(err: StaleWriteError): void {
+    this.remoteRevision = Math.max(this.remoteRevision, err.persistedRevision);
+    this.setStorageState('stale-other-tab', err.message);
+  }
+
+  /**
+   * I5 — commits a freshly built replacement database and only then swaps
+   * it in. The previous database is closed AFTER the CAS commit succeeds,
+   * so a `StaleWriteError` (or any other persist failure) leaves the
+   * in-memory state exactly as it was instead of a demo/clean/import the
+   * store never accepted.
+   */
+  private async commitReplacement(candidate: Database): Promise<void> {
+    try {
+      const bytes = candidate.export();
+      // `export()` may reset connection PRAGMAs.
+      candidate.run('PRAGMA foreign_keys = ON;');
+      await this.commitPersistedBytes(bytes);
+    } catch (err) {
+      try { candidate.close(); } catch { /* ya cerrada */ }
+      if (err instanceof StaleWriteError) {
+        this.markStaleAfterFailedReplace(err);
+      } else {
+        this.setStorageState('persistence-error', err instanceof Error ? err.message : 'Error guardando en almacenamiento persistente');
+      }
+      throw err;
+    }
+    const previous = this.db;
+    this.db = candidate;
+    this.isInitialized = true;
+    this.initState = 'ready';
+    this.dataRevision += 1;
+    if (previous) {
+      try { previous.close(); } catch { /* ya cerrada */ }
+    }
+  }
+
   public async importDatabase(bytes: Uint8Array): Promise<void> {
     if (!isValidSqliteBuffer(bytes)) {
       throw new Error(translateKey(dbLang, 'db.badFileHeader'));
     }
+    // I5: refuse before doing any work when another tab is known to be
+    // ahead; the import must not even attempt to overwrite its snapshot.
+    await this.assertFreshBeforeReplace();
 
     const options = await this.getSqlJsOptions();
     const SQL = await initSqlJs(options);
@@ -848,23 +958,19 @@ class SQLiteBridge {
       this.applyMigrationsAndCompleteSchema(tempDb);
       this.validateDatabaseSchema(tempDb);
 
-      const persistedBytes = tempDb.export();
-      tempDb.run('PRAGMA foreign_keys = ON;');
-
-      this.setStorageState('persisting');
-      await this.commitPersistedBytes(persistedBytes);
-
-      if (this.db) {
-        try { this.db.close(); } catch {}
-      }
-      this.db = tempDb;
+      // I5: the CAS commit happens BEFORE the swap, and a lost CAS no
+      // longer gets wrapped into a generic Error: the caller (Settings)
+      // must be able to tell a staleness conflict from a corrupt file.
+      // `commitReplacement` closes `tempDb` on failure and keeps `this.db`.
+      const candidate = tempDb;
       tempDb = null;
-      this.isInitialized = true;
-      this.initState = 'ready';
-      this.dataRevision += 1;
+      await this.commitReplacement(candidate);
       this.setStorageState('persisted');
     } catch (err: any) {
       if (tempDb) { try { tempDb.close(); } catch {} }
+      // A stale replacement keeps its identity: Settings shows the
+      // conflict and the point-2 banner offers Recargar.
+      if (err instanceof StaleWriteError) throw err;
       throw new Error(err?.message || 'No se pudo importar la base de datos SQLite.');
     }
   }
@@ -1328,15 +1434,24 @@ class SQLiteBridge {
     return bytes;
   }
 
+  /**
+   * I5 — a demo/clean reset is a whole-database replacement: it first
+   * refuses when another tab is known to be ahead
+   * (`assertFreshBeforeReplace`), then builds the replacement WITHOUT
+   * touching the live database, and only swaps it in once the CAS commit
+   * succeeds (`commitReplacement`). Previously the live database was
+   * closed first and the fresh one persisted after, so a `StaleWriteError`
+   * left memory holding an empty demo while IndexedDB kept the other
+   * tab's data. Now a lost race keeps the current database, marks the
+   * tab `stale-other-tab`, and throws `StaleWriteError` for the caller
+   * (Settings shows the error; the point-2 banner offers Recargar).
+   */
   public async resetDemo(presetId: DemoPresetId = 'full'): Promise<void> {
+    await this.assertFreshBeforeReplace();
     const options = await this.getSqlJsOptions();
     const SQL = await initSqlJs(options);
-    if (this.db) {
-      try { this.db.close(); } catch {}
-    }
-    this.db = this.buildFreshDatabase(SQL, true, presetId);
-    this.isInitialized = true;
-    await this.persist();
+    const candidate = this.buildFreshDatabase(SQL, true, presetId);
+    await this.commitReplacement(candidate);
   }
 
   public async loadDemoPreset(presetId: DemoPresetId = 'full'): Promise<void> {
@@ -1344,14 +1459,11 @@ class SQLiteBridge {
   }
 
   public async resetClean(): Promise<void> {
+    await this.assertFreshBeforeReplace();
     const options = await this.getSqlJsOptions();
     const SQL = await initSqlJs(options);
-    if (this.db) {
-      try { this.db.close(); } catch {}
-    }
-    this.db = this.buildFreshDatabase(SQL, false);
-    this.isInitialized = true;
-    await this.persist();
+    const candidate = this.buildFreshDatabase(SQL, false);
+    await this.commitReplacement(candidate);
   }
 
   public hasIndexedDB(): boolean {

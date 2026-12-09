@@ -44,10 +44,13 @@ import {
 import {
   applyGraphFilters,
   availableRelationTypes,
+  capGraphForRendering,
   computeConnectivityStats,
+  diffDataSetItems,
   explainIsolation,
   computeGraphAnalytics,
-  buildGraphInsights
+  buildGraphInsights,
+  physicsIterationsFor
 } from '../services/graphExploration.ts';
 import { practiceWorkKindLabel } from '../services/practiceWork.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
@@ -91,6 +94,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   const networkRef = useRef<Network | null>(null);
   const nodesDsRef = useRef<DataSet<Node> | null>(null);
   const edgesDsRef = useRef<DataSet<Edge> | null>(null);
+  // Previous vis items, for the incremental DataSet diff (no full rebuild).
+  // Typed with a guaranteed `id`: the page always sets it when mapping.
+  const prevVisNodesRef = useRef<Array<Node & { id: string }>>([]);
+  const prevVisEdgesRef = useRef<Array<Edge & { id: string }>>([]);
+  // Node the analytics panel asked to focus, applied once it is actually
+  // mounted in the DataSet (deterministic; replaces the old setTimeout).
+  const pendingFocusRef = useRef<string | null>(null);
   const themeRef = useRef<ThemeMode>('light');
 
   const [graphData, setGraphData] = useState<{ nodes: ConceptNode[]; edges: ConceptEdge[] }>({ nodes: [], edges: [] });
@@ -187,6 +197,15 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
     [graphData, activeTypes, activeRelations, focusDepth, selectedNodeId]
   );
 
+  // Render cap (audit point 12, graph block 2): at most
+  // DEFAULT_GRAPH_RENDER_LIMIT nodes reach the canvas, best-connected
+  // first. Analytics, connectivity and the detail panel keep using the
+  // FULL graph; only the drawing is capped, and the legend says so.
+  const renderedGraph = useMemo(
+    () => capGraphForRendering(visibleGraph.nodes, visibleGraph.edges),
+    [visibleGraph]
+  );
+
   // Connectivity over the COMPLETE graph (not the filtered one): an exploration
   // hint ("how many nodes remain unlinked") that does not change while filtering.
   const connectivity = useMemo(
@@ -212,23 +231,18 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   /**
    * Centers an analytics node. Analytics is computed over the complete graph, so
    * filters reset first to ensure the node exists on the canvas; the selection
-   * reapplies after the next render.
+   * reapplies after the next render. The focus itself is NOT timed: the
+   * pending node is stored in a ref and the network effect focuses it once
+   * the DataSet actually contains it (deterministic; no setTimeout race
+   * with the render). If the render cap hides the node, the focus is
+   * skipped and the detail panel still shows the selection.
    */
   const handleStatsNodeClick = (nodeId: string) => {
     setActiveTypes(new Set(FILTER_ORDER));
     setHiddenRelations(new Set());
     setFocusDepth(0);
     setSelectedNodeId(nodeId);
-    window.setTimeout(() => {
-      if (networkRef.current) {
-        try {
-          networkRef.current.selectNodes([nodeId]);
-          networkRef.current.focus(nodeId, { scale: 1.1, animation: false });
-        } catch {
-          /* The node is not mounted yet: the state selection is already set. */
-        }
-      }
-    }, 80);
+    pendingFocusRef.current = nodeId;
   };
 
   // Builds/updates the vis-network graph without re-initializing it on filter.
@@ -241,22 +255,26 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       networkRef.current = null;
       nodesDsRef.current = null;
       edgesDsRef.current = null;
+      prevVisNodesRef.current = [];
+      prevVisEdgesRef.current = [];
     }
     themeRef.current = theme;
 
-    if (visibleGraph.nodes.length === 0) {
+    if (renderedGraph.nodes.length === 0) {
       if (networkRef.current) {
         networkRef.current.destroy();
         networkRef.current = null;
         nodesDsRef.current = null;
         edgesDsRef.current = null;
+        prevVisNodesRef.current = [];
+        prevVisEdgesRef.current = [];
       }
       return;
     }
 
     const t = resolveGraphTokens(theme);
 
-    const visNodes: Node[] = visibleGraph.nodes.map(n => {
+    const visNodes: Array<Node & { id: string }> = renderedGraph.nodes.map(n => {
       const type = n.node_type || 'resource';
       const colors = nodeColors(type, theme);
       return {
@@ -271,7 +289,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         font: { color: t.ink }
       };
     });
-    const visEdges: Edge[] = visibleGraph.edges.map(e => ({
+    const visEdges: Array<Edge & { id: string }> = renderedGraph.edges.map(e => ({
       id: e.id,
       from: e.source_id,
       to: e.target_id,
@@ -282,12 +300,26 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       font: { color: t.faint }
     }));
 
+    // Adaptive physics (audit point 12, graph block 2): small graphs
+    // stabilize in fewer iterations than the old fixed 150.
+    const options = buildNetworkOptions(theme);
+    options.physics = {
+      ...(options.physics ?? {}),
+      stabilization: {
+        enabled: true,
+        iterations: physicsIterationsFor(renderedGraph.nodes.length),
+        updateInterval: 25
+      }
+    };
+
     if (!networkRef.current) {
       const nodesDs = new DataSet<Node>(visNodes);
       const edgesDs = new DataSet<Edge>(visEdges);
       nodesDsRef.current = nodesDs;
       edgesDsRef.current = edgesDs;
-      const network = new Network(containerRef.current, { nodes: nodesDs, edges: edgesDs }, buildNetworkOptions(theme));
+      prevVisNodesRef.current = visNodes;
+      prevVisEdgesRef.current = visEdges;
+      const network = new Network(containerRef.current, { nodes: nodesDs, edges: edgesDs }, options);
       networkRef.current = network;
       network.on('selectNode', params => setSelectedNodeId(params.nodes[0] ? String(params.nodes[0]) : null));
       network.on('deselectNode', () => setSelectedNodeId(null));
@@ -295,13 +327,40 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         try { network.setOptions({ physics: { enabled: false } }); } catch { /* noop */ }
       });
     } else {
-      nodesDsRef.current!.clear();
-      edgesDsRef.current!.clear();
-      nodesDsRef.current!.add(visNodes);
-      edgesDsRef.current!.add(visEdges);
-      try { networkRef.current.setOptions(buildNetworkOptions(theme)); } catch { /* noop */ }
+      // Incremental DataSet update (audit point 12, graph block 2): add /
+      // update / remove only what changed, instead of clear() + add(all).
+      // Surviving nodes keep their positions and no full re-stabilization
+      // is forced on every filter change.
+      const nodeDiff = diffDataSetItems(prevVisNodesRef.current, visNodes);
+      const edgeDiff = diffDataSetItems(prevVisEdgesRef.current, visEdges);
+      if (nodeDiff.removedIds.length > 0) nodesDsRef.current!.remove(nodeDiff.removedIds);
+      if (edgeDiff.removedIds.length > 0) edgesDsRef.current!.remove(edgeDiff.removedIds);
+      if (nodeDiff.updated.length > 0) nodesDsRef.current!.update(nodeDiff.updated);
+      if (edgeDiff.updated.length > 0) edgesDsRef.current!.update(edgeDiff.updated);
+      if (nodeDiff.added.length > 0) nodesDsRef.current!.add(nodeDiff.added);
+      if (edgeDiff.added.length > 0) edgesDsRef.current!.add(edgeDiff.added);
+      prevVisNodesRef.current = visNodes;
+      prevVisEdgesRef.current = visEdges;
+      try { networkRef.current.setOptions(options); } catch { /* noop */ }
     }
-  }, [visibleGraph, theme, effective]);
+
+    // Deterministic focus for a pending analytics click: only when the
+    // network exists and the node is actually in the DataSet. The request
+    // is consumed either way, so a node hidden by the render cap does not
+    // focus spuriously on a later render.
+    const pending = pendingFocusRef.current;
+    if (pending && networkRef.current && nodesDsRef.current) {
+      pendingFocusRef.current = null;
+      if (nodesDsRef.current.get(pending)) {
+        try {
+          networkRef.current.selectNodes([pending]);
+          networkRef.current.focus(pending, { scale: 1.1, animation: false });
+        } catch {
+          /* The node is not mounted yet: the state selection is already set. */
+        }
+      }
+    }
+  }, [renderedGraph, theme, effective]);
 
   useEffect(() => {
     return () => {
@@ -644,6 +703,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 {tr('graph.legendConn', { a: connectivity.connected, b: connectivity.total })}
                 {connectivity.isolated > 0 ? tr('graph.legendIso', { n: connectivity.isolated }) : ''}
               </p>
+              {renderedGraph.capped && (
+                <p className="mt-0.5 text-micro leading-snug text-faint">
+                  {tr('graph.renderCap', { a: renderedGraph.renderedNodes, b: renderedGraph.totalNodes })}
+                </p>
+              )}
               {isolation.apparentlyIsolated > 0 && (
                 <p className="mt-0.5 text-micro leading-snug text-faint">
                   {isolation.apparentlyIsolated === 1 ? tr('graph.legendViewOne', { n: isolation.apparentlyIsolated }) : tr('graph.legendViewOther', { n: isolation.apparentlyIsolated })}{tr('graph.legendViewWhy')}

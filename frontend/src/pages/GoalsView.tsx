@@ -44,6 +44,8 @@ interface GoalsViewProps {
   onRefresh: () => Promise<void>;
   /** Goal selected when arriving from the palette, focus, or graph. */
   initialGoalId?: string | null;
+  /** Global-refresh counter: a new value refetches the goal minutes. */
+  refreshSignal?: unknown;
 }
 
 const KIND_ICONS: Partial<Record<GoalKind, LucideIcon>> = {
@@ -107,11 +109,12 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
   books,
   practiceWork,
   onRefresh,
-  initialGoalId
+  initialGoalId,
+  refreshSignal
 }) => {
   const { day: localDay } = resolveLocalDay();
   const { t, effective } = useLanguage();
-  const progressByGoal = useGoalProgress(goals, courses, books, practiceWork, effective);
+  const progressByGoal = useGoalProgress(goals, courses, books, practiceWork, effective, refreshSignal);
   const kindOptions = GOAL_KINDS.map(kind => ({ value: kind, label: goalKindLabel(kind, effective) }));
 
   const [isAdding, setIsAdding] = useState(false);
