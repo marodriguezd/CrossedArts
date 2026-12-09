@@ -2,13 +2,13 @@
  * Learning goals. Progress is DERIVED on read from real activity
  * (`learning_session`, practice, notes); only user-defined data is persisted here.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter } from '../../platform/index.ts';
 import { SqlRow } from './sqlRows.ts';
 import type { GoalKind, GoalStatus, LearningGoal } from '../../types/models.ts';
 
 export const goalDao = {
   async getGoals(): Promise<LearningGoal[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(
       `SELECT id, title, description, kind, resource_id, target_value, target_date, status, completed_at, created_at, updated_at
        FROM learning_goal
@@ -35,7 +35,7 @@ export const goalDao = {
     });
   },
   async getGoalById(id: string): Promise<LearningGoal | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(
       'SELECT id, title, description, kind, resource_id, target_value, target_date, status, completed_at, created_at, updated_at FROM learning_goal WHERE id = ?',
       [id]
@@ -64,7 +64,7 @@ export const goalDao = {
     target_value?: number | null;
     target_date?: string | null;
   }): Promise<string> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const id = `goal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     db.run(
       `INSERT INTO learning_goal (id, title, description, kind, resource_id, target_value, target_date, status)
@@ -80,7 +80,7 @@ export const goalDao = {
       ]
     );
     try {
-      await dbBridge.persist();
+      await platformAdapter.persist();
     } catch (err) {
       db.run('DELETE FROM learning_goal WHERE id = ?', [id]);
       throw err;
@@ -91,7 +91,7 @@ export const goalDao = {
     id: string,
     fields: Partial<Pick<LearningGoal, 'title' | 'description' | 'kind' | 'resource_id' | 'target_value' | 'target_date' | 'status' | 'completed_at'>>
   ): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const allowed = ['title', 'description', 'kind', 'resource_id', 'target_value', 'target_date', 'status', 'completed_at'] as const;
     const assignments: string[] = [];
     const values: any[] = [];
@@ -114,14 +114,14 @@ export const goalDao = {
     assignments.push('updated_at = CURRENT_TIMESTAMP');
     values.push(id);
     db.run(`UPDATE learning_goal SET ${assignments.join(', ')} WHERE id = ?`, values);
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async deleteGoal(id: string): Promise<boolean> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const existing = db.exec('SELECT id FROM learning_goal WHERE id = ?', [id]);
     if (!existing.length || !existing[0].values.length) return false;
     db.run('DELETE FROM learning_goal WHERE id = ?', [id]);
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return true;
   },
 };

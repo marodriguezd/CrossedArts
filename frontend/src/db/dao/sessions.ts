@@ -5,11 +5,12 @@
  * RESOURCE, or GLOBAL (anchorless cross-cutting review). Scope persists
  * explicitly and derives from anchors on write.
  *
- * This module knows nothing else of the domain: it uses `dbBridge` and its own
+ * This module knows nothing else of the domain: it uses the platform
+ * adapter (`platformAdapter.getDatabase()` / `persist()`) and its own
  * projection constants. Sibling-method calls (`this.*`) resolve through the
  * composed `dao` object.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
 import {
   SESSION_SELECT,
   SESSION_LIVE_DURATION_SQL,
@@ -29,7 +30,7 @@ import type { LanguageCode } from '../../i18n/languages.ts';
  * one shot, so the snapshot is written ONCE instead of twice.
  */
 export function applyStudyFlashcardReviewIncrement(
-  db: ReturnType<typeof dbBridge.getDatabase>,
+  db: DatabaseHandle,
   sessionId: string
 ): boolean {
   db.run(
@@ -67,7 +68,7 @@ export const sessionDao = {
     lessonId?: string;
     scope?: StudySessionScope;
   }): Promise<string> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const anchors = { resourceId: params.resourceId, lessonId: params.lessonId };
     const scope = params.scope ?? resolveStudySessionScope(anchors);
     const consistency = validateStudySessionScope(scope, anchors, daoLang());
@@ -85,7 +86,7 @@ export const sessionDao = {
     // A persist failure propagates and rolls back: the UI must never start a
     // ghost session that later shows as active.
     try {
-      await dbBridge.persist();
+      await platformAdapter.persist();
     } catch (err) {
       db.run('DELETE FROM learning_session WHERE id = ?', [id]);
       throw err;
@@ -93,7 +94,7 @@ export const sessionDao = {
     return id;
   },
   async getKPIs(): Promise<KPIMetrics> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const resTotal = db.exec("SELECT COUNT(*) FROM learning_resource")[0]?.values[0][0] as number || 0;
     const resCompleted = db.exec("SELECT COUNT(*) FROM learning_resource WHERE status = 'COMPLETED'")[0]?.values[0][0] as number || 0;
     const studyMins = db.exec(`SELECT SUM(duration_minutes) FROM learning_session WHERE ${SESSION_STUDY_PREDICATE}`)[0]?.values[0][0] as number || 0;
@@ -112,7 +113,7 @@ export const sessionDao = {
     };
   },
   async getTodayStudySummary(): Promise<TodayStudySummary> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     // "Today" is the user's LOCAL calendar day, resolved in JavaScript and
     // passed as a parameter. It used to be `date('now')` (UTC), which shifted
     // the study day away from the user's clock.
@@ -133,7 +134,7 @@ export const sessionDao = {
     };
   },
   async getDailyActivitySeries(range: TimeRangeFilter = '7d', lang: LanguageCode = 'es'): Promise<DailyActivityPoint[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const { day: todayStr, utcOffsetModifier } = resolveLocalDay();
 
     const res = db.exec(`
@@ -161,7 +162,7 @@ export const sessionDao = {
     return generateDailyActivitySeries(history, range, todayStr, lang);
   },
   async getRecentStudySessions(limit: number = 5): Promise<LearningSession[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     // A completed session is learning history in all THREE canonical scopes:
     // lesson, resource, and global (cross-cutting review). The `status` filter
     // stays (a cancelled or activity-less session is not history), and the
@@ -178,7 +179,7 @@ export const sessionDao = {
     return res[0].values.map(mapLearningSessionRow);
   },
   async getActiveStudySession(): Promise<LearningSession | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`${SESSION_SELECT}
       WHERE s.status = 'active'
       ORDER BY datetime(s.started_at) DESC, s.id DESC
@@ -187,18 +188,18 @@ export const sessionDao = {
     return mapLearningSessionRow(res[0].values[0]);
   },
   async getStudySessionById(id: string): Promise<LearningSession | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`${SESSION_SELECT} WHERE s.id = ?`, [id]);
     if (!res.length || !res[0].values.length) return null;
     return mapLearningSessionRow(res[0].values[0]);
   },
   async recordStudyFlashcardReview(sessionId: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     applyStudyFlashcardReviewIncrement(db, sessionId);
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async recordStudyQuestionAnswer(sessionId: string, correct: boolean): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run(
       `UPDATE learning_session
        SET questions_answered = questions_answered + 1,
@@ -207,10 +208,10 @@ export const sessionDao = {
        WHERE id = ? AND status = 'active'`,
       [correct ? 1 : 0, sessionId]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async finalizeStudySession(sessionId: string): Promise<StudySessionStatus> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const active = db.exec("SELECT duration_minutes FROM learning_session WHERE id = ? AND status = 'active'", [sessionId]);
     if (!active.length || !active[0].values.length) {
       const current = db.exec('SELECT status FROM learning_session WHERE id = ?', [sessionId]);
@@ -229,7 +230,7 @@ export const sessionDao = {
       [sessionId]
     );
     try {
-      await dbBridge.persist();
+      await platformAdapter.persist();
     } catch (err) {
       // Roll back the in-memory change: the session stays active and the UI
       // reports no unpersisted finalization.
@@ -240,7 +241,7 @@ export const sessionDao = {
     return (res.length && res[0].values.length ? (res[0].values[0][0] as StudySessionStatus) : 'cancelled');
   },
   async cancelStudySession(sessionId: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const active = db.exec("SELECT duration_minutes FROM learning_session WHERE id = ? AND status = 'active'", [sessionId]);
     if (!active.length || !active[0].values.length) return;
     const prevDuration = Number(active[0].values[0][0]) || 0;
@@ -256,14 +257,14 @@ export const sessionDao = {
       [sessionId]
     );
     try {
-      await dbBridge.persist();
+      await platformAdapter.persist();
     } catch (err) {
       db.run("UPDATE learning_session SET status = 'active', ended_at = NULL, duration_minutes = ? WHERE id = ?", [prevDuration, sessionId]);
       throw err;
     }
   },
   async getActiveStreak(): Promise<number> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const { day: todayStr, utcOffsetModifier } = resolveLocalDay();
     const res = db.exec(`
       SELECT DISTINCT date(started_at, ?) AS study_day
@@ -278,7 +279,7 @@ export const sessionDao = {
     return computeActiveStreak(dates, todayStr);
   },
   async getStudyMinutesSince(sinceIso?: string): Promise<number> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = sinceIso
       ? db.exec(
           `SELECT COALESCE(SUM(duration_minutes), 0) FROM learning_session WHERE ${SESSION_STUDY_PREDICATE} AND datetime(started_at) >= datetime(?)`,
@@ -288,7 +289,7 @@ export const sessionDao = {
     return res.length ? Number(res[0].values[0][0]) || 0 : 0;
   },
   async getSessionsForAnalytics(): Promise<LearningSession[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(
       `${SESSION_SELECT}
        WHERE ${SESSION_STUDY_PREDICATE_ALIASED}
