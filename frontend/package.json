@@ -34,6 +34,7 @@
     "@capacitor/ios": "^9.1.1",
     "@huggingface/transformers": "^3.8.1",
     "@mlc-ai/web-llm": "^0.2.85",
+    "@tauri-apps/api": "^2.13.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "fflate": "^0.8.3",

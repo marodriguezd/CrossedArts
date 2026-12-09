@@ -1,13 +1,19 @@
 # CrossedArts — Hub Tauri (escritorio) y adaptador de datos
 
 > **Estado: spike (diseño + andamiaje) + paso 1 de la abstracción de
-> datos en curso.** Este documento es la propuesta canónica para la
-> versión de escritorio con Tauri y para el adaptador de datos compartido
-> con Capacitor. El andamiaje vive en `frontend/src-tauri/` y el paso 1
+> datos hecho + paso 2 hecho (rama `feat/tauri-hub`).** El paso 2
+> trae el `TauriAdapter` + comandos Rust + servidor del hub (§1, §6),
+> el `HubAdapter` cliente, la UI del hub (panel, migración web →
+> escritorio, emparejamiento en el móvil) y el workflow de release
+> (borrador). El andamiaje vive en `frontend/src-tauri/` y el paso 1
 > (rama `feat/data-adapter`) define la interfaz canónica y el
 > `WebAdapter` en `frontend/src/platform/` sin tocar todavía ningún punto
-> de uso: la app sigue hablando directamente con `dbBridge`. No hay
-> `TauriAdapter` ni servidor del hub todavía. El spike de Capacitor
+> de uso: la app sigue hablando directamente con `dbBridge`. El
+> `TauriAdapter`, el servidor del hub y el `HubAdapter` se construyen
+> en el paso 2 (rama `feat/tauri-hub`). El contrato canónico de esta
+> interfaz vive en la §4 de este documento y en
+> `frontend/src/platform/README.md` — no en ningún archivo de
+> coordinación de agentes (esos no se commitean). El spike de Capacitor
 > (`feat/spike-capacitor-mobile`) referencia este documento y no duplica
 > la interfaz.
 
@@ -47,7 +53,11 @@ móvil o el iPad se conectan al PC y ven sus cosas sin instalar nada.
 4. **La verdad de los datos vive en el PC.** En escritorio la base deja
    de ser SQLite WASM serializada en IndexedDB (`CrossedArts_IDB`) y
    pasa a ser un archivo SQLite nativo (p. ej.
-   `~/CrossedArts/crossedarts.sqlite`, con su backup automático). El
+   `~/CrossedArts/crossedarts.sqlite`, con su backup automático).
+   Antes de cada reemplazo de la base se guarda una copia
+   `crossedarts.sqlite.bak-<millis>`; se conservan solo las 5
+   últimas (poda en `frontend/src-tauri/src/store.rs`, tras cada
+   backup), para que un backup por cada guardado no llene la carpeta. El
    móvil no guarda la verdad: la consulta al hub. Por eso ya no hace
    falta exportar e importar archivos a mano entre PC y móvil: esa
    sincronización manual la sustituye el hub.
@@ -125,10 +135,15 @@ en la misma subred física, solo que es alcanzable).
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). **Nunca se commitea.**
   El `.gitignore` ya cubre `**/src-tauri/*.pem` y `**/src-tauri/*.key`.
 - **Workflow de release** (`.github/workflows/tauri-release.yml`):
-  disparado al publicar una release (o manual), compila en
-  `windows-latest`, `macos-latest` y `ubuntu-latest` con
+  existe como **borrador sin probar** (escrito en el paso 2, rama
+  `feat/tauri-hub`): disparado al publicar una release (o manual, con
+  tag), compila en `windows-latest`, `macos-latest` y `ubuntu-latest` con
   `tauri-apps/tauri-action`, sube los instaladores y genera el
-  `latest.json`. Escribirlo y probarlo con una release de prueba
+  `latest.json`. **No se sube por snapshot-push** (GitHub rechaza crear
+  archivos `.github/workflows/*` por la API de git-data): va por el
+  navegador. Antes de la primera release real: comprobar los inputs del
+  action contra su README, poner los secretos de firma y generar
+  `icon.icns` (ver §6, pendientes). Probarlo con una release de prueba
   (draft) antes de anunciar ninguna versión.
 - **Icono macOS:** `frontend/src-tauri/icons/icon.icns` no se pudo
   generar en este entorno (hace falta macOS `iconutil` o `png2icns`).
@@ -285,16 +300,37 @@ interface PlatformAdapter {
    `query`/`execute` habría obligado a reescribir todos los DAO para
    nada. `DatabaseHandle` refleja exactamente ese subconjunto, así que
    la fase de enrutado solo cambia de dónde sale el handle, no cómo se
-   usa. Un `TauriAdapter` implementará ese mismo handle con comandos
-   (cada llamada = un comando; las transacciones siguen siendo `exec`,
-   igual que hoy).
+   usa. **Diseño espejo (decisión del paso 2, documentada en
+   `frontend/src/platform/tauriAdapter.ts`):** el borrador preveía un
+   `invoke` por llamada (`db_exec` / `db_run`), pero eso es inviable —
+   el IPC de Tauri v2 es solo asíncrono y `exec` / `run` son
+   síncronos, con el resultado usado en la línea siguiente por los
+   DAO. El `TauriAdapter` mantiene un espejo sql.js vivo en el
+   webview (el mismo objeto que entrega el bridge web, así que ningún
+   DAO cambia) y sincroniza el archivo completo con Rust en los
+   límites que ya son asíncronos: `openDatabase()` = `db_init` +
+   `db_export` (carga el espejo); `persist()` = `db_import` con los
+   bytes del espejo (valida la cabecera, hace backup, reemplaza
+   atómicamente, sube la revisión persistida en 1). Los comandos
+   `db_exec` / `db_run` existen en Rust (los usan el servidor del hub
+   y el diagnóstico) pero el adaptador nunca los llama para el handle;
+   si un futuro `DatabaseHandle` se vuelve asíncrono, el diseño
+   por llamada puede volver. `export()` / `exportDatabase()` son
+   llamadas `db.export()` en vivo sobre el espejo (síncronas, siempre
+   actuales): no hay caché de bytes que servir. `getRowsModified()`
+   sale gratis del espejo, igual que en web.
 2. **Dos revisiones, no una: `getRevision()` y `getDataRevision()`.**
    `getRevision()` es la revisión persistida CAS del bridge (la
    inter-pestaña, la que se comparte). `getDataRevision()` es la local,
    que invalida cachés derivadas como el corpus: también avanza cuando
    una escritura falla o cuando la app corre sin IndexedDB, así que una
    caché nunca sobrevive a sus datos. Confundirlas haría que un fallo
-   de escritura dejara cachés viejas como válidas.
+   de escritura dejara cachés viejas como válidas. En escritorio,
+   `getRevision()` es el contador del sidecar
+   `crossedarts-meta.json` y sube en 1 en cada `db_import` con éxito
+   (cada `persist()`, cada subida del hub, cada reset);
+   `getDataRevision()` vive solo en el adaptador TS y avanza en cada
+   intento de `persist()` y en cada recarga del espejo.
 3. **`onExternalChange(cb)` se implementa sobre `subscribeStorage`.**
    Dispara en la transición a `stale-other-tab`, que es exactamente el
    informe que el bridge emite cuando otra pestaña persistió una
@@ -309,10 +345,9 @@ interface PlatformAdapter {
    `getDatabaseForRecovery()`. El `TauriAdapter` del paso 2 los
    implementará con el archivo nativo.
 5. **`exportDatabase()` sigue siendo síncrono**, como `db.export()`
-   hoy. Es una restricción consciente para el `TauriAdapter` (paso 2):
-   tendrá que servirlo desde su representación local; si resulta
-   inviable, es una decisión del paso 2, no un motivo para hacer
-   asíncrono el camino web.
+   hoy. Es una restricción consciente para el `TauriAdapter` (paso 2),
+   resuelta con el diseño espejo (punto 1): el adaptador lo sirve
+   desde el espejo sql.js en vivo, sin pasar por IPC.
 6. **Archivos/medios con tipos opacos y errores claros, nunca falsos
    éxitos.** `DirectoryRef` es una unión: `directory-handle` (web, el
    handle elegido) o `path` (nativo); el `WebAdapter` rechaza la
@@ -406,9 +441,18 @@ interface PlatformAdapter {
    en la misma rama:** DAO, `exportImport`, ingesta local, corpus,
    `main.tsx`, `useAppData`, `App` y las vistas pasan por el adaptador;
    contrato cubierto por `frontend/tests/platform_adapter.test.ts`.
-2. `TauriAdapter` + comandos Rust + servidor del hub (§1).
-3. Release de prueba con updater (§2) y migración de datos web →
-   escritorio (§4, regla 5).
+2. ~~`TauriAdapter` + comandos Rust + servidor del hub (§1).~~
+   **Hecho en el paso 2 (rama `feat/tauri-hub`):** `TauriAdapter`
+   con diseño espejo (ver punto 1 de los ajustes), `HubAdapter`
+   cliente por `fetch`, 15 comandos Rust, servidor axum en 18731 con
+   emparejamiento, panel del hub y aviso de migración. Suite
+   1120/1120, `cargo check` / `cargo test` en verde, binario release
+   + `.deb` / `.rpm` compilados en Linux.
+3. ~~Release de prueba con updater (§2) y migración de datos web →
+   escritorio (§4, regla 5).~~ **Migración hecha** (aviso de primera
+   ejecución en Ajustes, reutilizando export/import); **release de
+   prueba pendiente** (workflow en borrador sin probar, clave pública
+   del updater como TODO, `icon.icns` pendiente).
 4. Capacitor contra el mismo hub (su spike lo detalla).
 
 ## 5. Verificación hecha en este spike
@@ -438,3 +482,93 @@ interface PlatformAdapter {
   `npm run tauri:build` en Linux/Windows/macOS, generar la clave de
   firma y el `icon.icns`, escribir el workflow de release y hacer una
   release draft de prueba.
+
+> **Actualización (paso 2):** el toolchain ya está instalado en este
+> entorno (Rust 1.100.1 + librerías de sistema, 9 dic 2026),
+> `@tauri-apps/api` está en `package.json`, el workflow existe como
+> borrador y el build de Linux está hecho. Lo que sigue pendiente
+> (clave de firma, `icon.icns`, release draft, Windows/macOS) está
+> en la §6.
+
+## 6. Paso 2: estado (rama `feat/tauri-hub`; contrato canónico en la
+§4 de este documento y en `frontend/src/platform/README.md`)
+
+Trabajo en paralelo de tres agentes en la misma rama; cada pieza tiene
+su dueño y sus archivos. Lo que sigue es el estado de la UI + docs +
+workflow; el adaptador TS y Rust llevan su propio estado en sus
+archivos.
+
+### Hecho (UI + docs + workflow)
+
+- **Panel del hub** (`frontend/src/components/hub/HubPanel.tsx`):
+  visible solo cuando `platformAdapter.kind === 'tauri'`. Muestra la
+  URL LAN y el código de 6 dígitos de `platformAdapter.getHubLanUrl()`,
+  botones de copiar (con fallback sin `navigator.clipboard`) y de
+  regenerar el código, que llama al comando `hub_regenerate_code` a
+  través del `invokeTauri` de `platform/tauriInvoke.ts` (contrato §7;
+  la interfaz no tiene método de regenerar a propósito). Estados:
+  cargando, error (sin hub), listo. Sin QR.
+- **Sección en Ajustes** (`frontend/src/components/settings/HubSection.tsx`,
+  montada en `SettingsView.tsx` justo después de la sección de base de
+  datos): solo en escritorio, mismo criterio `kind === 'tauri'`.
+- **Migración web → escritorio (primera ejecución)**: aviso en la
+  sección del hub cuando la base nativa está vacía — conteo de lecciones
+  = 0 tras `openDatabase()` (el `fresh` de `db_init` no llega a TS) y
+  flag `localStorage` `crossedarts_tauri_migrated` para preguntar una
+  sola vez. Tres acciones: importar base de la web (`.sqlite`, vía
+  `importSqliteFile` → `platformAdapter.importDatabase`), importar
+  backup JSON (vía `parseJsonBackupText` / `validateJsonBackup` /
+  `importJsonBackup`, restauración total, correcta porque la base está
+  vacía) y empezar de cero / con demo (solo cierra el aviso; la demo se
+  carga desde el selector de demo que ya existe en la sección de base
+  de datos). Reutiliza `exportImport.ts`, no reescribe la lógica.
+- **Emparejamiento en el móvil** (`frontend/src/components/hub/HubPairing.tsx`,
+  enganchado en `App.tsx` en la pantalla de fallo de inicio): cuando
+  `openDatabase()` rechaza con código `hub-pairing`, la app muestra el
+  campo de 6 dígitos y el botón de emparejar en vez del error genérico.
+  El emparejamiento hace `POST /api/pair` en el mismo origen (el
+  cliente del hub es servido por el propio hub) y guarda el token en
+  `localStorage` (`crossedarts_hub_token`); al emparejar, reintenta el
+  inicio. El código `hub-pairing` ya está en `DbInitFailureCode` y el
+  `HubAdapter` lo emite (agente del adaptador).
+- **i18n**: 32 claves nuevas bajo `hub.*` en los 6 idiomas
+  (`es/en/de/fr/it/zh`), con traducciones reales.
+- **Workflow de release**: `.github/workflows/tauri-release.yml`
+  (borrador sin probar, ver §2).
+- **Diseño espejo del `TauriAdapter`** (ver §4, punto 1): el
+  adaptador mantiene un espejo sql.js vivo en el webview y sincroniza
+  el archivo completo con Rust en los límites asíncronos
+  (`openDatabase` = `db_init` + `db_export`; `persist()` =
+  `db_import`); `db_exec` / `db_run` existen en Rust para el hub y el
+  diagnóstico, pero el adaptador no los llama.
+- **Retención de backups**: `store.rs` poda a las 5 últimas copias
+  tras cada backup (`MAX_BACKUPS = 5`, con tests Rust); un backup por
+  cada guardado ya no llena `~/CrossedArts`.
+- **Build real de Tauri en Linux**: `npm run tauri:build` compilado
+  en este entorno (binario release + `.deb` y `.rpm`); `cargo check`
+  y `cargo test` en verde. Sin prueba en ejecución real (no hay
+  servidor X aquí): el flujo de emparejamiento y la sincronización
+  con el móvil están implementados pero no verificados en runtime.
+- **Toolchain Rust disponible en este entorno** (desde el 9 dic 2026):
+  `cargo`/`rustc` 1.100.1 estable vía rustup en `~/.cargo/bin` y
+  librerías de sistema de Tauri v2 instaladas por apt
+  (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`,
+  `librsvg2-dev`, `build-essential`, `libxdo-dev`, `libssl-dev`). El
+  lado Rust se compila de verdad (`cargo check`, `cargo test` y
+  `npm run tauri:build` en verde en Linux).
+
+### Pendientes del paso 2 (no hechos aquí)
+
+- **QR de la dirección del hub**: el panel lo anota como pendiente
+  (`hub.qrPending`); falta el componente de QR.
+- **`icon.icns`**: `frontend/src-tauri/icons/icon.icns` sigue sin
+  existir (hace falta macOS `iconutil` o `png2icns`). Sin él, el
+  bundle de macOS falla.
+- **Claves de firma**: generarlas y poner la pública en
+  `tauri.conf.json` (sigue el TODO) y la privada como secretos de
+  GitHub (`TAURI_SIGNING_PRIVATE_KEY` /
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Nunca commitearlas.
+- **Build en Windows/macOS y release draft**: el build de Linux ya
+  está hecho (ver arriba); faltan Windows y macOS sin verificar y una
+  release draft de prueba con el workflow borrador antes de anunciar
+  ninguna versión.
