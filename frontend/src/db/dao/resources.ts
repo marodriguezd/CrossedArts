@@ -1,7 +1,7 @@
 /**
  * Resources: learning resources, books, document ingestion, media assets, unorganized assets.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter } from '../../platform/index.ts';
 import type {
   Book,
   LearningResource,
@@ -23,7 +23,7 @@ import { practiceWorkDao } from './practiceWork.ts';
 
 export const resourceDao = {
   async getBooks(): Promise<Book[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT r.id, r.title, r.description, r.cover_path, r.category, r.status, r.source_path, r.type,
              b.author, b.isbn, b.page_count, b.current_page, b.reading_percentage
@@ -35,7 +35,7 @@ export const resourceDao = {
     return res[0].values.map(mapBookRow);
   },
   async getBookById(id: string): Promise<Book | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT r.id, r.title, r.description, r.cover_path, r.category, r.status, r.source_path, r.type,
              b.author, b.isbn, b.page_count, b.current_page, b.reading_percentage
@@ -51,7 +51,7 @@ export const resourceDao = {
    * graph connections touching it are pruned.
    */
   async getResourceDeletionImpact(id: string): Promise<{ flashcards: number; notes: number; practiceWork: number; connections: number }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const count = (sql: string, params: unknown[] = [id]): number => {
       const res = db.exec(sql, params as any[]);
       return res.length && res[0].values.length ? Number(res[0].values[0][0]) || 0 : 0;
@@ -71,17 +71,17 @@ export const resourceDao = {
    * with its course-specific warning.
    */
   async deleteResource(id: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run('DELETE FROM learning_resource WHERE id = ?', [id]);
     await graphDao.pruneDanglingConnections();
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   /**
    * Deletes a book. Refuses anything that is not a book: deleting through
    * the generic path would silently remove a course or document instead.
    */
   async deleteBook(id: string): Promise<{ success: boolean; error?: string }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT type FROM learning_resource WHERE id = ?', [id]);
     if (!res.length || !res[0].values.length) return { success: false, error: translateKey(daoLang(), 'dao.err.notBook') };
     if (String(res[0].values[0][0]) !== 'book') return { success: false, error: translateKey(daoLang(), 'dao.err.notBook') };
@@ -89,7 +89,7 @@ export const resourceDao = {
     return { success: true };
   },
   async getLearningResources(): Promise<LearningResource[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT id, title, description, cover_path, category, status, source_path, type, created_at, updated_at
       FROM learning_resource
@@ -117,7 +117,7 @@ export const resourceDao = {
     sectionCount: number;
     notesCount: number;
   }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const rRes = db.exec('SELECT id, title, description, cover_path, category, status, source_path, type, created_at FROM learning_resource WHERE id = ?', [resourceId]);
     if (!rRes.length || !rRes[0].values.length) {
       return { resource: null, sourceType: 'unknown', sectionCount: 0, notesCount: 0 };
@@ -168,7 +168,7 @@ export const resourceDao = {
     }
 
     const { clampedPage, percentage, status } = calc.data;
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run(
       'UPDATE book SET current_page = ?, reading_percentage = ? WHERE id = ?',
       [clampedPage, percentage, id]
@@ -177,11 +177,11 @@ export const resourceDao = {
       'UPDATE learning_resource SET status = ? WHERE id = ?',
       [status, id]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true };
   },
   async updateBookDetails(id: string, fields: { title?: string; description?: string; category?: string; author?: string; isbn?: string; pageCount?: number }): Promise<{ success: boolean; error?: string }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     if (fields.pageCount !== undefined && (typeof fields.pageCount !== 'number' || fields.pageCount <= 0)) {
       return { success: false, error: translateKey(daoLang(), 'dao.err.pagesPositive') };
     }
@@ -216,22 +216,22 @@ export const resourceDao = {
       }
     }
 
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true };
   },
   async saveMediaAsset(asset: { id?: string; mime_type: string; data: string }): Promise<string> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const id = asset.id || `asset_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     db.run(
       `INSERT OR REPLACE INTO media_asset (id, mime_type, data, created_at)
        VALUES (?, ?, ?, CURRENT_TIMESTAMP)`,
       [id, asset.mime_type, asset.data]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return id;
   },
   async getMediaAsset(id: string): Promise<MediaAsset | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, mime_type, data, created_at FROM media_asset WHERE id = ?', [id]);
     if (!res.length || !res[0].values.length) return null;
     const [assetId, mime, data, createdAt] = res[0].values[0];
@@ -243,7 +243,7 @@ export const resourceDao = {
     };
   },
   async getUnorganizedResources(): Promise<UnorganizedResource[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT r.id, r.title, r.description, r.cover_path, r.category, r.status, r.source_path, r.type, r.created_at,
              (SELECT COUNT(*) FROM note n WHERE n.resource_id = r.id) AS note_count,
@@ -271,7 +271,7 @@ export const resourceDao = {
     }));
   },
   async resolveNodeKind(id: string): Promise<ResourceKind | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const concept = db.exec('SELECT 1 FROM concept WHERE id = ?', [id]);
     if (concept.length && concept[0].values.length) return 'concept';
 
@@ -293,7 +293,7 @@ export const resourceDao = {
     return null;
   },
   async getResourceDetail(resourceId: string): Promise<ResourceDetail | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
 
     const kind = await resourceDao.resolveNodeKind(resourceId);
     if (!kind || kind === 'lesson' || kind === 'note' || kind === 'module') return null;
@@ -369,7 +369,7 @@ export const resourceDao = {
       targetTitle?: string;
     };
   }): Promise<string> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const resourceId = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const category = params.category || (params.importAsBook ? 'Lecturas' : 'Documentos');
     const sourcePath = `local://${params.fileName}#sha256=${params.fingerprint}`;
@@ -477,7 +477,7 @@ export const resourceDao = {
       throw err;
     }
 
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return resourceId;
   }
 };

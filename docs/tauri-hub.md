@@ -1,13 +1,15 @@
 # CrossedArts — Hub Tauri (escritorio) y adaptador de datos
 
-> **Estado: spike (diseño + andamiaje).** Este documento es la propuesta
-> canónica para la versión de escritorio con Tauri y para el adaptador de
-> datos compartido con Capacitor. No hay implementación todavía: el andamiaje
-> vive en `frontend/src-tauri/` y el código de la app no se ha tocado.
-> La implementación real espera a que se fusionen los arreglos de la
-> auditoría y a que la capa de datos se abstraiga detrás de la interfaz de
-> la sección 4. El spike de Capacitor (`feat/spike-capacitor-mobile`)
-> referencia este documento y no duplica la interfaz.
+> **Estado: spike (diseño + andamiaje) + paso 1 de la abstracción de
+> datos en curso.** Este documento es la propuesta canónica para la
+> versión de escritorio con Tauri y para el adaptador de datos compartido
+> con Capacitor. El andamiaje vive en `frontend/src-tauri/` y el paso 1
+> (rama `feat/data-adapter`) define la interfaz canónica y el
+> `WebAdapter` en `frontend/src/platform/` sin tocar todavía ningún punto
+> de uso: la app sigue hablando directamente con `dbBridge`. No hay
+> `TauriAdapter` ni servidor del hub todavía. El spike de Capacitor
+> (`feat/spike-capacitor-mobile`) referencia este documento y no duplica
+> la interfaz.
 
 ## 0. Decisiones del spike
 
@@ -194,59 +196,182 @@ App (React) ──► PlatformAdapter ──► WebAdapter     (lo que hay hoy)
                                   ─► CapacitorAdapter (plugins nativos)
 ```
 
-### La interfaz propuesta (borrador, TypeScript)
+### La interfaz canónica (implementada en el paso 1, `frontend/src/platform/`)
+
+La definición que manda es `frontend/src/platform/platformAdapter.ts`
+(`WebAdapter` en `webAdapter.ts`, selector en `index.ts`). Lo que sigue
+es esa interfaz, no un borrador:
 
 ```ts
 type PlatformKind = 'web' | 'tauri' | 'capacitor';
 
+type SqlValue = string | number | Uint8Array | null;
+
+interface SqlResultSet {
+  columns: string[];
+  values: SqlValue[][];
+}
+
+/** El subconjunto exacto de la base que usan los DAO (ver ajuste 1). */
+interface DatabaseHandle {
+  exec(sql: string, params?: SqlValue[]): SqlResultSet[];
+  run(sql: string, params?: SqlValue[]): void;
+  getRowsModified(): number;
+  export(): Uint8Array;
+}
+
+type DemoPresetId = 'full' | 'ai_data' | 'reading';
+
+type DirectoryRef =
+  | { kind: 'directory-handle'; name: string; handle: FileSystemDirectoryHandle }
+  | { kind: 'path'; name: string; path: string };
+
+interface FileEntry {
+  name: string;
+  relativePath: string;
+  kind: 'file' | 'directory';
+}
+
+type MediaRef = { lessonId: string } | { path: string };
+
 interface PlatformAdapter {
-  /** En qué plataforma corre la app; la UI lo usa para enseñar/ocultar
-      opciones (p. ej. "vincular carpeta" solo donde tenga sentido). */
   readonly kind: PlatformKind;
 
   // --- Base de datos -------------------------------------------------
-  /** Abre la base. En web: SQLite WASM + IndexedDB. En Tauri: archivo
-      SQLite nativo. En Capacitor: SQLite nativo vía plugin. */
   openDatabase(): Promise<void>;
-  /** Ejecuta SQL y devuelve filas. Es el punto por el que pasan los DAO;
-      el resto de la app no cambia. */
-  query(sql: string, params?: unknown[]): Promise<unknown[]>;
-  execute(sql: string, params?: unknown[]): Promise<void>;
-  /** Persiste de forma atómica (lo que hoy es `dbBridge.persist()` con
-      CAS; en Tauri/Capacitor es un COMMIT + fsync). */
+  getDatabase(): DatabaseHandle;
+  ensureInitialized(): Promise<DatabaseHandle>;
+  ensureFresh(): Promise<void>;
   persist(): Promise<void>;
-  /** Vuelca la base a bytes (.sqlite) y la restaura desde bytes.
-      Es lo que ya hacen export/import, detrás de la interfaz. */
-  exportDatabase(): Promise<Uint8Array>;
+  exportDatabase(): Uint8Array;
   importDatabase(bytes: Uint8Array): Promise<void>;
-  /** Revisión actual de los datos, para que otra pestaña/cliente sepa
-      que algo cambió (el equivalente del CAS de hoy). */
-  getRevision(): Promise<number>;
+  getRevision(): number;
+  getDataRevision(): number;
   onExternalChange(cb: () => void): () => void;
+  subscribeStorage(listener: (report: StorageStatusReport) => void): () => void;
+  getStorageReport(): StorageStatusReport;
+  getStorageEstimate(): Promise<{ usage?: number; quota?: number } | null>;
+  requestPersistentStorage(): Promise<boolean>;
+  resetDemo(presetId?: DemoPresetId): Promise<void>;
+  loadDemoPreset(presetId?: DemoPresetId): Promise<void>;
+  resetClean(): Promise<void>;
+  exportPersistedRecovery(): Promise<string | null>;
+  getDatabaseForRecovery(): DatabaseHandle | null;
 
   // --- Sistema de archivos -------------------------------------------
-  /** ¿Puede la plataforma elegir una carpeta de medios? (web: solo
-      Chromium; Tauri/Capacitor: siempre, nativo). */
   supportsDirectoryPick(): boolean;
   pickDirectory(): Promise<DirectoryRef | null>;
   listDirectory(dir: DirectoryRef): Promise<FileEntry[]>;
-  readFile(path: string): Promise<Uint8Array>;
-  /** Guarda un archivo (p. ej. backup) donde el usuario elija. */
+  readFile(entry: FileEntry): Promise<Uint8Array>;
   writeFile(name: string, bytes: Uint8Array): Promise<void>;
 
   // --- Medios ----------------------------------------------------------
-  /** URL reproducible para un archivo local (hoy: `blob:` temporal;
-      en Tauri: `asset://`; en Capacitor: `capacitor://`). Nunca se
-      persiste en SQLite, igual que hoy. */
-  mediaUrl(path: string): Promise<string>;
+  mediaUrl(ref: MediaRef): Promise<string>;
   revokeMediaUrl(url: string): void;
 
   // --- Solo escritorio (el hub) ---------------------------------------
-  /** Solo Tauri: URL de la LAN y código de emparejamiento para que el
-      móvil se conecte. En web/Capacitor devuelve null. */
   getHubLanUrl(): Promise<{ url: string; pairingCode: string } | null>;
 }
 ```
+
+### Ajustes respecto al borrador del spike (paso 1)
+
+1. **Sin `query` / `execute`: hay `getDatabase(): DatabaseHandle`.**
+   El borrador proponía `query(sql, params)` / `execute(sql, params)`,
+   pero el código real no usa esa forma: los DAO usan `db.exec(sql)` →
+   `{columns, values}[]`, `db.run(sql, params)` para escrituras,
+   transacciones con `exec('BEGIN'/'COMMIT'/'ROLLBACK')` y
+   `getRowsModified()` (cero usos de `prepare()`). Inventar
+   `query`/`execute` habría obligado a reescribir todos los DAO para
+   nada. `DatabaseHandle` refleja exactamente ese subconjunto, así que
+   la fase de enrutado solo cambia de dónde sale el handle, no cómo se
+   usa. Un `TauriAdapter` implementará ese mismo handle con comandos
+   (cada llamada = un comando; las transacciones siguen siendo `exec`,
+   igual que hoy).
+2. **Dos revisiones, no una: `getRevision()` y `getDataRevision()`.**
+   `getRevision()` es la revisión persistida CAS del bridge (la
+   inter-pestaña, la que se comparte). `getDataRevision()` es la local,
+   que invalida cachés derivadas como el corpus: también avanza cuando
+   una escritura falla o cuando la app corre sin IndexedDB, así que una
+   caché nunca sobrevive a sus datos. Confundirlas haría que un fallo
+   de escritura dejara cachés viejas como válidas.
+3. **`onExternalChange(cb)` se implementa sobre `subscribeStorage`.**
+   Dispara en la transición a `stale-other-tab`, que es exactamente el
+   informe que el bridge emite cuando otra pestaña persistió una
+   revisión más nueva. Sin payload: el llamador re-lee con
+   `getStorageReport()` / `ensureFresh()`.
+4. **El adaptador es la fachada única de almacenamiento.** Además de
+   `openDatabase` / `persist` / `exportDatabase` / `importDatabase`,
+   expone el ciclo de vida que hoy usa la app: `ensureInitialized()`,
+   `ensureFresh()`, `getStorageReport()`, `getStorageEstimate()`,
+   `requestPersistentStorage()`, `resetDemo` / `loadDemoPreset` /
+   `resetClean`, `exportPersistedRecovery()` y
+   `getDatabaseForRecovery()`. El `TauriAdapter` del paso 2 los
+   implementará con el archivo nativo.
+5. **`exportDatabase()` sigue siendo síncrono**, como `db.export()`
+   hoy. Es una restricción consciente para el `TauriAdapter` (paso 2):
+   tendrá que servirlo desde su representación local; si resulta
+   inviable, es una decisión del paso 2, no un motivo para hacer
+   asíncrono el camino web.
+6. **Archivos/medios con tipos opacos y errores claros, nunca falsos
+   éxitos.** `DirectoryRef` es una unión: `directory-handle` (web, el
+   handle elegido) o `path` (nativo); el `WebAdapter` rechaza la
+   variante por ruta. `readFile(entry)` resuelve dentro de la carpeta
+   montada; `mediaUrl({ lessonId })` delega en `localMediaService` y
+   `mediaUrl({ path })` resuelve dentro de la carpeta montada (la
+   variante por ruta es lo que pedía el móvil: distinguir medio local
+   de medio del hub sin persistir nunca la URL). Cuando no hay carpeta
+   montada, no hay archivo vinculado o el usuario no tiene el medio,
+   el adaptador lanza un error claro. `writeFile` usa el diálogo de
+   guardar (`showSaveFilePicker`) con fallback a descarga, como hace
+   hoy `exportSqliteFile`; cancelar el diálogo termina en silencio.
+   `revokeMediaUrl` solo revoca URLs emitidas por el propio adaptador:
+   una URL desconocida se ignora en vez de revocar algo que otro dueño
+   pueda seguir usando.
+7. **`getHubLanUrl()` devuelve `null` en web**, como decía el borrador.
+8. **Los tipos compartidos viven en la interfaz.** `StorageState`,
+   `StorageStatusReport` y `StaleWriteError` se movieron de
+   `sqliteBridge.ts` a `platformAdapter.ts` (el bridge los re-exporta,
+   así que los imports existentes siguen funcionando). `StaleWriteError`
+   es parte del contrato — todos los adaptadores deben rechazar igual
+   en conflicto CAS —, no un detalle web. La interfaz sigue sin importar
+   `sqliteBridge.ts`.
+9. **Fallo de inicio (decisión de la fase de enrutado).**
+   `openDatabase()` rechaza con `DatabaseInitializationError` y la app
+   lee `err.failure` (código, mensaje, `retryable`) como hacía con
+   `dbBridge.init()`; además la interfaz expone `getInitState()` /
+   `getInitFailure()` para los observadores que no capturan el rechazo.
+   La taxonomía (`InitState`, `DbInitFailureCode`, `DbInitFailure`) se
+   movió del bridge a la interfaz (el bridge la re-exporta): las
+   clases de fallo son neutras de plataforma — un adaptador nativo
+   puede informar de un archivo corrupto o un almacén no disponible
+   igual que la web —, solo cambia la causa subyacente.
+10. **Idioma del adaptador.** `setLanguage(lang)` entra en la interfaz
+    (`WebAdapter` delega en `dbBridge.setDbLanguage`, que a su vez
+    sincroniza el idioma de `StaleWriteError`): los mensajes de error
+    del adaptador son parte del contrato y la app ya no importa el
+    bridge para cambiarlos.
+11. **Huecos revelados por el enrutado.** `getMountedDirectoryName()`
+    (nombre de la carpeta montada para el distintivo de la vista de
+    curso) y `revokeAllMediaUrls()` (liberar todas las URLs emitidas al
+    salir de una vista) no existían y se añadieron a la interfaz; el
+    `WebAdapter` los resuelve contra su carpeta montada y
+    `localMediaService`. La lógica de escaneo/emparejamiento
+    (`pickAndScanDirectory`, `remapLessons`/`relinkLessons`,
+    `associateIndividualFile`) se queda en `localMediaService` como
+    implementación web detrás de la superficie de archivos del
+    adaptador (ver `frontend/src/platform/README.md`): es lógica de
+    emparejamiento sobre una carpeta elegida, no un primitivo de
+    almacenamiento, y el `TauriAdapter` la implementará contra un
+    directorio nativo con `pickDirectory()` / `listDirectory()` /
+    `readFile()`.
+
+### Qué queda fuera de la interfaz (sigue en `dbBridge`)
+
+- **`closeStorageConnection()` y `hasIndexedDB()`**: ciclo de vida del
+  handle de IndexedDB y sonda web; no hay equivalente nativo.
+- **`isValidSqliteBuffer()`**: ayudante puro de validación, no
+  comportamiento de plataforma.
 
 ### Reglas de la interfaz
 
@@ -271,8 +396,16 @@ interface PlatformAdapter {
 
 ### Orden de implementación (cuando toque)
 
-1. Extraer la interfaz y el `WebAdapter` del código actual, sin cambiar
-   comportamiento (los tests actuales deben seguir en verde).
+1. ~~Extraer la interfaz y el `WebAdapter` del código actual, sin cambiar
+   comportamiento (los tests actuales deben seguir en verde).~~ **Hecho
+   en el paso 1 (rama `feat/data-adapter`):** interfaz en
+   `frontend/src/platform/platformAdapter.ts`, `WebAdapter` en
+   `webAdapter.ts` envolviendo `dbBridge` por composición, selector en
+   `index.ts`. Sin tocar ningún punto de uso y sin cambiar
+   comportamiento (suite en verde). **Fase de enrutado también hecha
+   en la misma rama:** DAO, `exportImport`, ingesta local, corpus,
+   `main.tsx`, `useAppData`, `App` y las vistas pasan por el adaptador;
+   contrato cubierto por `frontend/tests/platform_adapter.test.ts`.
 2. `TauriAdapter` + comandos Rust + servidor del hub (§1).
 3. Release de prueba con updater (§2) y migración de datos web →
    escritorio (§4, regla 5).

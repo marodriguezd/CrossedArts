@@ -12,7 +12,7 @@
  * end up with the same headline — the placeholder is the last resort for
  * content that carries no text at all, never the rule.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter } from '../../platform/index.ts';
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
 import { mapNoteRow } from './sqlRows.ts';
@@ -39,7 +39,7 @@ export function deriveNoteTitle(content: string | null | undefined, fallback: st
 
 export const noteDao = {
   async updateNote(id: string, fields: { title?: string; content?: string; tags?: string; resource_id?: string | null; lesson_id?: string | null }): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     // A blank title cannot be stored: the column is NOT NULL and the API rejects
     // it with 422. Derive one from the content sent along with it; when the
     // caller sent no content either, `null` leaves the stored title untouched
@@ -70,20 +70,20 @@ export const noteDao = {
         id
       ]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async deleteNote(id: string): Promise<boolean> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run('DELETE FROM note WHERE id = ?', [id]);
     // The note was a graph node: explicit connections touching it would
     // dangle without an end, so prune them here instead of waiting for the
     // next graph mount (same pattern as deleteCourse/deleteModule/deleteLesson).
     await graphDao.pruneDanglingConnections();
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return true;
   },
   async getNotesForResource(resourceId: string, lessonId?: string): Promise<Note[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     // With a lesson given, scope strictly to that lesson. The old
     // `resource_id = ? OR lesson_id = ?` returned notes from OTHER lessons of
     // the same course (sharing `resource_id`), polluting the lesson workspace
@@ -95,7 +95,7 @@ export const noteDao = {
     return res[0].values.map(mapNoteRow);
   },
   async getNotesForLesson(lessonId: string): Promise<Note[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(
       'SELECT id, resource_id, lesson_id, title, content, tags, created_at, updated_at FROM note WHERE lesson_id = ? ORDER BY updated_at DESC',
       [lessonId]
@@ -104,13 +104,13 @@ export const noteDao = {
     return res[0].values.map(mapNoteRow);
   },
   async getNotes(): Promise<Note[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, resource_id, lesson_id, title, content, tags, created_at, updated_at FROM note ORDER BY updated_at DESC');
     if (!res.length) return [];
     return res[0].values.map(mapNoteRow);
   },
   async addNote(note: Partial<Note>): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     // Random suffix: two notes born in the same millisecond must not collide on
     // the primary key (same pattern as every entity).
     const id = 'note-' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
@@ -129,10 +129,10 @@ export const noteDao = {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [id, resourceId, lessonId, title, content, tags]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async getNoteById(id: string): Promise<Note | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, resource_id, lesson_id, title, content, tags, created_at, updated_at FROM note WHERE id = ?', [id]);
     if (!res.length || !res[0].values.length) return null;
     return mapNoteRow(res[0].values[0]);
