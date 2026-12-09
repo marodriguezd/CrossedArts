@@ -105,6 +105,15 @@ backend/crossedarts.db
 *.pem
 *.key
 
+# --- Capacitor / Android / iOS ---
+# Proyectos nativos generados con `npx cap add` (se confirman en el repo).
+# Los assets web copiados ya los ignora el .gitignore generado dentro de
+# android/app/; aquí solo van los artefactos de build y la firma.
+*.keystore
+*.jks
+frontend/ios/App/Pods/
+frontend/ios/App/DerivedData/
+
 # --- Operating Systems ---
 .DS_Store
 .DS_Store?
