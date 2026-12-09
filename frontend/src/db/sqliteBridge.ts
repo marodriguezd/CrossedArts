@@ -164,6 +164,14 @@ export interface StorageStatusReport {
   lastError: string | null;
   approximateStorageBytes?: number;
   databaseSizeBytes: number;
+  /**
+   * True when an in-memory edit could not be persisted because another tab
+   * won the CAS write (`StaleWriteError`). The losing edit still lives in
+   * this tab's in-memory database until a reload discards it, so the user
+   * can still save a backup copy of it. Cleared on a successful persist or
+   * on a reload via `ensureFresh()`.
+   */
+  hasUnsavedStaleEdit: boolean;
 }
 
 export type StorageReport = StorageStatusReport;
@@ -232,6 +240,12 @@ class SQLiteBridge {
   private persistQueue: Promise<void> = Promise.resolve();
   /** Writes enqueued but not yet settled (see `pagehide` handling). */
   private pendingPersists = 0;
+  /**
+   * An in-memory edit that lost the CAS write to another tab. Set only in
+   * the `StaleWriteError` branch of `runPersist()`; cleared when a persist
+   * finally succeeds or when `ensureFresh()` reloads the winning snapshot.
+   */
+  private hasUnsavedStaleEdit = false;
 
   constructor() {
     void this.refreshPersistentStorageState();
@@ -276,7 +290,8 @@ class SQLiteBridge {
       isPersistentGranted: this.persistentStorageGranted,
       lastPersistedTimestamp: this.lastPersistedAt,
       lastError: this.lastError,
-      databaseSizeBytes: this.databaseSizeBytes
+      databaseSizeBytes: this.databaseSizeBytes,
+      hasUnsavedStaleEdit: this.hasUnsavedStaleEdit
     };
   }
 
@@ -581,6 +596,9 @@ class SQLiteBridge {
     this.persistedRevision = effectiveTargetRevision;
     this.remoteRevision = 0;
     this.lastSeenRevision = Math.max(this.lastSeenRevision, this.persistedRevision);
+    // The reload replaces the in-memory state with the winning snapshot: any
+    // edit this tab could not persist is gone, so the flag no longer applies.
+    this.hasUnsavedStaleEdit = false;
     this.setStorageState('ready');
     console.info('[CrossedArts Storage] Estado en memoria actualizado tras la escritura de otra pestaña.');
   }
@@ -612,6 +630,19 @@ class SQLiteBridge {
         detail: translateKey(dbLang, 'db.earlyAccess')
       });
     }
+    return this.db;
+  }
+
+  /**
+   * Narrow recovery access: the in-memory database EVEN WHEN stale, without
+   * throwing. Its only consumer is the stale-backup dump
+   * (`generateStaleBackupJson()`): after losing a CAS write, the losing tab's
+   * edit still lives here until a reload discards it, and the user must be
+   * able to save a copy of it first. Returns `null` when there is no
+   * database at all. Never use for reads or writes: `getDatabase()` (with
+   * its staleness guard) stays the only access for those.
+   */
+  public getDatabaseForRecovery(): Database | null {
     return this.db;
   }
 
@@ -653,6 +684,8 @@ class SQLiteBridge {
     this.persistedRevision = nextRevision;
     this.lastSeenRevision = Math.max(this.lastSeenRevision, nextRevision);
     this.remoteRevision = 0;
+    // A committed write means the in-memory state is durable again.
+    this.hasUnsavedStaleEdit = false;
     this.setStorageState('persisted');
 
     if (this.broadcastChannel) {
@@ -764,6 +797,9 @@ class SQLiteBridge {
         // in the store so `ensureFresh()` reloads the winning snapshot before
         // the next operation.
         this.remoteRevision = Math.max(this.remoteRevision, err.persistedRevision);
+        // The in-memory edit that just lost is still in `this.db`: flag it so
+        // the UI can offer a backup copy before the next reload discards it.
+        this.hasUnsavedStaleEdit = true;
         this.setStorageState('stale-other-tab', err.message);
       } else {
         this.setStorageState('persistence-error', err?.message || 'Error guardando en almacenamiento persistente');
