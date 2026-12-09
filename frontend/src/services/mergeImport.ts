@@ -470,7 +470,10 @@ export function planMergeBackup(
           missingParent = asString(row.lesson_id);
         }
       } else if (table === 'flashcard') {
-        if (!parentPresent('learning_resource', row.resource_id)) {
+        // resource_id is NULLABLE in the schema (like note / practice_work):
+        // a lesson-scoped or standalone flashcard is valid, only a
+        // non-null resource that exists nowhere is an orphan.
+        if (!nullableParentPresent('learning_resource', row.resource_id)) {
           missingParent = asString(row.resource_id);
         } else if (!nullableParentPresent('lesson', row.lesson_id)) {
           missingParent = asString(row.lesson_id);
@@ -589,6 +592,20 @@ export function planMergeBackup(
     };
     const anchorUsable = (table: string, value: unknown): boolean =>
       value === null || value === undefined || value === '' || parentPresent(table, value);
+    // An anchor remapped to a copied parent is usable: the copy row is
+    // inserted in the same merge, in FK order, before the row that points
+    // at it. `parentPresent` alone cannot see copy ids (they exist neither
+    // locally nor in the incoming backup), so without this check a
+    // conflicting flashcard whose resource was deep-copied would be
+    // dropped instead of attached to the copied resource.
+    const isCopyTarget = (table: string, value: unknown): boolean => {
+      const key = asString(value);
+      if (!key) return false;
+      for (const [mapKey, mapValue] of copyMap) {
+        if (mapKey.startsWith(`${table}:`) && mapValue === key) return true;
+      }
+      return false;
+    };
 
     const addCopy = (table: string, row: MergeRow, remapped: MergeRow): MergeCopy | null => {
       const toId = asString(remapped.id);
@@ -618,7 +635,12 @@ export function planMergeBackup(
         if ('resource_id' in remapped) {
           remapped.resource_id = remapAnchor('learning_resource', remapped.resource_id);
           if (table === 'flashcard') {
-            if (!anchorUsable('learning_resource', remapped.resource_id)) return;
+            if (
+              !anchorUsable('learning_resource', remapped.resource_id) &&
+              !isCopyTarget('learning_resource', remapped.resource_id)
+            ) {
+              return;
+            }
           } else if (!anchorUsable('learning_resource', remapped.resource_id)) {
             remapped.resource_id = null;
           }
