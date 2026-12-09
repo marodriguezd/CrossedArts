@@ -25,7 +25,13 @@ import {
   type PracticeWorkIndexRow,
   type PaletteItem,
 } from './services/commandPalette.ts';
-import { exportSqliteFile } from './db/exportImport.ts';
+import { downloadJsonFile, exportSqliteFile, generateStaleBackupJson } from './db/exportImport.ts';
+import {
+  isStaleError,
+  runWithStaleRetry,
+  shouldResetStaleDismissal,
+  shouldShowStaleBanner
+} from './services/staleTabRecovery.ts';
 import type { DemoPresetId } from './db/demoPresets.ts';
 import { DemoSelectorModal } from './components/common/DemoSelectorModal.tsx';
 import type { ResourceDestination } from './types/models.ts';
@@ -75,6 +81,10 @@ export const App: React.FC = () => {
   const [scanReport, setScanReport] = useState<any>(null);
   const [graphVersion, setGraphVersion] = useState(0);
   const [appNotice, setAppNotice] = useState<string | null>(null);
+  /** Latest storage report (multi-tab staleness + unsaved losing edit). */
+  const [storageReport, setStorageReport] = useState(() => dbBridge.getStorageReport());
+  /** The stale banner dismissed for the CURRENT stale episode only. */
+  const [staleBannerDismissed, setStaleBannerDismissed] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isDemoSelectorOpen, setIsDemoSelectorOpen] = useState(false);
@@ -131,9 +141,29 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  /**
+   * Refresh after a staleness rejection: reload the winning snapshot first,
+   * then re-read the app data. Shared by the navigation retry and by the
+   * stale banner's Reload button.
+   */
+  const refreshAfterStale = useCallback(async () => {
+    await dbBridge.ensureFresh();
+    await refreshData();
+  }, [refreshData]);
+
+  /** A failed navigation never stays silent: stale or not, the user is told. */
+  const showStaleNavNotice = (err: unknown) => {
+    setAppNotice(t(isStaleError(err) ? 'app.staleNavFailed' : 'app.navFailed'));
+  };
+
   const handleSelectCourse = async (id: string) => {
     setSelectedCourseId(id);
-    await selectCourse(id);
+    try {
+      await runWithStaleRetry(() => selectCourse(id), refreshAfterStale);
+    } catch (err) {
+      showStaleNavNotice(err);
+      return;
+    }
     setCurrentTab('course_detail');
   };
 
@@ -154,36 +184,45 @@ export const App: React.FC = () => {
    * state-based navigation model (no router).
    */
   const handleOpenResource = async (resourceId: string) => {
-    const kind = await dao.resolveNodeKind(resourceId);
-    if (kind === 'course') {
-      setInitialLessonId(null);
-      await handleSelectCourse(resourceId);
-      return;
+    try {
+      await runWithStaleRetry(async () => {
+        const kind = await dao.resolveNodeKind(resourceId);
+        if (kind === 'course') {
+          setInitialLessonId(null);
+          await handleSelectCourse(resourceId);
+          return;
+        }
+        if (kind === 'lesson') {
+          await handleOpenLesson(resourceId);
+          return;
+        }
+        if (kind === 'note') {
+          handleOpenNote(resourceId);
+          return;
+        }
+        if (kind === 'concept') {
+          handleOpenConcept(resourceId);
+          return;
+        }
+        if (kind === 'module') {
+          const courseId = await dao.getCourseIdForModule(resourceId);
+          if (courseId) {
+            setInitialLessonId(null);
+            await handleSelectCourse(courseId);
+            return;
+          }
+        }
+        // book / resource / unknown -> dedicated detail view
+        setSelectedResourceId(resourceId);
+        setSelectedCourseId(null);
+        setCurrentTab('resource_detail');
+      }, refreshAfterStale);
+    } catch (err) {
+      // The inner handlers already retry once and show their own notice on
+      // failure; this catch only covers a stale rejection raised by the
+      // resolveNodeKind / getCourseIdForModule reads above.
+      showStaleNavNotice(err);
     }
-    if (kind === 'lesson') {
-      await handleOpenLesson(resourceId);
-      return;
-    }
-    if (kind === 'note') {
-      handleOpenNote(resourceId);
-      return;
-    }
-    if (kind === 'concept') {
-      handleOpenConcept(resourceId);
-      return;
-    }
-    if (kind === 'module') {
-      const courseId = await dao.getCourseIdForModule(resourceId);
-      if (courseId) {
-        setInitialLessonId(null);
-        await handleSelectCourse(courseId);
-        return;
-      }
-    }
-    // book / resource / unknown -> dedicated detail view
-    setSelectedResourceId(resourceId);
-    setSelectedCourseId(null);
-    setCurrentTab('resource_detail');
   };
 
   const handleOpenConcept = (conceptId: string) => {
@@ -193,10 +232,17 @@ export const App: React.FC = () => {
   };
 
   const handleOpenLesson = async (lessonId: string) => {
-    const courseId = await dao.getCourseIdForLesson(lessonId);
-    if (courseId) {
-      setInitialLessonId(lessonId);
-      await handleSelectCourse(courseId);
+    try {
+      const courseId = await runWithStaleRetry(
+        () => dao.getCourseIdForLesson(lessonId),
+        refreshAfterStale
+      );
+      if (courseId) {
+        setInitialLessonId(lessonId);
+        await handleSelectCourse(courseId);
+      }
+    } catch (err) {
+      showStaleNavNotice(err);
     }
   };
 
@@ -216,11 +262,18 @@ export const App: React.FC = () => {
 
   /** Lesson-scoped study: prioritizes the lesson and its associated content. */
   const handleStudyLesson = async (lessonId: string, mode?: 'flashcards' | 'practice' | 'mixed') => {
-    const courseId = await dao.getCourseIdForLesson(lessonId);
-    setStudyResourceId(courseId);
-    setStudyLessonId(lessonId);
-    setStudyMode(mode);
-    setCurrentTab('review');
+    try {
+      const courseId = await runWithStaleRetry(
+        () => dao.getCourseIdForLesson(lessonId),
+        refreshAfterStale
+      );
+      setStudyResourceId(courseId);
+      setStudyLessonId(lessonId);
+      setStudyMode(mode);
+      setCurrentTab('review');
+    } catch (err) {
+      showStaleNavNotice(err);
+    }
   };
 
   const handleExplainResource = (resourceId: string, label: string, lessonId?: string) => {
@@ -261,6 +314,55 @@ export const App: React.FC = () => {
 
   const { t, effective } = useLanguage();
   const { state: swUpdate, acceptUpdate } = useServiceWorkerUpdate();
+
+  /**
+   * Global stale-tab banner: the app subscribes to the storage report (the
+   * only other subscriber is SettingsView) so the warning is visible in
+   * EVERY view, not just Settings. A dismissal only lasts for the current
+   * stale episode: leaving the stale state forgets it, so the next episode
+   * shows the banner again.
+   */
+  useEffect(() => {
+    const unsubscribe = dbBridge.subscribeStorage((report) => {
+      setStorageReport(report);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (shouldResetStaleDismissal(storageReport.state)) {
+      setStaleBannerDismissed(false);
+    }
+  }, [storageReport.state]);
+
+  /** Reloads the winning snapshot; warns instead of going silent if still stale. */
+  const handleStaleReload = async () => {
+    try {
+      await refreshAfterStale();
+      if (dbBridge.getStorageReport().state === 'stale-other-tab') {
+        setAppNotice(t('app.staleReloadFailed'));
+      }
+    } catch {
+      setAppNotice(t('app.staleReloadFailed'));
+    }
+  };
+
+  /**
+   * Downloads a JSON backup of this tab's in-memory database — the edit the
+   * other tab's write just beat. The banner stays visible afterwards: the
+   * tab is still stale until it reloads.
+   */
+  const handleStaleBackup = () => {
+    const dump = generateStaleBackupJson();
+    if (!dump) {
+      setAppNotice(t('app.staleBackupFailed'));
+      return;
+    }
+    downloadJsonFile(dump, `crossedarts-stale-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    setAppNotice(t('app.staleBackupSaved'));
+  };
+
+  const showStaleBanner = shouldShowStaleBanner(storageReport, staleBannerDismissed);
 
   useEffect(() => {
     setDaoLanguage(effective);
@@ -618,6 +720,34 @@ export const App: React.FC = () => {
             <Button variant="solid" onClick={acceptUpdate} disabled={swUpdate.status === 'activating'}>
               {swUpdate.status === 'activating' ? t('app.updating') : t('app.updateNow')}
             </Button>
+          </div>
+        )}
+
+        {showStaleBanner && (
+          <div
+            role="alert"
+            className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-secondary text-ink"
+          >
+            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+            <span className="flex-1 min-w-[12rem]">
+              {t('app.staleBanner')}
+              {storageReport.hasUnsavedStaleEdit ? ` ${t('app.staleBannerUnsaved')}` : ''}
+            </span>
+            <Button variant="solid" onClick={() => void handleStaleReload()} className="min-h-[44px]">
+              {t('app.staleReload')}
+            </Button>
+            {storageReport.hasUnsavedStaleEdit && (
+              <Button variant="outline" onClick={handleStaleBackup} className="min-h-[44px]">
+                {t('app.staleBackup')}
+              </Button>
+            )}
+            <button
+              onClick={() => setStaleBannerDismissed(true)}
+              aria-label={t('app.staleBannerDismiss')}
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-faint hover:text-ink"
+            >
+              <X size={14} />
+            </button>
           </div>
         )}
 
