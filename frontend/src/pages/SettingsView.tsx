@@ -3,6 +3,7 @@ import { Download, Upload, RotateCcw, Database, Check, Cpu, AlertTriangle, Refre
 import { exportSqliteFile, importSqliteFile, exportJsonBackup, importJsonBackup, importJsonBackupMerge, generateJsonBackup, parseJsonBackupText, validateJsonBackup } from '../db/exportImport.ts';
 import { describeImportResult, describeConflicts, validateCoursePackage } from '../services/coursePackage.ts';
 import { describeMergeResult, planMergeBackup, toMergePreview, type MergeImportMode } from '../services/mergeImport.ts';
+import { assessMediaRelink, collectLessonCandidates, describeMediaRelink } from '../services/mediaRelink.ts';
 import { dbBridge } from '../db/sqliteBridge.ts';
 import { aiService, AISettings } from '../ai/aiService.ts';
 import { speechService, type SpeechSettings } from '../services/speechService.ts';
@@ -298,7 +299,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
   const [persistRequesting, setPersistRequesting] = useState(false);
   const [persistFeedback, setPersistFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [lastExported, setLastExported] = useState<string | null>(null);
-  const [dbFeedback, setDbFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [dbFeedback, setDbFeedback] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
   const [pendingImport, setPendingImport] = useState<File | null>(null);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [packageFeedback, setPackageFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -480,29 +481,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     }
   };
 
+  /**
+   * After a backup restore, the lessons in the database are new rows but the
+   * video files are still on disk: re-match the mounted media folder against
+   * them and report which lessons are left without video. A failure here
+   * never fails the restore itself.
+   */
+  const relinkMediaAfterRestore = async (): Promise<{ tone: 'success' | 'warning'; text: string } | null> => {
+    try {
+      const courses = await dao.getCoursesWithModules();
+      const outcome = assessMediaRelink(collectLessonCandidates(courses));
+      return describeMediaRelink(outcome, effective);
+    } catch (err) {
+      console.warn('Could not relink local media after restoring the backup:', err);
+      return null;
+    }
+  };
+
+  /** Appends the relink notice (if any) to the restore success message. */
+  const withRelinkNotice = (
+    baseText: string,
+    relink: { tone: 'success' | 'warning'; text: string } | null
+  ): { type: 'success' | 'warning'; text: string } => {
+    if (!relink) return { type: 'success', text: baseText };
+    return { type: relink.tone, text: `${baseText} ${relink.text}` };
+  };
+
   const executeImport = async () => {
     const file = pendingImport;
     setPendingImport(null);
     if (!file) return;
     try {
       const isJson = file.name.toLowerCase().endsWith('.json') || file.type === 'application/json';
+      let restoredText: string;
       if (isJson) {
         const text = await file.text();
         // The size ceiling is applied BEFORE parsing: an oversized backup used
         // to freeze the tab with no explanation.
         const parsed = parseJsonBackupText(text, effective);
         await importJsonBackup(parsed as Record<string, any[]>, effective);
-        setDbFeedback({
-          type: 'success',
-          text: t('settings.db.restoredJson', { file: file.name })
-        });
+        restoredText = t('settings.db.restoredJson', { file: file.name });
       } else {
         await importSqliteFile(file, effective);
-        setDbFeedback({
-          type: 'success',
-          text: t('settings.db.restoredSqlite', { file: file.name })
-        });
+        restoredText = t('settings.db.restoredSqlite', { file: file.name });
       }
+      setDbFeedback(withRelinkNotice(restoredText, await relinkMediaAfterRestore()));
       onDataReset();
     } catch (err: any) {
       setDbFeedback({
@@ -528,20 +551,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     try {
       const backupName = await exportSqliteFile();
       setLastExported(backupName);
+      let restoredText: string;
       if (mergeMode === 'replace') {
         await importJsonBackup(pending.parsed, effective);
-        setDbFeedback({
-          type: 'success',
-          text: t('settings.db.restoredJson', { file: pending.fileName })
-        });
+        restoredText = t('settings.db.restoredJson', { file: pending.fileName });
       } else {
         const result = await importJsonBackupMerge(pending.parsed, {
           mode: mergeMode,
           copyConflicts: mergeCopyConflicts,
           lang: effective
         });
-        setDbFeedback({ type: 'success', text: describeMergeResult(result, effective) });
+        restoredText = describeMergeResult(result, effective);
       }
+      setDbFeedback(withRelinkNotice(restoredText, await relinkMediaAfterRestore()));
       onDataReset();
     } catch (err: any) {
       setDbFeedback({
