@@ -28,6 +28,7 @@ import {
   VoiceSection,
   DatabaseSection,
   HubSection,
+  MobileHubSection,
   LLMConfigSection,
   SemanticIndexSection,
 } from '../components/settings/index.ts';
@@ -650,6 +651,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
 
       {/* Desktop only: HubSection renders nothing unless kind === 'tauri'. */}
       <HubSection onDataReset={onDataReset} />
+
+      {/* Mobile shell only: MobileHubSection renders nothing unless kind === 'capacitor'. */}
+      <MobileHubSection />
 
       <AppearanceSection
         theme={getTheme()}
