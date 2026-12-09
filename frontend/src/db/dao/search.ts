@@ -1,7 +1,7 @@
 /**
  * Search and Indexing: full-text search, lookup options, indexing catalogs.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter } from '../../platform/index.ts';
 import type { SearchResult } from '../../types/models.ts';
 import { foldForSearch } from '../../services/domainLogic.ts';
 import { translateKey } from '../../i18n/dictionaries.ts';
@@ -18,7 +18,7 @@ export const searchDao = {
     courseId: string;
     courseTitle: string;
   }>> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT l.id, l.title, l.content, l.duration_minutes,
              m.title AS module_title, m.course_id,
@@ -41,7 +41,7 @@ export const searchDao = {
     }));
   },
   async getConceptIndex(): Promise<Array<{ conceptId: string; conceptName: string; conceptDescription?: string }>> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, name, description FROM concept ORDER BY name ASC, id ASC');
     if (!res.length) return [];
     return res[0].values.map((row: any[]) => ({
@@ -57,7 +57,7 @@ export const searchDao = {
     resourceCategory?: string;
     resourceType: string;
   }>> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT id, title, description, category, type
       FROM learning_resource
@@ -76,7 +76,7 @@ export const searchDao = {
   async searchKnowledge(query: string, limit: number = 25): Promise<SearchResult[]> {
     const folded = foldForSearch((query || '').trim());
     if (folded.length < 2) return [];
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const results: SearchResult[] = [];
 
     // Matching runs in JS over the same fold as the query: SQLite's `lower()`
@@ -167,7 +167,7 @@ export const searchDao = {
     return results.slice(0, Math.max(1, limit));
   },
   async getLessonOptions(): Promise<Array<{ id: string; title: string; courseTitle: string; moduleTitle: string }>> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec(`
       SELECT l.id, l.title, r.title, m.title
       FROM lesson l

@@ -8,6 +8,7 @@ import type {
 } from '../../types/models.ts';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { dao } from '../../db/dao.ts';
+import { platformAdapter } from '../../platform/index.ts';
 import { localMediaService } from '../../services/localMediaService.ts';
 import {
   calculatePlaybackJump,
@@ -300,11 +301,25 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   // Ephemeral local media for the active lesson; revoked on lesson change or unmount.
   useEffect(() => {
     let isCancelled = false;
+    // The URL this effect issued, so the cleanup revokes exactly that URL
+    // (the adapter only revokes URLs it issued; an unknown one is ignored).
+    let issuedUrl: string | null = null;
 
     async function resolveMedia() {
       setMediaLoading(true);
-      const localUrl = await localMediaService.getPlaybackUrl(lesson.id);
-      if (isCancelled) return;
+      // The adapter throws when the lesson has no linked file; that is the
+      // normal "no local media" case here, not a failure.
+      let localUrl: string | null = null;
+      try {
+        localUrl = await platformAdapter.mediaUrl({ lessonId: lesson.id });
+      } catch {
+        localUrl = null;
+      }
+      if (isCancelled) {
+        if (localUrl) platformAdapter.revokeMediaUrl(localUrl);
+        return;
+      }
+      issuedUrl = localUrl;
 
       if (localUrl) {
         setPlaybackUrl(localUrl);
@@ -322,7 +337,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     resolveMedia();
     return () => {
       isCancelled = true;
-      localMediaService.revokePlaybackUrl(lesson.id);
+      if (issuedUrl) platformAdapter.revokeMediaUrl(issuedUrl);
     };
   }, [lesson.id, lesson.media_url]);
 
@@ -364,7 +379,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
       setFeedback({ type: 'error', text: res.error || 'Error asociando archivo.' });
       return;
     }
-    const url = await localMediaService.getPlaybackUrl(lesson.id);
+    const url = await platformAdapter.mediaUrl({ lessonId: lesson.id }).catch(() => null);
     setPlaybackUrl(url);
     setIsLocalMedia(true);
     setFeedback({ type: 'success', text: `Archivo "${file.name}" asociado localmente para esta sesión.` });

@@ -11,7 +11,7 @@ import { parsePdfFile } from './parsers/pdf.ts';
 import { parseEpubFile } from './parsers/epub.ts';
 import { resolveSourceFingerprint } from './fingerprint.ts';
 import { dao } from '../../db/dao.ts';
-import { dbBridge } from '../../db/sqliteBridge.ts';
+import { platformAdapter } from '../../platform/index.ts';
 
 export interface IngestionDeps {
   /**
@@ -103,7 +103,7 @@ export class LocalIngestionService {
    */
   async findExistingResourceByFingerprint(fingerprint: string): Promise<string | null> {
     try {
-      const db = dbBridge.getDatabase();
+      const db = platformAdapter.getDatabase();
       const resResource = db.exec(
         'SELECT id FROM learning_resource WHERE source_path LIKE ?',
         [`%${fingerprint}%`]
