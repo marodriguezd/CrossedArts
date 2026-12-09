@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Download, Upload, RotateCcw, Database, Check, Cpu, AlertTriangle, RefreshCw, Trash2, Info, Palette, Volume2, VolumeX, Mic } from 'lucide-react';
-import { exportSqliteFile, importSqliteFile, exportJsonBackup, importJsonBackup, parseJsonBackupText } from '../db/exportImport.ts';
+import { exportSqliteFile, importSqliteFile, exportJsonBackup, importJsonBackup, importJsonBackupMerge, generateJsonBackup, parseJsonBackupText, validateJsonBackup } from '../db/exportImport.ts';
 import { describeImportResult, describeConflicts, validateCoursePackage } from '../services/coursePackage.ts';
+import { describeMergeResult, planMergeBackup, toMergePreview, type MergeImportMode } from '../services/mergeImport.ts';
 import { dbBridge } from '../db/sqliteBridge.ts';
 import { aiService, AISettings } from '../ai/aiService.ts';
 import { speechService, type SpeechSettings } from '../services/speechService.ts';
@@ -301,6 +302,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
   const [pendingImport, setPendingImport] = useState<File | null>(null);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [packageFeedback, setPackageFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [mergeMode, setMergeMode] = useState<MergeImportMode>('add-only');
+  const [mergeCopyConflicts, setMergeCopyConflicts] = useState(false);
+  const [includeEmbeddings, setIncludeEmbeddings] = useState(true);
+  const [pendingMergeFile, setPendingMergeFile] = useState<{
+    fileName: string;
+    parsed: Record<string, any[]>;
+  } | null>(null);
+
+  // Merge preview, recomputed only when the file, the mode or the copy
+  // option changes. planMergeBackup is pure: it writes nothing.
+  const mergePreview = useMemo(() => {
+    if (!pendingMergeFile) return null;
+    // 'replace' needs no merge plan of its own: the preview shows the
+    // add-only counts (what the backup holds vs. what already exists).
+    const plan = planMergeBackup(
+      pendingMergeFile.parsed,
+      generateJsonBackup(),
+      {
+        mode: mergeMode === 'replace' ? 'add-only' : mergeMode,
+        copyConflicts: mergeCopyConflicts
+      }
+    );
+    return toMergePreview(plan, pendingMergeFile.fileName, mergeMode);
+  }, [pendingMergeFile, mergeMode, mergeCopyConflicts]);
 
   useEffect(() => {
     const unsubStorage = dbBridge.subscribeStorage((rep) => {
@@ -377,6 +402,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       return;
     }
 
+    // JSON backups open the merge preview (add-only / merge / replace).
+    // SQLite files keep the previous flow: they can only replace everything.
+    const isJson = file.name.toLowerCase().endsWith('.json') || file.type === 'application/json';
+    if (isJson) {
+      try {
+        const text = await file.text();
+        const parsed = parseJsonBackupText(text, effective);
+        const validation = validateJsonBackup(parsed, effective);
+        if (!validation.valid) {
+          setDbFeedback({
+            type: 'error',
+            text: validation.error || t('backup.err.invalidFile')
+          });
+          return;
+        }
+        setPendingMergeFile({ fileName: file.name, parsed: parsed as Record<string, any[]> });
+      } catch (err: any) {
+        setDbFeedback({ type: 'error', text: 'Error importando respaldo: ' + (err?.message || 'desconocido') });
+      }
+      return;
+    }
+
     setPendingImport(file);
   };
 
@@ -444,6 +491,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     }
   };
 
+  /**
+   * Executes the import chosen in the merge preview.
+   *
+   * Safety first: a .sqlite backup of the current database is downloaded
+   * BEFORE anything is written, so a merge (or a replace) can always be
+   * undone by restoring that file. If the safety backup cannot be produced,
+   * the import is aborted instead of running without a way back.
+   */
+  const executeMerge = async () => {
+    const pending = pendingMergeFile;
+    if (!pending) return;
+    setPendingMergeFile(null);
+    setDbFeedback(null);
+    try {
+      const backupName = await exportSqliteFile();
+      setLastExported(backupName);
+      if (mergeMode === 'replace') {
+        await importJsonBackup(pending.parsed, effective);
+        setDbFeedback({ type: 'success', text: `Respaldo JSON restaurado correctamente desde "${pending.fileName}".` });
+      } else {
+        const result = await importJsonBackupMerge(pending.parsed, {
+          mode: mergeMode,
+          copyConflicts: mergeCopyConflicts,
+          lang: effective
+        });
+        setDbFeedback({ type: 'success', text: describeMergeResult(result, effective) });
+      }
+      onDataReset();
+    } catch (err: any) {
+      setDbFeedback({ type: 'error', text: 'Error importando respaldo: ' + (err?.message || 'desconocido') });
+    }
+  };
+
   const executeResetClean = async () => {
     setIsResetConfirmOpen(false);
     setDbFeedback(null);
@@ -480,7 +560,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         onRequestPersistence={handleRequestPersistence}
         persistFeedback={persistFeedback}
         onExportSqlite={handleExport}
-        onExportJson={async () => { await exportJsonBackup(); }}
+        onExportJson={async () => { await exportJsonBackup({ includeEmbeddings }); }}
         onImportBackup={handleFileUpload}
         onImportPackage={handlePackageUpload}
         packageFeedback={packageFeedback}
@@ -494,6 +574,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         pendingImport={pendingImport}
         onClosePendingImport={() => setPendingImport(null)}
         onExecuteImport={executeImport}
+        includeEmbeddings={includeEmbeddings}
+        onIncludeEmbeddingsChange={setIncludeEmbeddings}
+        mergePreview={mergePreview}
+        onMergeModeChange={setMergeMode}
+        onMergeCopyConflictsChange={setMergeCopyConflicts}
+        onCloseMergePreview={() => setPendingMergeFile(null)}
+        onExecuteMerge={() => { void executeMerge(); }}
       />
 
       <AppearanceSection
