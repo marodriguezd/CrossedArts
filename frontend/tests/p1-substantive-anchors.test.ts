@@ -10,15 +10,7 @@ import { LocalEmbeddingEngine } from '../src/lib/localEmbeddings/engine.ts';
 import { fuseRankedCandidates } from '../src/lib/localRag/fusion.ts';
 import { isWithinScope } from '../src/lib/localRag/scope.ts';
 
-/**
- * P1.3 — "Tiene cuerpo" se separa de "es un hit semántico", y las anclas
- * sobreviven hasta la recuperación.
- *
- * Antes: todo hit semántico se marcaba `substantive: true` (los metadatos
- * satisfacían la puerta de procedencia) y los chunks de notas, tarjetas y
- * práctica perdían `resourceId`/`lessonId`, así que el filtro de ámbito los
- * descartaba aunque pertenecieran al ámbito.
- */
+// P1.3 — "Tiene cuerpo" se separa de "es un hit semántico", y las anclas sobreviven hasta la recuperación.
 
 const ENTITIES = {
   courses: [

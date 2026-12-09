@@ -102,13 +102,7 @@ def _normalize_check(sqltext: str) -> str:
 
 
 def _schema_per_table(path):
-    """Indexes, foreign keys and CHECKs of every table, normalized.
-
-    Comparing only index names missed a real divergence: fresh installs kept
-    `ON DELETE CASCADE` on `learning_session` while the browser schema (the
-    canonical one) declares `ON DELETE SET NULL`. Constraints are part of the
-    contract too.
-    """
+    """Indexes, foreign keys and CHECKs of every table, normalized."""
     from sqlalchemy import create_engine, inspect
 
     engine = create_engine(f"sqlite:///{path}")
@@ -150,11 +144,7 @@ def _schema_per_table(path):
 
 
 def test_fresh_create_all_and_migrated_schema_agree(tmp_path):
-    """`create_all()` and `alembic upgrade head` must build the SAME contract.
-
-    Indexes, foreign keys (including ON DELETE behaviour) and CHECK constraints
-    are compared table by table instead of trusting the docstrings.
-    """
+    """`create_all()` and `alembic upgrade head` must build the SAME contract."""
     import backend.app.models  # noqa: F401 - registers every table on the metadata
     from backend.app.core.database import Base
     from sqlalchemy import create_engine
@@ -194,12 +184,7 @@ def test_fresh_create_all_and_migrated_schema_agree(tmp_path):
 
 
 def test_session_history_survives_upgrade_from_previous_head(tmp_path):
-    """Upgrading keeps every session and switches the anchors to SET NULL.
-
-    Reproduces a real upgraded install: rows exist BEFORE the new revision. The
-    migration must preserve them (including a resource session whose resource
-    was already unlinked) and only change the rules, never the data.
-    """
+    """Upgrading keeps every session and switches the anchors to SET NULL."""
     from sqlalchemy import create_engine, inspect, text
 
     database_url = f"sqlite:///{tmp_path / 'upgraded.db'}"
@@ -288,15 +273,7 @@ def test_session_history_survives_upgrade_from_previous_head(tmp_path):
 
 
 def test_session_history_roundtrip_survives_downgrade(tmp_path):
-    """The downgrade restores the old rules without deleting a single session.
-
-    Rolling back is the path nobody exercises by hand: it re-adds the
-    anchor-requiring CHECK, which cannot represent a session whose resource was
-    unlinked (`ON DELETE SET NULL` produces exactly that state). The rule is to
-    re-derive the DECLARED scope of those rows — the history stays, only its
-    label becomes the global review it effectively is — and to do it BEFORE the
-    constraint is created, or the downgrade aborts half applied.
-    """
+    """The downgrade restores the old rules without deleting a single session."""
     from sqlalchemy import create_engine, inspect, text
 
     database_url = f"sqlite:///{tmp_path / 'roundtrip.db'}"
@@ -390,13 +367,7 @@ def test_session_history_roundtrip_survives_downgrade(tmp_path):
 
 
 def test_note_title_and_tags_are_backfilled_without_touching_content(tmp_path):
-    """Upgrading keeps every note and gives it a real title.
-
-    Reproduces a database created BEFORE `d2e3f4a5b6c7`: notes have only
-    `content`. The migration must preserve the content verbatim, derive a
-    non-empty `title` from the first non-empty line (or `Nota`) and leave `tags`
-    NULL. No note is rewritten or dropped.
-    """
+    """Upgrading keeps every note and gives it a real title."""
     from sqlalchemy import create_engine, text
 
     database_url = f"sqlite:///{tmp_path / 'notes.db'}"

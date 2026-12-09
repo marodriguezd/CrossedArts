@@ -9,35 +9,14 @@ import { DEFAULT_EMBEDDING_MODEL_ID } from './registry.ts';
 import { platformAdapter } from '../../platform/index.ts';
 
 /**
- * Semantic-corpus construction.
- *
- * Canonical indexing boundary:
- *
- *   domain entities (DAO/SQLite)
- *     -> `KnowledgeDocument` (ai/knowledge/adapters.ts)
- *       -> bounded semantic chunking
- *         -> vectors (embeddings)
- *           -> retrieval
- *
- * Everything entering the semantic pipeline goes through `KnowledgeDocument`:
- * the only abstraction that knows provenance, hierarchy, and canonical text.
- * This module just orchestrates the two later steps (chunking + content
- * identity) without duplicating business rules.
- *
- * The text and fragment ids produced here are IDENTICAL to those the direct
- * chunking over domain entities produced: the adapters build exactly the same
- * headers and bodies. Changing the boundary therefore alters no retrieval
- * result and invalidates no already-cached vectors.
+ * Semantic-corpus construction. Canonical indexing boundary: domain entities (DAO/SQLite) -> `KnowledgeDocument` (ai/knowledge/adapters.ts) -> bounded semantic chunking -> vectors (embeddings) -> retrieval.
+ * Everything entering the semantic pipeline goes through `KnowledgeDocument`: the only abstraction that knows provenance, hierarchy, and canonical text. The text and fragment ids produced here are IDENTICAL to those of direct chunking over domain entities, so changing the boundary alters no retrieval result and invalidates no already-cached vectors.
  */
 
 export interface SemanticCorpusResult {
-  /** Fragments with their content identity already resolved. */
   chunks: SemanticChunk[];
-  /** Fragments whose SHA-256 was recomputed in this pass. */
   recomputedHashes: number;
-  /** Fragments whose SHA-256 was reused from the manifest. */
   reusedHashes: number;
-  /** Entries purged because the material left the corpus. */
   purgedHashes: number;
 }
 
@@ -64,23 +43,16 @@ export async function buildSemanticCorpus(
 }
 
 /**
- * Memoized `chunkId -> contentHash` map, keyed by data revision + model.
- *
- * Rebuilding the whole corpus on EVERY semantic query (documents, chunking and
- * manifest resolution) was the dominant cost of retrieval. The map is derived
- * data, so it is invalidated whenever the database changes: `getDataRevision()`
- * advances on every persist, reload and import.
+ * Memoized `chunkId -> contentHash` map, keyed by data revision + model. Rebuilding the whole corpus on EVERY semantic query was the dominant cost of retrieval. The map is derived data, invalidated whenever the database changes: `getDataRevision()` advances on every persist, reload and import.
  */
 let chunkHashMapCache: { key: string; map: Map<string, string> } | null = null;
 
-/** Drops the memoized map (explicit invalidation for tests and callers). */
 export function invalidateCurrentChunkHashes(): void {
   chunkHashMapCache = null;
 }
 
 /**
- * CURRENT `chunkId -> contentHash` map of the corpus, used to validate cached
- * vectors. A fragment missing from the map counts as stale.
+ * CURRENT `chunkId -> contentHash` map of the corpus, used to validate cached vectors. A fragment missing from the map counts as stale.
  */
 export async function buildCurrentChunkHashes(
   entities: DomainKnowledgeEntities,

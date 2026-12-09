@@ -4,25 +4,17 @@ import { readFileSync } from 'node:fs';
 import { dbBridge, DatabaseInitializationError, setDbLanguage } from '../src/db/sqliteBridge.ts';
 import { dao, setDaoLanguage } from '../src/db/dao.ts';
 
-// These tests assert Spanish copy: pin the data layer explicitly instead of
-// inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
+// These tests assert Spanish copy: pin the data layer explicitly instead of inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
 setDbLanguage('es');
 setDaoLanguage('es');
 import { resolveLocalDay, shiftIsoDay, computeActiveStreak, parseUtcOffsetToMinutes } from '../src/services/localDate.ts';
 import { retrieveLocalContext } from '../src/lib/localRag/retrieval.ts';
 import { aiService } from '../src/ai/aiService.ts';
 
-// ---------------------------------------------------------------------------
 // A. Ciclo de vida de inicialización (defecto: "Database not initialized")
-// ---------------------------------------------------------------------------
 
 test('16.1 Concurrent init() calls share a single initialization (StrictMode double-mount safe)', async () => {
-  // Reproduce el ciclo de vida real que provocaba el defecto: React StrictMode
-  // monta -> desmonta -> monta el efecto de useAppData, y además KnowledgeGraph
-  // es perezosa y pide datos por su cuenta. Antes, cada llamada ejecutaba su
-  // PROPIA secuencia completa (initSqlJs + loadFromStorage + migraciones +
-  // persist) porque la comprobación `if (this.db && this.isInitialized)` no es
-  // atómica respecto a los `await` intermedios.
+  // Reproduce el ciclo de vida real que provocaba el defecto: React StrictMode monta -> desmonta -> monta el efecto de useAppData, y además KnowledgeGraph es perezosa y pide datos por su cuenta. Antes, cada llamada ejecutaba su
   await dbBridge.init();
 
   // Un puente nuevo sin base de datos inicializada parte del estado limpio.
@@ -43,8 +35,7 @@ test('16.1 Concurrent init() calls share a single initialization (StrictMode dou
 });
 
 test('16.2 A view calling getDatabase() before init never leaks the raw English error', async () => {
-  // El defecto observado: `getDatabase()` lanzaba el texto interno en inglés
-  // "Database not initialized", que KnowledgeGraph pintaba literalmente.
+  // El defecto observado: `getDatabase()` lanzaba el texto interno en inglés "Database not initialized", que KnowledgeGraph pintaba literalmente.
   const uninitialized = new (dbBridge.constructor as any)();
 
   let thrown: any = null;
@@ -72,8 +63,7 @@ test('16.3 Initialization exposes a terminal state and KnowledgeGraph awaits it'
   assert.equal(fresh.getInitState(), 'ready', 'Una inicialización correcta deja un estado terminal claro');
   assert.equal(fresh.getInitFailure(), null);
 
-  // La vista perezosa espera la inicialización en curso en vez de suponer que
-  // la base de datos ya existe.
+  // La vista perezosa espera la inicialización en curso en vez de suponer que la base de datos ya existe.
   const ensureResult = await fresh.ensureInitialized();
   assert.equal(ensureResult, fresh.getDatabase());
   assert.equal(fresh.getInitState(), 'ready');
@@ -92,13 +82,9 @@ test('16.4 ensureInitialized() is safe from concurrent callers (no second init s
 });
 
 test('16.5 A failed initialization is a first-class state and never reports success', async () => {
-  // Se fuerza un fallo real de la secuencia de inicialización. La dependencia
-  // crítica es la carga del WASM de SQLite: si falla, antes solo se registraba en
-  // consola y la aplicación continuaba renderizándose contra una base de datos
-  // inexistente (de ahí el "Database not initialized" en el grafo).
+  // Se fuerza un fallo real de la secuencia de inicialización. La dependencia crítica es la carga del WASM de SQLite: si falla, antes solo se registraba en consola y la aplicación continuaba renderizándose contra una base de datos
   const fresh = new (dbBridge.constructor as any)();
-  // loadFromStorage lanza: con un almacen corrupto y sin guardado de respaldo la
-  // inicialización no puede completarse.
+  // loadFromStorage lanza: con un almacen corrupto y sin guardado de respaldo la inicialización no puede completarse.
   fresh.loadFromStorage = async () => {
     throw new Error('IndexedDB bloqueado por el navegador');
   };
@@ -133,15 +119,13 @@ test('16.5 A failed initialization is a first-class state and never reports succ
   assert.equal(dbErr.failure.code, failure.code);
   assert.ok(!dbErr.message.includes('Database not initialized'));
 
-  // Un reintento explícito vuelve a intentar la inicialización (no queda
-  // envenenado en un estado de fallo permanente).
+  // Un reintento explícito vuelve a intentar la inicialización (no queda envenenado en un estado de fallo permanente).
   assert.equal(fresh.getInitState(), 'failed');
 });
 
 test('16.6 useAppData no longer renders the app after an initialization failure', () => {
   const hook = readFileSync(new URL('../src/hooks/useAppData.ts', import.meta.url), 'utf8');
-  // El defecto: `finally { setLoading(false) }` se ejecutaba también en fallo,
-  // de modo que la aplicación se renderizaba sin base de datos.
+  // El defecto: `finally { setLoading(false) }` se ejecutaba también en fallo, de modo que la aplicación se renderizaba sin base de datos.
   assert.ok(hook.includes('initError'), 'useAppData debe exponer el error de inicialización');
   assert.ok(/setInitError\(failure\)/.test(hook), 'El fallo debe registrarse en el estado');
 
@@ -171,9 +155,7 @@ test('16.8 No native dialogs and controlled Spanish messages remain in the app s
   }
 });
 
-// ---------------------------------------------------------------------------
 // D. Coordinación multi-pestaña
-// ---------------------------------------------------------------------------
 
 test('16.9 A mutation message carries a revision so peers can detect a newer version', () => {
   const bridge = readFileSync(new URL('../src/db/sqliteBridge.ts', import.meta.url), 'utf8');
@@ -195,9 +177,7 @@ test('16.10 ensureFresh() is a no-op when this tab holds the newest revision', a
   assert.equal(dbBridge.getDatabase(), before, 'Sin estado obsoleto no se recarga ni se pierde la instancia');
 });
 
-// ---------------------------------------------------------------------------
 // B. Historial de estudio reciente
-// ---------------------------------------------------------------------------
 
 test('16.11 A completed lesson-only session appears in the recent study history', async () => {
   await dbBridge.init();
@@ -208,9 +188,7 @@ test('16.11 A completed lesson-only session appears in the recent study history'
   const mod = await dao.createModule({ courseId, title: 'Módulo Historial' });
   const lesson = await dao.createLesson({ moduleId: mod.id!, title: 'Lección Solo Ámbito' });
 
-  // Sesión con `lesson_id` pero SIN `resource_id`: el filtro anterior
-  // (`resource_id IS NOT NULL`) la excluía del historial reciente.
-  // Completada y con `ended_at`, como exige el predicado canónico de estudio.
+  // Sesión con `lesson_id` pero SIN `resource_id`: el filtro anterior (`resource_id IS NOT NULL`) la excluía del historial reciente.
   const sid = 'test-ss-lesson-only-16';
   db.run(
     `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, questions_answered, correct_answers, status)
@@ -238,8 +216,7 @@ test('16.11 A completed lesson-only session appears in the recent study history'
   assert.equal(courseFound!.lesson_id, undefined, 'Una sesión de curso no inventa lección');
   assert.equal(courseFound!.resource_title, 'Curso Historial 16');
 
-  // El repaso transversal (ámbito GLOBAL) es un ámbito explícito y de primera
-  // clase: aparece en el historial con scope='global' y sin inventar anclas.
+  // El repaso transversal (ámbito GLOBAL) es un ámbito explícito y de primera clase: aparece en el historial con scope='global' y sin inventar anclas.
   db.run(
     `INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, status)
      VALUES ('test-ss-scope-less-16', NULL, NULL, 'global', datetime('now'), datetime('now', '+5 minutes'), 5, 'practice', 1, 'completed')`
@@ -266,9 +243,7 @@ test('16.11 A completed lesson-only session appears in the recent study history'
   await dbBridge.persist();
 });
 
-// ---------------------------------------------------------------------------
 // C. Día de estudio local (frontera de medianoche)
-// ---------------------------------------------------------------------------
 
 test('16.12 Local day resolution is deterministic and honours an explicit UTC offset', () => {
   // 2026-10-03T22:15:00Z -> en UTC+2 es 2026-10-04 (día local siguiente).
@@ -278,10 +253,6 @@ test('16.12 Local day resolution is deterministic and honours an explicit UTC of
   assert.equal(madrid.utcOffsetModifier, '+120 minutes');
 
   // Desplazamiento cero: el modificador DEBE ser '0 minutes', nunca ''.
-  // SQLite trata '' como modificador inválido y `date(x, '')` devuelve NULL para
-  // todas las filas, lo que ponia la racha y el resumen de "hoy" a cero para
-  // cualquier usuario en UTC. Este fallo solo se manifiestaba en husos con
-  // desplazamiento distinto de cero, por eso se fija de forma explicita.
   const utc = resolveLocalDay(instant, '+00:00');
   assert.equal(utc.day, '2026-10-03', 'Sin desplazamiento el día es el UTC');
   assert.equal(utc.utcOffsetModifier, '0 minutes');
@@ -294,8 +265,7 @@ test('16.12 Local day resolution is deterministic and honours an explicit UTC of
 });
 
 test('16.12b A zero UTC offset still matches today sessions in SQLite', async () => {
-  // Regresión del defecto anterior: con el modificador vacío, `date(started_at, ?)`
-  // devolvía NULL en UTC y ni el resumen de hoy ni la racha encontraban nada.
+  // Regresión del defecto anterior: con el modificador vacío, `date(started_at, ?)` devolvía NULL en UTC y ni el resumen de hoy ni la racha encontraban nada.
   await dbBridge.init();
   const db = dbBridge.getDatabase();
 
@@ -327,8 +297,7 @@ test('16.13 parseUtcOffsetToMinutes rejects malformed offsets', () => {
 test('16.14 Streak arithmetic counts consecutive local days without double counting', () => {
   // Con actividad hoy: cuenta hoy y hacia atrás.
   assert.equal(computeActiveStreak(['2026-10-04', '2026-10-03', '2026-10-02'], '2026-10-04'), 3);
-  // Sin actividad hoy pero con ayer y anteayer: la racha sigue viva y cuenta
-  // desde ayer, sin inventar un día más.
+  // Sin actividad hoy pero con ayer y anteayer: la racha sigue viva y cuenta desde ayer, sin inventar un día más.
   assert.equal(computeActiveStreak(['2026-10-03', '2026-10-02'], '2026-10-04'), 2);
   // Sin actividad hoy ni ayer: racha rota.
   assert.equal(computeActiveStreak(['2026-10-02'], '2026-10-04'), 0);
@@ -351,8 +320,7 @@ test('16.16 The streak query is parameterized and no longer uses the UTC date("n
   const db = dbBridge.getDatabase();
   // El resumen de hoy y la racha deben pasar el día local como parámetro.
   assert.ok(db, 'La base de datos debe estar inicializada');
-  // Las consultas de sesión viven en su propio módulo del DAO; se inspecciona
-  // ahí (y en la fachada) para que la aserción apunte al código real.
+  // Las consultas de sesión viven en su propio módulo del DAO; se inspecciona ahí (y en la fachada) para que la aserción apunte al código real.
   const sources = [
     readFileSync(new URL('../src/db/dao.ts', import.meta.url), 'utf8'),
     readFileSync(new URL('../src/db/dao/sessions.ts', import.meta.url), 'utf8')
@@ -368,7 +336,6 @@ test('16.17 Today summary and streak stay consistent across the local day bounda
   const { day: localToday, utcOffsetModifier } = resolveLocalDay();
 
   // Una sesión de hace 3 días (en días UTC) cuenta como actividad real:
-  // completada y con `ended_at`, como exige el predicado de estudio.
   db.run(
     `INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, status)
      VALUES ('test-ss-dayboundary-16', 'c1-react', 'resource', datetime('now', '-3 days'), datetime('now', '-3 days', '+25 minutes'), 25, 'flashcards', 2, 'completed')`
@@ -391,9 +358,7 @@ test('16.17 Today summary and streak stay consistent across the local day bounda
   await dbBridge.persist();
 });
 
-// ---------------------------------------------------------------------------
 // H. Recuperación RAG sin N+1
-// ---------------------------------------------------------------------------
 
 test('16.19 The RAG query path stays correct after removing the N+1 course lookup', async () => {
   await dbBridge.init();
@@ -415,8 +380,7 @@ test('16.19 The RAG query path stays correct after removing the N+1 course looku
   assert.equal(entry!.moduleTitle, 'Módulo RAG Índice');
   assert.equal(entry!.courseTitle, 'Curso RAG Índice 16');
 
-  // El contenido de la lección sigue siendo recuperable (mismo resultado que con
-  // la reconstrucción de jerarquía por curso).
+  // El contenido de la lección sigue siendo recuperable (mismo resultado que con la reconstrucción de jerarquía por curso).
   const result = await retrieveLocalContext('hipsocicloides', 4, { resourceId: courseId, lessonId: lesson.id! });
   assert.ok(result.documents.some(d => d.id === lesson.id && d.sourceType === 'lesson'), 'La lección debe recuperarse por su contenido');
   const doc = result.documents.find(d => d.id === lesson.id)!;
@@ -435,9 +399,7 @@ test('16.20 The retrieval path no longer calls getCourseById per course', () => 
   assert.ok(source.includes('dao.getLessonIndex()'), 'Debe usar el índice plano de lecciones');
 });
 
-// ---------------------------------------------------------------------------
 // I. Clave de API: privacidad
-// ---------------------------------------------------------------------------
 
 test('16.21 The OpenAI API key is kept in memory unless persistence is explicitly opted in', () => {
   const store = new Map<string, string>();

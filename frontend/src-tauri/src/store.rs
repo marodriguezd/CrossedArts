@@ -1,8 +1,7 @@
 //! Shared desktop storage state for CrossedArts (Tauri, step 2).
 //!
-//! The native database lives in `~/CrossedArts/crossedarts.sqlite`
-//! (the `CrossedArts` folder of the user home on every platform) with a
-//! JSON sidecar `crossedarts-meta.json` holding the monotonic revision,
+//! The native database lives in `~/CrossedArts/crossedarts.sqlite`,
+//! with a JSON sidecar `crossedarts-meta.json` holding the monotonic revision,
 //! the hub pairing code and the hash of the hub token. The revision is
 //! the file's truth: `HubState` mirrors it in memory, every bump goes
 //! through [`bump_revision`] so the two never drift.
@@ -40,9 +39,7 @@ pub struct HubState {
     /// SHA-256 hex of the current hub token, if a device is paired.
     /// The plaintext token is never stored.
     pub token_hash: Option<String>,
-    /// True once the sidecar has been loaded into this struct.
     pub loaded: bool,
-    /// True once the axum server has been spawned (see `hub.rs`).
     pub server_started: bool,
     pub lan_url: Option<String>,
 }
@@ -62,11 +59,6 @@ pub struct Meta {
     pub token_hash: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// Paths
-// ---------------------------------------------------------------------------
-
-/// `~/CrossedArts` (the `CrossedArts` folder of the user home).
 #[allow(deprecated)]
 pub fn crossedarts_dir() -> Result<PathBuf, String> {
     let home = std::env::home_dir().ok_or("cannot resolve home directory")?;
@@ -103,10 +95,6 @@ fn backup_path() -> Result<PathBuf, String> {
     Ok(crossedarts_dir()?.join(format!("crossedarts.sqlite.bak-{millis}")))
 }
 
-// ---------------------------------------------------------------------------
-// Meta sidecar
-// ---------------------------------------------------------------------------
-
 pub fn load_meta() -> Meta {
     match meta_path().and_then(|p| fs::read_to_string(p).map_err(|e| e.to_string())) {
         Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
@@ -126,7 +114,6 @@ pub fn save_meta(meta: &Meta) -> Result<(), String> {
     Ok(())
 }
 
-/// Load the sidecar into `HubState` once (no-op afterwards).
 pub fn ensure_hub_loaded(hub: &Hub) -> Result<(), String> {
     let mut guard = hub
         .inner
@@ -143,7 +130,6 @@ pub fn ensure_hub_loaded(hub: &Hub) -> Result<(), String> {
     Ok(())
 }
 
-/// Persist the in-memory hub state to the sidecar.
 pub fn persist_hub(hub: &Hub) -> Result<(), String> {
     let guard = hub
         .inner
@@ -158,7 +144,6 @@ pub fn persist_hub(hub: &Hub) -> Result<(), String> {
     save_meta(&meta)
 }
 
-/// Increment the monotonic revision by 1, in memory and on disk.
 pub fn bump_revision(hub: &Hub) -> Result<u64, String> {
     {
         let mut guard = hub
@@ -174,10 +159,6 @@ pub fn bump_revision(hub: &Hub) -> Result<u64, String> {
         .map_err(|_| "hub state lock poisoned".to_string())?;
     Ok(guard.revision)
 }
-
-// ---------------------------------------------------------------------------
-// SQLite connection helpers
-// ---------------------------------------------------------------------------
 
 /// Open the database file with the pragmas the desktop adapter relies on:
 /// WAL + `synchronous=NORMAL` (writes land in the file immediately, so
@@ -271,7 +252,6 @@ pub fn replace_db_bytes(db: &DbConn, bytes: &[u8]) -> Result<(), String> {
         .conn
         .lock()
         .map_err(|_| "database lock poisoned".to_string())?;
-    // Close the current connection before touching the file.
     if let Some(conn) = guard.take() {
         drop(conn);
     }
@@ -285,7 +265,6 @@ pub fn replace_db_bytes(db: &DbConn, bytes: &[u8]) -> Result<(), String> {
         let _ = fs::remove_file(&tmp);
         return Err(e);
     }
-    // Remove stale WAL companions so the new file opens clean.
     for suffix in ["-wal", "-shm"] {
         let _ = fs::remove_file(PathBuf::from(format!("{}{suffix}", path.to_string_lossy())));
     }
@@ -308,11 +287,6 @@ pub fn checkpoint(db: &DbConn) -> Result<(), String> {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Small pure helpers (unit-tested)
-// ---------------------------------------------------------------------------
-
-/// Lowercase hex of raw bytes.
 pub fn to_hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -321,8 +295,7 @@ pub fn to_hex(bytes: &[u8]) -> String {
     out
 }
 
-/// First SQL keyword of a statement, uppercased (`SELECT`, `WITH`, ...).
-/// Used by `db_exec` to pick the query path (contract §3).
+/// First SQL keyword, uppercased; used by `db_exec` to pick the query path (contract §3).
 pub fn first_keyword(sql: &str) -> String {
     sql.trim_start()
         .split(|c: char| c.is_whitespace() || c == '(')
@@ -331,7 +304,6 @@ pub fn first_keyword(sql: &str) -> String {
         .to_ascii_uppercase()
 }
 
-/// Six-digit pairing code, zero-padded.
 pub fn format_pairing_code(n: u32) -> String {
     format!("{:06}", n % 1_000_000)
 }
@@ -422,8 +394,6 @@ mod tests {
             !remaining.iter().any(|n| n.contains("bak-1700000000001")),
             "second-oldest backup must be pruned: {remaining:?}"
         );
-        // Companions of pruned backups are gone; companions of kept
-        // backups, the live db and unrelated files survive.
         assert!(
             !remaining
                 .iter()

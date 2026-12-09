@@ -1,17 +1,3 @@
-/**
- * User notes.
- *
- * Domain contract (mirrors the backend): a note can be STANDALONE — SQL NULL
- * in `resource_id`/`lesson_id`, `undefined` in the mapped object
- * (`mapNoteRow`). No placeholder resources "fix" the link, and deleting the
- * resource or lesson UNLINKS the note instead of destroying it.
- *
- * `title` is part of that contract, not decoration: the schema declares it NOT
- * NULL, so it is DERIVED from the content when the caller gives none. A note
- * written here with only content and the same note created through the API must
- * end up with the same headline — the placeholder is the last resort for
- * content that carries no text at all, never the rule.
- */
 import { platformAdapter } from '../../platform/index.ts';
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
@@ -19,16 +5,14 @@ import { mapNoteRow } from './sqlRows.ts';
 import { graphDao } from './graph.ts';
 import type { Note } from '../../types/models.ts';
 
-/** Same width as the column and as the backend's `derive_note_title`. */
+// Contrato (espejo del backend): una nota puede ser STANDALONE (resource_id/lesson_id
+// NULL en SQL, undefined en el objeto mapeado). Nunca se crean recursos placeholder, y
+// borrar el recurso o la lección la DESVINCULA, no la destruye. title es contrato, no
+// adorno: NOT NULL en el esquema, derivado del contenido cuando el llamante no da ninguno.
 export const TITLE_MAX_LENGTH = 255;
 
-/**
- * First non-empty line of the content, or `fallback` when it has no text.
- *
- * Kept byte-for-byte equivalent to `derive_note_title` in
- * `backend/app/services/note.py`: the browser and the API must title the same
- * note the same way, so a change here is a change there.
- */
+// Equivalente byte a byte a derive_note_title del backend: navegador y API deben titular
+// igual la misma nota; cambiar aquí es cambiar allí.
 export function deriveNoteTitle(content: string | null | undefined, fallback: string): string {
   for (const line of (content ?? '').split(/\r?\n/)) {
     const stripped = line.trim();
@@ -40,12 +24,10 @@ export function deriveNoteTitle(content: string | null | undefined, fallback: st
 export const noteDao = {
   async updateNote(id: string, fields: { title?: string; content?: string; tags?: string; resource_id?: string | null; lesson_id?: string | null }): Promise<void> {
     const db = platformAdapter.getDatabase();
-    // A blank title cannot be stored: the column is NOT NULL and the API rejects
-    // it with 422. Derive one from the content sent along with it; when the
-    // caller sent no content either, `null` leaves the stored title untouched
-    // (COALESCE), which is the honest "nothing to retitle from" outcome.
     let titleParam: string | null = null;
     if (fields.title !== undefined) {
+      // Un título en blanco no se puede almacenar (NOT NULL; la API responde 422): derivarlo
+      // del contenido enviado. Sin contenido tampoco, null deja el título guardado intacto.
       const trimmed = fields.title.trim().slice(0, TITLE_MAX_LENGTH);
       titleParam =
         trimmed ||
@@ -72,22 +54,19 @@ export const noteDao = {
     );
     await platformAdapter.persist();
   },
+  // Era un nodo del grafo: podar aquí sus conexiones explícitas o quedarían colgando
+  // hasta el próximo montaje del grafo.
   async deleteNote(id: string): Promise<boolean> {
     const db = platformAdapter.getDatabase();
     db.run('DELETE FROM note WHERE id = ?', [id]);
-    // The note was a graph node: explicit connections touching it would
-    // dangle without an end, so prune them here instead of waiting for the
-    // next graph mount (same pattern as deleteCourse/deleteModule/deleteLesson).
     await graphDao.pruneDanglingConnections();
     await platformAdapter.persist();
     return true;
   },
+  // Con lección dada, ámbito estricto a esa lección: el antiguo OR devolvía notas de
+  // OTRAS lecciones del mismo curso que comparten resource_id.
   async getNotesForResource(resourceId: string, lessonId?: string): Promise<Note[]> {
     const db = platformAdapter.getDatabase();
-    // With a lesson given, scope strictly to that lesson. The old
-    // `resource_id = ? OR lesson_id = ?` returned notes from OTHER lessons of
-    // the same course (sharing `resource_id`), polluting the lesson workspace
-    // and its progress state.
     const res = lessonId
       ? db.exec('SELECT id, resource_id, lesson_id, title, content, tags, created_at, updated_at FROM note WHERE lesson_id = ? ORDER BY updated_at DESC', [lessonId])
       : db.exec('SELECT id, resource_id, lesson_id, title, content, tags, created_at, updated_at FROM note WHERE resource_id = ? ORDER BY updated_at DESC', [resourceId]);
@@ -111,12 +90,9 @@ export const noteDao = {
   },
   async addNote(note: Partial<Note>): Promise<void> {
     const db = platformAdapter.getDatabase();
-    // Random suffix: two notes born in the same millisecond must not collide on
-    // the primary key (same pattern as every entity).
+    // Sufijo aleatorio: dos notas nacidas en el mismo milisegundo no deben colisionar en la PK.
     const id = 'note-' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
     const content = note.content || '';
-    // Same rule as the API: a real headline from the content, and the
-    // placeholder only when the note has no usable text at all.
     const title =
       note.title?.trim().slice(0, TITLE_MAX_LENGTH) ||
       deriveNoteTitle(content, translateKey(daoLang(), 'dao.note.defaultTitle'));

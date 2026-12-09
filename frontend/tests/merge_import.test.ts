@@ -1,11 +1,4 @@
-/**
- * Merge import (add-only / merge) for JSON backups.
- *
- * The planner (`services/mergeImport.ts`) is pure: these tests drive it with
- * plain dumps. The write path (`importJsonBackupMerge`) runs against the
- * real seeded database like the export/import suite does, and every test
- * that mutates the DB restores the initial dump at the end.
- */
+// Merge import (add-only / merge) for JSON backups.
 import test from 'node:test';
 import assert from 'node:assert';
 import { dbBridge } from '../src/db/sqliteBridge.ts';
@@ -155,8 +148,7 @@ test('merge plan: conflicting note is duplicated as a copy in merge mode only', 
   assert.equal(notes.copies[0].row.content, 'Contenido DISTINTO de la nota');
   assert.equal(notes.conflicts[0].copiedTo, notes.copies[0].toId);
 
-  // Copy ids are deterministic: planning twice yields the same copy id, so
-  // merging the same backup twice cannot create a second copy.
+  // Copy ids are deterministic: planning twice yields the same copy id, so merging the same backup twice cannot create a second copy.
   const again = planMergeBackup(incoming, local, { mode: 'merge', copyConflicts: true });
   assert.equal(
     again.tables.find((entry) => entry.table === 'note')!.copies[0].toId,
@@ -329,9 +321,7 @@ test('merge plan: a flashcard without resource_id is merged, not orphaned (B1)',
 test('merge plan: a conflicting flashcard whose resource was deep-copied attaches to the copy', () => {
   const local = baseLocal();
   const incoming = emptyDump();
-  // The resource conflicts (different title) and is deep-copied; the
-  // flashcard conflicts too (different front). The flashcard copy must
-  // point at the copied resource, not be dropped.
+  // The resource conflicts (different title) and is deep-copied; the flashcard conflicts too (different front). The flashcard copy must point at the copied resource, not be dropped.
   incoming.learning_resource = [
     { ...local.learning_resource[0], title: 'Curso entrante DISTINTO' }
   ];

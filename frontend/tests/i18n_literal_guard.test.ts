@@ -1,27 +1,4 @@
-/**
- * Guardia de la i18n: el copy en español no puede crecer fuera de los diccionarios.
- *
- * Contexto medido: la app soporta seis idiomas (en/es/de/fr/it/zh) y su catálogo
- * tiene ~950 claves. El copy de vista, los mensajes de error, las etiquetas de
- * presentación, los atributos ARIA y los placeholders viven en
- * `src/i18n/locales/*` y se resuelven con `translateKey`/`useLanguage`.
- *
- * Fija el máximo POR FICHERO, así que:
- *
- *   - un fichero nuevo no puede empezar con copy en español (máximo 0);
- *   - un fichero existente no puede sumar ni un literal más;
- *   - al migrar copy, BAJA su número en `SPANISH_LITERAL_BUDGET`. Nunca sube.
- *
- * `SPANISH_LITERAL_BUDGET` sólo conserva las entradas que NO son copy: un signo
- * de puntuación que el tokenizador necesita y dos identificadores de dominio que
- * se persisten tal cual. Todo lo demás está en cero, y un fichero ausente del
- * mapa también vale cero.
- *
- * Es una guardia de estructura (lee el fuente y nombra fichero y línea), no un
- * contador de menciones. El primer detector es un proxy que detecta literales
- * entre comillas con caracteres acentuados; el segundo detector (P9, más
- * abajo) cubre su punto ciego: texto JSX suelto y español sin tildes.
- */
+// Guardia de la i18n: el copy en español no puede crecer fuera de los diccionarios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -41,13 +18,9 @@ const SOURCE_ROOTS = ['components', 'pages', 'services'].map((dir) => join(SRC, 
 /** Un literal con caracteres exclusivamente españoles no puede ser otra cosa. */
 const SPANISH_LITERAL = /["'][^"']*[áéíóúñ¿¡][^"']*["']/;
 
-/**
- * Máximo actual por fichero. SÓLO BAJA: al migrar copy a `translateKey`, baja su
- * número aquí en el mismo cambio.
- */
+// Máximo actual por fichero. SÓLO BAJA: al migrar copy a `translateKey`, baja su número aquí en el mismo cambio.
 const SPANISH_LITERAL_BUDGET: Record<string, number> = {
-  // Un solo «¡» en la lista de separadores de palabra: es un signo que el
-  // tokenizador de la paleta necesita, no texto de interfaz.
+  // Un solo «¡» en la lista de separadores de palabra: es un signo que el tokenizador de la paleta necesita, no texto de interfaz.
   'services/commandPalette.ts': 1,
 };
 
@@ -98,31 +71,11 @@ function measure(): { counts: Map<string, number>; firstOffender: Map<string, st
   return { counts, firstOffender };
 }
 
-/**
- * Segundo detector (P9): texto JSX suelto y literales entre comillas con
- * español SIN tildes, el punto ciego del primer detector.
- *
- * Es un proxy por palabras, no un parser: una línea cuenta como máximo un
- * hallazgo (el literal manda sobre el JSX de la misma línea).
- *
- *   - Texto JSX: se quitan literales, expresiones `{...}` y etiquetas y se
- *     busca una palabra funcional española (de, la, el, en, con, para…).
- *     Las letras sueltas no cuentan: `(e) =>` o `a.x` no son español.
- *   - Literal entre comillas: cuenta si trae una palabra distintiva
- *     (descargar, restaurar, guardar, modelo…) o dos funcionales. Un valor
- *     de enum de una sola palabra (`'error'`, `'ready'`) no es copy.
- *
- * Exclusiones deliberadas (documentadas, no olvidos):
- *   - listas de clases Tailwind, etiquetas de idioma (`'es-ES'`) e
- *     identificadores de dominio (`'curso'`, `'recurso'`);
- *   - líneas `keywords:` de la paleta (dato de búsqueda, no copy renderizado);
- *   - la coincidencia `includes('cancelada')` de SettingsView (match en
- *     runtime contra el texto del motor, no copy de interfaz).
- *
- * Lo que queda fuera: el copy que vive en datos (descripciones de modelos
- * en los registros, mensajes de error de servicios) se cuenta como deuda en
- * el presupuesto, no como falso positivo: migrarlo es trabajo aparte.
- */
+// Segundo detector (P9): texto JSX suelto y literales entre comillas con español SIN tildes, el punto ciego del primer detector.
+// Exclusiones deliberadas (documentadas, no olvidos): listas de clases Tailwind, etiquetas de idioma
+// ('es-ES') e identificadores de dominio ('curso', 'recurso'); líneas `keywords:` de la paleta (dato de
+// búsqueda, no copy renderizado); la coincidencia `includes('cancelada')` de SettingsView (match en
+// runtime contra el texto del motor, no copy de interfaz).
 const JSX_WORDS = [
   'de', 'la', 'el', 'los', 'las', 'un', 'una', 'unos', 'unas', 'en', 'con',
   'por', 'para', 'que', 'se', 'su', 'sus', 'del', 'al', 'es', 'son', 'no',
@@ -173,12 +126,7 @@ function lineWords(text: string): string[] {
     .filter((word) => word.length > 0);
 }
 
-/**
- * Máximo actual por fichero del segundo detector. SÓLO BAJA: al migrar copy
- * a `translateKey`, baja su número aquí en el mismo cambio. Medido tras la
- * migración P9 de Ajustes (cero hallazgos en Ajustes); el resto es deuda
- * anterior en otras vistas y servicios.
- */
+// Máximo actual por fichero del segundo detector. SÓLO BAJA: al migrar copy a `translateKey`, baja su número aquí en el mismo cambio. Medido tras la migración P9 de Ajustes (cero hallazgos en Ajustes); el resto es deuda
 const JSX_LITERAL_BUDGET: Record<string, number> = {
   'components/ai/AIAssistantDrawer.tsx': 16,
   'components/ai/WebGpuDiagnosticGuide.tsx': 38,

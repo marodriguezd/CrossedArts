@@ -45,7 +45,6 @@ class KnowledgeService:
         if not concept:
             return False
 
-        # Eliminar conexiones asociadas
         db.query(KnowledgeConnection).filter(
             or_(
                 and_(KnowledgeConnection.source_id == concept_id, KnowledgeConnection.source_type == "concept"),
@@ -116,7 +115,6 @@ class KnowledgeService:
             rel_id = conn.target_id if is_source else conn.source_id
             rel_type = conn.target_type if is_source else conn.source_type
 
-            # Resolve the related entity's name/title.
             name = "Desconocido"
             if rel_type == "concept":
                 concept = db.get(Concept, rel_id)
@@ -145,18 +143,7 @@ class KnowledgeService:
 
     @staticmethod
     def parse_note_relations(db: Session, note_id: uuid.UUID, commit: bool = True) -> None:
-        """
-        Parse a note's content to extract:
-        - Wiki-link references: [[Target]]
-        - Hashtags/Concepts: #concepto
-        - Auto-link the note to its Resource and Lesson (both optional: a
-          standalone note invents no anchors).
-
-        Transactional contract: full regeneration is atomic. With `commit=False`
-        (internal use from NoteService, which commits once) nothing commits here:
-        only `flush`. With `commit=True` it commits exactly once, at the end. A
-        mid-parse failure never leaves a half-regenerated edge set.
-        """
+        """Parse a note's content to extract: - Wiki-link references: [[Target]] - Hashtags/Concepts: #concepto - Auto-link the note to its Resource and Lesson (both optional: a standalone note invents no anchors). Transactional: regeneration is atomic — with `commit=False` only `flush`, with `commit=True` exactly one commit at the end."""
         note = db.get(Note, note_id)
         if not note:
             return
@@ -173,9 +160,6 @@ class KnowledgeService:
         ).delete(synchronize_session=False)
         db.flush()
 
-        # 2. Auto-link the Resource (Course/Book) when the note has one. A
-        # STANDALONE note invents no placeholder resource: it keeps no
-        # containment edge and stays valid.
         if note.resource_id is not None:
             KnowledgeService.create_connection(
                 db,
@@ -188,7 +172,6 @@ class KnowledgeService:
                 commit=False
             )
 
-        # 3. Auto-link the Lesson when present.
         if note.lesson_id:
             KnowledgeService.create_connection(
                 db,
@@ -203,7 +186,6 @@ class KnowledgeService:
 
         content = note.content
 
-        # 4. Extraer hashtags/conceptos: #fotografia
         tags = re.findall(r"#(\w+)", content)
         for tag in tags:
             concept = KnowledgeService.create_concept(db, tag, commit=False)
@@ -218,12 +200,10 @@ class KnowledgeService:
                 commit=False
             )
 
-        # 5. Extraer wiki-links: [[Destino]]
         wiki_links = re.findall(r"\[\[([^\]]+)\]\]", content)
         for link in wiki_links:
             link_clean = link.strip()
 
-            # Caso A: El link es un UUID
             target_uuid = None
             try:
                 target_uuid = uuid.UUID(link_clean)
@@ -231,7 +211,6 @@ class KnowledgeService:
                 pass
 
             if target_uuid:
-                # Comprobar si apunta a nota, concepto o recurso
                 if db.get(Note, target_uuid):
                     KnowledgeService.create_connection(db, note_id, "note", target_uuid, "note", "references", commit=False)
                 elif db.get(Concept, target_uuid):
@@ -240,7 +219,6 @@ class KnowledgeService:
                     KnowledgeService.create_connection(db, note_id, "note", target_uuid, "resource", "references", commit=False)
                 continue
 
-            # Caso B: El link es el nombre de un Concepto
             concept = KnowledgeService.create_concept(db, link_clean, commit=False)
             KnowledgeService.create_connection(
                 db,
@@ -291,7 +269,6 @@ class KnowledgeService:
                 "val": 20
             })
 
-        # Lecciones
         lessons = db.scalars(select(Lesson)).all()
         for les in lessons:
             nodes.append({
@@ -301,7 +278,6 @@ class KnowledgeService:
                 "val": 12
             })
 
-        # Aristas/Conexiones
         edges = []
         connections = db.scalars(select(KnowledgeConnection)).all()
         for conn in connections:

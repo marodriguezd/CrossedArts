@@ -102,10 +102,7 @@ def test_background_style_write_goes_to_test_database(db, db_engine, isolated_ba
 
 
 def test_reindex_endpoint_uses_test_database(client, db, isolated_background_sessions):
-    """
-    El endpoint /semantic/reindex abre su propia sesión en segundo plano.
-    Con el parche de aislamiento debe indexar contra la base de la prueba.
-    """
+    """El endpoint /semantic/reindex abre su propia sesión en segundo plano."""
     import uuid
 
     from sqlalchemy import select
@@ -132,15 +129,7 @@ def test_reindex_endpoint_uses_test_database(client, db, isolated_background_ses
 
 
 def test_real_application_database_file_is_never_created_by_tests():
-    """
-    Las pruebas no deben crear el archivo de la base real del usuario.
-
-    El engine real se crea de forma perezosa: si alguna prueba lo usara, el
-    archivo aparecería en el primer acceso. Esta prueba no abre el engine real;
-    solo comprueba que tras la ejecución del resto de la sesión el archivo no
-    ha sido creado si antes no existía (se apoya en el orden de ejecución de
-    pytest: los tests peligrosos ya habrían creado el archivo).
-    """
+    """Las pruebas no deben crear el archivo de la base real del usuario."""
     from backend.app.core.settings import settings
 
     db_path = settings.db_path

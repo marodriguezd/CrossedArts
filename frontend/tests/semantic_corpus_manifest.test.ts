@@ -1,15 +1,4 @@
-/**
- * Frontera semántica `KnowledgeDocument` + manifiesto local de contenido.
- *
- * Garantías verificadas aquí:
- *  - la frontera canónica produce EXACTAMENTE los mismos fragmentos, con los
- *    mismos identificadores y el mismo texto, que el troceado directo sobre
- *    entidades de dominio (cambiar de frontera no invalida el índice);
- *  - se conserva la procedencia completa (recurso, lección, módulo, página);
- *  - los documentos sin cambios reutilizan su identidad de contenido y los
- *    modificados invalidan solo sus propios fragmentos;
- *  - el material eliminado se purga del manifiesto.
- */
+// Frontera semántica `KnowledgeDocument` + manifiesto local de contenido.
 import test from 'node:test';
 import assert from 'node:assert';
 

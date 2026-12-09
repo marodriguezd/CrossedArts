@@ -1,24 +1,14 @@
 /**
- * Registro compartido de overlays abiertos (orden de apertura).
+ * Shared registry of open overlays, in opening order.
  *
- * Por qué existe: cada overlay del proyecto escuchaba `keydown` en `window` por
- * su cuenta y reaccionaba a Escape sin saber si había otro encima. Con dos
- * abiertos a la vez (p. ej. el cajón de IA y el diálogo de previsualización de
- * Biblioteca, o el cajón y un ConfirmDialog), una sola pulsación de Escape
- * cerraba AMBOS: `preventDefault()` no detiene a los demás listeners, y el
- * orden de invocación es el de registro, no el de apilado. El cajón de IA
- * guarda la conversación en curso, así que cerrarlo sin que el usuario lo pida
- * destruye trabajo visible.
- *
- * Regla: sólo el overlay que está ARRIBA en el registro responde a Escape. Cada
- * overlay se registra al abrirse y se da de baja al cerrarse (o al desmontarse),
- * de modo que el registro siempre refleja lo que hay en pantalla.
- *
- * El registro es un módulo, no estado de React: los overlays cierran y abren a
- * distinta velocidad y necesitan una respuesta inmediata y determinista.
+ * Why: each overlay used to listen for Escape on `window` on its own, so one
+ * Escape closed ALL open overlays at once (`preventDefault` does not stop
+ * other listeners, and invocation order is registration order, not stacking).
+ * That could destroy visible work (e.g. the AI drawer's conversation).
+ * Rule: only the TOP overlay in this registry answers Escape. It is a module,
+ * not React state: overlays need an immediate, deterministic answer.
  */
 
-/** Identificador estable por tipo de overlay. */
 export type OverlayId =
   | 'command-palette'
   | 'ai-drawer'
@@ -28,39 +18,27 @@ export type OverlayId =
   | 'flashcard-modal'
   | 'occlusion-editor';
 
-/**
- * Una ENTRADA por instancia abierta, en orden de apertura; la última es la de
- * arriba. Se guardan instancias y no tipos únicos a propósito: dos diálogos del
- * mismo tipo pueden convivir (uno anidado en otro) y el que se acaba de abrir
- * es el que está encima, aunque su tipo ya estuviera en la pila.
- */
+/** One ENTRY per open instance, not per type: two dialogs of the same type can nest, and the just-opened one is on top even if its type was already stacked. */
 const stack: OverlayId[] = [];
 
-/** Registra una instancia abierta de ese overlay. */
 export function pushOverlay(id: OverlayId): void {
   stack.push(id);
 }
 
-/**
- * Da de baja la instancia MÁS RECIENTE de ese overlay: es la que se está
- * cerrando, y con varias anidadas las de abajo siguen vivas.
- */
+/** Removes the MOST RECENT instance of that type: with nested ones, the lower ones stay alive. */
 export function removeOverlay(id: OverlayId): void {
   const index = stack.lastIndexOf(id);
   if (index >= 0) stack.splice(index, 1);
 }
 
-/** `true` sólo para el overlay de arriba: el único que debe reaccionar a Escape. */
 export function isTopOverlay(id: OverlayId): boolean {
   return stack.length > 0 && stack[stack.length - 1] === id;
 }
 
-/** Estado actual (diagnóstico y tests). El array devuelto es una copia. */
 export function getOverlayStack(): OverlayId[] {
   return [...stack];
 }
 
-/** Vacía el registro. Sólo para tests: en la app se vacía cerrando los overlays. */
 export function resetOverlayStack(): void {
   stack.length = 0;
 }

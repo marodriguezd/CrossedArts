@@ -63,12 +63,7 @@ def test_schema_without_alembic_version_is_detected():
 
 
 def test_migrated_database_reports_ok(tmp_path, monkeypatch):
-    """
-    `alembic upgrade head` on a temp file yields a valid state.
-
-    This test uses the SAME migration path as production (env.py reads
-    settings.database_url, patched to the temp file).
-    """
+    """`alembic upgrade head` on a temp file yields a valid state."""
     import alembic.command
     from alembic.config import Config
 

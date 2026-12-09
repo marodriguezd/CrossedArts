@@ -64,7 +64,6 @@ POLYMORPHIC_ENTITY_NAME_MAP: dict[str, str] = {
 }
 
 
-# Event listener: auto-clean EmbeddingRecord and KnowledgeConnection rows on delete.
 def clean_polymorphic_orphans(mapper: Any, connection: Any, target: Any) -> None:
     target_id = target.id
     target_class = target.__class__
@@ -74,7 +73,6 @@ def clean_polymorphic_orphans(mapper: Any, connection: Any, target: Any) -> None
     )
 
     if entity_type:
-        # Delete orphan embedding rows.
         connection.execute(
             EmbeddingRecord.__table__.delete().where(
                 and_(
@@ -83,7 +81,6 @@ def clean_polymorphic_orphans(mapper: Any, connection: Any, target: Any) -> None
                 )
             )
         )
-        # Delete orphan concept connections.
         connection.execute(
             KnowledgeConnection.__table__.delete().where(
                 or_(
@@ -94,6 +91,5 @@ def clean_polymorphic_orphans(mapper: Any, connection: Any, target: Any) -> None
         )
 
 
-# Register after_delete event listeners across polymorphic models
 for model_cls in POLYMORPHIC_MODEL_TO_ENTITY:
     event.listen(model_cls, "after_delete", clean_polymorphic_orphans)

@@ -377,8 +377,7 @@ test('15.15 Lesson workspace notes and progress stay isolated per lesson (regres
   await dao.addNote({ title: 'Nota de B', content: 'contenido B', resource_id: courseId, lesson_id: lessonB.id });
   await dao.addNote({ title: 'Nota del curso', content: 'contenido curso', resource_id: courseId });
 
-  // Cada lección solo ve SUS notas: ni las de lecciones hermanas (mismo
-  // resource_id) ni la nota general del curso.
+  // Cada lección solo ve SUS notas: ni las de lecciones hermanas (mismo resource_id) ni la nota general del curso.
   const wsA = await dao.getLessonWorkspace(lessonA.id!);
   assert.equal(wsA!.notes.length, 1, 'La lección A solo ve su propia nota');
   assert.equal(wsA!.notes[0].title, 'Nota de A');
@@ -387,8 +386,7 @@ test('15.15 Lesson workspace notes and progress stay isolated per lesson (regres
   assert.equal(wsB!.notes.length, 1, 'La lección B solo ve su propia nota');
   assert.equal(wsB!.notes[0].title, 'Nota de B');
 
-  // Regresión del defecto confirmado: la nota de una lección hermana o la nota
-  // del curso NO pueden marcar progreso en una lección sin actividad propia.
+  // Regresión del defecto confirmado: la nota de una lección hermana o la nota del curso NO pueden marcar progreso en una lección sin actividad propia.
   const wsC = await dao.getLessonWorkspace(lessonC.id!);
   assert.equal(wsC!.notes.length, 0, 'La lección C no hereda notas ajenas');
   assert.equal(wsC!.progress, 'NOT_STARTED', 'El progreso no puede contarse con notas de otras lecciones');
@@ -680,14 +678,10 @@ test('15.15 getLessonWorkspace includes lesson flashcards and tracks progress ac
 test('15.16 parseUtcTimestamp interprets SQLite due dates as UTC across timezone boundaries (regression)', async () => {
   await dbBridge.init();
   // Marca canónica de SQLite CURRENT_TIMESTAMP (UTC, sin sufijo de zona).
-  // En una zona horaria con desfase positivo (p. ej. Europe/Madrid, UTC+2),
-  // `new Date('2026-10-05 23:59:00')` la habría interpretado como 23:59 local
-  // (= 21:59 UTC), adelantando indebidamente el vencimiento.
   const dueSoonUtc = parseUtcTimestamp('2026-10-05 23:59:00');
   assert.equal(dueSoonUtc, Date.UTC(2026, 9, 5, 23, 59, 0));
 
-  // Un instante apenas posterior en la misma fecha civil UTC no debe vencer
-  // aunque en la mayoría de zonas horarias locales ya sería "pasado".
+  // Un instante apenas posterior en la misma fecha civil UTC no debe vencer aunque en la mayoría de zonas horarias locales ya sería "pasado".
   const nowBoundary = Date.UTC(2026, 9, 5, 23, 59, 30) as unknown as number;
   assert.equal(parseUtcTimestamp('2026-10-05 23:59:30') <= nowBoundary, true);
 
@@ -702,8 +696,7 @@ test('15.16 parseUtcTimestamp interprets SQLite due dates as UTC across timezone
   assert.equal(parseUtcTimestamp('2026-10-05T23:59:00Z'), Date.UTC(2026, 9, 5, 23, 59, 0));
   assert.equal(parseUtcTimestamp('2026-10-05T23:59:00+02:00'), Date.UTC(2026, 9, 5, 21, 59, 0));
 
-  // Integración: una tarjeta con due_date UTC futuro (~1 h por delante) no debe
-  // aparecer como vencida en la consulta UTC del DAO (datetime('now')).
+  // Integración: una tarjeta con due_date UTC futuro (~1 h por delante) no debe aparecer como vencida en la consulta UTC del DAO (datetime('now')).
   const futureIso = new Date(Date.now() + 3_600_000).toISOString();
   const futureSqlite = futureIso.slice(0, 10) + ' ' + futureIso.slice(11, 19);
   const created = await dao.createCourse({ title: 'Curso TZ 15', category: 'Test' });

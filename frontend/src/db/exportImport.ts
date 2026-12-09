@@ -18,31 +18,17 @@ import { SESSION_ENDED_AT_BACKFILL_SQL } from './dao/sessionQueries.ts';
 
 export type { MergeExecutionResult, MergeMode, MergePlan };
 
-/**
- * JSON backup format version.
- *
- * Introduced COMPATIBLY: the key lives under a reserved-name metadata object
- * (`__meta`), accepted present or absent. Old backups (no `__meta`) still import
- * unchanged.
- */
+// Compatibilidad: la clave vive en el objeto reservado __meta, aceptado presente o ausente;
+// los backups viejos sin él importan igual.
 export const JSON_BACKUP_FORMAT_VERSION = 2;
 const META_KEY = '__meta';
-/** Optional section carrying the embedding cache (version 2+). */
 export const EMBEDDINGS_SECTION_KEY = 'embeddings';
-/**
- * Ceiling for a JSON backup, checked BEFORE `JSON.parse`.
- *
- * Parsing a multi-hundred-megabyte file in the main thread froze the tab with no
- * explanation; the import now refuses it with a clear message instead.
- */
+// Techo comprobado ANTES de JSON.parse: parsear cientos de MB en el hilo principal
+// congelaba la pestaña sin explicación.
 export const JSON_BACKUP_MAX_BYTES = 50 * 1024 * 1024;
 
-/**
- * Size (in characters) from which an export is written minified.
- *
- * Indentation inflates a media-heavy backup by ~15%; past this point the
- * readability is not worth the extra bytes. Matches the previous 20 MB probe.
- */
+// Desde este tamaño el export se escribe minificado: la indentación infla un backup con
+// media ~15% y la legibilidad ya no compensa.
 const LARGE_PAYLOAD_CHARS = 20 * 1024 * 1024;
 
 export function getDatabaseTables(): string[] {
@@ -63,41 +49,29 @@ export function getDatabaseTables(): string[] {
   ];
 }
 
-/**
- * A table's real columns, read from the live schema. Uses `PRAGMA table_info`
- * instead of a hardcoded list so validation never drifts from the schema or
- * accepts invented columns.
- */
+// Columnas reales desde PRAGMA table_info, no una lista hardcodeada: la validación no
+// puede divergir del esquema ni aceptar columnas inventadas.
 function getTableColumns(db: any, table: string): Set<string> {
   const res = db.exec(`PRAGMA table_info(${table})`);
   if (!res.length || !res[0].values.length) return new Set();
   return new Set(res[0].values.map((row: any[]) => String(row[1])));
 }
 
-/** Expected value kind of a column, for content validation (audit I1). */
 type ColumnKind = 'text' | 'integer' | 'number' | 'boolean';
 
-/** A column's validation rule, read from the live schema. */
 interface ColumnRule {
   name: string;
-  /** True when the schema declares the column NOT NULL. */
   notNull: boolean;
-  /** True when the schema gives the column a DEFAULT (a missing value is fine). */
   hasDefault: boolean;
   kind: ColumnKind;
 }
 
-/**
- * Columns that hold datetimes. SQLite reports them as `DATETIME` (NUMERIC
- * affinity), but every value the app writes is ISO text, so they validate
- * as text.
- */
+// SQLite los declara DATETIME (afinidad NUMERIC) pero la app escribe texto ISO: validan como texto.
 const DATETIME_COLUMNS = new Set([
   'created_at', 'updated_at', 'started_at', 'ended_at', 'due_date',
   'last_reviewed', 'completed_at', 'target_date'
 ]);
 
-/** Derive the expected value kind from a column name and its declared type. */
 function columnKind(name: string, declaredType: string): ColumnKind {
   if (DATETIME_COLUMNS.has(name)) return 'text';
   const type = (declaredType || '').toUpperCase();
@@ -107,12 +81,8 @@ function columnKind(name: string, declaredType: string): ColumnKind {
   return 'text';
 }
 
-/**
- * A table's content-validation rules, read from `PRAGMA table_info` (columns
- * are `cid, name, type, notnull, dflt_value, pk`) so they never drift from
- * the schema. `id` is covered by its own check below (a `TEXT PRIMARY KEY`
- * reports `notnull = 0` even though it cannot be NULL).
- */
+// Ojo: un TEXT PRIMARY KEY reporta notnull=0 aunque no pueda ser NULL; el id va por su
+// chequeo propio más abajo.
 function getTableColumnRules(db: any, table: string): ColumnRule[] {
   const res = db.exec(`PRAGMA table_info(${table})`);
   if (!res.length || !res[0].values.length) return [];
@@ -124,7 +94,6 @@ function getTableColumnRules(db: any, table: string): ColumnRule[] {
   }));
 }
 
-/** Human-readable label of an expected kind, for the validation error. */
 function expectedKindLabel(kind: ColumnKind, lang: LanguageCode): string {
   switch (kind) {
     case 'integer': return translateKey(lang, 'backup.type.integer');
@@ -134,7 +103,6 @@ function expectedKindLabel(kind: ColumnKind, lang: LanguageCode): string {
   }
 }
 
-/** Whether a JSON value is acceptable for a column of the given kind. */
 function valueMatchesKind(value: unknown, kind: ColumnKind): boolean {
   switch (kind) {
     case 'integer':
@@ -166,13 +134,9 @@ export interface EmbeddingsBackupSection {
   }>;
 }
 
-/**
- * Exports the vector cache for ONE model/pipeline.
- *
- * It is a derived cache, so it travels as an OPTIONAL section: a restore without
- * it is perfectly valid, and vectors are simply rebuilt on the next indexing
- * pass. Including it keeps a same-browser restore instant (no 300 MB model run).
- */
+// La caché de vectores es derivada: sección OPCIONAL del backup. Sin ella el restore es
+// válido y los vectores se reconstruyen en la siguiente indexación; incluirla hace
+// instantáneo un restore en el mismo navegador. Una exportación de caché nunca bloquea el backup.
 export async function buildEmbeddingsExport(
   modelId: string,
   pipelineVersion: string
@@ -194,27 +158,16 @@ export async function buildEmbeddingsExport(
         resourceId: entry.resourceId,
         lessonId: entry.lessonId,
         sourceType: entry.sourceType,
-        // The chunk text itself is NOT exported: it is duplicated corpus, and
-        // the restore only keeps a vector whose hash still matches the current
-        // content anyway.
         title: entry.title
       }))
     };
   } catch {
-    // A cache export must never block a backup.
     return null;
   }
 }
 
-/**
- * Dumps the canonical SQLite tables of the given database.
- *
- * Shared by the normal backup (`generateJsonBackup`, which reads through the
- * staleness-guarded `getDatabase()`) and by the stale backup below (which
- * reads the losing tab's in-memory database through
- * `getDatabaseForRecovery()`). One implementation so the two dumps can never
- * drift apart.
- */
+// Implementación única del volcado: el backup normal (getDatabase, con guarda stale) y el
+// stale (getDatabaseForRecovery) no pueden divergir.
 function dumpDatabaseTables(db: DatabaseHandle): Record<string, any> {
   const tables = getDatabaseTables();
   const dump: Record<string, any> = {
@@ -242,35 +195,16 @@ function dumpDatabaseTables(db: DatabaseHandle): Record<string, any> {
   return dump;
 }
 
-/**
- * Dumps the canonical SQLite tables.
- *
- * Deliberately synchronous: it is the backing store of the whole app, and the
- * derived vector cache is merged only by `generateJsonBackupWithEmbeddings`.
- */
 export function generateJsonBackup(): Record<string, any> {
   return dumpDatabaseTables(platformAdapter.getDatabase());
 }
 
-/**
- * Dumps the losing tab's in-memory database after a multi-tab conflict, so
- * the edit that could not be persisted can still be saved as a JSON backup
- * before the next reload discards it. Returns `null` when this tab has no
- * database at all (nothing to back up). The dump has exactly the shape of
- * `generateJsonBackup()` and imports through the same validation.
- */
 export function generateStaleBackupJson(): Record<string, any> | null {
   const db = platformAdapter.getDatabaseForRecovery();
   if (!db) return null;
   return dumpDatabaseTables(db);
 }
 
-/**
- * Full backup: canonical tables plus the OPTIONAL vector cache section.
- *
- * A cache export failure never blocks the backup; the section is simply absent
- * and the vectors are rebuilt on the next indexing pass.
- */
 export async function generateJsonBackupWithEmbeddings(
   options: { includeEmbeddings?: boolean } = {}
 ): Promise<Record<string, any>> {
@@ -285,12 +219,7 @@ export async function generateJsonBackupWithEmbeddings(
   return dump;
 }
 
-/**
- * Validates the OPTIONAL embeddings section.
- *
- * Returns the usable entries and how many were dropped. An incoherent entry is
- * skipped with a warning; it never aborts the restore of the database itself.
- */
+// Una entrada incoherente se descarta con aviso; nunca aborta el restore de la base.
 export function validateEmbeddingsSection(
   section: unknown,
   lang: LanguageCode = 'es'
@@ -365,20 +294,14 @@ export function validateEmbeddingsSection(
   };
 }
 
-/** Active embedding model for the running session, from stored preference. */
 async function resolveActiveEmbeddingModelId(): Promise<string> {
   const { getStoredEmbeddingModelId } = await import('../services/embeddingModelPreference.ts');
   const { DEFAULT_EMBEDDING_MODEL_ID } = await import('../lib/localEmbeddings/registry.ts');
   return getStoredEmbeddingModelId() || DEFAULT_EMBEDDING_MODEL_ID;
 }
 
-/**
- * Restores the vector cache after the SQLite restore.
- *
- * Entries whose identity does not match the RUNNING model/pipeline are skipped:
- * a vector from another model is never served as if it belonged to the active
- * one.
- */
+// Se restaura bajo el modelo/pipeline EN EJECUCIÓN, nunca el de la sección: un vector de
+// otro modelo no debe hacerse pasar por el activo.
 export async function importEmbeddingsSection(
   section: EmbeddingsBackupSection,
   active: { modelId: string; pipelineVersion: string }
@@ -389,8 +312,6 @@ export async function importEmbeddingsSection(
 
   const { embeddingCache } = await import('../lib/localEmbeddings/cache.ts');
 
-  // ONE transaction for the whole section: restoring used to commit once per
-  // vector (5.000 vectors, 5.000 transactions).
   const imported = await embeddingCache.setEntries(
     section.entries.map((entry) => ({
       chunkId: entry.chunkId,
@@ -415,32 +336,12 @@ export async function importEmbeddingsSection(
 
 export interface BackupValidationResult {
   valid: boolean;
-  /** User-facing message in Spanish. Only set when `valid` is false. */
   error?: string;
-  /**
-   * Already-validated embeddings section, carried out of the single validation
-   * pass so the import does not walk thousands of vectors a second time.
-   */
   embeddings?: { section?: EmbeddingsBackupSection; dropped: number };
 }
 
-/**
- * Validate a FULL JSON backup before touching the database.
- *
- * Runs as one upfront total pass: on any failure the existing database stays
- * intact. This fixes the defect where import started deleting/inserting rows and
- * only then found the payload invalid, leaving user data half-written.
- *
- * Rules:
- *  1. The root must be a plain object (no array, null, or primitive).
- *  2. Known tables must be arrays when present.
- *  3. Unknown top-level tables are rejected.
- *  4. Every row must be a plain object whose columns exist in the real schema.
- *  5. Content rules (audit I1): ids are unique strings per table, NOT NULL
- *     fields are present and non-NULL, values match their column kind, and
- *     `learning_session.scope` is a valid enum when present. Each failure
- *     names the table, the row and the column.
- */
+// Validación TOTAL previa a cualquier escritura: antes, importar empezaba a
+// borrar/insertar y solo entonces descubría el payload inválido, dejando datos a medias.
 export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): BackupValidationResult {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) {
     return { valid: false, error: translateKey(lang, 'backup.err.badFormat') };
@@ -449,8 +350,6 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
   const payload = data as Record<string, unknown>;
   const db = platformAdapter.getDatabase();
 
-  // 3. No unknown tables (explicit compatibility: `__meta` and, from version 2,
-  // the optional `embeddings` cache section).
   const known = new Set<string>([...getDatabaseTables(), META_KEY, EMBEDDINGS_SECTION_KEY]);
   const unknownKeys = Object.keys(payload).filter(key => !known.has(key));
   if (unknownKeys.length > 0) {
@@ -460,7 +359,6 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
     };
   }
 
-  // Format version check (optional and backward-compatible).
   const meta = payload[META_KEY];
   if (meta !== undefined) {
     if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) {
@@ -478,19 +376,11 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
     }
   }
 
-  // 6. The optional embeddings section is validated structurally: an incoherent
-  //    entry is dropped later, but a malformed SHAPE is a real error.
   const embeddingsCheck = validateEmbeddingsSection(payload[EMBEDDINGS_SECTION_KEY], lang);
   if (!embeddingsCheck.valid) {
     return { valid: false, error: embeddingsCheck.error };
   }
 
-  // 2 + 4 + 5. Every known table must be a row array with real columns, and
-  // every row must hold CONTENT the schema can actually store (audit I1):
-  // no duplicate ids, no missing or NULL NOT NULL field, no wrong-typed
-  // value, no invalid enum. A backup that only fails at INSERT time used to
-  // abort the whole restore with a bare SQLite error; the failure is now
-  // named here, before anything is written.
   for (const table of getDatabaseTables()) {
     const rows = payload[table];
     if (rows === undefined) continue; // Absent table: not an error (see I2 below).
@@ -560,10 +450,6 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
         }
       }
 
-      // The only enum the schema constrains with a CHECK: session scope.
-      // A missing scope is NOT an error: legacy backups predate the column
-      // and `normalizeRestoredRow` derives it from the anchors on import.
-      // A present but invalid scope is incoherent data, not a legacy row.
       if (table === 'learning_session') {
         const scope = row.scope;
         if (scope !== undefined && scope !== null && !STUDY_SESSION_SCOPES.includes(scope as StudySessionScope)) {
@@ -582,16 +468,8 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
   return { valid: true, embeddings: { section: embeddingsCheck.section, dropped: embeddingsCheck.dropped } };
 }
 
-/**
- * Complete a session row on restore.
- *
- * A backup predating `learning_session.scope` lacks that column: inserting it
- * verbatim would apply the default (`global`) onto rows that DO have a resource
- * or lesson, and the schema integrity check would reject the whole restore.
- * Scope derives here from anchors under the SAME canonical rule
- * (`services/sessionScope.ts`), so an old backup restores whole with coherent
- * scope.
- */
+// Un backup sin scope, insertado tal cual, aplicaría el default global a filas con anclas
+// y el chequeo de integridad rechazaría todo el restore: derivarlo aquí con la regla canónica.
 function normalizeRestoredRow(table: string, row: Record<string, any>): Record<string, any> {
   if (table !== 'learning_session') return row;
   const scope = row.scope;
@@ -603,14 +481,8 @@ function normalizeRestoredRow(table: string, row: Record<string, any>): Record<s
   };
 }
 
-/**
- * Exact UTF-8 byte length without building the encoded copy.
- *
- * `new TextEncoder().encode(text)` allocated a second full copy of a backup
- * that can span tens of megabytes just to compare its size against the limit.
- * A lone surrogate is counted as its replacement character's 3 bytes, which is
- * what the encoder would produce.
- */
+// Longitud UTF-8 exacta sin construir la copia codificada (un backup puede pesar decenas
+// de MB). Un surrogate solitario cuenta como su carácter de reemplazo (3 bytes), como el encoder.
 export function utf8ByteLength(text: string): number {
   let bytes = 0;
   for (let i = 0; i < text.length; i++) {
@@ -634,12 +506,7 @@ export function utf8ByteLength(text: string): number {
   return bytes;
 }
 
-/**
- * Parses a JSON backup text with the size ceiling applied FIRST.
- *
- * Parsing an oversized file froze the tab; refusing it with a clear message is
- * the honest outcome.
- */
+// El techo de tamaño se aplica ANTES de parsear (ver JSON_BACKUP_MAX_BYTES).
 export function parseJsonBackupText(text: string, lang: LanguageCode = 'es'): Record<string, any[]> {
   const bytes = utf8ByteLength(text);
   if (bytes > JSON_BACKUP_MAX_BYTES) {
@@ -652,27 +519,22 @@ export function parseJsonBackupText(text: string, lang: LanguageCode = 'es'): Re
   }
 }
 
-/**
- * Restore semantics (audit I2, decided Dec 2026): a replace-all restore is
- * TOTAL. Every canonical table is emptied first — including tables the
- * payload does not carry — and then the payload rows are inserted, so the
- * database after the restore is exactly the backup, never a silent mix of
- * old rows and new ones. The mode is named "Reemplazar todo" and described
- * as deleting all current data; a partial restore would make the same
- * backup restore different results depending on what was already local, and
- * the backup could never be trusted as a snapshot. Additive semantics are
- * the merge modes (`importJsonBackupMerge`); replace must not double as a
- * partial merge. The preview warns before executing (see
- * `merge.replaceClearsTables`), and the returned `clearedTables` names the
- * tables that were emptied although the backup did not contain them.
- *
- * One honest limit: a payload whose rows reference a table the payload
- * does not carry (for example practice-work rows pointing at concepts of
- * an omitted `concept` table) fails the final `foreign_key_check` and
- * rolls back with `backup.err.unsafeRef`. That is a loud failure, never a
- * silent mix or a silent drop — and the merge modes are the path for a
- * partial payload, since they skip orphan rows instead of failing.
- */
+// Reemplazo TOTAL (decidido, I2): se vacían TODAS las tablas canónicas, también las
+// ausentes del payload, o el mismo backup restauraría resultados distintos según lo que
+// ya hubiera local. Lo parcial es tarea de los modos merge. Límite honesto: filas que
+// referencian una tabla omitida fallan el foreign_key_check y revierten en voz alta,
+// nunca mezclan en silencio.
+function commitImportTransaction(db: DatabaseHandle, lang: LanguageCode): void {
+  // Sin esto, un backup previo a ended_at reintroduciría completed sin sello y el
+  // predicado canónico de estudio las perdería. Dentro de la misma transacción.
+  db.run(SESSION_ENDED_AT_BACKFILL_SQL);
+  const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
+  if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
+    throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
+  }
+  db.run('COMMIT;');
+}
+
 export async function importJsonBackup(
   data: Record<string, any[]>,
   lang: LanguageCode = 'es'
@@ -686,7 +548,6 @@ export async function importJsonBackup(
   const tables = getDatabaseTables();
   const clearedTables: string[] = [];
 
-  // The full restore must be a single transaction.
   db.run('PRAGMA foreign_keys = OFF;');
   db.run('BEGIN TRANSACTION;');
 
@@ -694,8 +555,6 @@ export async function importJsonBackup(
     for (const table of tables) {
       const rows = data[table];
       if (!rows || !Array.isArray(rows)) {
-        // Absent from the payload: emptied anyway (total replace, see above).
-        // Only tables that actually held rows are reported as cleared.
         const before = db.exec(`SELECT COUNT(*) FROM ${table}`)[0]?.values[0][0] as number;
         if (before > 0) clearedTables.push(table);
         db.run(`DELETE FROM ${table};`);
@@ -713,35 +572,17 @@ export async function importJsonBackup(
         db.run(`INSERT INTO ${table} (${cols}) VALUES (${placeholders});`, values);
       }
     }
-    // A backup predating `ended_at` must not reintroduce completed sessions
-    // without it: the canonical study predicate would drop real history.
-    // The backfill reconstructs `ended_at` as `started_at + duration_minutes`
-    // (see `SESSION_ENDED_AT_BACKFILL_SQL`); a row whose `started_at` is
-    // missing or unparseable keeps NULL and stays excluded. Runs inside the
-    // same transaction, before the foreign-key check and COMMIT.
-    db.run(SESSION_ENDED_AT_BACKFILL_SQL);
-    const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
-    if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
-      throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
-    }
-    db.run('COMMIT;');
+    commitImportTransaction(db, lang);
   } catch (err) {
     try { db.run('ROLLBACK;'); } catch { /* defensive rollback */ }
     throw err;
   } finally {
-    // SQLite ignores `PRAGMA foreign_keys` inside a transaction: re-assert it
-    // outside, after COMMIT or ROLLBACK, or the connection keeps referential
-    // integrity off for everything after.
+    // SQLite ignora PRAGMA foreign_keys dentro de una transacción: reafirmarlo fuera, tras
+    // COMMIT o ROLLBACK, o la conexión queda sin integridad referencial.
     db.run('PRAGMA foreign_keys = ON;');
   }
   await platformAdapter.persist();
 
-  // The vector cache is DERIVED data: it is restored AFTER the canonical
-  // database, and a failure here never invalidates an otherwise good restore.
-  // It is filed under the RUNNING model and pipeline, never the section's own:
-  // a vector produced by another model must not masquerade as the active one.
-  // Reused from the validation pass above: re-validating thousands of vectors
-  // here doubled the work for exactly the same answer.
   const embeddingsCheck = validation.embeddings;
   if (embeddingsCheck?.section) {
     try {
@@ -766,11 +607,6 @@ export async function importJsonBackup(
   return { clearedTables };
 }
 
-/**
- * Reads the current local database as a plain dump (table -> rows), in the
- * same shape as `generateJsonBackup()`, for merge planning. No `__meta` and
- * no embeddings section: the planner only compares canonical tables.
- */
 function readLocalBackup(): Record<string, any[]> {
   const db = platformAdapter.getDatabase();
   const dump: Record<string, any[]> = {};
@@ -793,28 +629,14 @@ function readLocalBackup(): Record<string, any[]> {
 }
 
 export interface MergeImportOptions {
-  /** 'add-only' inserts only new rows; 'merge' also advances flashcards and copies conflicts. */
   mode?: MergeMode;
-  /** Duplicate conflicting rows as new rows (merge mode only). Default false. */
   copyConflicts?: boolean;
   lang?: LanguageCode;
 }
 
-/**
- * Merges a JSON backup into the local database instead of replacing it.
- *
- * The existing `importJsonBackup()` (replace-all) is untouched: this is the
- * additive path. It reuses the same safety contract: `validateJsonBackup()`
- * runs BEFORE any write, the plan is computed from the validated payload,
- * and all inserts / updates / copies run in ONE transaction with a
- * `foreign_key_check` before COMMIT and a ROLLBACK on any failure, followed
- * by `persist()`. The incoming embeddings section is always discarded:
- * vectors are derived data and are rebuilt by the next indexing pass.
- *
- * Local content always wins a conflict; conflicting rows are skipped (or
- * duplicated as copies when `copyConflicts` is set in merge mode) and
- * reported in the returned result, never overwritten silently.
- */
+// Ruta aditiva (el replace-all queda intacto): validateJsonBackup() ANTES de escribir,
+// todo en UNA transacción con foreign_key_check y persist(). Lo local gana siempre un
+// conflicto. Los vectores entrantes se descartan: son derivados, se reconstruyen.
 export async function importJsonBackupMerge(
   data: Record<string, any[]>,
   options: MergeImportOptions = {}
@@ -857,7 +679,6 @@ export async function importJsonBackupMerge(
     db.run(`INSERT INTO ${table} (${cols}) VALUES (${placeholders});`, values);
   };
 
-  // The merge must be a single transaction, like the replace-all restore.
   db.run('PRAGMA foreign_keys = OFF;');
   db.run('BEGIN TRANSACTION;');
   try {
@@ -869,8 +690,6 @@ export async function importJsonBackupMerge(
         const row = tableIndex.get(id);
         if (row) insertRow(table, row);
       }
-      // Flashcard SM-2 advancement (merge mode only): update state columns
-      // of the local row, never its content.
       if (table === 'flashcard') {
         for (const id of entry.updated) {
           const incomingRow = tableIndex.get(id);
@@ -893,28 +712,14 @@ export async function importJsonBackupMerge(
         insertRow(table, copy.row);
       }
     }
-    // Same backfill as the replace-all restore (see above): a legacy backup
-    // must not reintroduce completed sessions without `ended_at`. Runs
-    // inside the same transaction, before the foreign-key check and COMMIT.
-    // `normalizeRestoredRow` (used by `insertRow`) only derives `scope`, so
-    // the SQL backfill is the single place that rebuilds `ended_at`.
-    db.run(SESSION_ENDED_AT_BACKFILL_SQL);
-    const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
-    if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
-      throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
-    }
-    db.run('COMMIT;');
+    commitImportTransaction(db, lang);
   } catch (err) {
     try {
       db.run('ROLLBACK;');
     } catch {
-      /* defensive rollback */
     }
     throw err;
   } finally {
-    // SQLite ignores `PRAGMA foreign_keys` inside a transaction: re-assert it
-    // outside, after COMMIT or ROLLBACK, or the connection keeps referential
-    // integrity off for everything after.
     db.run('PRAGMA foreign_keys = ON;');
   }
   await platformAdapter.persist();
@@ -930,19 +735,23 @@ export async function importJsonBackupMerge(
   };
 }
 
+function triggerAnchorDownload(url: string, filename: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export async function exportSqliteFile(): Promise<string> {
   const bytes = platformAdapter.exportDatabase();
   const filename = `crossedarts-backup-${new Date().toISOString().slice(0, 10)}.crossedarts.sqlite`;
   if (typeof document !== 'undefined') {
     const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/x-sqlite3' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    triggerAnchorDownload(url, filename);
   }
   return filename;
 }
@@ -965,39 +774,21 @@ export async function exportJsonBackup(options: { includeEmbeddings?: boolean; m
   );
 }
 
-/**
- * Downloads a JSON object as a file. Used for full backups and course
- * packages alike; shares the same safe object-URL create/revoke pattern
- * (the `blob:` URL never leaks).
- */
 export function downloadJsonFile(
   payload: unknown,
   filename: string,
   options: { pretty?: boolean } = {}
 ): void {
   if (typeof document === 'undefined') return;
-  // Indented JSON is readable but inflates a media-heavy backup by ~15%. Large
-  // exports are written minified instead of paying that cost silently.
-  //
-  // Serialized ONCE for the normal case: a separate size probe serialized the
-  // whole payload a first time and threw it away. Only an export past the
-  // threshold pays for the second, minified pass.
   let text = JSON.stringify(payload, null, options.pretty === false ? 0 : 2);
   if (text.length > LARGE_PAYLOAD_CHARS) {
     text = JSON.stringify(payload, null, 0);
   }
   const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerAnchorDownload(url, filename);
 }
 
-/** Stable filename without problematic chars, derived from a title. */
 export function slugifyForFilename(title: string, fallback = 'recurso'): string {
   const slug = title
     .normalize('NFD')

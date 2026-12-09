@@ -16,9 +16,7 @@ async function rejectionCode(promise: Promise<unknown>): Promise<string> {
   throw new Error('Se esperaba un rechazo pero la promesa resolvió');
 }
 
-// ---------------------------------------------------------------------------
 // PDF
-// ---------------------------------------------------------------------------
 
 test('32.1 PDF: extrae texto de streams comprimidos con FlateDecode', async () => {
   const file = createMockFile('comprimido.pdf', buildPdf(['Contenido comprimido de la primera página'], { compress: true, encoding: 'WinAnsi' }));
@@ -95,9 +93,7 @@ test('32.11 PDF: rechaza con código encrypted un PDF protegido con contraseña'
   assert.strictEqual(await rejectionCode(parsePdfFile(file)), 'encrypted');
 });
 
-// ---------------------------------------------------------------------------
 // EPUB
-// ---------------------------------------------------------------------------
 
 test('33.1 EPUB: lee un contenedor ZIP comprimido, metadatos y capítulos', async () => {
   const file = createMockFile('libro.epub', buildEpub({ title: 'Mi Libro Local', author: 'Autora Local' }));
@@ -190,9 +186,7 @@ test('33.10 EPUB: rechaza una ruta de OPF con traversal en container.xml', async
   assert.strictEqual(await rejectionCode(parseEpubFile(file)), 'malformed');
 });
 
-// ---------------------------------------------------------------------------
 // Helpers unitarios
-// ---------------------------------------------------------------------------
 
 test('34.1 resolveArchivePath: normaliza, decodifica y bloquea traversal', () => {
   assert.strictEqual(resolveArchivePath('OEBPS', 'cap1.xhtml'), 'OEBPS/cap1.xhtml');

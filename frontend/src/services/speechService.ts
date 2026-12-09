@@ -1,7 +1,3 @@
-/**
- * Native, offline TTS (Text-to-Speech) and STT (Speech-to-Text) service built
- * on the browser Web Speech API.
- */
 
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
@@ -121,7 +117,6 @@ class SpeechService {
       return;
     }
 
-    // Cancel any speech already in progress
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
@@ -135,7 +130,6 @@ class SpeechService {
         utterance.voice = selectedVoice;
       }
     } else {
-      // Prefer a Spanish voice when none was chosen
       const esVoice = this.getAvailableVoices().find(v => v.lang.startsWith('es'));
       if (esVoice) utterance.voice = esVoice;
     }

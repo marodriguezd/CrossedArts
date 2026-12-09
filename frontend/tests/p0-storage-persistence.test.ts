@@ -7,12 +7,7 @@ import {
   IMPORT_HEADROOM_FACTOR
 } from '../src/services/storageGuards.ts';
 
-/**
- * P0.4 — La app no puede afirmar que protege datos que el navegador no protege.
- *
- * `requestPersistentStorage` y `getStorageEstimate` existían pero ningún
- * componente los usaba; el estado expuesto era siempre el de arranque.
- */
+// P0.4 — La app no puede afirmar que protege datos que el navegador no protege.
 
 const originalNavigator = (globalThis as any).navigator;
 

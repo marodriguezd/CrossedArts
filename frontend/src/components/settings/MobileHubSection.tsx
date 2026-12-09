@@ -22,19 +22,10 @@ import { Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface MobileHubSectionProps {
-  /**
-   * The SELECTED platform adapter: the section's gate. Defaults to
-   * the app singleton; injectable in tests.
-   */
+  /** The SELECTED adapter (the section's gate); injectable in tests. */
   adapter?: PlatformAdapter;
-  /**
-   * The Capacitor adapter (mode / hub extras) once the gate passes.
-   * In the shell it is the same instance the selector picked.
-   */
   mobileAdapter?: CapacitorAdapter;
-  /** Plugin bridge for Preferences / Network. Defaults to the real plugins. */
   plugins?: CapacitorPlugins;
-  /** Reloads the app so the adapter reopens in the new mode. */
   onReload?: () => void;
 }
 
@@ -45,25 +36,10 @@ type ConnectionStatus =
   | { kind: 'offline' }
   | { kind: 'no-network' };
 
-/**
- * Mobile-only Settings section: the hub connection of the Capacitor
- * shell (design: `docs/capacitor-mobile.md`).
- *
- * The section renders nothing outside the native shell: the gate is
- * the SELECTED adapter's kind, exactly like the desktop `HubSection`
- * is gated on `tauri`. Two states, mirroring the adapter's two modes:
- *
- * - **Local mode**: a form for the hub address + the 6-digit pairing
- *   code. Connecting pairs FIRST (the existing `pairHub()` against
- *   the typed address, so a wrong code or an unreachable hub saves
- *   nothing), then persists the URL in Preferences and reloads the
- *   app, so the next `openDatabase()` resolves hub mode.
- * - **Hub mode**: the connected address, a live connection status
- *   (Network plugin + the hub's `/api/status` probe — an unreachable
- *   hub is shown as exactly that, never as a silent local fallback),
- *   and a disconnect action that forgets the URL and the token and
- *   reloads back into local mode.
- */
+/** Mobile-only hub section (Capacitor shell); renders nothing outside it (gate: adapter kind).
+ * Local mode pairs FIRST (pairHub() against the typed address: a wrong code or unreachable
+ * hub saves nothing), then persists the URL and reloads into hub mode. Hub mode shows an
+ * unreachable hub as exactly that, never as a silent local fallback. */
 export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
   adapter = platformAdapter,
   mobileAdapter = capacitorAdapter,
@@ -103,7 +79,6 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
     };
   }, [adapter, mode, hubUrl, plugins]);
 
-  // Not the mobile shell: no hub client section at all.
   if (adapter.kind !== 'capacitor') return null;
 
   const reload = (): void => {

@@ -62,9 +62,7 @@ test('1.3 PRAGMA foreign_keys stays enforced after persist, export and import', 
     return res.length > 0 && Number(res[0].values[0][0]) === 1;
   };
 
-  // Prueba de EFECTO (no de texto): insertar una nota ligada a una lección
-  // inexistente solo puede quedar rechazada si las claves foráneas están
-  // realmente activas en esa conexión.
+  // Prueba de EFECTO (no de texto): insertar una nota ligada a una lección inexistente solo puede quedar rechazada si las claves foráneas están realmente activas en esa conexión.
   const probeFkEnforced = (database: any): boolean => {
     try {
       database.run(
@@ -159,9 +157,7 @@ test('1.5 knowledge_connection gains deterministic indexes, uniqueness and dedup
   assert.ok(duplicateRejected, 'La tripleta exacta duplicada debe quedar rechazada');
   db.run("DELETE FROM knowledge_connection WHERE id = 'kc-uniq-1'");
 
-  // Migración de deduplicación sobre datos legacy: sin índice único, se crean
-  // duplicados exactos y el roundtrip binario debe deduplicarlos conservando
-  // deterministamente la fila con el id menor.
+  // Migración de deduplicación sobre datos legacy: sin índice único, se crean duplicados exactos y el roundtrip binario debe deduplicarlos conservando deterministamente la fila con el id menor.
   db.run('DROP INDEX idx_knowledge_connection_triple');
   db.run("INSERT INTO knowledge_connection (id, source_id, target_id, connection_type) VALUES ('kc-legacy-zzz', 'legacy-src', 'legacy-tgt', 'mentions')");
   db.run("INSERT INTO knowledge_connection (id, source_id, target_id, connection_type) VALUES ('kc-legacy-aaa', 'legacy-src', 'legacy-tgt', 'mentions')");
@@ -197,10 +193,7 @@ test('1.11 JSON restore rolls back completely when an insert fails', async () =>
     ]
   } as any;
 
-  // Since point 7 the duplicate id is caught by content validation BEFORE
-  // any DELETE (clear Spanish message), instead of by the SQLite UNIQUE
-  // failure mid-transaction. The property under test is unchanged: nothing
-  // is written and the database is exactly as it was.
+  // Since point 7 the duplicate id is caught by content validation BEFORE any DELETE (clear Spanish message), instead of by the SQLite UNIQUE failure mid-transaction. The property under test is unchanged: nothing
   await assert.rejects(() => importJsonBackup(duplicate), /UNIQUE|constraint|duplicate|repetido/i);
 
   const after = db.exec("SELECT id, title FROM learning_resource ORDER BY id");

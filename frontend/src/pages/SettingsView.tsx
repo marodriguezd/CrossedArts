@@ -68,12 +68,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>(speechService.getAvailableVoices());
   const [isTestingVoice, setIsTestingVoice] = useState(false);
 
-  /**
-   * Timers of the transient status lines.
-   *
-   * They were fire-and-forget: navigating away before they fired set state on an
-   * unmounted view. They are tracked and cleared on unmount.
-   */
+  /** Transient-status timers, tracked and cleared on unmount: fire-and-forget timers
+   * set state on an unmounted view. */
   const messageTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   useEffect(() => {
@@ -176,9 +172,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       }
       setIndexingText(t('settings.embedHashing'));
       const resources = await dao.getAllLearningResources();
-      // ONE chunking route: the canonical corpus boundary (KnowledgeDocument),
-      // exactly the one automatic indexing uses. A second ad-hoc path here used
-      // to produce different fragments for the same material.
+      // ONE chunking route: the canonical corpus boundary (KnowledgeDocument), the same
+      // automatic indexing uses; a second ad-hoc path produced different fragments.
       const { chunks } = await buildSemanticCorpus(resources, selectedEmbeddingModelId);
 
       setIndexingText(t('settings.embedIndexingChunks', { n: chunks.length }));
@@ -199,10 +194,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     }
   };
 
-  /**
-   * Releases the resident embedding model now (the vectors stay in IndexedDB).
-   * Indexing cannot be interrupted this way: the button is hidden while busy.
-   */
+  /** Releases the resident embedding model now (vectors stay in IndexedDB); hidden while busy. */
   const handleReleaseEmbeddingMemory = async () => {
     try {
       await localEmbeddingEngine.unload();
@@ -239,7 +231,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
 
   const handleSaveAi = (e: React.FormEvent) => {
     e.preventDefault();
-    // When the user stops using a remote API key provider, the key is dropped entirely.
+    // Switching away from a remote API key provider drops the key entirely.
     if (aiConfig.provider !== 'openai' && aiConfig.provider !== 'gemini' && aiConfig.apiKey) {
       aiService.clearApiKey();
       setAiConfig({ ...aiConfig, apiKey: '', persistApiKey: false });
@@ -248,7 +240,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     setSavedSuccess(true);
     later(() => setSavedSuccess(false), 2500);
 
-    // Enabling local AI prepares everything automatically if consent already exists.
     if (aiConfig.provider === 'local' && localAiRuntime.hasConsent()) {
       void localAiRuntime.prepareForTutor('local');
     }
@@ -313,12 +304,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     parsed: Record<string, any[]>;
   } | null>(null);
 
-  // Merge preview, recomputed only when the file, the mode or the copy
-  // option changes. planMergeBackup is pure: it writes nothing.
+  // Merge preview, recomputed when file/mode/copy option changes (pure: writes nothing).
   const mergePreview = useMemo(() => {
     if (!pendingMergeFile) return null;
-    // 'replace' needs no merge plan of its own: the preview shows the
-    // add-only counts (what the backup holds vs. what already exists).
     const localDump = generateJsonBackup();
     const plan = planMergeBackup(
       pendingMergeFile.parsed,
@@ -328,9 +316,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         copyConflicts: mergeCopyConflicts
       }
     );
-    // A replace restore is TOTAL (audit I2): tables the backup does not
-    // carry are emptied. Name them here, before the user confirms — only
-    // the ones that actually hold rows, so an empty table never cries wolf.
+    // A replace restore is TOTAL: tables the backup does not carry are emptied, so the
+    // ones actually holding rows are named here before the user confirms.
     const replaceClearsTables = getDatabaseTables().filter(
       (table) =>
         !Array.isArray(pendingMergeFile.parsed[table]) &&
@@ -346,7 +333,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     return () => unsubStorage();
   }, []);
 
-  /** Usage/quota is only readable after mount (and only where StorageManager exists). */
   const refreshStorageEstimate = useCallback(async () => {
     const estimate = await platformAdapter.getStorageEstimate();
     setStorageEstimate(estimate);
@@ -357,11 +343,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     void refreshStorageEstimate();
   }, [refreshStorageEstimate]);
 
-  /**
-   * Persistent storage is requested ONLY from this explicit gesture: browsers
-   * ignore (or auto-deny) an unprompted `persist()` call, and the app must never
-   * claim protection it does not have.
-   */
+  /** Persistent storage is requested ONLY from this explicit gesture: browsers ignore
+   * an unprompted persist() call, and the app must not claim protection it lacks. */
   const handleRequestPersistence = async () => {
     setPersistRequesting(true);
     setPersistFeedback(null);
@@ -403,9 +386,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     if (!file) return;
     setDbFeedback(null);
 
-    // Restoring a backup keeps the file, the snapshot and the exported copy in
-    // memory at once. If the quota cannot cover it, say so BEFORE destroying
-    // anything instead of failing halfway through the restore.
+    // If the quota cannot cover backup + snapshot + exported copy in memory at once,
+    // say so BEFORE destroying anything instead of failing halfway through.
     const estimate = await refreshStorageEstimate();
     const capacity = assessImportCapacity(file.size, estimate);
     if (!capacity.sufficient) {
@@ -420,8 +402,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       return;
     }
 
-    // JSON backups open the merge preview (add-only / merge / replace).
-    // SQLite files keep the previous flow: they can only replace everything.
+    // JSON backups open the merge preview; SQLite files can only replace everything.
     const isJson = file.name.toLowerCase().endsWith('.json') || file.type === 'application/json';
     if (isJson) {
       try {
@@ -448,13 +429,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     setPendingImport(file);
   };
 
-  /**
-   * Imports a course package (teacher -> student).
-   *
-   * Unlike a backup, this operation is ADDITIVE and idempotent: it never
-   * deletes or overwrites, so it needs no destructive confirmation. The whole
-   * package is validated BEFORE anything is written.
-   */
+  /** Course-package import (teacher -> student): ADDITIVE and idempotent, never deletes
+   * or overwrites, so no destructive confirmation; validated BEFORE anything is written. */
   const handlePackageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -476,8 +452,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       }
 
       const { created, skipped, conflicts } = await dao.importCoursePackage(validation.package);
-      // A conflict is not an error: the import is additive and keeps the local
-      // version. It is reported separately so the user understands the outcome.
+      // A conflict is not an error: the import is additive and keeps the local version.
       const conflictNote = describeConflicts(conflicts, effective);
       setPackageFeedback({
         type: 'success',
@@ -492,12 +467,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     }
   };
 
-  /**
-   * After a backup restore, the lessons in the database are new rows but the
-   * video files are still on disk: re-match the mounted media folder against
-   * them and report which lessons are left without video. A failure here
-   * never fails the restore itself.
-   */
+  /** After a restore, re-match the mounted media folder against the new lesson rows
+   * and report lessons left without video; a failure here never fails the restore. */
   const relinkMediaAfterRestore = async (): Promise<{ tone: 'success' | 'warning'; text: string } | null> => {
     try {
       const courses = await dao.getCoursesWithModules();
@@ -509,7 +480,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     }
   };
 
-  /** Appends the relink notice (if any) to the restore success message. */
   const withRelinkNotice = (
     baseText: string,
     relink: { tone: 'success' | 'warning'; text: string } | null
@@ -527,8 +497,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       let restoredText: string;
       if (isJson) {
         const text = await file.text();
-        // The size ceiling is applied BEFORE parsing: an oversized backup used
-        // to freeze the tab with no explanation.
+        // Size ceiling applied BEFORE parsing: an oversized backup froze the tab silently.
         const parsed = parseJsonBackupText(text, effective);
         await importJsonBackup(parsed as Record<string, any[]>, effective);
         restoredText = t('settings.db.restoredJson', { file: file.name });
@@ -546,14 +515,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     }
   };
 
-  /**
-   * Executes the import chosen in the merge preview.
-   *
-   * Safety first: a .sqlite backup of the current database is downloaded
-   * BEFORE anything is written, so a merge (or a replace) can always be
-   * undone by restoring that file. If the safety backup cannot be produced,
-   * the import is aborted instead of running without a way back.
-   */
+  /** Safety first: a .sqlite backup of the current DB is downloaded BEFORE anything is
+   * written, so a merge/replace can always be undone; if it cannot be produced, abort. */
   const executeMerge = async () => {
     const pending = pendingMergeFile;
     if (!pending) return;
@@ -649,10 +612,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         onExecuteMerge={() => { void executeMerge(); }}
       />
 
-      {/* Desktop only: HubSection renders nothing unless kind === 'tauri'. */}
       <HubSection onDataReset={onDataReset} />
 
-      {/* Mobile shell only: MobileHubSection renders nothing unless kind === 'capacitor'. */}
       <MobileHubSection />
 
       <AppearanceSection

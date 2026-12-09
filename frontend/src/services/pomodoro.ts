@@ -1,8 +1,4 @@
-/**
- * Pure state machine for the Pomodoro timer.
- * Uses absolute timestamps (`endsAt`) instead of counters so it survives
- * reloads and the timer throttling applied to background tabs.
- */
+/** Pomodoro state machine. Absolute `endsAt` timestamps, not counters: counters would drift under reloads and background-tab timer throttling. */
 
 export type PomodoroPhase = 'focus' | 'break';
 export type PomodoroStatus = 'idle' | 'running' | 'paused';
@@ -13,15 +9,12 @@ export const POMODORO_BREAK_MS = 5 * 60 * 1000;
 export interface PomodoroState {
   phase: PomodoroPhase;
   status: PomodoroStatus;
-  /** Absolute completion instant (only while `running`). */
   endsAt: number | null;
-  /** Frozen remaining time (in `idle` and `paused`). */
   remainingMs: number;
-  /** Focus cycles completed in this session. */
   completedFocus: number;
 }
 
-export function phaseDuration(phase: PomodoroPhase): number {
+function phaseDuration(phase: PomodoroPhase): number {
   return phase === 'focus' ? POMODORO_FOCUS_MS : POMODORO_BREAK_MS;
 }
 
@@ -54,11 +47,7 @@ export function getPomodoroRemaining(state: PomodoroState, now: number): number 
   return state.remainingMs;
 }
 
-/**
- * Advances the clock. When the phase ended, it moves to the next one (paused
- * and ready to start: it never starts on its own) and reports which phase
- * finished.
- */
+/** On phase end it moves to the next phase PAUSED: it never starts on its own. */
 export function tickPomodoro(
   state: PomodoroState,
   now: number
@@ -80,7 +69,6 @@ export function tickPomodoro(
   };
 }
 
-/** Formats milliseconds as `MM:SS` (rounded up to the second). */
 export function formatCountdown(ms: number): string {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(totalSeconds / 60);
@@ -90,7 +78,6 @@ export function formatCountdown(ms: number): string {
 
 const STORAGE_KEY = 'crossedarts-pomodoro';
 
-/** Loads persisted state; any invalid data returns the initial state. */
 export function loadPomodoro(): PomodoroState {
   try {
     if (typeof localStorage === 'undefined') return createInitialPomodoro();

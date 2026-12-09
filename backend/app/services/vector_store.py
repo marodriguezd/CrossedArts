@@ -1,24 +1,4 @@
-"""
-Lightweight vector store over SQLite.
-
-Context and decision:
-- CrossedArts is local-first: NO external infrastructure (no vector DBs, no
-  SQLite binary extensions) is introduced just to scale semantic search.
-- Embeddings live in `embedding_record` as JSON vectors. Similarity runs in
-  Python because SQLite offers no vector functions.
-- What IS fixed is that computation's COST:
-    1. Model (and scope/entity) filtering happens in SQL, not memory: embeddings
-       from different models never mix.
-    2. Rows stream in BATCHES (`yield_per`) and only top-k survives in a bounded
-       heap, so memory is O(k), not O(n).
-    3. Similarity runs in a single pass with one query normalization.
-    4. Scanned rows are capped by `scan_limit` (SQL limit), configurable, with
-       the same default as the old behavior (3000 newest records).
-
-This module defines the `VectorStore` interface (extension point) and the default
-`SQLiteVectorStore`. A real-ANN-index implementation can replace it without
-touching consumers.
-"""
+"""Lightweight vector store over SQLite. Local-first: no external vector DB or SQLite extension; model filtering in SQL, batched streaming and a size-k heap keep memory O(k)."""
 from __future__ import annotations
 
 import heapq
@@ -34,9 +14,7 @@ from backend.app.models.content import EmbeddingRecord
 
 logger = get_logger("services.vector_store")
 
-# Default semantic-search threshold (existing behavior).
 DEFAULT_SIMILARITY_THRESHOLD = 0.25
-# Scan batch size (rows materialized at once).
 DEFAULT_BATCH_SIZE = 250
 # Max records scanned per search (SQL limit, not in-memory).
 DEFAULT_SCAN_LIMIT = 3000
@@ -70,10 +48,7 @@ class VectorStore(Protocol):
 
 
 def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
-    """
-    Single-pass cosine similarity. Returns 0.0 on dimension mismatch or null
-    vectors.
-    """
+    """Single-pass cosine similarity."""
     if len(a) != len(b) or not a:
         return 0.0
     dot = sum(map(mul, a, b))
@@ -85,12 +60,7 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 class SQLiteVectorStore:
-    """
-    Similarity search over `embedding_record` with bounded memory.
-
-    - Model/entity filtering compiles to SQL.
-    - Traversal uses `yield_per` (batches) plus a size-k heap.
-    """
+    """Similarity search over `embedding_record` with bounded memory."""
 
     def __init__(
         self,
@@ -145,7 +115,6 @@ class SQLiteVectorStore:
             if excluded:
                 query = query.filter(~EmbeddingRecord.entity_id.in_(excluded))
 
-        # Newest first, as before; the limit applies in SQL.
         query = query.order_by(EmbeddingRecord.created_at.desc())
         if self.scan_limit is not None:
             logger.debug("Búsqueda semántica acotada a los %d registros más recientes (scan_limit)", self.scan_limit)

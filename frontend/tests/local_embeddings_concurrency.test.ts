@@ -4,15 +4,7 @@ import { LocalEmbeddingEngine } from '../src/lib/localEmbeddings/engine.ts';
 import { embeddingCache } from '../src/lib/localEmbeddings/cache.ts';
 import type { SemanticChunk } from '../src/lib/localEmbeddings/chunking.ts';
 
-/**
- * Regresión de concurrencia del motor de embeddings.
- *
- * El motor descarga modelos de forma asíncrona y el usuario puede cambiar de
- * modelo (o descargarlo) mientras una carga anterior sigue en vuelo. Estos
- * tests fijan el contrato: gana siempre la sesión más reciente, las sesiones
- * obsoletas se descartan (liberando su pipeline) y el motor nunca queda en un
- * estado inconsistente.
- */
+// Regresión de concurrencia del motor de embeddings.
 
 const MODEL_A = 'onnx-community/embeddinggemma-300m-ONNX';
 const MODEL_B = 'Xenova/all-MiniLM-L6-v2';

@@ -1,15 +1,9 @@
 //! CrossedArts — Tauri desktop shell.
 //!
-//! Wires the plugins the desktop app needs (opener, updater, process,
-//! dialog), the Tauri commands that implement `PlatformAdapter` on
-//! desktop (native SQLite file, real filesystem access, hub pairing —
-//! see `commands.rs` and the contract in `docs/tauri-hub.md` §4) and
-//! the embedded hub server (axum, see `hub.rs`).
-//!
-//! The hub server starts on demand, on the first `hub_info` call
-//! (idempotent); see `hub::ensure_server_started` for the rationale.
-//! Shared state: `Arc<DbConn>` (native SQLite connection, opened lazily
-//! by `db_init`) + `Arc<Hub>` (revision, pairing code, token hash).
+//! Wires the plugins, the commands implementing `PlatformAdapter` on
+//! desktop (see `commands.rs` and `docs/tauri-hub.md` §4) and the
+//! embedded hub server (`hub.rs`), which starts on demand on the first
+//! `hub_info` call (see `hub::ensure_server_started` for the rationale).
 
 mod commands;
 mod hub;

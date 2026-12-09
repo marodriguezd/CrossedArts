@@ -38,7 +38,6 @@ class LearningResource(Base, TimestampMixin):
     )
     source_path: Mapped[Optional[str]] = mapped_column(String(1024), unique=True, nullable=True, index=True)
 
-    # Discriminator column for Joined Table Inheritance.
     type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
 
     __mapper_args__ = {

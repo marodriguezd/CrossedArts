@@ -11,17 +11,10 @@ import {
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { EMBEDDING_PIPELINE_VERSION, embeddingCache } from '../src/lib/localEmbeddings/cache.ts';
 import { DEFAULT_EMBEDDING_MODEL_ID } from '../src/lib/localEmbeddings/registry.ts';
+import { EMBEDDING_DIMENSIONS as DIMENSIONS, embeddingVector as vector } from './helpers/embeddingFixtures.ts';
 
-/**
- * Deuda menor de la revisión: trabajo duplicado en la restauración y en el
- * respaldo, medido en transacciones reales de IndexedDB (fake-indexeddb).
- */
+// Deuda menor de la revisión: trabajo duplicado en la restauración y en el respaldo, medido en transacciones reales de IndexedDB (fake-indexeddb).
 
-const DIMENSIONS = 256;
-
-function vector(seed: number): number[] {
-  return Array.from({ length: DIMENSIONS }, (_, i) => Number(((seed + i) / 1000).toFixed(6)));
-}
 
 function section(chunkIds: string[]) {
   return {
@@ -38,10 +31,7 @@ function section(chunkIds: string[]) {
   };
 }
 
-/**
- * Cuenta transacciones de IndexedDB: es la unidad que de verdad se pagaba una
- * vez por vector (commit incluido).
- */
+// Cuenta transacciones de IndexedDB: es la unidad que de verdad se pagaba una vez por vector (commit incluido).
 function countTransactions() {
   const original = IDBDatabase.prototype.transaction;
   let count = 0;
@@ -139,7 +129,6 @@ test('S4: utf8ByteLength coincide con TextEncoder sin copiar el texto', () => {
     );
   }
 
-  // Un surrogate suelto se cuenta como el reemplazo de 3 bytes que produciría
-  // el codificador.
+  // Un surrogate suelto se cuenta como el reemplazo de 3 bytes que produciría el codificador.
   assert.equal(utf8ByteLength('\ud800'), encoder.encode('\ud800').byteLength);
 });

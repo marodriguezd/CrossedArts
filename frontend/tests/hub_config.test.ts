@@ -1,13 +1,4 @@
-/**
- * Tests for the mobile hub configuration (`src/platform/hubConfig.ts`):
- * URL normalization (the forms a user plausibly types), the
- * Preferences-backed config round-trip, the `/api/status` probe
- * semantics (a network failure is "not reachable", never a throw),
- * and the token helpers.
- *
- * The plugin bridge is an in-memory fake; the probe runs against a
- * fake `fetch`. No native runtime is involved.
- */
+// Tests for the mobile hub configuration (`src/platform/hubConfig.ts`):
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

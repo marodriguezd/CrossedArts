@@ -56,13 +56,7 @@ def test_resolve_binding_always_allows_loopback(host, allow):
 
 
 def test_resolve_binding_refuses_network_binding_without_opt_in():
-    """El rechazo debe describir el modo red REAL, no el de antes de P2.4.
-
-    El mensaje afirmaba que «la API NO tiene autenticación», justo al usuario que
-    iba a exponerla: en modo red toda `/api/*` exige `API_TOKEN`. El texto tenía
-    su propio test que fijaba la afirmación falsa, así que la regresión se
-    comprobaba al revés.
-    """
+    """El rechazo debe describir el modo red REAL, no el de antes de P2.4."""
     resolved, refusal = resolve_binding("0.0.0.0", allow_network_access=False)
     assert resolved == "0.0.0.0"
     assert refusal is not None

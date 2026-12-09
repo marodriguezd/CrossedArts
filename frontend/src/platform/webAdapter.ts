@@ -1,15 +1,3 @@
-/**
- * Web implementation of `PlatformAdapter`.
- *
- * Composition, not a rewrite: the adapter wraps the existing `dbBridge`
- * (which stays the owner of init / CAS / persist / IndexedDB /
- * BroadcastChannel) and `localMediaService` (which stays the owner of
- * the File System Access API state). Every method below delegates to one
- * of them; no storage or media behavior is reimplemented here.
- *
- * What the web cannot do, it says so: `getHubLanUrl()` returns null and
- * `listDirectory()` rejects a path-based ref, instead of faking success.
- */
 
 import { dbBridge, setDbLanguage } from '../db/sqliteBridge.ts';
 import { localMediaService } from '../services/localMediaService.ts';
@@ -26,24 +14,23 @@ import type {
   StorageStatusReport
 } from './platformAdapter.ts';
 
-/** Minimal shape of the save-file picker (not in every TS lib.dom). */
 interface SavePickerWindow {
   showSaveFilePicker?: (options?: {
     suggestedName?: string;
   }) => Promise<FileSystemFileHandle>;
 }
 
+// Composición, no reescritura: envuelve dbBridge (dueño de init/CAS/persist/IndexedDB/
+// BroadcastChannel) y localMediaService (dueño del estado File System Access). Nada de
+// almacenamiento ni media se reimplementa aquí; lo que web no puede hacer, lo dice
+// (getHubLanUrl devuelve null, listDirectory rechaza refs por path).
 export class WebAdapter implements PlatformAdapter {
   readonly kind = 'web' as const;
 
-  /** Directory picked through this adapter (null until the user picks one). */
   private mountedDirectory: DirectoryRef | null = null;
-  /** `blob:` URLs this adapter created for `{ path }` media refs. */
   private pathObjectUrls = new Set<string>();
-  /** `blob:` URLs returned for `{ lessonId }` refs, keyed back to the lesson for revocation. */
   private lessonUrlByObjectUrl = new Map<string, string>();
 
-  // --- Database ---------------------------------------------------------
 
   public async openDatabase(): Promise<void> {
     await dbBridge.init();
@@ -58,8 +45,6 @@ export class WebAdapter implements PlatformAdapter {
   }
 
   public setLanguage(lang: LanguageCode): void {
-    // Sets the bridge language too: it forwards to the platform module
-    // language (`StaleWriteError` messages) as well.
     setDbLanguage(lang);
   }
 
@@ -95,13 +80,10 @@ export class WebAdapter implements PlatformAdapter {
     return dbBridge.getDataRevision();
   }
 
+  // Disparar solo en la TRANSICIÓN a stale-other-tab. subscribeStorage llama
+  // inmediatamente con el report actual: capturar primero el estado inicial, o una
+  // pestaña ya stale dispararía en falso al suscribirse.
   public onExternalChange(cb: () => void): () => void {
-    // Fire on the transition INTO `stale-other-tab`, which is exactly the
-    // report the bridge emits when another tab persisted a newer revision.
-    // `subscribeStorage` calls the listener immediately with the current
-    // report, so the initial state is captured first: an already-stale
-    // tab does not fire spuriously on subscribe (the app already shows
-    // that state from the report itself).
     let lastState = dbBridge.getStorageReport().state;
     return dbBridge.subscribeStorage((report) => {
       const previous = lastState;
@@ -148,7 +130,6 @@ export class WebAdapter implements PlatformAdapter {
     return dbBridge.getDatabaseForRecovery();
   }
 
-  // --- Files --------------------------------------------------------------
 
   public supportsDirectoryPick(): boolean {
     return localMediaService.isSupported();
@@ -188,7 +169,7 @@ export class WebAdapter implements PlatformAdapter {
     if (typeof document === 'undefined' || typeof window === 'undefined') {
       throw new Error('writeFile needs a browser document: no save target exists here.');
     }
-    // A plain copy: Blob must own its bytes, not a view over a larger buffer.
+    // Copia plana: el Blob debe poseer sus bytes, no ser una vista sobre un buffer mayor.
     const blob = new Blob([bytes.slice().buffer as ArrayBuffer], {
       type: 'application/octet-stream'
     });
@@ -201,13 +182,10 @@ export class WebAdapter implements PlatformAdapter {
         await writable.close();
         return;
       } catch (err) {
-        // The user cancelling the dialog is not a failure.
         if (err instanceof DOMException && err.name === 'AbortError') return;
         throw err;
       }
     }
-    // Fallback where there is no save picker: plain download, as the
-    // backup export does today.
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -218,7 +196,6 @@ export class WebAdapter implements PlatformAdapter {
     URL.revokeObjectURL(url);
   }
 
-  // --- Media --------------------------------------------------------------
 
   public async mediaUrl(ref: MediaRef): Promise<string> {
     if ('lessonId' in ref) {
@@ -242,6 +219,8 @@ export class WebAdapter implements PlatformAdapter {
     return url;
   }
 
+  // URL desconocida = no emitida por este adapter: ignorarla antes que revocar una URL
+  // ajena que otro dueño puede seguir usando.
   public revokeMediaUrl(url: string): void {
     if (this.pathObjectUrls.has(url)) {
       this.pathObjectUrls.delete(url);
@@ -254,18 +233,15 @@ export class WebAdapter implements PlatformAdapter {
       localMediaService.revokePlaybackUrl(lessonId);
       return;
     }
-    // Unknown URL: not issued by this adapter. Ignore it rather than
-    // revoking an object URL another owner may still be using.
   }
 
+  // También libera las URL que el propio media service emitió (lleva su contabilidad).
   public revokeAllMediaUrls(): void {
     for (const url of this.pathObjectUrls) {
       URL.revokeObjectURL(url);
     }
     this.pathObjectUrls.clear();
     this.lessonUrlByObjectUrl.clear();
-    // Also releases the lesson / individual-file URLs the media service
-    // itself issued (its own bookkeeping, e.g. `associateIndividualFile`).
     localMediaService.revokeAllObjectUrls();
   }
 
@@ -274,18 +250,11 @@ export class WebAdapter implements PlatformAdapter {
     return localMediaService.getDirectoryName();
   }
 
-  // --- Desktop hub only -----------------------------------------------------
 
   public async getHubLanUrl(): Promise<{ url: string; pairingCode: string } | null> {
     return null;
   }
 
-  /**
-   * The directory `readFile` / `mediaUrl({ path })` resolve against: the
-   * one picked through this adapter when there is one, otherwise the one
-   * the folder-scan flow mounted (so a folder mounted before routing
-   * keeps working).
-   */
   private resolveMountedHandle(): FileSystemDirectoryHandle | null {
     if (this.mountedDirectory?.kind === 'directory-handle') {
       return this.mountedDirectory.handle;
@@ -294,5 +263,4 @@ export class WebAdapter implements PlatformAdapter {
   }
 }
 
-/** The adapter the app uses on the web. */
 export const webAdapter = new WebAdapter();

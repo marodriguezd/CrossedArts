@@ -13,11 +13,7 @@ from backend.app.models.workflow import ReviewItem, ReviewHistory
 class LearningInsightsService:
     @staticmethod
     def get_concept_mastery_and_gaps(db: Session) -> Dict[str, Any]:
-        """
-        Score mastery (0-100) and classify knowledge gaps for every system concept
-        from notes, reviews, and sessions. Preloads data to avoid the N+7 query
-        problem.
-        """
+        """Score mastery (0-100) and classify knowledge gaps for every system concept from notes, reviews, and sessions."""
         concepts = db.scalars(select(Concept)).all()
 
         mastery_list = []
@@ -30,7 +26,6 @@ class LearningInsightsService:
 
         now = utc_now_naive()
 
-        # 1. Pre-cargar conexiones notas -> conceptos
         stmt_all_note_conns = select(KnowledgeConnection.target_id, KnowledgeConnection.source_id).where(
             and_(
                 KnowledgeConnection.target_type == "concept",
@@ -42,7 +37,6 @@ class LearningInsightsService:
         for target_id, source_id in note_conns:
             concept_to_notes.setdefault(target_id, []).append(source_id)
 
-        # 2. Pre-cargar conexiones recursos <-> conceptos
         stmt_res1 = select(KnowledgeConnection.source_id, KnowledgeConnection.target_id).where(
             and_(
                 KnowledgeConnection.source_type == "concept",
@@ -64,15 +58,12 @@ class LearningInsightsService:
         for target_id, source_id in res_conns2:
             concept_to_resources.setdefault(target_id, set()).add(source_id)
 
-        # 3. Pre-cargar mapeo de notas a sus recursos
         all_notes_data = db.execute(select(Note.id, Note.resource_id)).all()
         note_id_to_resource_id = {nid: rid for nid, rid in all_notes_data}
 
-        # 4. Pre-cargar minutos de estudio acumulados por recurso
         stmt_sessions = select(LearningSession.resource_id, func.sum(LearningSession.duration_minutes)).group_by(LearningSession.resource_id)
         sessions_durations = {rid: (dur or 0) for rid, dur in db.execute(stmt_sessions).all()}
 
-        # 5. Aggregate SQLAlchemy queries summarizing ReviewItems and ReviewHistory.
         stmt_reviews = (
             select(
                 ReviewItem.note_id,
@@ -93,7 +84,6 @@ class LearningInsightsService:
                 "min_next_review": row.min_next_review
             }
 
-        # 6. Consultas SQL agregadas para obtener historial de calidades agrupado por note_id
         stmt_history = (
             select(
                 ReviewItem.note_id,
@@ -112,21 +102,17 @@ class LearningInsightsService:
             }
 
         for c in concepts:
-            # 1. Obtener notas asociadas
             note_ids = concept_to_notes.get(c.id, [])
             note_count = len(note_ids)
 
-            # 2. Recursos vinculados
             res_ids = set(concept_to_resources.get(c.id, set()))
             for nid in note_ids:
                 rid = note_id_to_resource_id.get(nid)
                 if rid:
                     res_ids.add(rid)
 
-            # 3. Minutos de estudio
             total_study_minutes = sum(sessions_durations.get(rid, 0) for rid in res_ids)
 
-            # 4. Review (SM-2) data from the pre-aggregated stats.
             total_reviews_count = 0
             total_repetitions = 0.0
             total_easiness = 0.0
@@ -152,7 +138,6 @@ class LearningInsightsService:
                 avg_repetitions = total_repetitions / total_reviews_count
                 avg_easiness = total_easiness / total_reviews_count
 
-                # Aggregate historical quality.
                 total_qual_sum = 0.0
                 total_qual_count = 0
                 for nid in note_ids:
@@ -163,11 +148,9 @@ class LearningInsightsService:
                 if total_qual_count > 0:
                     avg_quality = total_qual_sum / total_qual_count
 
-                # Overdue by more than 2 days.
                 if min_next_review:
                     is_overdue_long = (min_next_review + timedelta(days=2)) <= now
 
-            # 5. Mastery scoring formulas.
             notes_score = min(30, note_count * 10)
             sessions_score = min(30, total_study_minutes * 1.5)
             reviews_score = min(40, avg_repetitions * 5 + avg_quality * 5)
@@ -183,7 +166,6 @@ class LearningInsightsService:
             }
             mastery_list.append(concept_info)
 
-            # Gap classification.
             if note_count > 0 and not has_reviews:
                 gaps["never_reviewed"].append(concept_info)
             if total_study_minutes < 15:
@@ -197,11 +179,7 @@ class LearningInsightsService:
 
     @staticmethod
     def generate_insights(db: Session) -> Dict[str, Any]:
-        """
-        Build a detailed analytics report on study patterns, mastery concepts,
-        knowledge gaps, and recommendations for CrossedArts v1.
-        """
-        # 1. Most-studied categories.
+        """Build a detailed analytics report on study patterns, mastery concepts, knowledge gaps, and recommendations for CrossedArts v1."""
         stmt_studied = (
             db.query(LearningResource.category, func.count(LearningResource.id))
             .where(LearningResource.status.in_([ResourceStatus.IN_PROGRESS, ResourceStatus.COMPLETED]))
@@ -211,7 +189,6 @@ class LearningInsightsService:
         )
         top_categories = [{"category": row[0], "count": row[1]} for row in stmt_studied.all()]
 
-        # 2. Recursos desatendidos
         stmt_neglected = (
             select(LearningResource)
             .where(LearningResource.status == ResourceStatus.IN_PROGRESS)
@@ -229,7 +206,6 @@ class LearningInsightsService:
             for r in neglected
         ]
 
-        # 3. Next recommended resource (favorite topic).
         recommended_next = None
         if top_categories:
             fav_cat = top_categories[0]["category"]
@@ -243,7 +219,6 @@ class LearningInsightsService:
             )
             recommended_next = db.scalars(stmt_rec).first()
 
-        # 4. Recommended review session (resources with notes).
         stmt_review = (
             db.query(Note.resource_id, func.count(Note.id))
             .group_by(Note.resource_id)
@@ -262,7 +237,6 @@ class LearningInsightsService:
                     "notes_count": review_row[1]
                 }
 
-        # 5. Recent study pattern.
         seven_days_ago = utc_now_naive() - timedelta(days=7)
         stmt_sessions = (
             select(func.sum(LearningSession.duration_minutes))
@@ -270,21 +244,17 @@ class LearningInsightsService:
         )
         total_minutes = db.scalar(stmt_sessions) or 0
 
-        # 6. Mastery and knowledge intelligence.
         knowledge_intel = LearningInsightsService.get_concept_mastery_and_gaps(db)
 
-        # 7. Construir recomendaciones de v1 personalizadas
         recommendations = {
             "what_to_study": [],
             "what_to_review": [],
             "what_is_forgotten": []
         }
 
-        # Agregar recursos desatendidos
         for r in neglected_list[:2]:
             recommendations["what_to_study"].append(f"Retoma tu estudio en '{r['title']}' (no lo has actualizado recientemente).")
 
-        # Recomendaciones de brechas
         for c in knowledge_intel["gaps"]["never_reviewed"][:2]:
             recommendations["what_to_review"].append(f"Crea una tarjeta de repaso para el concepto #{c['name']} (nunca ha sido repasado).")
 

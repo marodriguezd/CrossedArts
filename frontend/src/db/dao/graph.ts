@@ -1,6 +1,3 @@
-/**
- * Knowledge Graph: nodes, connections, traversal, pruning, related knowledge.
- */
 import { platformAdapter } from '../../platform/index.ts';
 import type {
   ConceptEdge,
@@ -26,7 +23,6 @@ export const graphDao = {
       nodes.push(node);
     };
 
-    // Concepts
     const conceptRes = db.exec('SELECT id, name, description FROM concept');
     if (conceptRes.length) {
       for (const r of conceptRes[0].values) {
@@ -34,7 +30,6 @@ export const graphDao = {
       }
     }
 
-    // Learning resources (course / book / resource)
     const resRes = db.exec('SELECT id, title, description, type, category, status, source_path, created_at, updated_at FROM learning_resource');
     if (resRes.length) {
       for (const r of resRes[0].values) {
@@ -72,7 +67,6 @@ export const graphDao = {
       }
     }
 
-    // Modules
     const modRes = db.exec('SELECT id, course_id, title, order_index FROM module');
     if (modRes.length) {
       for (const r of modRes[0].values) {
@@ -80,7 +74,6 @@ export const graphDao = {
       }
     }
 
-    // Lecciones
     const lesRes = db.exec('SELECT l.id, l.module_id, l.title, l.duration_minutes, l.lesson_type, m.course_id FROM lesson l JOIN module m ON l.module_id = m.id');
     if (lesRes.length) {
       for (const r of lesRes[0].values) {
@@ -93,7 +86,6 @@ export const graphDao = {
       }
     }
 
-    // Notas
     const noteRes = db.exec('SELECT id, resource_id, lesson_id, title, tags, created_at, updated_at FROM note');
     if (noteRes.length) {
       for (const r of noteRes[0].values) {
@@ -106,7 +98,6 @@ export const graphDao = {
       }
     }
 
-    // Practice work: student-produced evidence.
     const practiceRes = db.exec(
       'SELECT id, title, resource_id, lesson_id, concept_id, kind, status, created_at, updated_at FROM practice_work'
     );
@@ -131,7 +122,6 @@ export const graphDao = {
 
     const edges: ConceptEdge[] = [];
 
-    // Structural edges derived from foreign keys (read-only).
     if (modRes.length) {
       for (const r of modRes[0].values) {
         const courseId = String(r[1]);
@@ -164,8 +154,6 @@ export const graphDao = {
       }
     }
 
-    // Practice-work derived edges: link evidence to what it proves
-    // (resource, lesson, or concept). Only when both ends exist.
     if (practiceRes.length) {
       for (const r of practiceRes[0].values) {
         const workId = String(r[0]);
@@ -184,7 +172,6 @@ export const graphDao = {
       }
     }
 
-    // Explicit user connections (only when both ends exist).
     const eRes = db.exec('SELECT id, source_id, target_id, connection_type, weight FROM knowledge_connection');
     if (eRes.length) {
       for (const r of eRes[0].values) {
@@ -262,7 +249,6 @@ export const graphDao = {
       for (const r of res[0].values) related.add(String(r[0]));
     };
 
-    // Explicit connections (both directions).
     addAll(db.exec('SELECT target_id FROM knowledge_connection WHERE source_id = ?', [nodeId]));
     addAll(db.exec('SELECT source_id FROM knowledge_connection WHERE target_id = ?', [nodeId]));
 
@@ -276,8 +262,6 @@ export const graphDao = {
     addAll(db.exec('SELECT resource_id FROM note WHERE id = ? AND resource_id IS NOT NULL', [nodeId]));
     addAll(db.exec('SELECT lesson_id FROM note WHERE id = ? AND lesson_id IS NOT NULL', [nodeId]));
 
-    // Practice work: the artifact belongs to its resource/lesson perimeter, and
-    // its own scope resolves to the parent.
     addAll(db.exec('SELECT id FROM practice_work WHERE resource_id = ?', [nodeId]));
     addAll(db.exec('SELECT id FROM practice_work WHERE lesson_id = ?', [nodeId]));
     addAll(db.exec('SELECT id FROM practice_work WHERE concept_id = ?', [nodeId]));
@@ -311,17 +295,10 @@ export const graphDao = {
     const r = res[0].values[0];
     return { id: String(r[0]), name: String(r[1]), description: r[2] ? String(r[2]) : undefined };
   },
-  /**
-   * Finds a concept by name, case- and whitespace-insensitively (audit
-   * point 12, graph block 1: `normalizeConceptName`).
-   *
-   * There is no case-insensitive name lookup in SQLite here on purpose:
-   * `WHERE name = ?` uses BINARY collation (`React` != `react`) and
-   * `lower()` only folds ASCII, so `Á` would not fold. The concept table
-   * is small (user concepts, not a corpus), so the scan is in JS and the
-   * first row in table order wins when two stored names fold together.
-   * Returns null for an empty / whitespace-only name: it never matches.
-   */
+  // Sin lookup insensible en SQLite a propósito: la colación BINARY distingue React de
+  // react y lower() solo pliega ASCII (Á no pliega). La tabla de conceptos es pequeña
+  // (conceptos de usuario, no un corpus): el escaneo va en JS y gana la primera fila en
+  // orden de tabla si dos nombres se pliegan igual. Un nombre vacío nunca coincide.
   async getConceptByName(name: string): Promise<{ id: string; name: string; description?: string } | null> {
     const wanted = normalizeConceptName(name);
     if (!wanted) return null;
@@ -335,11 +312,8 @@ export const graphDao = {
     }
     return null;
   },
-  /**
-   * Deletes a concept. Practice work linked to it survives, unlinked
-   * (`practice_work.concept_id … ON DELETE SET NULL`), and the explicit
-   * graph connections touching it are pruned so none dangles.
-   */
+  // La práctica enlazada sobrevive desvinculada (SET NULL) y las conexiones explícitas
+  // que lo tocan se podan para que ninguna quede colgando.
   async deleteConcept(id: string): Promise<void> {
     const db = platformAdapter.getDatabase();
     db.run('DELETE FROM concept WHERE id = ?', [id]);
@@ -399,7 +373,6 @@ export const graphDao = {
     const notesOfLesson = db.exec('SELECT id FROM note WHERE lesson_id = ?', [nodeId]);
     if (notesOfLesson.length) for (const r of notesOfLesson[0].values) push(String(r[0]), 'references', true);
 
-    // Derived structure (same as the graph): modules, lessons, course, note links.
     const modulesOfCourse = db.exec('SELECT id FROM module WHERE course_id = ?', [nodeId]);
     if (modulesOfCourse.length) for (const r of modulesOfCourse[0].values) push(String(r[0]), 'contains', true);
 

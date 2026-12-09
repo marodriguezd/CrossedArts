@@ -1,13 +1,10 @@
 /**
- * "Today / Focus" panel: DETERMINISTIC recommendations over real data. Pure
- * module: no SQLite or React. It receives loaded data and returns a
- * prioritized, explainable action list. Rules: every recommendation stems from
- * a verifiable fact (due cards, ongoing work, pending lessons, dated goals) —
- * suggestions without backing data are never invented. Priority is an explicit
- * per-rule constant with deterministic tiebreaks (ascending id): same input
- * always yields the same plan. `reason` explains WHY each item appears (shown
- * by the UI) so users can audit it. Without actionable data the list stays
- * empty and the UI shows an honest empty state (no generic-advice filler).
+ * "Today / Focus" panel: DETERMINISTIC recommendations over real data (pure
+ * module). Every recommendation stems from a verifiable fact — suggestions
+ * without backing data are never invented, and without actionable data the
+ * list stays empty (no generic-advice filler). `reason` explains WHY each
+ * item appears and is shown by the UI. Priority is an explicit per-rule
+ * constant with deterministic tiebreaks (ascending id).
  */
 import type {
   Book,
@@ -39,10 +36,7 @@ export type FocusItemKind =
   | 'goal_ready'
   | 'book';
 
-/**
- * Fixed priorities per rule type. Design constants, not metrics: they order
- * actions, never rate the person.
- */
+/** Fixed priorities per rule type. Design constants, not metrics: they order actions, never rate the person. */
 export const FOCUS_PRIORITY = {
   reviews: 100,
   practice: 90,
@@ -54,7 +48,6 @@ export const FOCUS_PRIORITY = {
   start_course: 40
 } as const;
 
-/** Max items per category to avoid flooding the view. */
 const MAX_PRACTICE_ITEMS = 3;
 const MAX_GOAL_ITEMS = 3;
 
@@ -68,9 +61,7 @@ export interface FocusContinueTarget {
 
 export interface FocusInput {
   today: TodayStudySummary;
-  /** Reference local calendar day (YYYY-MM-DD) for date classification. */
   localDay: string;
-  /** Study minutes logged today (optional; from the daily series). */
   minutesToday?: number;
   streakDays: number;
   pendingReviews: number;
@@ -79,7 +70,6 @@ export interface FocusInput {
   books: readonly Book[];
   practiceWork: readonly PracticeWork[];
   goals: readonly LearningGoal[];
-  /** Already derived progress per goal (services/goals.ts). */
   goalProgress: ReadonlyMap<string, GoalProgress>;
   recentSessions: readonly LearningSession[];
 }
@@ -88,38 +78,29 @@ export interface FocusItem {
   id: string;
   kind: FocusItemKind;
   title: string;
-  /** Honest account of why it appears (shown by the UI). */
   reason: string;
   actionLabel: string;
-  /** Descending order: highest priority first; id tiebreak. */
   priority: number;
-  /** Highlight figure when useful (e.g. pending counts). */
   badge?: string;
-  /** Entity target (course, book, goal) when applicable. */
   destination?: ResourceDestination;
-  /** Top-level tab when applicable (review). Exactly one of the two. */
   tab?: string;
 }
 
-/** Honest "where I stand today" summary (no invented scores). */
 export interface FocusSummary {
   streakDays: number;
   pendingReviews: number;
   minutesToday: number;
   reviewsToday: number;
   correctToday: number;
-  /** Active goal nearest its target date (or the first active one). */
   nextGoal: LearningGoal | null;
   nextGoalProgress: GoalProgress | null;
   nextGoalDeadline: ReturnType<typeof classifyGoalDeadline> | null;
 }
 
-/** Recently studied resource, derived from real sessions. */
 export interface RecentResourceEntry {
   resourceId?: string;
   lessonId?: string;
   label: string;
-  /** Last local study day for this resource (YYYY-MM-DD). */
   lastDay: string | null;
   minutes: number;
 }
@@ -128,17 +109,12 @@ function sortPlan(items: FocusItem[]): FocusItem[] {
   return items.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
 }
 
-/**
- * Builds the "Today" plan. Deterministic and explainable: same data yields
- * the same plan in the same order. `lang` localizes all visible content;
- * Spanish by default to preserve historic behavior (tests omit the language).
- */
+/** `lang` localizes all visible content; Spanish by default to preserve historic behavior (tests omit the language). */
 export function buildFocusPlan(input: FocusInput, lang: LanguageCode = 'es'): FocusItem[] {
   const items: FocusItem[] = [];
   const tr = (key: string, params?: Record<string, string | number | null | undefined>): string =>
     translateKey(lang, key, params);
 
-  // 1. Overdue spaced review (highest study-return action).
   if (input.pendingReviews > 0) {
     const plural = input.pendingReviews === 1 ? 'one' : 'other';
     items.push({
@@ -153,8 +129,6 @@ export function buildFocusPlan(input: FocusInput, lang: LanguageCode = 'es'): Fo
     });
   }
 
-  // 2. Ongoing practice work (producing evidence is the next most valuable
-  //    action once something started).
   const inProgress = input.practiceWork
     .filter((item) => item.status === 'IN_PROGRESS')
     .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '') || a.id.localeCompare(b.id));
@@ -177,7 +151,6 @@ export function buildFocusPlan(input: FocusInput, lang: LanguageCode = 'es'): Fo
     });
   });
 
-  // 3. Resume the last pending lesson.
   if (input.continueTarget) {
     const target = input.continueTarget;
     items.push({
@@ -197,8 +170,6 @@ export function buildFocusPlan(input: FocusInput, lang: LanguageCode = 'es'): Fo
     });
   }
 
-  // 4. Goals overdue or due soon (max 3, ascending date). Date state is
-  //    information, not punishment.
   const activeGoals = input.goals.filter((goal) => goal.status === 'active');
   const byDeadline = (a: LearningGoal, b: LearningGoal) => {
     const dayA = normalizeGoalDate(a.target_date) ?? '9999-12-31';
@@ -247,7 +218,6 @@ export function buildFocusPlan(input: FocusInput, lang: LanguageCode = 'es'): Fo
     });
   });
 
-  // Goals already at target: time to decide on closing them.
   const ready = activeGoals
     .filter((goal) => (input.goalProgress.get(goal.id)?.reachedTarget ?? false) && !overdue.includes(goal) && !dueSoon.includes(goal))
     .sort((a, b) => a.id.localeCompare(b.id));
@@ -313,7 +283,6 @@ export function buildFocusPlan(input: FocusInput, lang: LanguageCode = 'es'): Fo
   return sortPlan(items);
 }
 
-/** Today summary plus next goal. No invented metrics. */
 export function buildFocusSummary(input: FocusInput): FocusSummary {
   const activeGoals = input.goals
     .filter((goal) => goal.status === 'active')
@@ -338,10 +307,6 @@ export function buildFocusSummary(input: FocusInput): FocusSummary {
   };
 }
 
-/**
- * Recently studied resources, deduped by resource (or lesson without one),
- * newest first.
- */
 export function deriveRecentResources(
   sessions: readonly LearningSession[],
   limit: number,

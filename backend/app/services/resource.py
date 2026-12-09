@@ -59,10 +59,7 @@ class ResourceService:
         resource_id: uuid.UUID,
         payload: UpdateResourceRequest
     ) -> Optional[LearningResource]:
-        """
-        Update a learning resource's metadata: title, category, description,
-        cover, status, and type-specific fields.
-        """
+        """Update a learning resource's metadata: title, category, description, cover, status, and type-specific fields."""
         resource = db.get(LearningResource, resource_id)
         if not resource:
             return None
@@ -93,17 +90,7 @@ class ResourceService:
 
     @staticmethod
     def delete_resource(db: Session, resource_id: uuid.UUID) -> bool:
-        """
-        Delete a learning resource and the data it owns (modules, lessons, media
-        assets and their derived content). User work is NOT destroyed: notes and
-        study sessions survive, unlinked by the database (`ON DELETE SET NULL`), as
-        the domain contract requires; a session's effective scope is re-derived on
-        read.
-
-        The rows are committed BEFORE the linked files are removed: the opposite
-        order loses the files of a delete whose commit failed, leaving live rows
-        pointing at a folder that no longer exists.
-        """
+        """Delete a learning resource and the data it owns (modules, lessons, media assets and their derived content)."""
         resource = db.get(LearningResource, resource_id)
         if not resource:
             return False
@@ -139,7 +126,6 @@ class ResourceService:
         )
 
         if target_ids:
-            # Chunk in 500s to stay under SQLite's variable limit (999).
             chunk_size = 500
             for i in range(0, len(target_ids), chunk_size):
                 chunk = target_ids[i:i + chunk_size]

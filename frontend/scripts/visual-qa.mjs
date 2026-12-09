@@ -1,34 +1,21 @@
 /**
  * QA visual/responsivo programático (Playwright + Chromium headless).
  *
- * Recorre tres viewports (1280×800, 834×1112, 390×844) y comprueba, para cada
- * vista, propiedades OBJETIVAS del renderizado:
- *  - desbordamiento horizontal de página (scrollWidth vs viewport);
- *  - elementos que sobresalen del viewport sin un contenedor con scroll propio;
- *  - errores de consola / excepciones de página (fallo duro);
- *  - presencia de los encabezados y bloques clave de cada vista, incluida la
- *    navegación entre vistas (fallo duro si una vista principal no aparece);
- *  - apertura de la paleta (Ctrl+K) y del detalle de recurso / espacio de
- *    trabajo práctico;
- *  - cambio de tema (claro/oscuro);
- *  - smoke test del runtime ONNX local (`ort/`): glue servido con MIME de
- *    módulo, módulo evaluado e instantado en la página y en un realm de worker
- *    (el que usa `wasm.proxy`), sin una sola petición a un CDN;
- *  - ninguna petición a orígenes externos durante toda la ejecución.
+ * Recorre tres viewports (1280×800, 834×1112, 390×844) y comprueba, para
+ * cada vista, propiedades OBJETIVAS del renderizado: desbordamiento
+ * horizontal de página, elementos que sobresalen sin contenedor con
+ * scroll propio, errores de consola/página (fallo duro), encabezados y
+ * bloques clave de cada vista, paleta (Ctrl+K), detalle de recurso,
+ * espacio práctico, cambio de tema, smoke test del runtime ONNX local
+ * (`ort/`) y ninguna petición a orígenes externos.
  *
- * Los rótulos se comparan en minúsculas porque `innerText` devuelve el texto
- * RENDERIZADO y los estilos `type-micro` lo muestran en mayúsculas.
+ * Los rótulos se comparan en minúsculas porque `innerText` devuelve el
+ * texto RENDERIZADO y `type-micro` lo muestra en mayúsculas.
  *
- * La ruta de Biblioteca → detalle → espacio de trabajo depende de los datos de
- * demostración (seedDemo: libro `b1-deepwork`, trabajo práctico `pw3`), que se
- * siembran automáticamente en un perfil de navegador limpio.
- *
- * Uso:
- *   npm run preview -- --port 4173 --strictPort   (en una terminal)
- *   npm run qa:visual                             (en otra)
- *
- * Las capturas se guardan en /tmp/crossedarts-qa (no se versionan). Sale con
- * código distinto de cero si algún problema objetivo falla.
+ * La ruta Biblioteca → detalle → espacio de trabajo depende de los
+ * datos demo (seedDemo: libro `b1-deepwork`, trabajo `pw3`), sembrados
+ * en un perfil limpio. Capturas en /tmp/crossedarts-qa (no se
+ * versionan); sale con código distinto de cero si algo falla.
  */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -38,9 +25,8 @@ const SHOTS = process.env.QA_SHOTS || '/tmp/crossedarts-qa';
 mkdirSync(SHOTS, { recursive: true });
 
 /**
- * Artefactos del runtime ONNX que el build emite en `ort/` (espejo de
- * `src/lib/localEmbeddings/ortRuntime.ts`, que no se puede importar desde Node
- * sin compilar TypeScript; el test unitario valida la lista canónica).
+ * Artefactos de `ort/` (espejo de `src/lib/localEmbeddings/ortRuntime.ts`,
+ * no importable desde Node; el test unitario valida la lista canónica).
  */
 const ORT_ARTIFACTS = [
   'ort-wasm-simd-threaded.jsep.wasm',
@@ -63,10 +49,7 @@ const externalRequests = new Set();
 const record = (scope, message) => problems.push(`[${scope}] ${message}`);
 const note = (scope, message) => notes.push(`[${scope}] ${message}`);
 
-/**
- * El servidor de vista previa tiene que estar vivo antes de navegar: sin esto,
- * `goto` falla y cada vista reporta "falta el encabezado" en vez de la causa.
- */
+/** Sin servidor vivo, cada vista reportaría "falta el encabezado" en vez de la causa. */
 async function assertServerReachable() {
   try {
     const response = await fetch(`${BASE}/index.html`, { signal: AbortSignal.timeout(10000) });
@@ -81,14 +64,11 @@ async function assertServerReachable() {
 }
 
 /**
- * Smoke test del runtime ONNX local en un navegador real.
- *
- * No descarga el modelo de embeddings (300 MB): verifica la parte que rompía
- * en producción, que es el hosting de los artefactos. ONNX Runtime recibe
- * `wasmPaths` como DIRECTORIO e `import()`a el glue en tiempo de ejecución
- * desde el realm que infiere; si el build no emite el `.mjs`, o el servidor no
- * lo entrega como módulo JS, la indexación semántica no arranca ni en el hilo
- * principal ni en el worker de `wasm.proxy`.
+ * Smoke test del runtime ONNX local (sin descargar el modelo, 300 MB):
+ * verifica el hosting de los artefactos, que es lo que rompía en
+ * producción. ONNX Runtime `import()`a el glue desde el realm que
+ * infiere; si el `.mjs` falta o no se sirve como módulo JS, no arranca
+ * ni en el hilo principal ni en el worker de `wasm.proxy`.
  */
 async function checkOnnxRuntime(page, scope) {
   const artifacts = await page.evaluate(async files => {
@@ -122,8 +102,6 @@ async function checkOnnxRuntime(page, scope) {
     }
   }
 
-  // Hilo principal: el glue se evalúa y la instancia WASM se crea (compila el
-  // `.wasm` y expone los HEAP que usa la sesión).
   const mainThread = await page.evaluate(async glue => {
     const url = new URL(`ort/${glue}`, document.baseURI).href;
     try {
@@ -221,12 +199,9 @@ async function checkView(page, scope, { expectHeadings = [], screenshot = true }
       record(scope, `  elemento fuera: <${offender.tag} class="${offender.cls}"> right=${offender.right}`);
     }
   } else if (overflow.offenders.length > 0) {
-    // Elementos fuera del viewport pero con contenedor con scroll: se anota, no falla.
     note(scope, `${overflow.offenders.length} elemento(s) dentro de contenedores con scroll propio`);
   }
 
-  // `innerText` devuelve el texto RENDERIZADO, así que aplica `text-transform`
-  // (los rótulos `type-micro` se ven en mayúsculas aunque el DOM use minúsculas).
   const text = (await page.evaluate(() => document.body.innerText)).toLocaleLowerCase('es');
   for (const heading of expectHeadings) {
     if (!text.includes(heading.toLocaleLowerCase('es'))) {
@@ -296,10 +271,8 @@ async function run() {
   await page.goto(BASE, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(2500);
 
-  // Si la aplicación arranca en limpio (comportamiento por defecto para nuevos usuarios),
-  // cargamos el entorno demo completo a través del selector de demos para que las comprobaciones
-  // visuales de las vistas dependientes de contenido (libros, lecciones, espacio de trabajo)
-  // puedan renderizarse y comprobarse de extremo a extremo.
+  // Con arranque en limpio, cargar la demo: las vistas dependientes de
+  // contenido (libros, lecciones, espacio de trabajo) la necesitan.
   const exploreDemoBtn = page.locator('button', { hasText: 'Explorar versiones demo' }).first();
   if ((await exploreDemoBtn.count()) && (await exploreDemoBtn.isVisible())) {
     await exploreDemoBtn.click();
@@ -316,29 +289,23 @@ async function run() {
     await page.waitForTimeout(400);
     const vp = viewport.name;
 
-    // 1. Dashboard
     await page.goto(BASE, { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(1200);
     await checkView(page, `${vp}-dashboard`, { expectHeadings: ['Dashboard', 'Continúa aprendizaje', 'Accesos rápidos'] });
 
-    // 2. Hoy / Focus
     await gotoTab(page, 'Hoy');
     await checkView(page, `${vp}-focus`, { expectHeadings: ['Hoy', 'Qué hacer ahora', 'Estudiado recientemente'] });
 
-    // 3. Metas
     await gotoTab(page, 'Metas');
     await checkView(page, `${vp}-goals`, { expectHeadings: ['Metas', 'Nueva meta'] });
 
-    // 4. Análisis
     await gotoTab(page, 'Análisis');
     await checkView(page, `${vp}-analytics`, { expectHeadings: ['Análisis', 'Evolución diaria', 'Actividad por recurso'] });
 
-    // 5. Biblioteca + detalle de recurso (espacio de trabajo práctico)
     await gotoTab(page, 'Biblioteca');
     await checkView(page, `${vp}-library`, {
       expectHeadings: ['Biblioteca', 'Explora y organiza todos tus recursos de aprendizaje.']
     });
-    // El título de un libro abre su detalle (Espacio de trabajo del recurso).
     const bookButton = page.locator('button[aria-label*="Deep Work"]').first();
     if (await bookButton.count()) {
       await bookButton.scrollIntoViewIfNeeded().catch(() => {});
@@ -360,7 +327,6 @@ async function run() {
       record(`${vp}-resource-detail`, 'no se pudo abrir el detalle del libro Deep Work');
     }
 
-    // 6. Grafo + estadísticas
     await gotoTab(page, 'Grafo');
     await page.waitForTimeout(2500);
     await checkView(page, `${vp}-graph`, { expectHeadings: ['Grafo', 'Añadir conexión'] });
@@ -375,7 +341,6 @@ async function run() {
       record(`${vp}-graph-analytics`, 'no se encontró el botón de Estadísticas');
     }
 
-    // 7. Paleta de comandos (Ctrl+K)
     await page.keyboard.press('Control+k');
     await page.waitForTimeout(500);
     const palette = page.getByRole('dialog', { name: 'Paleta de comandos' });
@@ -386,7 +351,6 @@ async function run() {
       await page.waitForTimeout(300);
     }
 
-    // 8. Tema oscuro
     // El botón existe y es único por su nombre accesible («Cambiar al tema
     // oscuro/claro»): si el click no cambia el tema, es un fallo real, no una
     // ausencia opcional.
@@ -404,8 +368,6 @@ async function run() {
     }
   }
 
-  // 9. Enlaces profundos y foco del cajón móvil (comprobaciones de
-  // comportamiento real, no de código fuente).
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/#tab=focus`, { waitUntil: 'networkidle' }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -440,7 +402,6 @@ async function run() {
     record('drawer-focus', 'no se encontró el disparador del cajón móvil');
   }
 
-  // 10. Runtime ONNX local (glue + WASM + realm del proxy) en navegador real.
   await page.goto(BASE, { waitUntil: 'networkidle' }).catch(() => {});
   await page.waitForTimeout(1500);
   await checkOnnxRuntime(page, 'onnx-runtime');

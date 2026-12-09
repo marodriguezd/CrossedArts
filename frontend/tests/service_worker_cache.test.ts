@@ -14,12 +14,7 @@ interface ServiceWorkerSandbox {
   fetch?: (request: Request) => Promise<Response>;
 }
 
-/**
- * Evalúa el `sw.js` REAL en un contexto aislado y devuelve sus funciones y sus
- * handlers. Copiar las funciones dentro del test dejaba pasar los bugs del
- * worker (el guard de `/api/` bajo subdirectorio, por ejemplo): se comprobaba
- * la copia, no el archivo.
- */
+// handlers. Copiar las funciones dentro del test dejaba pasar los bugs del worker (el guard de `/api/` bajo subdirectorio, por ejemplo): se comprobaba la copia, no el archivo.
 function loadServiceWorker(options: ServiceWorkerSandbox = {}) {
   const handlers: Record<string, (event: unknown) => void> = {};
   const context = vm.createContext({

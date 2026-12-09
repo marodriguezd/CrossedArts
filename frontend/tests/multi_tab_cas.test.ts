@@ -2,29 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// ===========================================================================
-// REMEDIACIÓN B — Concurrencia optimista multi-pestaña.
-//
-// Invariante: una pestaña obsoleta NUNCA sobrescribe en silencio un snapshot
-// más nuevo. La escritura usa comparar-y-swap sobre la revisión persistida
-// JUNTO al snapshot en UNA transacción IndexedDB:
-//
-//   1. leer la revisión compartida;
-//   2. si no es la que esta pestaña conocía, ABORTAR sin escribir;
-//   3. si lo es, escribir bytes + metadatos atómicamente.
-//
-// El protocolo se valida aquí a tres niveles:
-//   - modelo puro (transiciones, idéntico al bridge);
-//   - transacción real con fake-indexeddb (atomicidad CAS);
-//   - contrato del bridge (inspección de la implementación).
-// ===========================================================================
+// - transacción real con fake-indexeddb (atomicidad CAS);
 
 import 'fake-indexeddb/auto';
 import { StaleWriteError } from '../src/db/sqliteBridge.ts';
 
-// ---------------------------------------------------------------------------
 // Modelo puro del protocolo CAS (espejo de saveToStorageWithCas).
-// ---------------------------------------------------------------------------
 
 interface Meta { revision: number; lastWriterTabId: string; updatedAt: number }
 
@@ -35,10 +18,7 @@ class SharedStore {
   public aborted = 0;
   public committed = 0;
 
-  /**
-   * Transacción atómica: CAS + escritura. Cualquier rechazo aborta TODO
-   * (el snapshot anterior queda intacto), igual que abort() en IndexedDB.
-   */
+  // Transacción atómica: CAS + escritura. Cualquier rechazo aborta TODO (el snapshot anterior queda intacto), igual que abort() en IndexedDB.
   transactionalWrite(tab: TabState, newData: string): boolean {
     const persisted = this.meta?.revision ?? 0;
     if (persisted !== tab.knownRevision) {
@@ -154,9 +134,7 @@ test('B.5 La pestaña que escribe mientras otra recarga no se corrompe', () => {
   assert.equal(tabB.knownRevision, 2, 'B adopta la última revisión comprometida, no una intermedia');
 });
 
-// ---------------------------------------------------------------------------
 // CAS real sobre transacciones IndexedDB (fake-indexeddb).
-// ---------------------------------------------------------------------------
 
 test('B.6 CAS atómico real: abortar la transacción no toca bytes ni metadatos', async () => {
   const { indexedDB } = globalThis as any;
@@ -208,9 +186,7 @@ test('B.6 CAS atómico real: abortar la transacción no toca bytes ni metadatos'
   idb.close();
 });
 
-// ---------------------------------------------------------------------------
 // Contrato del bridge real (inspección de implementación).
-// ---------------------------------------------------------------------------
 
 test('B.7 El bridge compara la revisión persistida dentro de la transacción y aborta sin escribir', () => {
   const source = readFileSync(new URL('../src/db/sqliteBridge.ts', import.meta.url), 'utf8');
@@ -228,8 +204,7 @@ test('B.7 El bridge compara la revisión persistida dentro de la transacción y 
 });
 
 test('B.8 persist() lanza StaleWriteError y preserva el snapshot ganador en el conflicto', async () => {
-  // Simulación de extremo a extremo del flujo de persist() con CAS abortado,
-  // usando el modelo puro como doble del almacenamiento.
+  // Simulación de extremo a extremo del flujo de persist() con CAS abortado, usando el modelo puro como doble del almacenamiento.
   const store = new SharedStore();
   const tabA = new TabState('tab-a', 0, store);
   const tabB = new TabState('tab-b', 0, store);
@@ -239,7 +214,6 @@ test('B.8 persist() lanza StaleWriteError y preserva el snapshot ganador en el c
 
   assert.ok(res.conflict);
   // Equivalente a lo que hace persist() al capturar StaleWriteError:
-  // marca obsoleto y NO reintenta automáticamente (evita bucles y carreras).
   assert.equal(store.data, 'ganador A', 'El snapshot persistido sigue siendo el de A');
   assert.equal(store.meta?.revision, 1);
 });

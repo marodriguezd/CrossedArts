@@ -1,15 +1,4 @@
-/**
- * Tres contratos que el código NO cumplía (deuda de §7 del handoff):
- *
- *  1. `fuseResults` (rama RRF) marcaba `hybrid` todo documento, aunque sólo un
- *     canal lo hubiera encontrado: describía una fusión que no ocurrió.
- *  2. `diversifyResults` comprobaba el tope total DESPUÉS de añadir, así que
- *     `maxTotalResults: 0` devolvía una fila y cualquier tope se pasaba en uno.
- *  3. `trimChatHistory` subía todos los turnos `system` al principio, lo que
- *     reordenaba un recordatorio inyectado a mitad de conversación.
- *
- * Cada test falla con el código anterior: son regresiones, no descripciones.
- */
+// Cada test falla con el código anterior: son regresiones, no descripciones.
 import test from 'node:test';
 import assert from 'node:assert';
 
@@ -49,8 +38,7 @@ test('fusión RRF: cada documento declara el canal que lo encontró', () => {
 });
 
 test('fusión RRF: el modo no depende de la puntuación (sólo de la pertenencia)', () => {
-  // Un documento léxico con puntuación baja y otro semántico con puntuación
-  // alta: si el modo se dedujera del score, el segundo sería "híbrido".
+  // Un documento léxico con puntuación baja y otro semántico con puntuación alta: si el modo se dedujera del score, el segundo sería "híbrido".
   const fused = fuseResults(
     [doc({ id: 'lexico', score: 0.01 })],
     [doc({ id: 'semantico', score: 0.99 })],

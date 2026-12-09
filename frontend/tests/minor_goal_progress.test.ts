@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { makeGoal as goal, makeGoalContext as context } from './helpers/goalFixtures.ts';
 
 import { dao } from '../src/db/dao.ts';
 import { fetchStudyMinutesByGoal, useGoalProgress } from '../src/hooks/useGoalProgress.ts';
@@ -11,25 +12,6 @@ import {
   type GoalProgressContext
 } from '../src/services/goals.ts';
 import type { LearningGoal } from '../src/types/models.ts';
-
-function goal(overrides: Partial<LearningGoal> & { id: string }): LearningGoal {
-  return {
-    title: 'Meta de prueba',
-    kind: 'custom',
-    status: 'active',
-    ...overrides
-  };
-}
-
-function context(overrides: Partial<GoalProgressContext> = {}): GoalProgressContext {
-  return {
-    courses: new Map(),
-    books: new Map(),
-    practice: [],
-    studyMinutesByGoal: new Map(),
-    ...overrides
-  };
-}
 
 const STUDY_BASIS = 'Minutos de estudio registrados desde que creaste la meta.';
 
@@ -69,10 +51,7 @@ test('minor F3: minutos medidos siguen derivando el progreso (120 de 300 = 40 %)
 });
 
 test('minor F3: sin entrada en el mapa se mantiene el 0 % histórico (llamantes sin consulta DAO)', () => {
-  // Contrato heredado que goals.test.ts fija: un llamante que construye el
-  // contexto sin consultar el DAO ve 0. El hook siempre escribe una entrada
-  // por meta de tiempo (número o null), así que en producción la ausencia
-  // nunca representa un fallo del DAO.
+  // Contrato heredado que goals.test.ts fija: un llamante que construye el contexto sin consultar el DAO ve 0. El hook siempre escribe una entrada por meta de tiempo (número o null), así que en producción la ausencia
   const progress = computeGoalProgress(
     goal({ id: 'g1', kind: 'study_time', target_value: 100 }),
     context()
@@ -159,8 +138,7 @@ function Probe({ goals, refreshSignal }: { goals: LearningGoal[]; refreshSignal?
 }
 
 test('minor F3: antes de la primera medida la meta de tiempo es no medible, no 0 %', () => {
-  // renderToStaticMarkup no ejecuta efectos, así que esto fija exactamente el
-  // estado inicial del hook: null (desconocido) hasta que el DAO responda.
+  // renderToStaticMarkup no ejecuta efectos, así que esto fija exactamente el estado inicial del hook: null (desconocido) hasta que el DAO responda.
   const html = renderToStaticMarkup(
     createElement(Probe, {
       goals: [goal({ id: 'g1', kind: 'study_time', target_value: 300 })]

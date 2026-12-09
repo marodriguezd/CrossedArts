@@ -9,14 +9,7 @@ from backend.app.models.course_structure import Lesson
 
 
 class NoteError(DomainError):
-    """A note operation failed for a reason the API must report verbatim.
-
-    The code and the HTTP status travel WITH the error instead of being guessed
-    from its message: a missing lesson used to be reported as a missing
-    resource, and any failure while parsing the note's relations was reported as
-    a missing note (404). Subclasses `ValueError` so existing `except
-    ValueError` callers keep working.
-    """
+    """A note operation failed for a reason the API must report verbatim. Code and HTTP status travel with the error, never guessed from its message."""
 
     code = "NOTE_INVALID"
     http_status = 422
@@ -51,12 +44,7 @@ class NoteParseError(NoteError):
 
 
 def _parse_relations(db: Session, note_id: uuid.UUID) -> None:
-    """Regenerate the note's concept/wikilink relations, mapping parse failures.
-
-    Only a `ValueError` from the parser (content it cannot interpret) becomes a
-    `NoteParseError`. A database failure is deliberately NOT caught: dressing it
-    as a bad request would hide a server fault behind a 422.
-    """
+    """Regenerate the note's concept/wikilink relations, mapping parse failures. Only parser `ValueError`s become `NoteParseError`; a DB failure is not caught, so it is not dressed as a 422."""
     from backend.app.services.knowledge_service import KnowledgeService
 
     try:
@@ -77,15 +65,7 @@ class NoteService:
         title: Optional[str] = None,
         tags: Optional[str] = None,
     ) -> Note:
-        """
-        Create a new note, optionally linked to a resource and a lesson.
-
-        A STANDALONE note is valid: `resource_id=None` means "loose note", not
-        "invalid data". A given resource or lesson is verified to exist so no
-        ghost notes are created. The title is part of the contract (the browser
-        schema requires it): when the caller omits it, it is derived from the
-        content instead of being stored empty.
-        """
+        """Create a new note, optionally linked to a resource and a lesson. A standalone note (`resource_id=None`) is valid; anchors are verified, and an omitted title is derived from the content (contract)."""
         if resource_id is not None:
             resource = db.get(LearningResource, resource_id)
             if not resource:
@@ -108,11 +88,9 @@ class NoteService:
         db.add(note)
         db.flush()
 
-        # Parse and store the note's concept relations without piecemeal commits.
         try:
             _parse_relations(db, note.id)
         except NoteParseError:
-            # One commit point: a failed parse leaves no half-created note behind.
             db.rollback()
             raise
 
@@ -129,14 +107,7 @@ class NoteService:
         title: Optional[str] = None,
         tags: Optional[str] = None,
     ) -> Note:
-        """
-        Update the fields actually provided, leaving the rest untouched.
-
-        Partial update, same semantics as the frontend's `COALESCE`: a `None`
-        field was not sent, while `tags=""` is a real value that clears tags.
-        Concept relations are re-parsed only when the content changed, because
-        that is the only field they depend on.
-        """
+        """Update the fields actually provided, leaving the rest untouched. Partial-update semantics: `None` means not sent, `tags=""` is a real value that clears tags; relations re-parse only if the content changed."""
         note = db.get(Note, note_id)
         if not note:
             raise NoteNotFoundError(f"Nota con ID {note_id} no encontrada.")
@@ -180,7 +151,6 @@ class NoteService:
         if not note:
             return False
 
-        # Drop linked connections.
         from backend.app.models.knowledge import KnowledgeConnection
         from backend.app.models.content import EmbeddingRecord
         from sqlalchemy import or_, and_

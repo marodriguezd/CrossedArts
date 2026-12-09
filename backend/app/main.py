@@ -26,15 +26,7 @@ logger = get_logger("main")
 
 
 def resolve_binding(host: str, allow_network_access: bool) -> tuple[str, str | None]:
-    """
-    Resolve the server listen interface.
-
-    Returns `(host, rejection_reason)`. `rejection_reason` is `None` when the
-    binding is safe: loopback, or a non-local interface with explicit opt-in.
-    Otherwise it is an actionable message for unauthorized network exposure.
-
-    Pure function, testable without booting the server.
-    """
+    """Resolve the server listen interface."""
     normalized = (host or "127.0.0.1").strip()
     if is_loopback_host(normalized) or allow_network_access:
         return normalized, None
@@ -84,11 +76,9 @@ async def lifespan(app: FastAPI):
     limits = httpx.Limits(max_keepalive_connections=20, max_connections=100)
     app.state.http_client = httpx.AsyncClient(limits=limits, timeout=60.0, trust_env=False)
 
-    # Initialize shared HTTP client pool (sync for embedding calls)
     sync_limits = httpx.Limits(max_keepalive_connections=10, max_connections=50)
     app.state.http_client_sync = httpx.Client(limits=sync_limits, timeout=60.0, trust_env=False)
 
-    # Init AI providers from environment.
     from backend.app.services.llm import LLMService
     from backend.app.services.embedding import EmbeddingService
     LLMService.initialize_from_env(client=app.state.http_client)
@@ -98,7 +88,6 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Clean up shared HTTP clients
     await app.state.http_client.aclose()
     app.state.http_client_sync.close()
 
@@ -185,14 +174,12 @@ app.add_middleware(
 )
 
 
-# Register the global versioned API router (/api/v1).
 app.include_router(api_router)
 
 @app.get("/api/health")
 def health_check():
     return {"status": "healthy", "service": "CrossedArts API"}
 
-# Static files and data setup.
 settings.ensure_dirs()
 static_dir = settings.static_dir
 if static_dir.exists():

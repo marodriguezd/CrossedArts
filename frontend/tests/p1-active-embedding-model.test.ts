@@ -15,25 +15,11 @@ import {
   setStoredEmbeddingModelId
 } from '../src/services/embeddingModelPreference.ts';
 import { getLocalModelById } from '../src/lib/localLlm/registry.ts';
+import { makeStorage } from './helpers/storageFake.ts';
 
-/**
- * P1.2 — La indexación automática respeta el modelo de embeddings elegido.
- *
- * Antes cargaba SIEMPRE el modelo por defecto y purgaba todo lo demás, de modo
- * que la selección del usuario se perdía y su caché se borraba en cada pasada.
- */
+// Antes cargaba SIEMPRE el modelo por defecto y purgaba todo lo demás, de modo que la selección del usuario se perdía y su caché se borraba en cada pasada.
 
 const SELECTED = 'Xenova/multilingual-e5-small';
-
-function makeStorage(initial: Record<string, string> = {}) {
-  const map = new Map(Object.entries(initial));
-  return {
-    getItem: (key: string) => (map.has(key) ? map.get(key)! : null),
-    setItem: (key: string, value: string) => void map.set(key, value),
-    removeItem: (key: string) => void map.delete(key),
-    raw: map
-  };
-}
 
 function makeEmbeddingEngine(initial: { status?: string; modelId?: string | null } = {}) {
   const state = {
