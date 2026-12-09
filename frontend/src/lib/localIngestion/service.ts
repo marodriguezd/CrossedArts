@@ -15,8 +15,7 @@ import { platformAdapter } from '../../platform/index.ts';
 
 export interface IngestionDeps {
   /**
-   * Requests ONE semantic pass. Injected so a whole batch coalesces into a
-   * single canonical reindex instead of one full-library pass per file.
+   * Requests ONE semantic pass. Injected so a whole batch coalesces into a single canonical reindex instead of one full-library pass per file.
    */
   requestIndexing: () => void;
 }
@@ -24,10 +23,7 @@ export interface IngestionDeps {
 type FileLike = File | IngestionSource;
 
 /**
- * Normalizes any accepted input into one memoizing source.
- *
- * The wrap is what makes "read once, hash once" possible: the service, the
- * duplicate check and the parser all go through the same object.
+ * Normalizes any accepted input into one memoizing source. The wrap is what makes «read once, hash once» possible: the service, the duplicate check and the parser all go through the same object.
  */
 function toSource(file: FileLike): IngestionSource {
   const candidate = file as IngestionSource & { text?: () => Promise<string> };
@@ -41,10 +37,6 @@ function toSource(file: FileLike): IngestionSource {
   };
 }
 
-/**
- * Copies the memo back onto the caller's source, so a second attempt at the same
- * object (a retry, a re-import) does not read or hash the bytes again.
- */
 function adoptMemo(from: IngestionSource, to: FileLike): void {
   if (from === (to as unknown as IngestionSource)) return;
   try {
@@ -61,8 +53,7 @@ async function requestCanonicalIndexing(): Promise<void> {
     const { localAiRuntime } = await import('../../services/localAiRuntime.ts');
     localAiRuntime.scheduleIndexing('local');
   } catch (err) {
-    // Importing content must never depend on the embedding engine: the content
-    // is already saved and lexical retrieval keeps working meanwhile.
+    // Importing content must never depend on the embedding engine: the content is already saved and lexical retrieval keeps working meanwhile.
     console.warn('Indexación semántica diferida:', err);
   }
 }
@@ -130,9 +121,6 @@ export class LocalIngestionService {
     return existing !== null;
   }
 
-  /**
-   * Parses one supported file in memory.
-   */
   async parseFile(file: FileLike): Promise<ParsedDocument> {
     const fileType = detectFileType(file.name);
     if (!fileType) {
@@ -153,10 +141,6 @@ export class LocalIngestionService {
     }
   }
 
-  /**
-   * Ingests and stores a file in CrossedArts' local SQLite, optionally
-   * indexing it when the embeddings engine is running.
-   */
   async ingestFile(file: FileLike, options: IngestionOptions = {}): Promise<IngestionResult> {
     if (options.signal?.aborted) {
       throw new Error('La importación fue cancelada por el usuario.');
@@ -182,8 +166,6 @@ export class LocalIngestionService {
       message: `Calculando huella SHA-256 de ${file.name}...`
     });
 
-    // One source for the whole pipeline: bytes and digest are computed here and
-    // reused by the parser, instead of reading and hashing the file twice.
     const source = toSource(file);
     const fingerprint = await resolveSourceFingerprint(source);
     adoptMemo(source, file);
@@ -240,9 +222,7 @@ export class LocalIngestionService {
       destination: options.destination
     });
 
-    // 4. Schedule ONE canonical semantic pass. It used to rebuild and re-embed
-    //    the WHOLE library after every single file: importing N documents meant
-    //    N full passes. Indexing never blocks the import and never fails it.
+    // Schedule ONE canonical semantic pass. It used to rebuild and re-embed the WHOLE library after every single file: importing N documents meant N full passes. Indexing never blocks the import and never fails it.
     if (options.enableSemanticIndexing) {
       this.deps.requestIndexing();
     }
@@ -267,10 +247,6 @@ export class LocalIngestionService {
     };
   }
 
-  /**
-   * Ingests a batch of files sequentially, yielding the browser thread
-   * between files so the UI stays responsive.
-   */
   async ingestBatch(files: FileLike[], options: IngestionOptions = {}): Promise<IngestionResult[]> {
     const results: IngestionResult[] = [];
     const totalFiles = files.length;
@@ -292,8 +268,6 @@ export class LocalIngestionService {
       try {
         const res = await this.ingestFile(file, {
           ...options,
-          // Indexing is requested once, after the batch: per-file scheduling
-          // multiplied a full-library pass by the number of files.
           enableSemanticIndexing: false,
           onProgress: (p) => {
             options.onProgress?.({

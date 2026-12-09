@@ -4,15 +4,7 @@ import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
 import { describeDestructiveAction } from '../src/services/domainLogic.ts';
 
-/**
- * Deletion safety (audit point 8, I3/I4/I5):
- * - I3: deleting a course destroys its flashcards (CASCADE) — the confirm
- *   dialog must warn with the exact count instead of claiming they are kept.
- * - I4: books, imported documents / standalone resources and concepts get a
- *   delete path (DAO + UI entry points).
- * - I5: deleting a note or a flashcard prunes the graph connections that
- *   touched it, instead of leaving them dangling until the next graph mount.
- */
+// Deletion safety (audit point 8, I3/I4/I5):
 
 function sql(db: ReturnType<typeof dbBridge.getDatabase>, stmt: string, params: unknown[] = []): void {
   db.run(stmt, params as never[]);

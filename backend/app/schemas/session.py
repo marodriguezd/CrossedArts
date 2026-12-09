@@ -37,15 +37,7 @@ class LearningSessionResponse(BaseResponse):
 
 
 class StartSessionRequest(BaseModel):
-    """
-    Study-session start request.
-
-    Domain contract (mirrors the frontend SQLite WASM): the session is scoped to
-    a LESSON, a RESOURCE, or is GLOBAL (cross-library review). Scope derives
-    from anchors and may be declared explicitly to remove ambiguity; a declared
-    scope inconsistent with the anchors is a validation error, never a silently
-    reinterpreted row.
-    """
+    """Study-session start request. Scope (lesson/resource/global) derives from the anchors; a declared scope inconsistent with them is a validation error, never silently reinterpreted."""
     resource_id: Optional[uuid.UUID] = None
     lesson_id: Optional[uuid.UUID] = None
     scope: Optional[str] = None

@@ -1,7 +1,4 @@
-/**
- * Frontera interna del DAO: la fachada compone módulos de dominio y no duplica
- * SQL ni definiciones de lectura de filas.
- */
+// Frontera interna del DAO: la fachada compone módulos de dominio y no duplica SQL ni definiciones de lectura de filas.
 import test from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
@@ -109,9 +106,7 @@ test('dao: el mapeo de filas es único y compartido', () => {
   assert.strictEqual(pw.id, 'pw1');
   assert.strictEqual(pw.kind, 'project');
 
-  // La parte que el nombre promete: NINGÚN módulo de dominio proyecta filas a
-  // mano. Cada lectura pasa por el mapper compartido de sqlRows, así que una
-  // misma fila no puede leerse de dos formas distintas.
+  // La parte que el nombre promete: NINGÚN módulo de dominio proyecta filas a mano. Cada lectura pasa por el mapper compartido de sqlRows, así que una misma fila no puede leerse de dos formas distintas.
   for (const [file, mapper] of [
     ['../src/db/dao/sessions.ts', 'mapLearningSessionRow'],
     ['../src/db/dao/notes.ts', 'mapNoteRow'],
@@ -126,9 +121,7 @@ test('dao: el mapeo de filas es único y compartido', () => {
     assert.ok(!source.includes('(r: any[])'), `${file} no puede proyectar filas sin tipos`);
   }
 
-  // Las cuatro lecturas de notas (por recurso, por lección, listado y por id)
-  // comparten UN mapper: tres como referencia de `.map(...)` y una invocada
-  // directamente para la lectura por id.
+  // Las cuatro lecturas de notas (por recurso, por lección, listado y por id) comparten UN mapper: tres como referencia de `.map(...)` y una invocada directamente para la lectura por id.
   const notesSource = read('../src/db/dao/notes.ts');
   const listCalls = (notesSource.match(/values\.map\(mapNoteRow\)/g) || []).length;
   assert.strictEqual(listCalls, 3, 'las tres lecturas por lista pasan por mapNoteRow');
@@ -140,8 +133,7 @@ test('dao: el mapeo de filas es único y compartido', () => {
 });
 
 test('dao: tarjetas, cursos, libros y fragmentos se leen con el mapper canónico', () => {
-  // Los cuatro mappers comparten la semántica de `SqlRow`. Sus proyecciones
-  // declaran el orden de columnas que el DAO selecciona.
+  // Los cuatro mappers comparten la semántica de `SqlRow`. Sus proyecciones declaran el orden de columnas que el DAO selecciona.
   const card = mapFlashcardRow(['fc1', null, 'Frente', 'Reverso', 0, 1, 2.5, '2026-01-01', null, null, null, null]);
   assert.strictEqual(card.resource_id, undefined);
   assert.strictEqual(card.lesson_id, undefined);
@@ -163,9 +155,7 @@ test('dao: tarjetas, cursos, libros y fragmentos se leen con el mapper canónico
   assert.strictEqual(fragment.tags, undefined);
   assert.strictEqual(fragment.created_at, undefined);
 
-  // Y ningún módulo de dominio ni la fachada proyecta ninguna de esas cuatro
-  // entidades a mano: si volviera la proyección artesanal, habría dos lecturas
-  // posibles de la misma fila.
+  // Y ningún módulo de dominio ni la fachada proyecta ninguna de esas cuatro entidades a mano: si volviera la proyección artesanal, habría dos lecturas posibles de la misma fila.
   const flashcardSource = read('../src/db/dao/flashcards.ts');
   const courseSource = read('../src/db/dao/courses.ts');
   const resourceSource = read('../src/db/dao/resources.ts');
@@ -187,9 +177,7 @@ test('dao: tarjetas, cursos, libros y fragmentos se leen con el mapper canónico
 });
 
 test('dao: la fachada no expone escrituras que no persisten', () => {
-  // `recalculateCourseTotals` escribe sin persistir (sus llamadores internos
-  // persisten después), así que no puede vivir en la fachada pública: ahí
-  // sería un método que incumple el contrato §2 de `AGENTS.md`.
+  // `recalculateCourseTotals` escribe sin persistir (sus llamadores internos persisten después), así que no puede vivir en la fachada pública: ahí sería un método que incumple el contrato §2 de `AGENTS.md`.
   assert.strictEqual(
     (dao as any).recalculateCourseTotals,
     undefined,

@@ -46,7 +46,7 @@ export const DEMO_PRESETS_META: DemoPresetMeta[] = [
   },
 ];
 
-export const AI_DATA_SEED_SQL = `
+const AI_DATA_SEED_SQL = `
 -- Cursos y recursos de Inteligencia Artificial y Datos
 INSERT INTO learning_resource (id, title, description, cover_path, category, status, type)
 VALUES 
@@ -102,7 +102,7 @@ VALUES
   ('g-ai1', 'Dominar Embeddings y Transformers en Python', 'Finalizar el temario de modelos de lenguaje y evaluar similitudes vectoriales.', 'course', 'c2-python', NULL, date('now', '+30 days'), 'active', datetime('now'), datetime('now'));
 `;
 
-export const READING_SEED_SQL = `
+const READING_SEED_SQL = `
 -- Libros clásicos y hábitos de lectura
 INSERT INTO learning_resource (id, title, description, cover_path, category, status, type)
 VALUES

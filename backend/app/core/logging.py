@@ -1,17 +1,4 @@
-"""
-CrossedArts structured logging.
-
-Every backend module logs via `get_logger(...)` instead of `print(...)`: diagnostics
-stay tagged with level and module, can be silenced by configuration, and never
-end up on stdout mixed with API output.
-
-Content rules (never log):
-- API keys or secrets,
-- user personal data,
-- full file or model contents,
-- long LLM outputs.
-Messages must stay short yet sufficient for diagnosis.
-"""
+"""CrossedArts structured logging. Never log API keys, secrets, personal data, or full file/model contents."""
 import logging
 import os
 

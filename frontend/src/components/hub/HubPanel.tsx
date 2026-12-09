@@ -7,26 +7,15 @@ import { Button, InlineStatus } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface HubPanelProps {
-  /** Adapter to ask. Defaults to the app singleton; injectable in tests. */
   adapter?: PlatformAdapter;
 }
 
 type HubStatus = 'loading' | 'ready' | 'error';
 
-/**
- * Desktop hub card: LAN address + pairing code for phones/tablets.
- *
- * Rendered only when the adapter says this is the desktop app
- * (`adapter.kind === 'tauri'`). The component never probes the platform
- * itself: no `window.__TAURI_INTERNALS__` check here, and nothing is
- * imported from `src-tauri`.
- *
- * Regenerate calls the `hub_regenerate_code` Rust command through the
- * `invokeTauri` export of `platform/tauriInvoke.ts` (contract §7): the
- * interface has no regenerate method on purpose, so the panel goes
- * through the same thin invoke wrapper the adapters use. No QR yet:
- * that stays a documented pending item (see `docs/tauri-hub.md`).
- */
+/** Desktop hub card (LAN address + pairing code), rendered only when adapter.kind === 'tauri'.
+ * It never probes the platform itself (no window.__TAURI_INTERNALS__, nothing from src-tauri).
+ * Regenerate goes through the invokeTauri wrapper (contract §7): the interface has no
+ * regenerate method on purpose. No QR yet (documented pending item). */
 export const HubPanel: React.FC<HubPanelProps> = ({ adapter = platformAdapter }) => {
   const { t } = useLanguage();
   const [status, setStatus] = useState<HubStatus>('loading');
@@ -62,7 +51,6 @@ export const HubPanel: React.FC<HubPanelProps> = ({ adapter = platformAdapter })
     };
   }, [adapter]);
 
-  // Not the desktop app: the hub does not exist here, so render nothing.
   if (adapter.kind !== 'tauri') return null;
 
   const copyText = async (text: string, which: 'url' | 'code'): Promise<void> => {

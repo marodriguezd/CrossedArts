@@ -1,15 +1,3 @@
-/**
- * Study sessions: KPIs, daily activity, lifecycle, analytics.
- *
- * Domain scope (single rule in `services/sessionScope.ts`): a session is LESSON,
- * RESOURCE, or GLOBAL (anchorless cross-cutting review). Scope persists
- * explicitly and derives from anchors on write.
- *
- * This module knows nothing else of the domain: it uses the platform
- * adapter (`platformAdapter.getDatabase()` / `persist()`) and its own
- * projection constants. Sibling-method calls (`this.*`) resolve through the
- * composed `dao` object.
- */
 import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
 import {
   SESSION_SELECT,
@@ -22,13 +10,8 @@ import { resolveLocalDay, computeActiveStreak } from '../../services/localDate.t
 import { generateDailyActivitySeries } from '../../services/domainLogic.ts';
 import type { LanguageCode } from '../../i18n/languages.ts';
 
-/**
- * Session card counter without persisting.
- *
- * Shared by `recordStudyFlashcardReview` and the compound review operation:
- * grading a card updates the card, the SM-2 schedule and the session counter in
- * one shot, so the snapshot is written ONCE instead of twice.
- */
+// Sin persistir a propósito: compartido con la operación compuesta de repaso, que aplica
+// tarjeta + SM-2 + contador de sesión y escribe el snapshot UNA sola vez.
 export function applyStudyFlashcardReviewIncrement(
   db: DatabaseHandle,
   sessionId: string
@@ -39,8 +22,6 @@ export function applyStudyFlashcardReviewIncrement(
      WHERE id = ? AND status = 'active'`,
     [sessionId]
   );
-  // A finished session matches no row: the caller reports it without treating
-  // it as a failure.
   return db.getRowsModified() > 0;
 }
 
@@ -61,7 +42,13 @@ import {
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
 
+// Ámbito según la regla única de services/sessionScope.ts: LESSON, RESOURCE o GLOBAL
+// (repaso transversal sin anclas, explícito). Este módulo solo usa el adapter de
+// plataforma y sus constantes de proyección; las llamadas a hermanos (this.*) resuelven
+// vía el objeto dao compuesto.
 export const sessionDao = {
+  // Un fallo de persist se propaga y revierte: la UI nunca debe arrancar una sesión
+  // fantasma que luego aparezca como activa.
   async startStudySession(params: {
     mode: StudySessionMode;
     resourceId?: string;
@@ -83,8 +70,6 @@ export const sessionDao = {
        VALUES (?, ?, ?, ?, datetime('now'), ?, 'active', 0, 0, 0, 0, 0)`,
       [id, params.resourceId || null, params.lessonId || null, scope, params.mode]
     );
-    // A persist failure propagates and rolls back: the UI must never start a
-    // ghost session that later shows as active.
     try {
       await platformAdapter.persist();
     } catch (err) {
@@ -114,9 +99,6 @@ export const sessionDao = {
   },
   async getTodayStudySummary(): Promise<TodayStudySummary> {
     const db = platformAdapter.getDatabase();
-    // "Today" is the user's LOCAL calendar day, resolved in JavaScript and
-    // passed as a parameter. It used to be `date('now')` (UTC), which shifted
-    // the study day away from the user's clock.
     const { day, utcOffsetModifier } = resolveLocalDay();
     const res = db.exec(`
       SELECT COALESCE(SUM(cards_reviewed), 0), COALESCE(SUM(questions_answered), 0), COALESCE(SUM(correct_answers), 0)
@@ -133,6 +115,8 @@ export const sessionDao = {
       correct_answers: Number(row[2]) || 0
     };
   },
+  // «Hoy» es el día de calendario LOCAL del usuario, resuelto en JS y pasado como
+  // parámetro: date(now) de SQLite era UTC y desplazaba el día de estudio.
   async getDailyActivitySeries(range: TimeRangeFilter = '7d', lang: LanguageCode = 'es'): Promise<DailyActivityPoint[]> {
     const db = platformAdapter.getDatabase();
     const { day: todayStr, utcOffsetModifier } = resolveLocalDay();
@@ -161,16 +145,11 @@ export const sessionDao = {
 
     return generateDailyActivitySeries(history, range, todayStr, lang);
   },
+  // Historia = sesiones completadas en los TRES ámbitos, también global: ya no se descarta
+  // por «sin ámbito», y no se inventa resource_id (los títulos resuelven por LEFT JOIN).
+  // El predicado compartido exige además ended_at (ver sessionQueries.ts).
   async getRecentStudySessions(limit: number = 5): Promise<LearningSession[]> {
     const db = platformAdapter.getDatabase();
-    // A completed session is learning history in all THREE canonical scopes:
-    // lesson, resource, and global (cross-cutting review). The `status` filter
-    // stays (a cancelled or activity-less session is not history), and the
-    // global scope is no longer dropped: it is a legitimate, explicit session,
-    // not a "scopeless" one. No resource_id is invented: `resource_title` and
-    // `lesson_title` still resolve via LEFT JOIN. The shared study predicate
-    // additionally requires `ended_at`: a completed session without an end
-    // stamp is legacy data, not history (see `sessionQueries.ts`).
     const res = db.exec(`${SESSION_SELECT}
       WHERE ${SESSION_STUDY_PREDICATE_ALIASED}
       ORDER BY datetime(s.started_at) DESC, s.id DESC
@@ -210,6 +189,8 @@ export const sessionDao = {
     );
     await platformAdapter.persist();
   },
+  // Si persist falla, revertir el cambio en memoria: la sesión sigue activa y la UI no
+  // reporta una finalización no persistida.
   async finalizeStudySession(sessionId: string): Promise<StudySessionStatus> {
     const db = platformAdapter.getDatabase();
     const active = db.exec("SELECT duration_minutes FROM learning_session WHERE id = ? AND status = 'active'", [sessionId]);
@@ -232,8 +213,6 @@ export const sessionDao = {
     try {
       await platformAdapter.persist();
     } catch (err) {
-      // Roll back the in-memory change: the session stays active and the UI
-      // reports no unpersisted finalization.
       db.run("UPDATE learning_session SET status = 'active', ended_at = NULL, duration_minutes = ? WHERE id = ?", [prevDuration, sessionId]);
       throw err;
     }

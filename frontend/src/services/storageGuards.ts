@@ -1,10 +1,6 @@
 /**
- * Storage-capacity guards for destructive/bulky local operations.
- *
- * The browser fairly evicts origin data under pressure unless the origin holds
- * persistent storage, and a restore can easily double the stored bytes
- * (snapshot + imported file in memory). These helpers keep the judgement pure so
- * the UI only decides what to show.
+ * Storage-capacity guards: the browser can evict origin data under pressure
+ * unless storage is persistent, and a restore can double the stored bytes.
  */
 
 export interface StorageEstimateLike {
@@ -13,31 +9,16 @@ export interface StorageEstimateLike {
 }
 
 export interface ImportCapacityAssessment {
-  /** `false` only when the estimate proves there is not enough room. */
   sufficient: boolean;
-  /** Bytes the estimate reports as free (0 when unknown). */
   availableBytes: number;
-  /** Bytes the import is expected to need (0 when the size is unknown). */
   requiredBytes: number;
-  /** The estimate was missing or incomplete, so nothing could be proven. */
   unknown: boolean;
 }
 
-/**
- * Headroom multiplier applied to the incoming file.
- *
- * A restore keeps the imported bytes, the SQLite snapshot and the exported copy
- * alive at the same time, so requiring exactly `file.size` would under-report.
- */
+/** Headroom: a restore keeps the imported bytes, the SQLite snapshot and the exported copy alive at once, so requiring exactly `file.size` would under-report. */
 export const IMPORT_HEADROOM_FACTOR = 1.5;
 
-/**
- * Decides whether an import of `fileSize` bytes fits in the reported quota.
- *
- * Unknown quotas are treated as "cannot prove it does not fit": the caller
- * proceeds and lets the storage layer surface a real failure instead of
- * blocking a valid import on missing data.
- */
+/** Unknown quota = "cannot prove it does not fit": proceed and let the storage layer surface a real failure instead of blocking a valid import. */
 export function assessImportCapacity(
   fileSize: number,
   estimate: StorageEstimateLike | null | undefined,
@@ -58,7 +39,6 @@ export function assessImportCapacity(
   return { sufficient: requiredBytes <= availableBytes, availableBytes, requiredBytes, unknown: false };
 }
 
-/** Human-readable bytes for the UI ("1,4 GB"), Spanish decimal separator. */
 export function formatBytes(bytes: number | undefined | null): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

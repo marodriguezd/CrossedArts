@@ -43,16 +43,7 @@ def test_sync_client_lifecycle():
 
 
 def test_lifespan_http_clients_ignore_proxy_env(monkeypatch):
-    """Lifespan HTTP clients must be built with `trust_env=False`.
-
-    B-ENV (audit 2026-12-09): httpx 0.29.0 misparses a `no_proxy` holding
-    bracketed IPv6 literals (e.g. `[::1]`) and raises
-    `InvalidURL: Invalid port: ':1]'` while building a client with the
-    default `trust_env=True`. The lifespan builds both shared clients, so
-    on such a machine the backend could not start at all. With
-    `trust_env=False` the poisoned environment is ignored and startup
-    succeeds.
-    """
+    """Lifespan HTTP clients must be built with `trust_env=False`. httpx misparses a `no_proxy` with bracketed IPv6 literals and the backend would not start at all on such a machine."""
     from fastapi.testclient import TestClient
     import backend.app.main as main_module
 
@@ -73,12 +64,7 @@ def test_lifespan_http_clients_ignore_proxy_env(monkeypatch):
 
 
 def test_startup_migration_mode(monkeypatch, tmp_path):
-    """Verify that lifespan respects AUTO_CREATE_TABLES setting without throwing.
-
-    A-1: AUTO_CREATE_TABLES=1 runs `Base.metadata.create_all` on the module's
-    engine. To keep this test off the user's real database, the `main`
-    module's engine is swapped for a temp one.
-    """
+    """Verify that lifespan respects AUTO_CREATE_TABLES setting without throwing."""
     from fastapi.testclient import TestClient
     from sqlalchemy import create_engine
     from backend.app.core.database import Base

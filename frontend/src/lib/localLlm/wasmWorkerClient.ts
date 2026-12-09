@@ -1,7 +1,6 @@
 import type { ModelLoadingProgress } from './engine.ts';
 import { resolveOrtRuntimeBase } from '../localEmbeddings/ortRuntime.ts';
 
-/** Per-request ceilings. Loading downloads weights; generation is bounded work. */
 export const WASM_WORKER_TIMEOUTS = {
   load: 15 * 60 * 1000,
   generate: 3 * 60 * 1000,
@@ -9,7 +8,6 @@ export const WASM_WORKER_TIMEOUTS = {
 } as const;
 
 export interface WasmWorkerClientOptions {
-  /** Overrides for tests. */
   timeouts?: Partial<typeof WASM_WORKER_TIMEOUTS>;
   /** Worker factory, injectable so lifecycle tests never spawn a real thread. */
   createWorker?: () => Worker;
@@ -25,12 +23,7 @@ interface PendingRequest {
 }
 
 /**
- * Message channel to the CPU inference worker.
- *
- * The worker is treated as CRASHABLE: an `onerror` now terminates it and rejects
- * every pending promise (before, `this.worker` stayed set to a dead thread, so
- * every later call hung forever). Requests also carry a timeout, and `unload`
- * cannot block on a busy worker.
+ * Message channel to the CPU inference worker. The worker is treated as CRASHABLE: an `onerror` now terminates it and rejects every pending promise (before, `this.worker` stayed set to a dead thread, so every later call hung).
  */
 export class WasmWorkerClient {
   private worker: Worker | null = null;
@@ -80,7 +73,6 @@ export class WasmWorkerClient {
     return this.worker;
   }
 
-  /** Terminates the thread and drops the handle so the next call can recreate it. */
   private terminateWorker(): void {
     const worker = this.worker;
     this.worker = null;
@@ -88,7 +80,6 @@ export class WasmWorkerClient {
     try {
       worker.terminate();
     } catch {
-      /* ya terminado */
     }
   }
 
@@ -171,10 +162,7 @@ export class WasmWorkerClient {
   }
 
   /**
-   * Asks the worker to release the model and then terminates it.
-   *
-   * The wait is bounded: a busy worker used to leave `unload()` waiting for a
-   * response that never came.
+   * Asks the worker to release the model and then terminates it. The wait is bounded: a busy worker used to leave `unload()` waiting for a response that never came.
    */
   public async unload(): Promise<void> {
     if (!this.worker) return;
@@ -186,14 +174,12 @@ export class WasmWorkerClient {
         worker.postMessage({ id, type: 'unload' });
       });
     } catch {
-      /* timeout o worker roto: se termina igualmente */
     }
     this.failAll('Motor de inferencia local descargado.');
     this.terminateWorker();
   }
 }
 
-/** Error shape the rest of the app recognizes as a user cancellation. */
 export function abortError(): Error {
   const err = new Error('Generación cancelada.');
   err.name = 'AbortError';

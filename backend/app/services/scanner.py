@@ -16,14 +16,11 @@ from backend.app.models.base import ResourceStatus, CourseDifficulty
 
 logger = get_logger("services.scanner")
 
-# Extensions recognized by the scanner.
 VIDEO_EXTENSIONS = [".mp4", ".webm", ".mov", ".mkv", ".avi"]
 BOOK_EXTENSIONS = [".pdf", ".epub"]
 
-# Default and maximum walk depth (prevents unbounded crawls).
 DEFAULT_MAX_DEPTH = 3
 MAX_SCAN_DEPTH = 8
-# Depth used to look for files inside a resource folder.
 RESOURCE_FILE_DEPTH = 3
 
 # Legacy organizer-folder hints (compatibility). Used as a fallback ONLY when no
@@ -36,11 +33,7 @@ BOOK_FOLDER_HINTS = {"books", "libros"}
 def iter_files_bounded(
     path: Path, extensions: List[str], max_depth: int
 ) -> Iterator[Path]:
-    """
-    Walk `path` in a bounded, sorted way, yielding files with the given
-    extensions. `max_depth` caps subfolder levels so scanning never becomes an
-    unbounded crawl.
-    """
+    """Walk `path` in a bounded, sorted way, yielding files with the given extensions."""
     path = Path(path)
     if not path.is_dir():
         return
@@ -78,10 +71,7 @@ class BaseScanner(ABC):
 
     @abstractmethod
     def scan(self, db: Session, path: Path, metadata: Optional[Dict[str, Any]], background_tasks: Optional[Any] = None) -> tuple[bool, bool]:
-        """
-        Procesa el recurso de aprendizaje en el path dado.
-        Retorna una tupla (creado: bool, actualizado: bool).
-        """
+        """Procesa el recurso de aprendizaje en el path dado."""
         pass
 
     def load_metadata(self, path: Path) -> Optional[Dict[str, Any]]:
@@ -118,14 +108,12 @@ class CourseScanner(BaseScanner):
         super().__init__("course")
 
     def can_handle(self, path: Path, metadata: Optional[Dict[str, Any]]) -> bool:
-        # 1. Explicit metadata wins.
         if metadata and metadata.get("resource_type") == "course":
             return True
         if metadata and metadata.get("resource_type") not in (None, "course"):
             return False
         if not path.is_dir():
             return False
-        # 2. Direct content: a folder with videos is a course.
         if any(p.suffix.lower() in VIDEO_EXTENSIONS for p in path.iterdir() if p.is_file()):
             return True
         # 3. Compatibility: folder under a legacy container (Courses/...). The
@@ -138,20 +126,17 @@ class CourseScanner(BaseScanner):
     def scan(self, db: Session, path: Path, metadata: Optional[Dict[str, Any]], background_tasks: Optional[Any] = None) -> tuple[bool, bool]:
         source_path = str(path.resolve())
 
-        # Look up the existing resource by source_path.
         stmt = select(Course).where(Course.source_path == source_path)
         course = db.scalars(stmt).first()
 
         created = False
         updated = False
 
-        # Heuristic defaults.
         title = path.name
         description = None
         category = "General"
         difficulty = CourseDifficulty.BEGINNER
 
-        # Override with metadata when present.
         if metadata:
             title = metadata.get("title", title)
             description = metadata.get("description", description)
@@ -173,7 +158,6 @@ class CourseScanner(BaseScanner):
             db.add(course)
             created = True
         else:
-            # Validar si hay cambios para actualizar
             if (course.title != title or
                 course.description != description or                 course.category != category or
                  course.difficulty != difficulty):
@@ -195,15 +179,12 @@ class CourseScanner(BaseScanner):
         ).all()
         existing_assets_by_path = {a.file_path: a for a in existing_assets_list}
 
-        # Make sure lessons exist to attach to. When the course has no
-        # modules/lessons in the database, create a basic heuristic structure.
         from backend.app.models.course_structure import Module, Lesson
 
         stmt_modules = select(Module).where(Module.course_id == course.id)
         existing_modules = db.scalars(stmt_modules).all()
 
         if not existing_modules and path.is_dir():
-            # Default module.
             default_mod = Module(id=uuid.uuid4(), course_id=course.id, title="Contenido Principal", order_index=1)
             db.add(default_mod)
             db.commit()
@@ -220,7 +201,6 @@ class CourseScanner(BaseScanner):
                 db.add(lesson)
                 db.flush()
 
-                # Link the file as a MediaAsset.
                 asset = MediaAsset(
                     id=uuid.uuid4(),
                     resource_id=course.id,
@@ -244,17 +224,13 @@ class CourseScanner(BaseScanner):
             )
             course_lessons = db.scalars(stmt_les).all()
 
-            # Map physical files onto existing lessons.
             for file_path in video_files:
-                # Skip duplicates by resolved path.
                 existing_asset = existing_assets_by_path.get(str(file_path.resolve()))
                 if existing_asset:
                     if not existing_asset.extracted_metadata:
                         self._schedule_extraction(db, existing_asset.id, background_tasks)
                     continue
 
-                # Match a lesson by the filename's leading number (order) or by
-                # normalized lesson title (explicit file map).
                 lesson_match = self._match_lesson(course_lessons, file_path)
 
                 asset = MediaAsset(
@@ -286,13 +262,7 @@ class CourseScanner(BaseScanner):
         return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
     def _match_lesson(self, lessons: list, file_path: Path):
-        """
-        Match a video file to a lesson from the course's preloaded list.
-
-        Strategy (never invent relations):
-        1. File's leading number -> a lesson's `order_index`.
-        2. Normalized file title -> normalized lesson title.
-        """
+        """Match a video file to a lesson from the course's preloaded list. Never invents relations: leading number -> `order_index`, else normalized title."""
         import re
 
         match = re.search(r"^\d+", file_path.name)
@@ -314,8 +284,7 @@ class CourseScanner(BaseScanner):
         """Schedule (or run) content extraction for an asset."""
         if background_tasks is not None:
             def run_background_extraction(asset_id=asset_id):
-                # `SessionLocal` is imported at call time: tests patch the
-                # factory to use their own database.
+                # Importada al llamar: los tests parchean la factoría con su BD.
                 from backend.app.core.database import SessionLocal
                 from backend.app.services.extractor import ContentIntelligenceManager
                 db_local = SessionLocal()
@@ -335,37 +304,30 @@ class BookScanner(BaseScanner):
         super().__init__("book")
 
     def can_handle(self, path: Path, metadata: Optional[Dict[str, Any]]) -> bool:
-        # 1. Explicit metadata wins.
         if metadata and metadata.get("resource_type") == "book":
             return True
         if metadata and metadata.get("resource_type") not in (None, "book"):
             return False
         if not path.is_dir():
             return False
-        # 2. Direct content: a folder with PDF/EPUB is a book, wherever it
-        # lives (no longer tied to a Books/ name).
         return any(p.suffix.lower() in BOOK_EXTENSIONS for p in path.iterdir() if p.is_file())
 
     def scan(self, db: Session, path: Path, metadata: Optional[Dict[str, Any]], background_tasks: Optional[Any] = None) -> tuple[bool, bool]:
         source_path = str(path.resolve())
 
-        # Look up the existing resource by source_path.
         stmt = select(Book).where(Book.source_path == source_path)
         book = db.scalars(stmt).first()
 
         created = False
         updated = False
 
-        # Heuristic defaults.
         title = path.name
         description = None
         category = "General"
         author = "Desconocido"
 
-        # Find physical book files (bounded depth).
         book_files = list(iter_files_bounded(path, BOOK_EXTENSIONS, RESOURCE_FILE_DEPTH))
 
-        # Apply folder metadata when present.
         if metadata:
             title = metadata.get("title", title)
             description = metadata.get("description", description)
@@ -451,17 +413,7 @@ class ScannerManager:
         background_tasks: Optional[Any] = None,
         max_depth: int = DEFAULT_MAX_DEPTH,
     ) -> ScanResult:
-        """
-        Scan the root directory, delegating detection to the scanners.
-
-        - Recursion depth is configurable and bounded (`max_depth`, default 3,
-          max 8): the filesystem is never crawled without a limit.
-        - Classification prefers explicit metadata; without it, content wins
-          (videos / pdf / epub found directly in the folder). Legacy organizer
-          folders are traversed but never treated as resources.
-        - A folder claimed as a resource is not descended into further: its
-          files belong to that resource.
-        """
+        """Scan the root directory, delegating detection to the scanners."""
         result = ScanResult()
         root = Path(library_path)
 
@@ -511,12 +463,8 @@ class ScannerManager:
             self._walk_directory(child, depth + 1, max_depth, result, background_tasks)
 
     def _process_directory(self, path: Path, result: ScanResult, background_tasks: Optional[Any] = None) -> bool:
-        """Try the available scanners on a directory.
-
-        Returns True when a scanner claims it as a resource.
-        """
+        """Try the available scanners on a directory."""
         try:
-            # 1. Load metadata (metadata.json/metadata.yaml via the first scanner).
             metadata = self.scanners[0].load_metadata(path)
         except Exception as e:
             result.warnings.append(str(e))

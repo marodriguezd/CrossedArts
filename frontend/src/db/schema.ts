@@ -1,22 +1,7 @@
-/**
- * Canonical DDL for the browser database (13 tables).
- *
- * `SCHEMA_SQL` runs on EVERY open and only uses `IF NOT EXISTS`: new tables and
- * indexes appear without touching rows. Columns added to an existing table are
- * NOT covered by it — those are the explicit migrations in `sqliteBridge.ts`.
- */
 
-/**
- * Canonical DDL for practice work.
- *
- * Practice work is EVIDENCE PRODUCED BY THE LEARNER: not data derived from a
- * resource, so its resource and lesson links use `ON DELETE SET NULL`. Deleting
- * a lesson or resource must NOT destroy the user's work; the artifact is left
- * orphaned but visible and explainable.
- *
- * Exposed as a function so the existing-database migration builds the table
- * with exactly the same definition (a single source of truth).
- */
+// Práctica = evidencia producida por el alumno: enlaces SET NULL, porque borrar una
+// lección o recurso no debe destruir su trabajo. Función única: la migración de bases
+// existentes construye la tabla con exactamente esta definición.
 export function buildPracticeWorkTableSql(tableName: string): string {
   return `CREATE TABLE IF NOT EXISTS ${tableName} (
   id TEXT PRIMARY KEY,
@@ -38,37 +23,17 @@ export function buildPracticeWorkTableSql(tableName: string): string {
 );`;
 }
 
-/**
- * Canonical DDL for study sessions.
- *
- * Scope is the canonical three-value domain (see `services/sessionScope.ts`):
- *   'lesson'   -> session started in a lesson (resource_id optional)
- *   'resource' -> session started in a resource, with no lesson
- *   'global'   -> cross-cutting review: no anchors (explicit scope, not absence)
- *
- * The table enforces only the value domain and that 'global' never carries an
- * anchor. It deliberately does NOT require an anchor for 'resource' or 'lesson':
- * `ON DELETE SET NULL` unlinks either anchor from an already finished session
- * (history is preserved) and SQLite evaluates CHECK constraints on that internal
- * UPDATE, so an anchor-requiring CHECK made deleting a resource fail instead of
- * unlinking it. Write paths validate coherence;
- * `resolveEffectiveStudySessionScope` reclassifies the session on read.
- *
- * Exposed as a function so `rebuildLearningSessionTable()` builds the table with
- * exactly the same definition (a single source of truth): two hand-maintained
- * copies drifted before, and any formatting difference made the migration
- * rerun on every boot.
- *
- * Canonical "counts as study" rule (F1): a session counts as study if and
- * only if `status = 'completed' AND ended_at IS NOT NULL` — the frontend
- * equivalent of the backend's `finalized AND ended_at IS NOT NULL`.
- * `status = 'completed'` already IS the formal close marker here (only
- * `finalizeStudySession` sets it, and only when the session did real work),
- * so no separate `finalized` column duplicates it on every write. The
- * predicate lives as a shared constant in `dao/sessionQueries.ts` and every
- * metric reader uses it; `ended_at` for legacy completed rows is
- * reconstructed by the backfill in `sqliteBridge` / `exportImport`.
- */
+// Scope: dominio de tres valores (services/sessionScope.ts); global es ámbito explícito
+// sin anclas, no ausencia. La tabla solo fuerza el dominio y que global no lleve ancla;
+// NO exige ancla para resource/lesson: ON DELETE SET NULL desvincula sesiones ya
+// terminadas y SQLite evalúa los CHECK en ese UPDATE interno, así que un CHECK de ancla
+// hacía imposible borrar un recurso. La coherencia se valida al escribir y el scope
+// efectivo se reclasifica al leer. Función única: rebuildLearningSessionTable() usa esta
+// misma definición (dos copias a mano divergieron, y cualquier diferencia de formato
+// relanzaba la migración en cada arranque). Regla F1 «cuenta como estudio»:
+// status = completed AND ended_at IS NOT NULL (equivalente al finalized del backend;
+// completed ya es el marcador de cierre, sin columna finalized duplicada). El predicado
+// vive en dao/sessionQueries.ts.
 export function buildLearningSessionTableSql(tableName: string): string {
   return `CREATE TABLE IF NOT EXISTS ${tableName} (
   id TEXT PRIMARY KEY,
@@ -89,13 +54,12 @@ export function buildLearningSessionTableSql(tableName: string): string {
 );`;
 }
 
-/** Practice-work indexes (same names for the canonical and migrated tables). */
 export const PRACTICE_WORK_INDEX_SQL = `
 CREATE INDEX IF NOT EXISTS idx_practice_work_resource ON practice_work(resource_id);
 CREATE INDEX IF NOT EXISTS idx_practice_work_lesson ON practice_work(lesson_id);
 CREATE INDEX IF NOT EXISTS idx_practice_work_status ON practice_work(status);`;
 
-export const PERFORMANCE_INDEXES_SQL = `
+const PERFORMANCE_INDEXES_SQL = `
 CREATE INDEX IF NOT EXISTS idx_learning_resource_type_status ON learning_resource(type, status);
 CREATE INDEX IF NOT EXISTS idx_learning_resource_created ON learning_resource(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_module_course_order ON module(course_id, order_index);
@@ -110,6 +74,9 @@ CREATE INDEX IF NOT EXISTS idx_learning_session_resource ON learning_session(res
 CREATE INDEX IF NOT EXISTS idx_learning_session_lesson ON learning_session(lesson_id);
 CREATE INDEX IF NOT EXISTS idx_practice_work_concept ON practice_work(concept_id);`;
 
+// SCHEMA_SQL corre en CADA apertura y solo usa IF NOT EXISTS: crea tablas e índices sin
+// tocar filas. Las columnas nuevas en tablas existentes NO van aquí: son las migraciones
+// explícitas de sqliteBridge.ts.
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS learning_resource (
   id TEXT PRIMARY KEY,
@@ -256,11 +223,7 @@ ${PERFORMANCE_INDEXES_SQL}
 -- databases created by earlier versions (ALTER TABLE ADD COLUMN).
 `;
 
-/**
- * Deterministic unique index on the (source_id, target_id, connection_type)
- * triples. Created in an explicit migration (not in the base DDL) so existing
- * databases can be deduplicated first without breaking initialization.
- */
+// En migración explícita, no en el DDL base: las bases existentes deben deduplicarse antes.
 export const KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL =
   'CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_connection_triple ON knowledge_connection(source_id, target_id, connection_type);';
 

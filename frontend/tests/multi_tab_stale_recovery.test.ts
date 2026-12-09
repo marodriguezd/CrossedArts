@@ -14,28 +14,9 @@ import {
   shouldShowStaleBanner
 } from '../src/services/staleTabRecovery.ts';
 
-// ===========================================================================
-// Punto 2 de la auditoría (I1/I2): multi-pestaña, edición perdedora.
-//
-//   - La pestaña que pierde el CAS ya no pierde su edición en silencio:
-//     el bridge la marca (`hasUnsavedStaleEdit`), `App.tsx` muestra un
-//     banner global con "Recargar" y "Guardar copia de seguridad", y la
-//     copia se genera desde la BD en memoria aunque esté obsoleta.
-//   - La navegación (`handleOpenLesson`, `handleOpenResource`,
-//     `handleSelectCourse`, `handleStudyLesson`) reintenta una vez tras
-//     refrescar ante un rechazo obsoleto, y avisa en vez de quedarse muda.
-//
-// Cobertura real (BD en Node, lógica pura) + inspección de fuente para el
-// cableado del componente, que no se puede renderizar en este runner.
-// ===========================================================================
+// - La pestaña que pierde el CAS ya no pierde su edición en silencio:
 
-// ---------------------------------------------------------------------------
 // (a) generateStaleBackupJson(): volcado completo con BD, null sin BD.
-// ---------------------------------------------------------------------------
-// ESTE TEST VA PRIMERO A PROPÓSITO: los tests de un fichero corren en orden
-// y ningún otro test de este fichero ha inicializado el bridge todavía, así
-// que `getDatabaseForRecovery()` es null aquí. Si se reordena, el caso
-// "sin BD" deja de ser real.
 
 test('2.1 generateStaleBackupJson() es null cuando no hay base de datos', () => {
   assert.equal(dbBridge.getDatabaseForRecovery(), null, 'Sin init no hay BD en memoria');
@@ -77,9 +58,7 @@ test('2.4 El reporte incluye hasUnsavedStaleEdit en false tras persistir con éx
   assert.equal(report.state, 'persisted');
 });
 
-// ---------------------------------------------------------------------------
 // (b) Decisión del banner (lógica pura).
-// ---------------------------------------------------------------------------
 
 test('2.5 El banner se muestra solo en estado stale y solo si no se descartó', () => {
   assert.equal(
@@ -107,9 +86,7 @@ test('2.6 Al salir del estado obsoleto se olvida el descarte: el próximo episod
   );
 });
 
-// ---------------------------------------------------------------------------
 // (c) Reintento de navegación (lógica pura).
-// ---------------------------------------------------------------------------
 
 test('2.7 isStaleError reconoce todas las formas del rechazo obsoleto', () => {
   const staleCode = new Error('x') as Error & { code: string };
@@ -215,17 +192,12 @@ test('2.12 runWithStaleRetry: otro error NO refresca ni reintenta', async () => 
   assert.equal(refreshes, 0, 'Un error no obsoleto no refresca');
 });
 
-// ---------------------------------------------------------------------------
 // (d) Cableado (inspección de fuente, patrón de multi_tab_cas.test.ts B.7):
-// el componente no se renderiza en este runner, así que se verifica que
-// App.tsx, el bridge y exportImport contengan el cableado exigido.
-// ---------------------------------------------------------------------------
 
 test('2.13 App.tsx se suscribe a subscribeStorage() y muestra el banner global', () => {
   const source = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
-  // Routed through the platform adapter since step 1, routing phase
-  // (App.tsx no longer imports dbBridge).
+  // Routed through the platform adapter since step 1, routing phase (App.tsx no longer imports dbBridge).
   assert.match(source, /platformAdapter\.subscribeStorage\(/, 'App se suscribe al reporte de almacenamiento');
   assert.match(source, /role="alert"/, 'El banner es una alerta');
   assert.match(source, /t\('app\.staleBanner'\)/, 'El texto del banner sale de i18n');
@@ -255,9 +227,7 @@ test('2.14 Los manejadores de navegación reintentan ante stale y avisan si no',
 
 test('2.15 El bridge marca la edición perdedora y la limpia al persistir o recargar', () => {
   const source = readFileSync(new URL('../src/db/sqliteBridge.ts', import.meta.url), 'utf8');
-  // StorageStatusReport lives in the platform interface since step 1 of
-  // the data abstraction (platform/platformAdapter.ts); the bridge only
-  // re-exports it.
+  // StorageStatusReport lives in the platform interface since step 1 of the data abstraction (platform/platformAdapter.ts); the bridge only re-exports it.
   const platformSource = readFileSync(new URL('../src/platform/platformAdapter.ts', import.meta.url), 'utf8');
 
   assert.match(source, /getDatabaseForRecovery\(\): Database \| null/, 'Existe el acceso de recuperación');
@@ -286,8 +256,7 @@ test('2.16 generateStaleBackupJson() usa la BD de recuperación y el volcado com
     /export function generateStaleBackupJson\(\): Record<string, any> \| null/,
     'Devuelve el volcado o null sin BD'
   );
-  // Routed through the platform adapter since step 1, routing phase
-  // (exportImport.ts no longer imports dbBridge).
+  // Routed through the platform adapter since step 1, routing phase (exportImport.ts no longer imports dbBridge).
   assert.match(
     source,
     /export function generateJsonBackup\(\): Record<string, any> \{\s*\n\s*return dumpDatabaseTables\(platformAdapter\.getDatabase\(\)\);/,

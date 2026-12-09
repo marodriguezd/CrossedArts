@@ -1,15 +1,9 @@
 import { createElement, type ReactNode } from 'react';
 import { parseMarkdown, type InlineToken, type MarkdownBlock } from '../../lib/markdown/parseMarkdown.ts';
 
-/**
- * Safe tutor Markdown renderer.
- *
- * Implemented with `createElement` (no JSX) so the Node test runner with
- * `--experimental-strip-types` can import it. It never uses
- * `dangerouslySetInnerHTML`: every parser token becomes a React element with
- * escaped text, so the model's raw HTML stays literal text. It inherits only
- * the design system's semantic tokens.
- */
+/** Safe tutor Markdown renderer, built with createElement (no JSX) so the Node test runner can
+ * import it. It NEVER uses dangerouslySetInnerHTML: every token becomes a React element with
+ * escaped text, so the model's raw HTML stays literal text. */
 
 const INLINE_CODE_CLASS =
   'rounded border border-line bg-raised px-1 py-0.5 font-mono text-[0.85em] text-accent';
@@ -85,7 +79,6 @@ interface MarkdownMessageProps {
   className?: string;
 }
 
-/** Renders the Markdown body of an assistant message. Assistant turns only. */
 export const MarkdownMessage = ({ content, className }: MarkdownMessageProps) =>
   createElement('div', { className }, ...parseMarkdown(content).map((block, index) => renderBlock(block, `b${index}`)));
 
@@ -94,10 +87,7 @@ interface MessageBodyProps {
   content: string;
 }
 
-/**
- * Message body by role: the assistant renders Markdown; the user keeps plain
- * text exactly as typed (nothing interpreted).
- */
+/** Message body by role: assistant renders Markdown; the user keeps plain text as typed. */
 export const MessageBody = ({ role, content }: MessageBodyProps) =>
   role === 'user'
     ? createElement('span', { className: 'whitespace-pre-wrap' }, content)

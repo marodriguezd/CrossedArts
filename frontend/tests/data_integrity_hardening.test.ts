@@ -18,9 +18,7 @@ async function countRows(table: string): Promise<number> {
   return Number(res[0].values[0][0]);
 }
 
-// ---------------------------------------------------------------------------
 // F. Validación del respaldo JSON antes de mutar
-// ---------------------------------------------------------------------------
 
 test('17.1 A valid backup still roundtrips and carries a compatible format version', async () => {
   await dbBridge.init();
@@ -102,8 +100,7 @@ test('17.4 importJsonBackup() refuses a malformed payload without deleting exist
   const before = await countRows('course');
   assert.ok(before > 0, 'Hay cursos de demostración');
 
-  // El payload es válido en la forma pero lleva una tabla desconocida: la
-  // importación debe abortar ANTES de cualquier DELETE.
+  // El payload es válido en la forma pero lleva una tabla desconocida: la importación debe abortar ANTES de cualquier DELETE.
   const dump = generateJsonBackup();
   const poisoned: Record<string, unknown> = { ...dump, tabla_inventada: [{ id: 'x' }] };
 
@@ -159,9 +156,7 @@ test('17.5 A valid import still restores data correctly (no regression)', async 
   assert.equal(after, initialCourses, 'La restauración devuelve el estado original');
 });
 
-// ---------------------------------------------------------------------------
 // E. Versionado de caché del Service Worker
-// ---------------------------------------------------------------------------
 
 test('17.6 The service worker versions its app-shell cache and purges old ones on activation', () => {
   const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
@@ -187,9 +182,7 @@ test('17.6 The service worker versions its app-shell cache and purges old ones o
   assert.ok(sw.includes('url.origin !== self.location.origin'), 'Las peticiones de otros orígenes se ignoran');
 });
 
-// ---------------------------------------------------------------------------
 // G. Caché de embeddings
-// ---------------------------------------------------------------------------
 
 test('17.7 getAllEntriesForModel filters correctly by model, pipeline version and dimension', async () => {
   const vector = new Array(384).fill(0.1);

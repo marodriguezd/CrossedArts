@@ -2,29 +2,9 @@ import { EMBEDDING_PIPELINE_VERSION } from './cache.ts';
 import { computeContentHash, computeSha256ContentHash, type SemanticChunk } from './chunking.ts';
 
 /**
- * Local content-identity manifest.
- *
- * Problem it solves: semantic retrieval needs each fragment's CURRENT hash to
- * discard stale vectors. Recomputing SHA-256 for the whole corpus on every
- * query is correct but expensive; the manifest avoids that without losing
- * correctness:
- *
- *  - each fragment has a deterministic, cheap SIGNATURE (`length` + FNV-1a);
- *  - when the signature matches the stored one, the previous SHA-256 is REUSED;
- *  - when the signature changes (or the fragment is new), SHA-256 is recomputed
- *    and the manifest updated;
- *  - entries whose fragment no longer exists in the corpus are PURGED, so a
- *    deleted chunk can never count as current;
- *  - entry identity includes model and pipeline version: switching model or
- *    pipeline invalidates the whole manifest, and a hash from another pipeline
- *    is never served.
- *
- * Persistence: IndexedDB in a DEDICATED database (`CrossedArts_SemanticManifest`),
- * separate from the vector store so its schema and version stay untouched.
- * Without IndexedDB (tests, restricted envs) it degrades to memory under the
- * same contract.
- *
- * Determinism: signature and keys depend on neither time nor chance.
+ * Local content-identity manifest. Semantic retrieval needs each fragment's CURRENT hash to discard stale vectors; recomputing SHA-256 for the whole corpus on every query is correct but expensive.
+ * Each fragment has a cheap deterministic SIGNATURE: on a match the previous SHA-256 is reused, on a change it is recomputed; fragments gone from the corpus are purged, and entry identity includes model and pipeline version.
+ * Persisted in a DEDICATED IndexedDB (`CrossedArts_SemanticManifest`), separate from the vector store; without IndexedDB it degrades to memory under the same contract.
  */
 
 const IDB_NAME = 'CrossedArts_SemanticManifest';
@@ -32,36 +12,27 @@ const IDB_VERSION = 1;
 const STORE_NAME = 'chunk_hashes';
 
 export interface ManifestEntry {
-  /** Logical key: model::pipeline::chunkId. */
   key: string;
   chunkId: string;
   modelId: string;
   pipelineVersion: string;
-  /** Deterministic, cheap signature of the fragment text. */
   signature: string;
-  /** Real SHA-256 of the text (cryptographic identity for the vector cache). */
   contentHash: string;
 }
 
 export interface ResolveHashesResult {
   chunks: SemanticChunk[];
-  /** Fragments whose SHA-256 was computed in this pass. */
   recomputed: number;
-  /** Fragments whose SHA-256 was reused from the manifest. */
   reused: number;
-  /** Entries purged because the material left the corpus. */
   purged: number;
 }
 
-/** Manifest logical key. Includes model and pipeline: both are part of the identity. */
 export function buildManifestKey(modelId: string, pipelineVersion: string, chunkId: string): string {
   return `${modelId}::${pipelineVersion}::${chunkId}`;
 }
 
 /**
- * Deterministic, cheap signature of a text. NOT cryptographic: it only decides
- * whether SHA-256 must be recomputed. Any content change yields a different
- * signature with overwhelming probability.
+ * Deterministic, cheap signature of a text. NOT cryptographic: it only decides whether SHA-256 must be recomputed.
  */
 export function computeContentSignature(text: string): string {
   return `${text.length}:${computeContentHash(text)}`;
@@ -71,13 +42,7 @@ class SemanticContentManifest {
   private memory = new Map<string, ManifestEntry>();
   private idbPromise: Promise<IDBDatabase> | null = null;
   /**
-   * Identities already read from IndexedDB, keyed `modelId::pipelineVersion`.
-   *
-   * A single boolean loaded only the FIRST identity: once the corpus had been
-   * resolved for one model, resolving it for another returned without reading
-   * that model's stored entries, so every fragment was recomputed even though
-   * the manifest had its hash. Entry identity includes model and pipeline, so
-   * loading is per identity and never global.
+   * Identities already read from IndexedDB, keyed `modelId::pipelineVersion`. Loading is per identity, never global: a single boolean loaded only the FIRST identity, so resolving for another model recomputed every fragment despite the stored hashes.
    */
   private loadedScopes = new Set<string>();
 
@@ -113,7 +78,6 @@ class SemanticContentManifest {
     });
   }
 
-  /** Loads each identity once; afterwards it works off the in-memory cache. */
   private async ensureLoaded(modelId: string, pipelineVersion: string): Promise<void> {
     const scope = this.scopeKey(modelId, pipelineVersion);
     if (this.loadedScopes.has(scope)) return;
@@ -175,8 +139,6 @@ class SemanticContentManifest {
       recomputed++;
     }
 
-    // Deterministic purge: any entry whose fragment is gone from the corpus
-    // belongs to deleted material and must not stay available.
     let purged = 0;
     for (const [key, entry] of Array.from(this.memory.entries())) {
       if (entry.modelId !== modelId || entry.pipelineVersion !== pipelineVersion) continue;
@@ -204,11 +166,7 @@ class SemanticContentManifest {
             store.put(entry);
           }
         }
-        // Purging only from memory left the deleted keys in IndexedDB: the next
-        // boot loaded them again and purged them again, so the manifest never
-        // actually shrank and every session repeated the work. Every stored key
-        // of THIS identity that the corpus no longer contains is deleted in the
-        // same transaction as the writes.
+        // Purging only from memory left the deleted keys in IndexedDB: the next boot loaded and purged them again, so the manifest never actually shrank. Every stored key of THIS identity that the corpus no longer contains is deleted in the same transaction as the writes.
         if (store.indexNames.contains('modelPipeline')) {
           const index = store.index('modelPipeline');
           const cursorReq = index.openKeyCursor(IDBKeyRange.only([modelId, pipelineVersion]));
@@ -227,15 +185,12 @@ class SemanticContentManifest {
     }
   }
 
-  /** Deletes the manifest for one specific model/pipeline. */
   public async clear(modelId?: string, pipelineVersion?: string): Promise<void> {
     for (const [key, entry] of Array.from(this.memory.entries())) {
       if (modelId && entry.modelId !== modelId) continue;
       if (pipelineVersion && entry.pipelineVersion !== pipelineVersion) continue;
       this.memory.delete(key);
     }
-    // Forgetting an identity is what makes the next read reload it; clearing
-    // everything forgets every identity.
     if (modelId && pipelineVersion) {
       this.loadedScopes.delete(this.scopeKey(modelId, pipelineVersion));
     } else if (modelId) {
@@ -267,7 +222,6 @@ class SemanticContentManifest {
         tx.onerror = () => resolve();
       });
     } catch {
-      /* idempotent */
     }
   }
 
@@ -279,7 +233,6 @@ class SemanticContentManifest {
     }
   }
 
-  /** Tests only: in-memory manifest state. */
   public snapshot(): ManifestEntry[] {
     return Array.from(this.memory.values());
   }

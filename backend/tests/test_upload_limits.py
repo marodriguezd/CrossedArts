@@ -120,10 +120,7 @@ def test_import_from_upload_oversized_aggregate(client: TestClient, monkeypatch)
 
 
 def test_import_from_upload_partial_write_failure_cleanup(client: TestClient, monkeypatch):
-    """
-    A mid-transfer write/I-O failure drops the corrupt partial file, lets the
-    batch's valid files continue, and fully cleans temp directories.
-    """
+    """A mid-transfer write/I-O failure drops the corrupt partial file, lets the batch's valid files continue, and fully cleans temp directories."""
     pdf_content = b"%PDF-1.4 dummy content with multiple chunks " * 5000  # > 64KB spans chunks.
 
     files = [

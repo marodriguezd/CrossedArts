@@ -1,16 +1,10 @@
 /**
- * Learning analytics: PURE aggregations over data CrossedArts already records
- * (`learning_session`, courses, books, practice work).
- *
- * Honesty rules for this module:
- *  - Only real facts are measured: minutes, active days, sessions, cards,
- *    questions, hits, course/book/practice progress.
- *  - NO psychological, motivation, intelligence, or productivity scores. What
- *    cannot be derived from data is never shown.
- *  - When a ratio has no denominator (zero questions, zero lessons), the
- *    result is `null` and the UI says so explicitly.
- *  - Study days are LOCAL calendar days (services/localDate.ts), injectable so
- *    tests stay deterministic in any timezone.
+ * Learning analytics: PURE aggregations over data already recorded.
+ * Honesty rules: only real facts are measured (minutes, days, sessions,
+ * cards, hits, progress) — NO psychological/motivation/productivity scores.
+ * A ratio with no denominator is `null` and the UI says so. Study days are
+ * LOCAL calendar days (services/localDate.ts), injectable for deterministic
+ * tests.
  */
 import type { Book, Course, LearningSession, PracticeWork, TimeRangeFilter, DailyActivityPoint } from '../types/models.ts';
 import { resolveLocalDay, shiftIsoDay } from './localDate.ts';
@@ -18,17 +12,14 @@ import type { LanguageCode } from '../i18n/languages.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
 import { summarizePracticeWork, type PracticeWorkSummary } from './practiceWork.ts';
 
-/** Time ranges available in the analytics view. */
 export type AnalyticsRange = TimeRangeFilter;
 
 export const ANALYTICS_RANGES: AnalyticsRange[] = ['7d', '30d', '90d', 'all'];
 
-/** Localized range label. Defaults to Spanish (existing callers omit it). */
 export function analyticsRangeLabel(range: AnalyticsRange, lang: LanguageCode = 'es'): string {
   return translateKey(lang, `analytics.range.${range}`);
 }
 
-/** Days covered by a fixed range (null for 'all'). */
 export function rangeDayCount(range: AnalyticsRange): number | null {
   if (range === '7d') return 7;
   if (range === '30d') return 30;
@@ -36,11 +27,7 @@ export function rangeDayCount(range: AnalyticsRange): number | null {
   return null;
 }
 
-/**
- * LOCAL calendar day of a SQLite-stored timestamp. `datetime('now')` writes
- * UTC with no zone marker, so a zoneless string parses as UTC. Returns null
- * for unreadable stamps: those records are never assigned to any day.
- */
+/** LOCAL day of a SQLite timestamp: `datetime('now')` writes UTC with no zone marker, so a zoneless string parses as UTC. Unreadable stamps return null and are never assigned to any day. */
 export function sessionLocalDay(startedAt: string, utcOffset?: string): string | null {
   if (!startedAt) return null;
   let timestamp = startedAt.trim();
@@ -52,7 +39,6 @@ export function sessionLocalDay(startedAt: string, utcOffset?: string): string |
   return resolveLocalDay(parsed, utcOffset).day;
 }
 
-/** Raw aggregate totals for a session set. */
 export interface SessionTotals {
   studyMinutes: number;
   sessionsCompleted: number;
@@ -79,17 +65,11 @@ function addToTotals(totals: SessionTotals, session: LearningSession): void {
   totals.correctAnswers += session.correct_answers || 0;
 }
 
-/** First and last `YYYY-MM-DD` dates of a window, both inclusive. */
 export interface RangeWindow {
-  /** Inclusive lower bound (null for 'all'). */
   start: string | null;
   end: string | null;
 }
 
-/**
- * CURRENT range window plus the IMMEDIATELY PREVIOUS equal-length window (for
- * comparisons). 'all' has neither window nor comparison.
- */
 export function resolveRangeWindows(range: AnalyticsRange, today: string): {
   current: RangeWindow;
   previous: RangeWindow | null;
@@ -107,7 +87,6 @@ export function resolveRangeWindows(range: AnalyticsRange, today: string): {
   };
 }
 
-/** Sessions inside a window (both ends inclusive). */
 export function filterSessionsByWindow(
   sessions: readonly LearningSession[],
   window: RangeWindow | null,
@@ -125,7 +104,6 @@ export function filterSessionsByWindow(
   return out;
 }
 
-/** Accuracy over answered questions; null when nothing was answered. */
 export function accuracyPercent(questionsAnswered: number, correctAnswers: number): number | null {
   if (!questionsAnswered || questionsAnswered <= 0) return null;
   const correct = Math.min(Math.max(correctAnswers, 0), questionsAnswered);
@@ -134,27 +112,18 @@ export function accuracyPercent(questionsAnswered: number, correctAnswers: numbe
 
 export interface AnalyticsOverview {
   range: AnalyticsRange;
-  /** Days covered by the range (null for 'all'). */
   daysInRange: number | null;
   studyMinutes: number;
-  /** Local calendar days with recorded activity inside the range. */
   activeDays: number;
   sessionsCompleted: number;
   flashcardsReviewed: number;
   questionsAnswered: number;
   correctAnswers: number;
-  /** Null when no questions were answered in range. */
   accuracyPercent: number | null;
-  /** Current streak over ALL study days (not the range). */
   streakDays: number;
-  /** Minutes per active day (0 without active days; always a fact, never a goal). */
   avgMinutesPerActiveDay: number;
 }
 
-/**
- * Deterministic overview for a range. `today` and `sessions` (with local days)
- * are injected for 100% reproducible tests. `today` must be the current local day.
- */
 export function computeAnalyticsOverview(
   sessions: readonly LearningSession[],
   range: AnalyticsRange,
@@ -190,21 +159,13 @@ export function computeAnalyticsOverview(
 }
 
 export interface PeriodComparison {
-  /** Current-range totals. */
   current: SessionTotals;
-  /** Previous equal-length period totals; null for 'all'. */
   previous: SessionTotals | null;
-  /** Minute delta across periods; null with no previous period. */
   deltaMinutes: number | null;
-  /** Percent minute delta; null when the previous period was 0. */
   deltaPercent: number | null;
 }
 
-/**
- * Current range vs. the immediately previous equal-length period. With a
- * zero-minute previous period, `deltaPercent` is null (an invented "+100%"
- * would be noise, not information).
- */
+/** With a zero-minute previous period, `deltaPercent` is null: an invented "+100%" would be noise, not information. */
 export function computeRangeComparison(
   sessions: readonly LearningSession[],
   range: AnalyticsRange,
@@ -236,7 +197,6 @@ export function computeRangeComparison(
 }
 
 export interface ResourceActivityRow {
-  /** Null when the session has no linked resource (general study). */
   resourceId: string | null;
   label: string;
   minutes: number;
@@ -244,10 +204,6 @@ export interface ResourceActivityRow {
   sessions: number;
 }
 
-/**
- * Per-resource activity in a range. Resourceless sessions group as general
- * study (real counts, no invented target).
- */
 export function computeResourceActivity(
   sessions: readonly LearningSession[],
   range: AnalyticsRange,
@@ -280,10 +236,6 @@ export function computeResourceActivity(
   );
 }
 
-/**
- * Builds a continuous daily series of aggregated study activity. Pads empty
- * days with zero so charts stay uniform and predictable.
- */
 export function generateDailyActivitySeries(
   history: Array<{ date: string; minutes: number; reviews: number }>,
   range: TimeRangeFilter,
@@ -316,7 +268,6 @@ export function generateDailyActivitySeries(
   };
 
   if (daysCount > 0) {
-    // Emit exactly the last N days ending today
     const points: DailyActivityPoint[] = [];
     const baseDate = new Date(`${todayStr}T00:00:00Z`);
 
@@ -334,7 +285,6 @@ export function generateDailyActivitySeries(
     return points;
   }
 
-  // 'all' mode: sort every recorded day chronologically
   const allDates = Array.from(historyMap.keys()).sort();
   if (allDates.length === 0) {
     return [{
@@ -356,7 +306,6 @@ export function generateDailyActivitySeries(
   });
 }
 
-/** Continuous daily series for charts (empty days zero-filled). */
 export function buildDailySeries(
   sessions: readonly LearningSession[],
   range: AnalyticsRange,
@@ -383,19 +332,14 @@ export function buildDailySeries(
   return generateDailyActivitySeries(history, range, today, lang);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Content progress                                                            */
-/* -------------------------------------------------------------------------- */
 
 export interface CourseProgressOverview {
   total: number;
   completed: number;
   inProgress: number;
   notStarted: number;
-  /** Real sum of completed/recorded lessons in courses WITH lessons. */
   lessonsCompleted: number;
   lessonsTotal: number;
-  /** Null when no course has recorded lessons. */
   lessonPercent: number | null;
 }
 
@@ -403,11 +347,9 @@ export interface BookProgressOverview {
   total: number;
   reading: number;
   finished: number;
-  /** Only books with a known page count. */
   booksWithPageCount: number;
   pagesRead: number;
   pagesTotal: number;
-  /** Null when no book declares a page count. */
   pagePercent: number | null;
 }
 
@@ -417,11 +359,7 @@ export interface ContentProgressOverview {
   practice: PracticeWorkSummary;
 }
 
-/**
- * Aggregate content progress. Each collection measures its own and they NEVER
- * blend into one percent: courses count lessons, books count pages, practice
- * work counts finished pieces.
- */
+/** Each collection measures its own and they NEVER blend into one percent: courses count lessons, books count pages, practice work counts finished pieces. */
 export function computeContentProgress(
   courses: readonly Course[],
   books: readonly Book[],
@@ -484,11 +422,9 @@ export function computeContentProgress(
 
 export interface RecentActivityEntry {
   session: LearningSession;
-  /** Local calendar day of the session. */
   day: string | null;
 }
 
-/** Recent sessions, newest first. */
 export function recentActivity(
   sessions: readonly LearningSession[],
   limit: number,

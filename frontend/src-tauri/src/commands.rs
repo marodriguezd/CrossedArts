@@ -1,9 +1,9 @@
 //! Tauri commands implementing the desktop `PlatformAdapter` (contract §3).
 //!
-//! All errors are `Result<_, String>` with a technical message in
-//! English; the TS adapter classifies them into `DbInitFailureCode`
-//! (looking for `corrupt`, `not a database`, `schema`, `no such table`,
-//! ...). No UI text ever comes from Rust.
+//! Errors are `Result<_, String>` with a technical message in English;
+//! the TS adapter classifies them into `DbInitFailureCode` (looking for
+//! `corrupt`, `not a database`, `schema`, `no such table`, ...). No UI
+//! text ever comes from Rust.
 //!
 //! SQL values cross the wire as JSON (contract §2):
 //! `SqlParam = string | number | number[] | null`, where `number[]` is
@@ -23,10 +23,6 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::hub;
 use crate::store::*;
-
-// ---------------------------------------------------------------------------
-// Wire types (contract §2)
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SqlResultSetJson {
@@ -119,10 +115,6 @@ pub struct PairingCodeResult {
     pub pairing_code: String,
 }
 
-// ---------------------------------------------------------------------------
-// SQL param / value conversion
-// ---------------------------------------------------------------------------
-
 fn json_to_sql_param(value: &JsonValue) -> Result<SqlValue, String> {
     match value {
         JsonValue::Null => Ok(SqlValue::Null),
@@ -178,10 +170,6 @@ fn params_or_empty(params: &Option<Vec<JsonValue>>) -> Result<Vec<SqlValue>, Str
     }
 }
 
-// ---------------------------------------------------------------------------
-// Database commands
-// ---------------------------------------------------------------------------
-
 /// Open (or create) the native database file. If the file does not exist
 /// or is empty, apply `schema_sql` (TS is the single source: `db/schema.ts`)
 /// and report `fresh: true`; otherwise validate the SQLite header and run
@@ -204,7 +192,6 @@ pub fn db_init(
         .lock()
         .map_err(|_| "database lock poisoned".to_string())?;
     if fresh {
-        // Drop any stale connection, remove a zero-byte file, start clean.
         if let Some(conn) = guard.take() {
             drop(conn);
         }
@@ -217,7 +204,6 @@ pub fn db_init(
             .map_err(|e| format!("schema error: {e}"))?;
         *guard = Some(conn);
     } else {
-        // Validate the header before trusting the file.
         let header = fs::read(&path)
             .map_err(|e| format!("cannot read database file: {e}"))?
             .into_iter()
@@ -305,7 +291,6 @@ pub fn db_exec(
     }
 }
 
-/// Run a single statement (prepare+execute) and report rows modified.
 #[tauri::command]
 pub fn db_run(
     db: State<'_, Arc<DbConn>>,
@@ -434,10 +419,6 @@ pub fn db_bump_revision(hub: State<'_, Arc<Hub>>) -> Result<DbRevisionResult, St
     Ok(DbRevisionResult { revision })
 }
 
-// ---------------------------------------------------------------------------
-// Filesystem commands
-// ---------------------------------------------------------------------------
-
 /// Native directory picker (tauri-plugin-dialog). `null` on cancel.
 #[tauri::command]
 pub fn fs_pick_directory(app: AppHandle) -> Result<Option<PickDirectoryResult>, String> {
@@ -477,7 +458,6 @@ fn list_recursive(dir: &Path, root: &Path, out: &mut Vec<FileEntry>) -> Result<(
     entries.sort_by_key(|e| e.file_name());
     for entry in entries {
         let path = entry.path();
-        // Never follow a symlink out of the picked root.
         let canonical = match path.canonicalize() {
             Ok(c) => c,
             Err(_) => continue,
@@ -549,10 +529,6 @@ pub fn fs_write_file(
         path: Some(path.to_string_lossy().into_owned()),
     })
 }
-
-// ---------------------------------------------------------------------------
-// Hub commands
-// ---------------------------------------------------------------------------
 
 /// Start the hub server if it is not running (idempotent) and return
 /// the LAN URL + the current pairing code.

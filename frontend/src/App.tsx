@@ -40,7 +40,6 @@ import { parseUrlState, serializeUrlState } from './services/deepLinking.ts';
 import { Loader2, AlertTriangle, X, RotateCcw, RefreshCw } from 'lucide-react';
 import { Button } from './components/ui/index.tsx';
 
-// Deferred code-splitting: every heavy view loads on demand
 const Library = lazy(() => import('./pages/Library.tsx').then(m => ({ default: m.Library })));
 const CourseDetail = lazy(() => import('./pages/CourseDetail.tsx').then(m => ({ default: m.CourseDetail })));
 const ReviewCenter = lazy(() => import('./pages/ReviewCenter.tsx').then(m => ({ default: m.ReviewCenter })));
@@ -82,9 +81,7 @@ export const App: React.FC = () => {
   const [scanReport, setScanReport] = useState<any>(null);
   const [graphVersion, setGraphVersion] = useState(0);
   const [appNotice, setAppNotice] = useState<string | null>(null);
-  /** Latest storage report (multi-tab staleness + unsaved losing edit). */
   const [storageReport, setStorageReport] = useState(() => platformAdapter.getStorageReport());
-  /** The stale banner dismissed for the CURRENT stale episode only. */
   const [staleBannerDismissed, setStaleBannerDismissed] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -93,9 +90,8 @@ export const App: React.FC = () => {
   const { loading, initError, kpis, courses, books, flashcards, notes, resources, practiceWork, recentSessions, goals, dataVersion, selectedCourse, refreshData, selectCourse, retryInit } =
     useAppData(selectedCourseId);
 
-  // A stale rejection here must not stay silent either: resetting or loading
-  // the demo while another tab is ahead is refused (point 12, I5) and the
-  // user is told instead of retrying a destructive replacement.
+  // A stale rejection must not stay silent: a destructive replacement
+  // refused for staleness is reported to the user, not retried.
   const handleSelectDemoPreset = async (presetId: DemoPresetId) => {
     try {
       await platformAdapter.loadDemoPreset(presetId);
@@ -116,7 +112,6 @@ export const App: React.FC = () => {
     await refreshData();
   };
 
-  // Sync React state -> URL hash
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const targetHash = serializeUrlState({
@@ -135,7 +130,6 @@ export const App: React.FC = () => {
     }
   }, [currentTab, selectedCourseId, initialLessonId, selectedResourceId, selectedNoteId, selectedGoalId, studyResourceId, studyLessonId, studyMode]);
 
-  // Sync URL hash (back / forward / popstate) -> React state
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
@@ -155,17 +149,12 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  /**
-   * Refresh after a staleness rejection: reload the winning snapshot first,
-   * then re-read the app data. Shared by the navigation retry and by the
-   * stale banner's Reload button.
-   */
+  /** Reload the winning snapshot first, then re-read app data. */
   const refreshAfterStale = useCallback(async () => {
     await platformAdapter.ensureFresh();
     await refreshData();
   }, [refreshData]);
 
-  /** A failed navigation never stays silent: stale or not, the user is told. */
   const showStaleNavNotice = (err: unknown) => {
     setAppNotice(t(isStaleError(err) ? 'app.staleNavFailed' : 'app.navFailed'));
   };
@@ -193,10 +182,7 @@ export const App: React.FC = () => {
     setCurrentTab(tab);
   };
 
-  /**
-   * Opens any resource in its dedicated destination by reusing the existing
-   * state-based navigation model (no router).
-   */
+  /** Opens a resource in its dedicated view (state navigation, no router). */
   const handleOpenResource = async (resourceId: string) => {
     try {
       await runWithStaleRetry(async () => {
@@ -226,15 +212,13 @@ export const App: React.FC = () => {
             return;
           }
         }
-        // book / resource / unknown -> dedicated detail view
         setSelectedResourceId(resourceId);
         setSelectedCourseId(null);
         setCurrentTab('resource_detail');
       }, refreshAfterStale);
     } catch (err) {
-      // The inner handlers already retry once and show their own notice on
-      // failure; this catch only covers a stale rejection raised by the
-      // resolveNodeKind / getCourseIdForModule reads above.
+      // Inner handlers already retry and notify; this catch covers only a
+      // stale rejection from the resolveNodeKind / getCourseIdForModule reads.
       showStaleNavNotice(err);
     }
   };
@@ -274,7 +258,6 @@ export const App: React.FC = () => {
     setCurrentTab('review');
   };
 
-  /** Lesson-scoped study: prioritizes the lesson and its associated content. */
   const handleStudyLesson = async (lessonId: string, mode?: 'flashcards' | 'practice' | 'mixed') => {
     try {
       const courseId = await runWithStaleRetry(
@@ -295,10 +278,7 @@ export const App: React.FC = () => {
     setIsAIOpen(true);
   };
 
-  /**
-   * Deterministic target of an entity: shared by palette, search, graph, Today,
-   * and Goals, so every route opens exactly the same place.
-   */
+  /** Deterministic entity target shared by palette, search, graph, Today and Goals. */
   const handleOpenDestination = (destination: ResourceDestination) => {
     switch (destination.tab) {
       case 'course':
@@ -329,13 +309,8 @@ export const App: React.FC = () => {
   const { t, effective } = useLanguage();
   const { state: swUpdate, acceptUpdate } = useServiceWorkerUpdate();
 
-  /**
-   * Global stale-tab banner: the app subscribes to the storage report (the
-   * only other subscriber is SettingsView) so the warning is visible in
-   * EVERY view, not just Settings. A dismissal only lasts for the current
-   * stale episode: leaving the stale state forgets it, so the next episode
-   * shows the banner again.
-   */
+  /** Global stale-tab banner (visible in EVERY view). A dismissal lasts only
+   * for the current stale episode: the next episode shows it again. */
   useEffect(() => {
     const unsubscribe = platformAdapter.subscribeStorage((report) => {
       setStorageReport(report);
@@ -349,7 +324,6 @@ export const App: React.FC = () => {
     }
   }, [storageReport.state]);
 
-  /** Reloads the winning snapshot; warns instead of going silent if still stale. */
   const handleStaleReload = async () => {
     try {
       await refreshAfterStale();
@@ -361,11 +335,7 @@ export const App: React.FC = () => {
     }
   };
 
-  /**
-   * Downloads a JSON backup of this tab's in-memory database — the edit the
-   * other tab's write just beat. The banner stays visible afterwards: the
-   * tab is still stale until it reloads.
-   */
+  /** JSON backup of this tab's losing in-memory edit; the tab stays stale until reload. */
   const handleStaleBackup = () => {
     const dump = generateStaleBackupJson();
     if (!dump) {
@@ -383,12 +353,8 @@ export const App: React.FC = () => {
     platformAdapter.setLanguage(effective);
   }, [effective]);
 
-  /**
-   * Releases the resident embedding model after inactivity.
-   *
-   * Every transition to `ready` (load, index, query) restarts the window; the
-   * releaser itself refuses to unload while the engine is busy.
-   */
+  /** Releases the resident embedding model after inactivity; the releaser
+   * itself refuses to unload while the engine is busy. */
   useEffect(() => {
     const unsubscribe = localEmbeddingEngine.subscribe((status) => {
       if (status === 'ready') embeddingMemoryReleaser.touch();
@@ -406,11 +372,8 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  /**
-   * One-time cleanup of legacy image-occlusion cards that stored the bitmap twice
-   * (in `media_asset` and as a data URL inside `extra_data`). It is a no-op once
-   * there is nothing to clean, and a failure is never allowed to block the app.
-   */
+  /** One-time cleanup of legacy image-occlusion cards that stored the bitmap twice;
+   * a failure never blocks the app. */
   useEffect(() => {
     if (loading || initError) return;
     dao.pruneDuplicateOcclusionImageUrls().catch((err) => {
@@ -451,15 +414,12 @@ export const App: React.FC = () => {
 
   const handleGraphMutated = () => {
     setGraphVersion(v => v + 1);
-    // The palette flat index may go stale: it is invalidated so the next
     // open reads it again.
     paletteLoadRef.current = null;
-    // After importing/changing content, the semantic index regenerates in the
-    // background automatically and deduplicated (without blocking the UI).
+    // After content changes, the semantic index regenerates in the background, deduplicated.
     localAiRuntime.scheduleIndexing(aiService.getSettings().provider);
   };
 
-  /* Global command palette (Ctrl+K / Cmd+K) */
   const [theme, toggleTheme] = useTheme();
   const [lessonIndex, setLessonIndex] = useState<LessonIndexRow[]>([]);
   const [conceptIndex, setConceptIndex] = useState<ConceptIndexRow[]>([]);
@@ -475,15 +435,9 @@ export const App: React.FC = () => {
   const paletteOpenRef = useRef(false);
   const paletteLoadRef = useRef<Promise<void> | null>(null);
 
-  /**
-   * Prepares the flat index of lessons, concepts, and imported resources so the
-   * palette can filter in memory. It fires on open and is DEDUPLICATED: several
-   * consecutive opens share the same promise, just like `platformAdapter.openDatabase()`.
-   *
-   * It lives here and not in `useAppData` on purpose: these are screen indexes,
-   * not startup data, and loading a PDF for every imported document at app start
-   * would be a cost the user always pays to use Ctrl+K once.
-   */
+  /** Flat palette index, built on open and DEDUPLICATED across consecutive opens.
+   * It lives here, not in useAppData: loading a PDF per imported document at
+   * app start would tax every launch for a single Ctrl+K. */
   const ensurePaletteIndex = useCallback(async () => {
     if (paletteLoadRef.current) return paletteLoadRef.current;
     const job = (async () => {
@@ -508,8 +462,7 @@ export const App: React.FC = () => {
 
   const openPalette = useCallback(() => {
     paletteOpenRef.current = true;
-    // The palette sits above the AI Tutor drawer: both overlays are mutually
-    // exclusive so Escape and focus never overlap.
+    // Palette and AI drawer are mutually exclusive so Escape and focus never overlap.
     setIsAIOpen(false);
     setAiResource(null);
     setIsPaletteOpen(true);
@@ -526,20 +479,11 @@ export const App: React.FC = () => {
     else openPalette();
   }, [openPalette, closePalette]);
 
-  /**
-   * The hotkey is inert while the app is not ready.
-   *
-   * The listener mounts before the `loading` and `initError` guards, so without
-   * this, pressing Ctrl+K during startup left `isPaletteOpen` true and the
-   * palette appeared on its own once loading finished, with nobody asking for it.
-   */
+  /** Hotkey inert while not ready: without this, Ctrl+K during startup left the
+   * palette open and it appeared on its own once loading finished. */
   useCommandPaletteHotkey(loading || initError ? () => undefined : togglePalette);
 
-  /**
-   * "Continue learning" points at the next pending lesson. A single candidate
-   * course is chosen (the in-progress one first) and only ONE lesson resolves:
-   * the remaining lessons already live in the palette index.
-   */
+  /** "Continue learning": next pending lesson of the in-progress course first. */
   useEffect(() => {
     if (!isPaletteOpen) return;
     let cancelled = false;
@@ -590,7 +534,6 @@ export const App: React.FC = () => {
     [courses, books, notes, lessonIndex, conceptIndex, resourceIndex, practiceIndex, goals, kpis, continueTarget, theme, effective]
   );
 
-  /** Dispatches the chosen item: entity target or action by id. */
   const handlePaletteExecute = (item: PaletteItem) => {
     if (item.destination) {
       navigateToDestination(item.destination, {
@@ -622,7 +565,6 @@ export const App: React.FC = () => {
 
     switch (item.id) {
       case 'accion:review':
-        // Global review session: no specific resource or lesson.
         setStudyResourceId(null);
         setStudyLessonId(null);
         setStudyMode(undefined);
@@ -659,20 +601,12 @@ export const App: React.FC = () => {
     );
   }
 
-  /**
-   * Database initialization failure.
-   *
-   * Checked BEFORE mounting any data view. Previously, an initialization failure
-   * was only logged to console and the app kept rendering: child views reached
-   * `getDatabase()` and leaked the internal English text "Database not
-   * initialized". Here mounting stops and a safe recovery path is offered. Data
-   * is never wiped automatically: the destructive action still requires explicit
-   * confirmation in Settings.
-   */
+  /** DB init failure, checked BEFORE mounting any data view: previously it was only
+   * logged and child views leaked "Database not initialized". Data is never wiped
+   * automatically; destruction still needs explicit confirmation in Settings. */
   if (initError) {
-    // Hub pairing: the HubAdapter rejects with code 'hub-pairing' when
-    // this device has no token yet (contract §5). Show the pairing
-    // screen instead of the generic failure card.
+    // Hub pairing: code 'hub-pairing' means no token yet (contract §5) — show the
+    // pairing screen instead of the generic failure card.
     if (initError.code === 'hub-pairing') {
       return (
         <div className="flex min-h-screen w-screen items-center justify-center bg-canvas px-5 py-12 text-ink">
@@ -943,8 +877,7 @@ export const App: React.FC = () => {
           activeResourceId={aiResource?.id || selectedCourse?.id}
           activeLessonId={aiResource?.lessonId}
           onOpenCitation={citation => {
-            // Every citation target resolves through the same path as the graph
-            // and palette: `handleOpenResource` identifies the type and opens its view.
+            // Citation targets resolve through handleOpenResource, like graph and palette.
             if (citation.navigate) void handleOpenResource(citation.navigate.id);
           }}
           onOpenSettings={() => {
@@ -954,8 +887,6 @@ export const App: React.FC = () => {
         />
       </Suspense>
 
-      {/* The palette mounts as a sibling of the Shell so its overlay does not
-          depend on the active view's layout. */}
       <CommandPalette
         isOpen={isPaletteOpen}
         onClose={closePalette}

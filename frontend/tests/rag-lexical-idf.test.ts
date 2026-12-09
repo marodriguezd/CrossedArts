@@ -11,20 +11,7 @@ import {
 } from '../src/lib/localRag/retrieval.ts';
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 
-/**
- * Regression for the ranking noise found with a real query.
- *
- * The lexical channel counted hits without weighting them, so a single Spanish
- * article was decisive: `scoreLexicalRelevance` gives 2.5 points per whole-word
- * hit and `MIN_LEXICAL_CANDIDATE` is 0.5. «¿Cómo puedo enfocarme en una sola
- * tarea durante horas sin perder el hilo?» scored 5.0 against a React lesson on
- * «como» + «una» alone, and fusion then ranked that lesson above the genuinely
- * relevant material.
- *
- * The fix is frequency weighting, not a word list: a term present in many
- * documents (a function word) weighs close to zero; the rare content term the
- * question is about weighs the most.
- */
+// Regression for the ranking noise found with a real query.
 
 const REPORTED_QUERY = '¿Cómo puedo enfocarme en una sola tarea durante horas sin perder el hilo?';
 

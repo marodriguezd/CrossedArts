@@ -1,9 +1,4 @@
-"""Canonical MIME type resolution from a file name.
-
-Previously each service resolved MIME on its own and the scanner assigned
-``video/mp4`` to ALL videos (a .mkv or .avi ended up mistyped). A single
-deterministic function used by ingestion and the scanner is centralized here.
-"""
+"""Canonical MIME type resolution from a file name. Single deterministic function: per-service resolution used to mistype every video as `video/mp4`."""
 
 from pathlib import Path
 from typing import Union
@@ -15,21 +10,18 @@ import mimetypes
 # the OS registry: e.g. `.mkv` or `.md` do not resolve the same on every
 # install. Pinning them here keeps typing reproducible on any machine and OS.
 _CANONICAL_MIME: dict[str, str] = {
-    # Video
     ".mp4": "video/mp4",
     ".webm": "video/webm",
     ".mov": "video/quicktime",
     ".mkv": "video/x-matroska",
     ".avi": "video/x-msvideo",
     ".m4v": "video/x-m4v",
-    # Audio
     ".mp3": "audio/mpeg",
     ".wav": "audio/wav",
     ".ogg": "audio/ogg",
     ".flac": "audio/flac",
     ".m4a": "audio/mp4",
     ".aac": "audio/aac",
-    # Documents
     ".pdf": "application/pdf",
     ".epub": "application/epub+zip",
     ".txt": "text/plain",
@@ -60,16 +52,7 @@ def _is_acceptable_mime(mime: str) -> bool:
 
 
 def guess_mime_type(filename: Union[str, Path]) -> str:
-    """Return the MIME type of `filename` deterministically.
-
-    Resolution order:
-      1. Curated canonical map (stable values across systems).
-      2. Stdlib `mimetypes.guess_type`, only for recognized media or
-         document types (avoids system-dependent values).
-      3. `application/octet-stream` when nothing resolves.
-
-    The extension is compared case-insensitively; directories are ignored.
-    """
+    """Return the MIME type of `filename` deterministically."""
     name = Path(filename).name
     suffix = Path(name).suffix.lower()
 

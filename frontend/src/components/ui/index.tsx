@@ -3,17 +3,13 @@ import { Search, X } from 'lucide-react';
 import { cn } from './primitives.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
-/**
- * `cn` and `Kbd` live in `primitives.ts` (not here) because a `.tsx` cannot be
- * imported from the test runner. They are re-exported so consumers that already
- * imported them from this module keep working. See `primitives.ts`.
- */
+/** `cn` and `Kbd` live in primitives.ts because a .tsx cannot be imported from the test
+ * runner; re-exported here so existing consumers keep working. */
 export { cn, Kbd, ProgressBar, resolveProgress, SectionHeading } from './primitives.ts';
 export type { KbdProps, ProgressBarProps, ResolvedProgress, SectionHeadingProps } from './primitives.ts';
 export { ModalShell } from './ModalShell.tsx';
 export type { ModalShellProps } from './ModalShell.tsx';
-export { INPUT_CLS, InputField, TextareaField, SelectField } from './InputField.tsx';
-export type { InputFieldProps, TextareaFieldProps, SelectFieldProps } from './InputField.tsx';
+export { INPUT_CLS } from './InputField.tsx';
 export { EntityIcon, ENTITY_ICONS } from './EntityIcon.tsx';
 export type { EntityIconProps } from './EntityIcon.tsx';
 
@@ -26,27 +22,17 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  // The text uses the `text-on-accent` token: in the dark theme the accent fill
-  // is a light purple and readable ink over it is dark. The token resolves both
-  // themes and keeps >=4.5:1 in each.
+  // text-on-accent token: in dark theme the accent fill is light purple and readable ink
+  // over it is dark; the token keeps >=4.5:1 in both themes.
   solid: 'bg-accent text-on-accent font-medium border border-transparent hover:opacity-90 shadow-card',
   outline: 'bg-surface text-ink border border-line-strong hover:bg-accent-soft/60',
   quiet: 'bg-transparent text-muted border border-transparent hover:bg-accent-soft/60 hover:text-ink',
   danger: 'bg-transparent text-error border border-error/40 hover:bg-error-soft',
 };
 
-/**
- * Disabled state per variant.
- *
- * The disabled button used to resolve with `opacity-50` over the WHOLE element:
- * dimming the text too left a solid button in the dark theme with dark text on
- * a translucent purple (practically illegible).
- *
- * The disabled state now uses semantic surface and ink tokens: the action stops
- * looking primary (it stays unambiguously "disabled") while the text keeps real
- * contrast (>=4.5:1 in both themes, via `line`/`muted`/`faint`). No literal
- * colors are introduced and the enabled state is unchanged.
- */
+/** Disabled state per variant. It used to be `opacity-50` over the WHOLE element, leaving
+ * dark text on translucent purple in dark theme (illegible). Semantic surface/ink tokens
+ * now keep real contrast (>=4.5:1) while reading unambiguously as disabled. */
 const BUTTON_DISABLED: Record<ButtonVariant, string> = {
   solid: 'disabled:bg-line disabled:text-muted disabled:border-line disabled:shadow-none',
   outline: 'disabled:bg-surface disabled:text-muted disabled:border-line',
@@ -70,8 +56,6 @@ export const Button: React.FC<ButtonProps> = ({
     type={type}
     className={cn(
       'inline-flex items-center justify-center font-medium transition-all duration-fast active:scale-[0.98] select-none',
-      // Without dimming the whole element: the disabled state resolves per
-      // variant so as not to degrade the text (see BUTTON_DISABLED).
       'disabled:pointer-events-none disabled:active:scale-100',
       BUTTON_VARIANTS[variant],
       BUTTON_DISABLED[variant],
@@ -99,7 +83,6 @@ const BADGE_TONES: Record<BadgeTone, string> = {
   error: 'border-error/25 bg-error-soft text-error',
 };
 
-/** Status pill: always accompanies text, never replaces color. */
 export const Badge: React.FC<BadgeProps> = ({ tone = 'neutral', children, className }) => (
   <span
     className={cn(
@@ -117,10 +100,7 @@ interface ChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
 }
 
-/**
- * Selectable filter or pill. The active state does NOT depend on color alone:
- * it combines fill, border, and font weight, and is exposed via aria-pressed.
- */
+/** Selectable pill: the active state does NOT depend on color alone (fill + border + weight, aria-pressed). */
 export const Chip: React.FC<ChipProps> = ({ active = false, className, children, type = 'button', ...props }) => (
   <button
     type={type}
@@ -144,12 +124,10 @@ interface SearchInputProps {
   placeholder?: string;
   label: string;
   className?: string;
-  /** Allows submitting with Enter for global navigation. */
   onSubmit?: () => void;
   autoFocus?: boolean;
 }
 
-/** Search field with an accessible label and an explicit clear button. */
 export const SearchInput: React.FC<SearchInputProps> = ({
   value,
   onChange,
@@ -160,8 +138,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   autoFocus,
 }) => {
   const { t } = useLanguage();
-  // The default placeholder is copy, not a constant: it follows the UI language
-  // like every other string instead of staying Spanish for non-Spanish users.
+  // The default placeholder follows the UI language like every other string.
   const hint = placeholder ?? t('ui.searchPlaceholder');
   return (
   <div className={cn('relative flex items-center', className)}>
@@ -204,11 +181,8 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   );
 };
 
-/* ProgressBar and SectionHeading live in ./primitives.ts (written with
- * createElement) so their ARIA can be asserted against the HTML rendered by the
- * test runner, which cannot import `.tsx`: the bar's value/range and the
- * heading's id, which is the target `aria-labelledby` resolves against. Both are
- * re-exported above. */
+/* ProgressBar and SectionHeading live in ./primitives.ts so their ARIA can be asserted
+ * against HTML rendered by the test runner, which cannot import .tsx. Re-exported above. */
 
 interface EmptyStateProps {
   icon?: React.ReactNode;
@@ -218,7 +192,6 @@ interface EmptyStateProps {
   className?: string;
 }
 
-/** Restrained empty state: centered content with no unnecessary cards. */
 export const EmptyState: React.FC<EmptyStateProps> = ({ icon, title, hint, action, className }) => (
   <div className={cn('flex flex-col items-center justify-center gap-2 py-14 text-center', className)}>
     {icon && <div className="mb-1 text-faint">{icon}</div>}
@@ -243,7 +216,6 @@ const STATUS_TONES: Record<StatusTone, string> = {
   warning: 'bg-warning-soft border-warning/30 text-warning',
 };
 
-/** Inline message announced to screen readers (role=status). */
 export const InlineStatus: React.FC<InlineStatusProps> = ({ tone = 'info', children, className }) => (
   <div
     role="status"
@@ -260,10 +232,7 @@ interface PanelProps {
   as?: 'div' | 'section' | 'article';
 }
 
-/**
- * Contained surface. Use ONLY when a block needs its own border; the rest of the
- * UI lives on the canvas with subtle separators.
- */
+/** Contained surface. Use ONLY when a block needs its own border. */
 export const Panel: React.FC<PanelProps> = ({ children, className, as: Tag = 'div' }) => (
   <Tag className={cn('rounded-xl border border-line bg-surface shadow-card', className)}>{children}</Tag>
 );

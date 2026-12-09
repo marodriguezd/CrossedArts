@@ -1,23 +1,4 @@
-/**
- * Tests for the CapacitorAdapter (`src/platform/capacitorAdapter.ts`)
- * against fake plugins (in-memory filesystem / preferences), a stub
- * local adapter and a stub hub delegate — plus one wiring test with
- * the real `HubAdapter` against a fake hub server, proving the
- * configured base URL is what the hub client actually talks to.
- *
- * What this pins down: mode resolution at `openDatabase()` (no hub
- * configured → local delegate; a configured URL → hub delegate built
- * for exactly that URL), the native file surface (the pick mounts the
- * app media folder, listings are recursive, reads/writes are bytes),
- * lesson media through the shared tiered matcher with WebView URLs,
- * pairing against the configured origin, and disconnect forgetting
- * URL + mode.
- *
- * What it does NOT prove: the real Capacitor plugins or a real device
- * (there is no native runtime in this environment). If the plugin
- * shapes ever drift, the fakes in `capacitorPlugins.ts` go stale with
- * them.
- */
+// shapes ever drift, the fakes in `capacitorPlugins.ts` go stale with them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -41,9 +22,7 @@ import type {
   StorageStatusReport
 } from '../src/platform/platformAdapter.ts';
 
-// ---------------------------------------------------------------------------
 // Fakes
-// ---------------------------------------------------------------------------
 
 class FakePlugins implements CapacitorPlugins {
   readonly files = new Map<string, Uint8Array>();
@@ -226,9 +205,7 @@ function stubAdapter(
   };
 }
 
-// ---------------------------------------------------------------------------
 // Mode resolution and delegation
-// ---------------------------------------------------------------------------
 
 test('capacitor adapter: kind is capacitor, no hub LAN URL, mode unresolved before open', async () => {
   const plugins = new FakePlugins();
@@ -291,9 +268,7 @@ test('capacitor adapter: a configured hub URL routes the database to the hub del
   assert.equal(adapter.getMountedDirectoryName(), null);
 });
 
-// ---------------------------------------------------------------------------
 // Local files and media
-// ---------------------------------------------------------------------------
 
 test('capacitor adapter: the pick mounts the media folder and listing is recursive', async () => {
   const plugins = new FakePlugins();
@@ -375,9 +350,7 @@ test('capacitor adapter: writeFile and the recovery export land in Documents', a
   assert.deepEqual([...plugins.files.get(name)!], [83, 81, 76]);
 });
 
-// ---------------------------------------------------------------------------
 // Pairing and disconnect
-// ---------------------------------------------------------------------------
 
 test('capacitor adapter: pairWithHub pairs against the configured URL only', async () => {
   const plugins = new FakePlugins();
@@ -427,9 +400,7 @@ test('capacitor adapter: disconnectHub forgets the URL and resets the mode', asy
   assert.equal(adapter.getHubUrl(), null);
 });
 
-// ---------------------------------------------------------------------------
 // Wiring with the real HubAdapter
-// ---------------------------------------------------------------------------
 
 const FRESH_SQL = [
   SCHEMA_SQL,

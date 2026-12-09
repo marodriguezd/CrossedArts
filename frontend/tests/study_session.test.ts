@@ -228,8 +228,7 @@ test('13.9 Future-dated sessions do not count toward the streak', async () => {
   const db = dbBridge.getDatabase();
   const before = await dao.getActiveStreak();
 
-  // Futura Y completada con `ended_at`: el test aísla la regla de la fecha
-  // futura (el predicado de estudio ya se cumpliría sin ella).
+  // Futura Y completada con `ended_at`: el test aísla la regla de la fecha futura (el predicado de estudio ya se cumpliría sin ella).
   db.run(`INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, mode, status)
           VALUES ('test-future-ss', 'c1-react', 'resource', datetime('now', '+2 days'), datetime('now', '+2 days', '+30 minutes'), 30, 'flashcards', 'completed')`);
 
@@ -431,9 +430,7 @@ test('13.17 Rebuild migration preserves persisted session mode, counters and sta
   const initSqlJs = (await import('sql.js')).default;
   const SQL = await initSqlJs();
   const legacy = new SQL.Database();
-  // Esquema parcialmente migrado: ya tiene mode/status con datos reales
-  // (incluida una sesión CANCELADA), pero resource_id aún NOT NULL,
-  // lo que fuerza la ruta de reconstrucción completa de la tabla.
+  // Esquema parcialmente migrado: ya tiene mode/status con datos reales (incluida una sesión CANCELADA), pero resource_id aún NOT NULL, lo que fuerza la ruta de reconstrucción completa de la tabla.
   legacy.run(`CREATE TABLE learning_resource (
     id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, cover_path TEXT, category TEXT DEFAULT 'General',
     status TEXT DEFAULT 'NOT_STARTED', source_path TEXT, type TEXT NOT NULL,

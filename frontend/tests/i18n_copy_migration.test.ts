@@ -1,15 +1,4 @@
-/**
- * La migración de copy no puede cambiar el texto que ve el usuario.
- *
- * Cada cadena de esta tabla estaba escrita dentro de un componente, una página o
- * un servicio, y ahora vive en `src/i18n/locales/*`. El español es el idioma por
- * defecto de la interfaz, así que su valor en el catálogo debe ser EXACTAMENTE el
- * literal anterior: migrar de sitio no es reescribir copy.
- *
- * La tabla incluye las cadenas que no son evidentes a simple vista (mensajes de
- * error, estados de preparación de la IA local, avisos de privacidad por
- * proveedor), que es donde una traducción descuidada pasa desapercibida.
- */
+// defecto de la interfaz, así que su valor en el catálogo debe ser EXACTAMENTE el literal anterior: migrar de sitio no es reescribir copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

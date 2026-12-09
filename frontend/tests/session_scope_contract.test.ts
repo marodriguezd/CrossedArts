@@ -1,10 +1,4 @@
-/**
- * Contrato único de ámbito de sesión de estudio (tres ámbitos canónicos).
- *
- * Regla: `lesson` (lección), `resource` (curso o libro) y `global` (repaso
- * transversal). El ámbito se deriva de las anclas y se persiste de forma
- * explícita; nunca se deduce de la ausencia de datos.
- */
+// Contrato único de ámbito de sesión de estudio (tres ámbitos canónicos).
 import test from 'node:test';
 import assert from 'node:assert';
 
@@ -20,8 +14,7 @@ import {
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao, setDaoLanguage } from '../src/db/dao.ts';
 
-// These tests assert Spanish copy: pin the data layer explicitly instead of
-// inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
+// These tests assert Spanish copy: pin the data layer explicitly instead of inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
 setDaoLanguage('es');
 
 async function removeSession(id: string): Promise<void> {
@@ -52,8 +45,7 @@ test('ámbito: coherencia validada por reglas', () => {
 });
 
 test('ámbito: reclasificación honesta cuando el ancla desaparece', () => {
-  // Sesión de lección cuyo material se borró: el historial se conserva, pero ya
-  // no se puede presentar como "Lección".
+  // Sesión de lección cuyo material se borró: el historial se conserva, pero ya no se puede presentar como "Lección".
   assert.strictEqual(resolveEffectiveStudySessionScope('lesson', { resourceId: 'c1', lessonId: null }), 'resource');
   assert.strictEqual(resolveEffectiveStudySessionScope('resource', { resourceId: 'c1' }), 'resource');
   assert.strictEqual(resolveEffectiveStudySessionScope('global', {}), 'global');
@@ -206,10 +198,6 @@ test('ámbito: un respaldo JSON heredado sin `scope` se restaura con su ámbito 
   const courseId = course.id!;
 
   // Respaldo creado por una versión anterior: la fila de sesión NO trae `scope`.
-  // Since point 7 a replace restore is TOTAL, so the payload must be
-  // self-contained: the session's resource row travels in the backup too.
-  // (Before, absent tables kept their rows and the course survived in the
-  // live database; that silent partial mix is exactly what I2 removed.)
   const legacyBackup: Record<string, any[]> = {
     learning_resource: [{
       id: courseId,
@@ -251,8 +239,7 @@ test('ámbito: un respaldo JSON heredado sin `scope` se restaura con su ámbito 
       'El ámbito se deriva de las anclas: el valor por defecto global no se impone'
     );
   } finally {
-    // The restore emptied the other tables: put the previous state back so
-    // later tests in this file still see the demo library.
+    // The restore emptied the other tables: put the previous state back so later tests in this file still see the demo library.
     await importJsonBackup(initialDump);
   }
 });

@@ -1,11 +1,7 @@
 import { getEmbeddingModelById } from './registry.ts';
 
 /**
- * Cache-schema identity.
- *
- * Bumped whenever the STORED entry shape changes: v2.1 adds `substantive` and
- * the resource/lesson anchors, so entries written before it have no valid
- * provenance and must expire instead of being served.
+ * Cache-schema identity: bump whenever the STORED entry shape changes. v2.1 adds `substantive` and the resource/lesson anchors, so older entries have no valid provenance and must expire.
  */
 export const EMBEDDING_PIPELINE_VERSION = 'v2.1-substantive-anchors';
 
@@ -22,8 +18,7 @@ export interface CachedVectorEntry {
   vector: number[];
   updatedAt: number;
   /**
-   * Mirrors `SemanticChunk.substantive`: the chunk carries body content.
-   * Fusion reads it so a metadata-only hit never claims to be substantive.
+   * Mirrors `SemanticChunk.substantive`: fusion reads it so a metadata-only hit never claims to be substantive.
    */
   substantive?: boolean;
   /** Provenance anchors, needed by scoped retrieval. */
@@ -32,35 +27,22 @@ export interface CachedVectorEntry {
 }
 
 const IDB_NAME = 'CrossedArts_Embeddings';
-/** Version 3: schema with composite logical key (model::pipeline::chunk). */
 const IDB_VERSION = 3;
-/** Legacy store (v1/v2) with `chunkId` keyPath: one entry per chunk. */
 const LEGACY_STORE_NAME: string = 'vector_cache';
-/** v3 store with `cacheKey` keyPath: model and pipeline versions coexist. */
 const STORE_NAME: string = 'vector_cache_v3';
 
 /**
- * Logical cache key. The old store used `chunkId` as primary key, so one
- * model's vector OVERWROTE another's for the same chunk. An entry's real
- * identity is (chunkId, modelId, pipelineVersion).
+ * Logical cache key: (chunkId, modelId, pipelineVersion). The old store keyed by `chunkId` alone, so one model's vector OVERWROTE another's for the same chunk.
  */
 export function buildCacheKey(modelId: string, pipelineVersion: string, chunkId: string): string {
   return `${modelId}::${pipelineVersion}::${chunkId}`;
 }
 
 /**
- * EFFECTIVE dimension (stored and queried) for a model per the local
- * registry: the MRL-truncated output (`outputDimension`), else
- * `dimensions`/`dimension`.
+ * EFFECTIVE dimension (stored and queried) for a model: the MRL-truncated `outputDimension`, else `dimensions`/`dimension`.
  *
  * This is the cache contract: vectors are stored and fetched with this
- * dimension and cosine similarity runs on it. The model's NATIVE dimension
- * (`dimension`, 768d for EmbeddingGemma) stays declared in the registry to
- * validate raw pipeline output, but is never used here: validating against it
- * would hide every MRL (256d) vector.
- *
- * Returns `undefined` for unknown models: validation then falls back to the
- * entry's own declared `dimensions` field.
+ * dimension; an entry in any other dimension is invalid.
  */
 export function expectedDimensionsForModel(modelId: string): number | undefined {
   const def = getEmbeddingModelById(modelId);
@@ -68,16 +50,7 @@ export function expectedDimensionsForModel(modelId: string): number | undefined 
 }
 
 /**
- * Normalizes a legacy record (no `pipelineVersion`) to the current identity.
- * Idempotent: an already migrated record passes through unchanged.
- *
- * Decision (the one the store had left open): the seal uses the CURRENT
- * version, and that is what makes these records reusable instead of forcing a
- * full re-embedding. It cannot smuggle stale material in: `getEntry` also
- * compares the `contentHash` of the fragment's current text, so a vector built
- * by an older chunker shape fails that comparison and is recomputed. The
- * pipeline stamp says "produced under the same code", which the hash already
- * proves for the content it covers.
+ * Normalizes a legacy record (no `pipelineVersion`) to the current identity; idempotent. The seal uses the CURRENT version.
  */
 export function migrateLegacyCacheRecord(record: CachedVectorEntry): CachedVectorEntry {
   const pipelineVersion = record.pipelineVersion || EMBEDDING_PIPELINE_VERSION;
@@ -85,19 +58,13 @@ export function migrateLegacyCacheRecord(record: CachedVectorEntry): CachedVecto
 }
 
 /**
- * Upper bound for vectors retained in memory.
- *
- * A 256-d vector costs ~2 KB as a JS array; caching a 5k-chunk library kept
- * ~10 MB alive forever. The cache is an OPTIMIZATION, so it is bounded and
- * evicts least-recently-used entries: IndexedDB stays the source of truth.
+ * Upper bound for vectors retained in memory: a 256-d vector costs ~2 KB, so caching a 5k-chunk library unbounded kept ~10 MB alive forever. The cache is an optimization, so it is bounded and evicts LRU.
  */
 const MAX_IN_MEMORY_VECTORS = 512;
 
 class LocalEmbeddingCache {
-  /** In-memory cache keyed by the same logical key as IndexedDB (LRU order). */
   private inMemoryCache: Map<string, CachedVectorEntry> = new Map();
 
-  /** Inserts/refreshes an entry and evicts the least recently used ones. */
   private rememberInMemory(key: string, entry: CachedVectorEntry): void {
     this.inMemoryCache.delete(key);
     this.inMemoryCache.set(key, entry);
@@ -108,12 +75,7 @@ class LocalEmbeddingCache {
     }
   }
   /**
-   * IndexedDB handle reused across operations.
-   *
-   * Opening one connection per operation and never closing it grows without
-   * bound (each connection holds memory and blocks other tabs'
-   * `deleteDatabase`). The handle is memoized after first use and reopened
-   * only if something closed it.
+   * Memoized IndexedDB handle: opening one connection per operation and never closing it grows without bound and blocks other tabs' `deleteDatabase`. It yields on `versionchange` (see `onversionchange` below).
    */
   private idbPromise: Promise<IDBDatabase> | null = null;
 
@@ -128,7 +90,6 @@ class LocalEmbeddingCache {
   private openIDB(): Promise<IDBDatabase> {
     if (this.idbPromise) return this.idbPromise;
     let promise: Promise<IDBDatabase>;
-    /** Drops the memoized handle so the next operation reopens it lazily. */
     const forget = () => {
       if (this.idbPromise === promise) this.idbPromise = null;
     };
@@ -154,10 +115,9 @@ class LocalEmbeddingCache {
           store.createIndex('modelPipeline', ['modelId', 'pipelineVersion'], { unique: false });
         }
 
-        // Migration from the legacy store (`chunkId` keyPath): each record is
-        // copied to the new store under its logical key and the old one is
-        // dropped. Runs inside `onupgradeneeded` (version transaction); it is
-        // idempotent and keeps every still-representable vector.
+        /**
+         * Legacy-store migration, inside `onupgradeneeded`: each record is copied to the new store under its logical key and the old one dropped. Idempotent.
+         */
         if (db.objectStoreNames.contains(LEGACY_STORE_NAME) && STORE_NAME !== LEGACY_STORE_NAME) {
           const legacy = tx.objectStore(LEGACY_STORE_NAME);
           const target = tx.objectStore(STORE_NAME);
@@ -179,17 +139,11 @@ class LocalEmbeddingCache {
       };
       req.onsuccess = () => {
         const db = req.result;
-        // A version change (another tab deleting the database or bumping
-        // IDB_VERSION) stays BLOCKED while any handle is open: ours never
-        // yielded, so that tab's `open`/`deleteDatabase` never completed and its
-        // cache operations queued forever. Releasing here is what makes the
-        // memoized handle compatible with other tabs; the next operation
-        // reopens it.
+        // A version change stays BLOCKED while any handle is open: releasing here is what makes the memoized handle compatible with other tabs; the next operation reopens it.
         db.onversionchange = () => {
           try {
             db.close();
           } catch {
-            /* already closed */
           }
           onVersionChange();
         };
@@ -227,18 +181,13 @@ class LocalEmbeddingCache {
   ): Promise<CachedVectorEntry | null> {
     const cacheKey = buildCacheKey(modelId, pipelineVersion, chunkId);
 
-    // In-memory cache and IndexedDB share ONE validity condition
-    // (isEntryValid): coherent model, pipeline version, and dimension.
-    // Without it, memory would return entries the IndexedDB path rejects (or
-    // vice versa) and semantic retrieval would behave differently from one
-    // session to the next.
+    // In-memory cache and IndexedDB share ONE validity condition (`isEntryValid`): without it, memory would return entries the IndexedDB path rejects (or vice versa) and retrieval would differ between sessions.
     const inMemory = this.inMemoryCache.get(cacheKey);
     if (inMemory !== undefined) {
       if (this.isEntryValid(inMemory, modelId, pipelineVersion)) {
         this.rememberInMemory(cacheKey, inMemory);
         return inMemory;
       }
-      // Invalid in-memory entry: dropped, then IndexedDB is tried.
       this.inMemoryCache.delete(cacheKey);
     }
 
@@ -288,16 +237,7 @@ class LocalEmbeddingCache {
   }
 
   /**
-   * Writes MANY vectors in a single IndexedDB transaction.
-   *
-   * Restoring a backup used to call `setEntry` per vector: 5.000 vectors meant
-   * 5.000 transactions, each with its own commit. The whole batch now shares one
-   * readwrite transaction, which is atomic (all or nothing) and orders of
-   * magnitude cheaper.
-   *
-   * Returns how many entries were written: the full batch on commit, `0` when
-   * IndexedDB is unavailable or the transaction failed. Memory is updated in
-   * either case, since it is only a cache in front of the store.
+   * Writes MANY vectors in a single transaction: restoring a backup used to call `setEntry` per vector — 5,000 vectors meant 5,000 transactions.
    */
   public async setEntries(entries: CachedVectorEntry[]): Promise<number> {
     if (entries.length === 0) return 0;
@@ -335,11 +275,7 @@ class LocalEmbeddingCache {
   }
 
   /**
-   * Returns cached vectors for EXACTLY one model and pipeline version.
-   *
-   * Uses the composite `modelPipeline` index when available; otherwise falls
-   * back to the `modelId` index and finally to a full scan. Every path ends
-   * with the same check: coherent model, pipeline version, and dimensions.
+   * Cached vectors for EXACTLY one model and pipeline version, via the composite `modelPipeline` index when available (else the `modelId` index, else a full scan).
    */
   public async getAllEntriesForModel(
     modelId: string,
@@ -360,8 +296,7 @@ class LocalEmbeddingCache {
 
         const settle = (rawList: CachedVectorEntry[]) => {
           const list = (rawList || []).filter(isEntryValid);
-          // Only the tail is retained: loading a large library must not pin
-          // every vector in memory at once.
+          // Only the tail is retained: loading a large library must not pin every vector in memory at once.
           for (const item of list) {
             this.rememberInMemory(this.entryKey(item), item);
           }
@@ -389,12 +324,7 @@ class LocalEmbeddingCache {
   }
 
   /**
-   * Deletes one logical cache entry.
-   *
-   * With `modelId` it deletes EXACTLY that entry (chunk + model + pipeline)
-   * and keeps the same chunk under other models or versions. Without
-   * `modelId` it deletes every version of the chunk (the material left the
-   * corpus, so no version stays valid).
+   * Deletes one logical cache entry. With `modelId` it deletes EXACTLY that entry (chunk + model + pipeline) and keeps the same chunk under other models or versions; without it, every version of the chunk.
    */
   public async deleteEntry(chunkId: string, modelId?: string, pipelineVersion: string = EMBEDDING_PIPELINE_VERSION): Promise<void> {
     if (modelId) {
@@ -421,7 +351,6 @@ class LocalEmbeddingCache {
           return;
         }
 
-        // Without a model: scan and delete every version of the chunk.
         const cursorReq = store.openCursor();
         cursorReq.onsuccess = () => {
           const cursor = cursorReq.result;
@@ -437,22 +366,7 @@ class LocalEmbeddingCache {
   }
 
   /**
-   * Frees the vectors of fragments that no longer exist in the corpus.
-   *
-   * The cache has no referential integrity: deleting a note, a lesson or a
-   * resource removes its rows and never its vectors, and `indexChunks` only
-   * visits the fragments that DO exist. Without this sweep the vectors of
-   * deleted material stayed in IndexedDB forever (`deleteEntry` had no
-   * callers at all, so nothing could free them).
-   *
-   * Shape follows the rules that make a bulk IndexedDB delete safe:
-   *  - a readonly transaction reads KEYS only (`getAllKeys`, never the
-   *    vectors), and the diff is computed in JS afterwards;
-   *  - every delete is issued synchronously inside ONE readwrite transaction,
-   *    in the same stack frame that opened it. Awaiting anything in between
-   *    lets the transaction auto-commit and the remaining deletes throw.
-   * Only entries of THIS model/pipeline are considered, so another model's
-   * vectors are never touched.
+   * Frees the vectors of fragments that no longer exist in the corpus. The cache has no referential integrity: deleting a note, a lesson or a resource removes its rows and never its vectors, so this sweep is the cleanup.
    */
   public async pruneChunksNotIn(
     liveChunkIds: ReadonlySet<string>,
@@ -481,10 +395,7 @@ class LocalEmbeddingCache {
         const tx = db.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
         if (!store.indexNames.contains('modelPipeline')) {
-          // Legacy store (one entry per chunk, no model index): its keys are
-          // chunk ids, so it cannot tell which model an entry belongs to.
-          // Pruning here would delete ANOTHER model's vector; that case belongs
-          // to `pruneOtherModels`, which knows the active model.
+          // Legacy store keys are chunk ids: it cannot tell which model an entry belongs to, so pruning here would delete ANOTHER model's vector. That case belongs to `pruneOtherModels`, which knows the active model.
           resolve([]);
           return;
         }
@@ -523,12 +434,7 @@ class LocalEmbeddingCache {
   }
 
   /**
-   * Proactively purges vectors from non-active models/pipelines.
-   *
-   * The cache is already versioned by (modelId, pipelineVersion), so stale
-   * entries are NEVER served; but until now they were only freed by manual
-   * cache clears. After switching embedding models they lingered forever.
-   * Returns how many entries were removed (useful for diagnostics and tests).
+   * Purges vectors from non-active models/pipelines. They are never served (the cache is versioned by model + pipeline), but until freed they only left via manual cache clears.
    */
   public async pruneOtherModels(
     activeModelId: string,
@@ -569,9 +475,7 @@ class LocalEmbeddingCache {
         tx.oncomplete = () => resolve(count);
         tx.onerror = () => resolve(count);
       });
-      // IndexedDB is the source of truth: report entries actually deleted
-      // from persistent storage. `removed` is only the result when IndexedDB
-      // is unavailable.
+      // IndexedDB is the source of truth: report entries actually deleted from persistent storage. `removed` is only the result when IndexedDB is unavailable.
       return fromIdb;
     } catch {
       return removed;
@@ -595,11 +499,7 @@ class LocalEmbeddingCache {
   }
 
   /**
-   * Closes the reused IndexedDB connection.
-   *
-   * The connection reopens lazily on the next operation, so closing is always
-   * safe. It releases the handle on page unload and keeps tests and other
-   * tabs from blocking on open connections.
+   * Closes the reused IndexedDB connection. It reopens lazily on the next operation, so closing is always safe and never blocks other tabs.
    */
   public close(): void {
     if (this.idbPromise) {

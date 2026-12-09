@@ -55,7 +55,6 @@ class DashboardService:
         """
         recent_activity: List[RecentActivityItem] = []
 
-        # 1. Latest finalized study sessions.
         stmt_sessions = (
             select(LearningSession)
             .where(LearningSession.finalized.is_(True), LearningSession.ended_at.is_not(None))
@@ -101,7 +100,6 @@ class DashboardService:
                 )
             )
 
-        # 2. Latest written notes.
         stmt_notes = (
             select(Note)
             .options(selectinload(Note.resource), selectinload(Note.lesson))
@@ -131,7 +129,6 @@ class DashboardService:
                 )
             )
 
-        # Sort by timestamp, newest first.
         recent_activity.sort(key=lambda x: (x.timestamp is not None, x.timestamp), reverse=True)
 
         return recent_activity[:limit]

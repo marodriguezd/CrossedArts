@@ -1,13 +1,4 @@
-/**
- * Punto 3 de la auditoría (F1+F2): las métricas de estudio solo cuentan
- * sesiones completadas con `ended_at`.
- *
- * Criterio canónico: una sesión cuenta como estudio si y solo si
- * `status = 'completed' AND ended_at IS NOT NULL`. Una cancelada conserva
- * su `duration_minutes` como historia pero no es estudio; una activa no es
- * estudio todavía; una completada sin `ended_at` es un resto legado y no
- * cuenta hasta que el backfill reconstruye su `ended_at`.
- */
+// Punto 3 de la auditoría (F1+F2): las métricas de estudio solo cuentan sesiones completadas con `ended_at`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -69,8 +60,7 @@ test('métricas F1: KPIs, hoy, serie diaria, racha, minutos, analítica y recien
 
   try {
     db.run('DELETE FROM learning_session');
-    // Dos días reales de estudio: hoy (30 min, 5 tarjetas + 2 preguntas) y
-    // ayer (20 min, 3 tarjetas).
+    // Dos días reales de estudio: hoy (30 min, 5 tarjetas + 2 preguntas) y ayer (20 min, 3 tarjetas).
     db.run(
       `INSERT INTO learning_session (${SESSION_COLUMNS}) VALUES
        ('m-completed-today', 'c1-react', NULL, 'resource', datetime('now'), datetime('now', '+30 minutes'), 30, 0, 'flashcards', 5, 2, 1, 'completed')`
@@ -80,7 +70,6 @@ test('métricas F1: KPIs, hoy, serie diaria, racha, minutos, analítica y recien
        ('m-completed-yesterday', 'c1-react', NULL, 'resource', datetime('now', '-1 day'), datetime('now', '-1 day', '+20 minutes'), 20, 0, 'flashcards', 3, 0, 0, 'completed')`
     );
     // Cancelada CON trabajo registrado (60 min, 10 tarjetas, 5 preguntas):
-    // su duración queda como historia, pero no es estudio.
     db.run(
       `INSERT INTO learning_session (${SESSION_COLUMNS}) VALUES
        ('m-cancelled-today', 'c1-react', NULL, 'resource', datetime('now'), datetime('now', '+60 minutes'), 60, 0, 'flashcards', 10, 5, 4, 'cancelled')`
@@ -90,8 +79,7 @@ test('métricas F1: KPIs, hoy, serie diaria, racha, minutos, analítica y recien
       `INSERT INTO learning_session (${SESSION_COLUMNS}) VALUES
        ('m-active-today', 'c1-react', NULL, 'resource', datetime('now'), NULL, 30, 0, 'flashcards', 8, 0, 0, 'active')`
     );
-    // Completada SIN ended_at (legado) hace 2 días: si contara, la racha
-    // sería de 3 días; excluida, es de 2.
+    // Completada SIN ended_at (legado) hace 2 días: si contara, la racha sería de 3 días; excluida, es de 2.
     db.run(
       `INSERT INTO learning_session (${SESSION_COLUMNS}) VALUES
        ('m-legacy-completed', 'c1-react', NULL, 'resource', datetime('now', '-2 days'), NULL, 40, 0, 'flashcards', 7, 0, 0, 'completed')`
@@ -147,8 +135,7 @@ test('métricas F1: KPIs, hoy, serie diaria, racha, minutos, analítica y recien
     assert.strictEqual(cancelled?.duration_minutes, 60, 'cancelStudySession conserva duration_minutes como historia');
     assert.strictEqual(cancelled?.cards_reviewed, 10);
 
-    // Las lecturas de ciclo de vida NO usan el predicado: la sesión activa
-    // se sigue pudiendo reanudar y leer por id.
+    // Las lecturas de ciclo de vida NO usan el predicado: la sesión activa se sigue pudiendo reanudar y leer por id.
     const active = await dao.getActiveStudySession();
     assert.strictEqual(active?.id, 'm-active-today', 'getActiveStudySession no filtra por el predicado de métricas');
     assert.strictEqual((await dao.getStudySessionById('m-legacy-completed'))?.status, 'completed');
@@ -164,8 +151,7 @@ test('métricas F2: la migración reconstruye ended_at en una BD legado al impor
   const initSqlJs = (await import('sql.js')).default;
   const SQL = await initSqlJs();
   const legacy = new SQL.Database(originalBytes);
-  // Completada antigua sin ended_at: debe reconstruirse como
-  // started_at + duration_minutes (s1: 45 min).
+  // Completada antigua sin ended_at: debe reconstruirse como started_at + duration_minutes (s1: 45 min).
   legacy.run("UPDATE learning_session SET ended_at = NULL WHERE id = 's1'");
   // Cancelada y activa sin ended_at: no se tocan.
   legacy.run(
