@@ -25,6 +25,8 @@ import {
   type StorageState,
   type StorageStatusReport
 } from './platformAdapter.ts';
+import { MirrorAdapterBase } from './mirrorAdapterBase.ts';
+import { classifyInitError, initFailureMessages } from './adapterShared.ts';
 
 export const HUB_TOKEN_STORAGE_KEY = 'crossedarts_hub_token';
 
@@ -56,50 +58,8 @@ const HUB_FRESH_SQL = [
 
 let adapterLang: LanguageCode = resolveAppLanguage();
 
-function initFailureMessages(): Record<DbInitFailureCode, { message: string; retryable: boolean }> {
-  const tr = (key: string): string => translateKey(adapterLang, key);
-  return {
-    'wasm-unavailable': { message: tr('db.wasmFail'), retryable: true },
-    'storage-unavailable': { message: tr('db.storageBlocked'), retryable: true },
-    'corrupt-storage': { message: tr('db.unsafeOpen'), retryable: false },
-    'schema-invalid': { message: tr('db.badSchema'), retryable: false },
-    'stale-other-tab': { message: tr('db.tabUpdated'), retryable: true },
-    'hub-pairing': { message: tr('db.initFail'), retryable: true },
-    unknown: { message: tr('db.initFail'), retryable: true }
-  };
-}
-
-function classifyInitError(err: unknown): DbInitFailure {
-  const detail = err instanceof Error ? err.message : String(err);
-  const lower = detail.toLowerCase();
-  let code: DbInitFailureCode = 'unknown';
-  if (lower.includes('wasm') || lower.includes('fetch') || lower.includes('network') || lower.includes('locatefile')) {
-    code = 'wasm-unavailable';
-  } else if (lower.includes('indexeddb') || lower.includes('idb') || lower.includes('transaction blocked')) {
-    code = 'storage-unavailable';
-  } else if (
-    lower.includes('schema') ||
-    lower.includes('no such column') ||
-    lower.includes('no such table') ||
-    lower.includes('syntax error') ||
-    lower.includes('table ')
-  ) {
-    code = 'schema-invalid';
-  } else if (
-    lower.includes('sqlite') ||
-    lower.includes('corrupt') ||
-    lower.includes('malformed') ||
-    lower.includes('not a database') ||
-    lower.includes('integrity') ||
-    lower.includes('quick_check')
-  ) {
-    code = 'corrupt-storage';
-  }
-  return { ...initFailureMessages()[code], code, detail };
-}
-
 function hubPairingFailure(detail?: string): DbInitFailure {
-  return { ...initFailureMessages()['hub-pairing'], code: 'hub-pairing', detail };
+  return { ...initFailureMessages(adapterLang)['hub-pairing'], code: 'hub-pairing', detail };
 }
 
 function recoveryFileName(now: Date): string {
@@ -149,7 +109,7 @@ function defaultBaseUrl(): string {
 // 6 dígitos vía pairHub(). ensureFresh hace polling de GET /api/revision. Lo que el hub
 // no tiene endpoint para hacer (elegir directorio, leer archivos locales, media de
 // lección) lanza un error claro en vez de devolver una URL muerta.
-export class HubAdapter implements PlatformAdapter {
+export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
   // kind es web a propósito: PlatformKind no tiene miembro hub (la única extensión de
   // interfaz es el código hub-pairing); quien necesite saberlo mira ese código o el puerto.
   readonly kind = 'web' as const;
@@ -158,39 +118,19 @@ export class HubAdapter implements PlatformAdapter {
   private readonly baseUrl: string;
   private readonly storage: HubTokenStorage;
 
-  private db: Database | null = null;
-  private initPromise: Promise<void> | null = null;
-  private initState: InitState = 'idle';
-  private initFailure: DbInitFailure | null = null;
-  private storageState: StorageState = 'loading';
-  private lastError: string | null = null;
-  private lastPersistedAt: number | null = null;
   private serverRevision = 0;
-  private dataRevision = 0;
-  private databaseSizeBytes = 0;
   private stale = false;
   private hasUnsavedStaleEditFlag = false;
-  private storageListeners = new Set<(report: StorageStatusReport) => void>();
-  private externalChangeListeners = new Set<() => void>();
 
   constructor(options: HubAdapterOptions = {}) {
+    super();
     this.fetchFn = options.fetchFn ?? globalThis.fetch;
     this.baseUrl = options.baseUrl ?? defaultBaseUrl();
     this.storage = options.storage ?? defaultTokenStorage();
   }
 
 
-  public async openDatabase(): Promise<void> {
-    if (this.db) return;
-    if (!this.initPromise) {
-      this.initPromise = this.runOpen().finally(() => {
-        this.initPromise = null;
-      });
-    }
-    return this.initPromise;
-  }
-
-  private async runOpen(): Promise<void> {
+  protected async runOpen(): Promise<void> {
     this.initState = 'initializing';
     this.initFailure = null;
     this.setStorageState('loading');
@@ -222,7 +162,7 @@ export class HubAdapter implements PlatformAdapter {
       this.db = null;
       this.initState = 'failed';
       this.initFailure =
-        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err);
+        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err, adapterLang);
       this.setStorageState(
         this.initFailure.code === 'corrupt-storage' ? 'corrupt-storage' : 'storage-unavailable',
         this.initFailure.detail || this.initFailure.message
@@ -236,7 +176,7 @@ export class HubAdapter implements PlatformAdapter {
   private openMirror(SQL: SqlJsStatic, bytes: Uint8Array): Database {
     if (!isValidSqliteBuffer(bytes)) {
       throw new DatabaseInitializationError({
-        ...initFailureMessages()['corrupt-storage'],
+        ...initFailureMessages(adapterLang)['corrupt-storage'],
         code: 'corrupt-storage',
         detail: translateKey(adapterLang, 'db.badHeader')
       });
@@ -248,7 +188,7 @@ export class HubAdapter implements PlatformAdapter {
       const detail = `Hub database failed quick_check: ${String(integrity[0].values[0][0])}`;
       try { mirror.close(); } catch { /* already closed */ }
       throw new DatabaseInitializationError({
-        ...initFailureMessages()['corrupt-storage'],
+        ...initFailureMessages(adapterLang)['corrupt-storage'],
         code: 'corrupt-storage',
         detail
       });
@@ -256,53 +196,25 @@ export class HubAdapter implements PlatformAdapter {
     return mirror;
   }
 
-  private async loadSqlJs(): Promise<SqlJsStatic> {
-    if (typeof window === 'undefined') return initSqlJs();
-    return initSqlJs({
-      locateFile: (file: string) =>
-        resolveSqliteWasmUrl(deployedSqliteWasmFilename(file), document.baseURI)
-    });
-  }
-
-  public getInitState(): InitState {
-    return this.initState;
-  }
-
-  public getInitFailure(): DbInitFailure | null {
-    return this.initFailure;
-  }
-
   public setLanguage(lang: LanguageCode): void {
     adapterLang = lang;
+    this.lang = lang;
     setPlatformAdapterLanguage(lang);
   }
 
-  public getDatabase(): DatabaseHandle {
+  public override getDatabase(): DatabaseHandle {
     if (this.stale) {
       throw new DatabaseInitializationError({
-        ...initFailureMessages()['stale-other-tab'],
+        ...initFailureMessages(adapterLang)['stale-other-tab'],
         code: 'stale-other-tab',
         detail: translateKey(adapterLang, 'db.staleTab')
       });
     }
-    if (!this.db) {
-      if (this.initState === 'failed' || this.initFailure) {
-        throw new DatabaseInitializationError(
-          this.initFailure || { ...initFailureMessages().unknown, code: 'unknown' }
-        );
-      }
-      throw new DatabaseInitializationError({
-        ...initFailureMessages()['storage-unavailable'],
-        code: 'storage-unavailable',
-        detail: translateKey(adapterLang, 'db.earlyAccess')
-      });
-    }
-    return this.db;
+    return super.getDatabase();
   }
 
-  public async ensureInitialized(): Promise<DatabaseHandle> {
-    await this.openDatabase();
-    return this.getDatabase();
+  protected override unsavedStaleEditValue(): boolean {
+    return this.hasUnsavedStaleEditFlag;
   }
 
   public async ensureFresh(): Promise<void> {
@@ -328,13 +240,7 @@ export class HubAdapter implements PlatformAdapter {
       this.hasUnsavedStaleEditFlag = false;
       this.dataRevision += 1;
       this.setStorageState('ready');
-      for (const cb of this.externalChangeListeners) {
-        try {
-          cb();
-        } catch (err) {
-          console.error('Error in external-change listener:', err);
-        }
-      }
+      this.emitExternalChange();
     } catch (err) {
       console.error('Failed to reload the database from the hub:', err);
     }
@@ -371,14 +277,6 @@ export class HubAdapter implements PlatformAdapter {
     }
   }
 
-  public exportDatabase(): Uint8Array {
-    const db = this.getDatabase();
-    const bytes = db.export();
-    this.databaseSizeBytes = bytes.byteLength;
-    db.run('PRAGMA foreign_keys = ON;');
-    return bytes;
-  }
-
   public async importDatabase(bytes: Uint8Array): Promise<void> {
     if (!isValidSqliteBuffer(bytes)) {
       throw new Error(translateKey(adapterLang, 'db.badFileHeader'));
@@ -389,6 +287,11 @@ export class HubAdapter implements PlatformAdapter {
     }
     const SQL = await this.loadSqlJs();
     const candidate = this.openMirror(SQL, bytes);
+    await this.postAndAdopt(candidate, token, bytes);
+  }
+
+
+  private async postAndAdopt(candidate: Database, token: string, bytes: Uint8Array): Promise<void> {
     try {
       const revision = await this.postDatabase(token, bytes, this.serverRevision);
       try { this.db?.close(); } catch { /* already closed */ }
@@ -415,46 +318,6 @@ export class HubAdapter implements PlatformAdapter {
     return this.serverRevision;
   }
 
-  public getDataRevision(): number {
-    return this.dataRevision;
-  }
-
-  public onExternalChange(cb: () => void): () => void {
-    this.externalChangeListeners.add(cb);
-    return () => {
-      this.externalChangeListeners.delete(cb);
-    };
-  }
-
-  public subscribeStorage(listener: (report: StorageStatusReport) => void): () => void {
-    this.storageListeners.add(listener);
-    listener(this.getStorageReport());
-    return () => {
-      this.storageListeners.delete(listener);
-    };
-  }
-
-  public getStorageReport(): StorageStatusReport {
-    return {
-      state: this.storageState,
-      hasIndexedDB: false,
-      isPersistentGranted: true,
-      lastPersistedTimestamp: this.lastPersistedAt,
-      lastError: this.lastError,
-      approximateStorageBytes: this.databaseSizeBytes,
-      databaseSizeBytes: this.databaseSizeBytes,
-      hasUnsavedStaleEdit: this.hasUnsavedStaleEditFlag
-    };
-  }
-
-  public async getStorageEstimate(): Promise<{ usage?: number; quota?: number } | null> {
-    return { usage: this.databaseSizeBytes, quota: undefined };
-  }
-
-  public async requestPersistentStorage(): Promise<boolean> {
-    return true;
-  }
-
   public async resetDemo(presetId: DemoPresetId = 'full'): Promise<void> {
     await this.replaceWithSql(`${HUB_FRESH_SQL}\n${getDemoPresetSql(presetId)}`);
   }
@@ -477,26 +340,7 @@ export class HubAdapter implements PlatformAdapter {
     candidate.run('PRAGMA foreign_keys = ON;');
     candidate.run(sql);
     const bytes = candidate.export();
-    try {
-      const revision = await this.postDatabase(token, bytes, this.serverRevision);
-      try { this.db?.close(); } catch { /* already closed */ }
-      this.db = candidate;
-      this.serverRevision = revision;
-      this.databaseSizeBytes = bytes.byteLength;
-      this.dataRevision += 1;
-      this.lastPersistedAt = Date.now();
-      this.stale = false;
-      this.hasUnsavedStaleEditFlag = false;
-      this.setStorageState('persisted');
-    } catch (err) {
-      try { candidate.close(); } catch { /* already closed */ }
-      if (err instanceof StaleWriteError) {
-        this.stale = true;
-        this.hasUnsavedStaleEditFlag = true;
-        this.setStorageState('stale-other-tab', err.message);
-      }
-      throw err;
-    }
+    await this.postAndAdopt(candidate, token, bytes);
   }
 
   public async exportPersistedRecovery(): Promise<string | null> {
@@ -657,21 +501,6 @@ export class HubAdapter implements PlatformAdapter {
     return body.revision;
   }
 
-  private setStorageState(state: StorageState, error: string | null = null): void {
-    this.storageState = state;
-    this.lastError = error;
-    if (state === 'persisted') {
-      this.lastPersistedAt = Date.now();
-    }
-    const report = this.getStorageReport();
-    for (const listener of this.storageListeners) {
-      try {
-        listener(report);
-      } catch (err) {
-        console.error('Error in storage state listener:', err);
-      }
-    }
-  }
 }
 
 export const hubAdapter = new HubAdapter();

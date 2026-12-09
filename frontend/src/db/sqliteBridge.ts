@@ -3,6 +3,7 @@ import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 import { DatabaseInitializationError, StaleWriteError, setPlatformAdapterLanguage } from '../platform/platformAdapter.ts';
 import type { DbInitFailure, DbInitFailureCode, InitState, StorageState, StorageStatusReport } from '../platform/platformAdapter.ts';
+import { classifyInitError, initFailureMessages } from '../platform/adapterShared.ts';
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsConfig, SqlJsStatic } from 'sql.js';
 import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL, buildPracticeWorkTableSql, buildLearningSessionTableSql, PRACTICE_WORK_INDEX_SQL } from './schema.ts';
@@ -33,69 +34,6 @@ export function setDbLanguage(lang: LanguageCode): void {
 export { StaleWriteError, DatabaseInitializationError, setPlatformAdapterLanguage };
 export type { StorageState, StorageStatusReport, StorageReport } from '../platform/platformAdapter.ts';
 export type { InitState, DbInitFailureCode, DbInitFailure } from '../platform/platformAdapter.ts';
-
-function initFailureMessages(lang: LanguageCode = dbLang): Record<DbInitFailureCode, { message: string; retryable: boolean }> {
-  const tr = (key: string): string => translateKey(lang, key);
-  return {
-  'wasm-unavailable': {
-    message: tr('db.wasmFail'),
-    retryable: true
-  },
-  'storage-unavailable': {
-    message: tr('db.storageBlocked'),
-    retryable: true
-  },
-  'corrupt-storage': {
-    message: tr('db.unsafeOpen'),
-    retryable: false
-  },
-  'schema-invalid': {
-    message: tr('db.badSchema'),
-    retryable: false
-  },
-  'stale-other-tab': {
-    message: tr('db.tabUpdated'),
-    retryable: true
-  },
-  'hub-pairing': {
-    message: tr('db.initFail'),
-    retryable: true
-  },
-  unknown: {
-    message: tr('db.initFail'),
-    retryable: true
-  }
-  };
-}
-
-function classifyInitError(err: unknown): DbInitFailure {
-  const detail = err instanceof Error ? err.message : String(err);
-  const lower = detail.toLowerCase();
-  let code: DbInitFailureCode = 'unknown';
-  if (lower.includes('wasm') || lower.includes('fetch') || lower.includes('network') || lower.includes('locatefile')) {
-    code = 'wasm-unavailable';
-  } else if (lower.includes('indexeddb') || lower.includes('idb') || lower.includes('transaction blocked')) {
-    code = 'storage-unavailable';
-  } else if (
-    lower.includes('schema') ||
-    lower.includes('no such column') ||
-    lower.includes('no such table') ||
-    lower.includes('syntax error') ||
-    lower.includes('table ')
-  ) {
-    code = 'schema-invalid';
-  } else if (
-    lower.includes('sqlite') ||
-    lower.includes('corrupt') ||
-    lower.includes('malformed') ||
-    lower.includes('not a database') ||
-    lower.includes('integrity') ||
-    lower.includes('quick_check')
-  ) {
-    code = 'corrupt-storage';
-  }
-  return { ...initFailureMessages()[code], code, detail };
-}
 
 const SQLITE_HEADER_STRING = 'SQLite format 3\0';
 
@@ -262,7 +200,7 @@ class SQLiteBridge {
     try {
       const options = await this.getSqlJsOptions();
       const SQL: SqlJsStatic = await initSqlJs(options).catch((err) => {
-        throw new DatabaseInitializationError(classifyInitError(err));
+        throw new DatabaseInitializationError(classifyInitError(err, dbLang));
       });
 
       let savedBytes: Uint8Array | null = null;
@@ -277,7 +215,7 @@ class SQLiteBridge {
         if (msg.toLowerCase().includes('snapshot') || msg.includes('instantánea') || msg.includes('快照')) {
           this.setStorageState('corrupt-storage', msg);
           throw new DatabaseInitializationError({
-            ...initFailureMessages()['corrupt-storage'],
+            ...initFailureMessages(dbLang)['corrupt-storage'],
             code: 'corrupt-storage',
             detail: msg
           });
@@ -285,14 +223,14 @@ class SQLiteBridge {
         // Con IDB presente, un fallo de lectura es terminal: seguir con una base sembrada
         // escribiría la demo encima de la instantánea real.
         this.setStorageState('storage-unavailable', msg || 'IndexedDB no disponible');
-        throw new DatabaseInitializationError(classifyInitError(err));
+        throw new DatabaseInitializationError(classifyInitError(err, dbLang));
       }
 
       if (savedBytes && savedBytes.byteLength > 0) {
         if (!isValidSqliteBuffer(savedBytes)) {
           this.setStorageState('corrupt-storage', translateKey(dbLang, 'db.corruptStore'));
           throw new DatabaseInitializationError({
-            ...initFailureMessages()['corrupt-storage'],
+            ...initFailureMessages(dbLang)['corrupt-storage'],
             code: 'corrupt-storage',
             detail: translateKey(dbLang, 'db.badHeader')
           });
@@ -311,7 +249,7 @@ class SQLiteBridge {
         } catch (e: any) {
           try { this.db?.close(); } catch { /* cierre defensivo */ }
           this.db = null;
-          const failure = classifyInitError(e);
+          const failure = classifyInitError(e, dbLang);
           this.setStorageState(
             failure.code === 'corrupt-storage' ? 'corrupt-storage' : 'storage-unavailable',
             failure.detail || failure.message
@@ -345,7 +283,7 @@ class SQLiteBridge {
       this.isInitialized = false;
       this.initState = 'failed';
       this.initFailure =
-        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err);
+        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err, dbLang);
       this.setStorageState(
         this.initFailure.code === 'corrupt-storage' ? 'corrupt-storage' : 'storage-unavailable',
         this.initFailure.detail || this.initFailure.message
@@ -468,7 +406,7 @@ class SQLiteBridge {
   public getDatabase(): Database {
     if (this.remoteRevision > this.persistedRevision) {
       throw new DatabaseInitializationError({
-        ...initFailureMessages()['stale-other-tab'],
+        ...initFailureMessages(dbLang)['stale-other-tab'],
         code: 'stale-other-tab',
         detail: translateKey(dbLang, 'db.staleTab')
       });
@@ -477,13 +415,13 @@ class SQLiteBridge {
       if (this.initState === 'failed' || this.initFailure) {
         throw new DatabaseInitializationError(
           this.initFailure || {
-            ...initFailureMessages().unknown,
+            ...initFailureMessages(dbLang).unknown,
             code: 'unknown'
           }
         );
       }
       throw new DatabaseInitializationError({
-        ...initFailureMessages()['storage-unavailable'],
+        ...initFailureMessages(dbLang)['storage-unavailable'],
         code: 'storage-unavailable',
         detail: translateKey(dbLang, 'db.earlyAccess')
       });
@@ -1065,7 +1003,7 @@ class SQLiteBridge {
   }
 
   public exportDatabase(): Uint8Array {
-    if (!this.db) throw new DatabaseInitializationError(this.initFailure || { ...initFailureMessages().unknown, code: 'unknown' });
+    if (!this.db) throw new DatabaseInitializationError(this.initFailure || { ...initFailureMessages(dbLang).unknown, code: 'unknown' });
     const bytes = this.db.export();
     this.databaseSizeBytes = bytes.byteLength;
     this.db.run('PRAGMA foreign_keys = ON;');

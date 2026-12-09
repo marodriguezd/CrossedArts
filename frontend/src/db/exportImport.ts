@@ -524,6 +524,17 @@ export function parseJsonBackupText(text: string, lang: LanguageCode = 'es'): Re
 // ya hubiera local. Lo parcial es tarea de los modos merge. Límite honesto: filas que
 // referencian una tabla omitida fallan el foreign_key_check y revierten en voz alta,
 // nunca mezclan en silencio.
+function commitImportTransaction(db: DatabaseHandle, lang: LanguageCode): void {
+  // Sin esto, un backup previo a ended_at reintroduciría completed sin sello y el
+  // predicado canónico de estudio las perdería. Dentro de la misma transacción.
+  db.run(SESSION_ENDED_AT_BACKFILL_SQL);
+  const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
+  if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
+    throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
+  }
+  db.run('COMMIT;');
+}
+
 export async function importJsonBackup(
   data: Record<string, any[]>,
   lang: LanguageCode = 'es'
@@ -561,14 +572,7 @@ export async function importJsonBackup(
         db.run(`INSERT INTO ${table} (${cols}) VALUES (${placeholders});`, values);
       }
     }
-    // Sin esto, un backup previo a ended_at reintroduciría completed sin sello y el
-    // predicado canónico de estudio las perdería. Dentro de la misma transacción.
-    db.run(SESSION_ENDED_AT_BACKFILL_SQL);
-    const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
-    if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
-      throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
-    }
-    db.run('COMMIT;');
+    commitImportTransaction(db, lang);
   } catch (err) {
     try { db.run('ROLLBACK;'); } catch { /* defensive rollback */ }
     throw err;
@@ -708,12 +712,7 @@ export async function importJsonBackupMerge(
         insertRow(table, copy.row);
       }
     }
-    db.run(SESSION_ENDED_AT_BACKFILL_SQL);
-    const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
-    if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
-      throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
-    }
-    db.run('COMMIT;');
+    commitImportTransaction(db, lang);
   } catch (err) {
     try {
       db.run('ROLLBACK;');
@@ -736,19 +735,23 @@ export async function importJsonBackupMerge(
   };
 }
 
+function triggerAnchorDownload(url: string, filename: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export async function exportSqliteFile(): Promise<string> {
   const bytes = platformAdapter.exportDatabase();
   const filename = `crossedarts-backup-${new Date().toISOString().slice(0, 10)}.crossedarts.sqlite`;
   if (typeof document !== 'undefined') {
     const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/x-sqlite3' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    triggerAnchorDownload(url, filename);
   }
   return filename;
 }
@@ -783,13 +786,7 @@ export function downloadJsonFile(
   }
   const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerAnchorDownload(url, filename);
 }
 
 export function slugifyForFilename(title: string, fallback = 'recurso'): string {

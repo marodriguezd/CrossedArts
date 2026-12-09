@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { Network } from '@capacitor/network';
+import { base64ToBytes, bytesToBase64 } from './adapterShared.ts';
 
 export type CapacitorDirectory = 'documents' | 'data' | 'cache';
 
@@ -34,25 +35,6 @@ const PLUGIN_DIRECTORIES: Record<CapacitorDirectory, Directory> = {
   data: Directory.Data,
   cache: Directory.Cache
 };
-
-// Por bloques: convertir la cadena entera desbordaba la pila con archivos de varios MB.
-function bytesToBase64(bytes: Uint8Array): string {
-  const chunk = 0x8000;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-function base64ToBytes(dataB64: string): Uint8Array {
-  const binary = atob(dataB64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
 
 export const capacitorPlugins: CapacitorPlugins = {
   isNativePlatform(): boolean {
