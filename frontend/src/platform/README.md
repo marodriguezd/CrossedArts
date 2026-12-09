@@ -2,11 +2,11 @@
 
 The app talks to storage, files and media through **one interface**,
 `PlatformAdapter` (`platformAdapter.ts`). Each platform provides an
-adapter; today there is only the `WebAdapter` (`webAdapter.ts`), which
-wraps the existing `dbBridge` and `localMediaService` by composition —
-neither was rewritten, and no behavior changed. The `TauriAdapter`
-(desktop) and `HubAdapter` (hub client) are being added in step 2
-(see the Files table and Status below).
+adapter: `WebAdapter` (`webAdapter.ts`, wraps the existing `dbBridge`
+and `localMediaService` by composition — neither was rewritten, and
+no behavior changed), `TauriAdapter` (desktop), `HubAdapter` (hub
+client) and `CapacitorAdapter` (mobile shell). See the Files table
+and Status below.
 
 ## Files
 
@@ -17,7 +17,11 @@ neither was rewritten, and no behavior changed. The `TauriAdapter`
 | `tauriInvoke.ts` | Thin wrapper over `@tauri-apps/api` (`invokeTauri`, `convertFileSrcTauri`, `listenTauri`). Every Tauri call the adapters — and the hub UI (`HubPanel`, regenerate) — make goes through here, so tests can inject a fake `invoke`. Added in step 2. |
 | `tauriAdapter.ts` | `TauriAdapter implements PlatformAdapter` + the `tauriAdapter` singleton (native SQLite file + hub server commands). Done in step 2 — **mirror design**: a live sql.js mirror in the webview, whole-file sync with Rust at the async boundaries (`openDatabase` = `db_init` + `db_export`; `persist()` = `db_import` with the mirror bytes). See `docs/tauri-hub.md` §4, point 1, and the header comment of `tauriAdapter.ts`. |
 | `hubAdapter.ts` | `HubAdapter implements PlatformAdapter`: hub client over `fetch` (full-database sync, token in `localStorage`, `hub-pairing` failure code). Done in step 2. |
-| `index.ts` | `platformAdapter` and `getPlatformAdapter()`. Call sites use this selector. It picks `tauriAdapter` when `__TAURI_INTERNALS__` is present, `hubAdapter` when served from the hub port (18731), else `webAdapter`. |
+| `mediaMatch.ts` | The tiered media-file matcher (`matchMediaFile`) over `FileEntry` names, shared by the Tauri and Capacitor adapters (extracted from `tauriAdapter.ts`, which re-exports it). |
+| `capacitorPlugins.ts` | Injectable bridge over the Capacitor plugins the shell needs (`CapacitorPlugins`): native-platform detection, `convertFileSrc`, Filesystem (bytes in/out; the plugin speaks base64), Preferences and Network. Same injection pattern as `tauriInvoke.ts`, so adapter tests run against fakes. |
+| `hubConfig.ts` | The mobile hub configuration: the hub URL persisted in Preferences under `crossedarts_hub_url` (its presence IS the mode switch), `normalizeHubUrl` for what the user types, the `/api/status` probe behind the Settings connection status, and token read/clear helpers (the token itself stays in `localStorage`, as for every hub client). |
+| `capacitorAdapter.ts` | `CapacitorAdapter implements PlatformAdapter` + the `capacitorAdapter` singleton (mobile shell). Two modes resolved at `openDatabase()`: **local** — the database surface delegates to a composed `WebAdapter`, files/media go through the Filesystem plugin (the pick mounts the fixed `CrossedArts` folder in Documents; lesson media via `mediaMatch.ts` + `convertFileSrc`); **hub** — a configured URL routes the database (and media) to a `HubAdapter` built for that origin. Extras beyond the interface: `getMode()`, `getHubUrl()`, `pairWithHub(code)`, `disconnectHub()`. See `docs/capacitor-mobile.md`. |
+| `index.ts` | `platformAdapter` and `getPlatformAdapter()`. Call sites use this selector. It picks `tauriAdapter` when `__TAURI_INTERNALS__` is present, `capacitorAdapter` when `Capacitor.isNativePlatform()`, `hubAdapter` when served from the hub port (18731), else `webAdapter` — pure decision in `resolveAdapterKind(isTauri, port, isCapacitorNative)`. It also exports `platformPairWithHub`: the pairing helper bound to the Capacitor adapter when (and only when) the shell is selected, so `App`'s pairing screen can pair against the user-configured hub origin instead of its own. |
 
 ## Rules
 
@@ -107,3 +111,20 @@ shipped). Backups of the native database are pruned to the newest 5
 (`store.rs`, `MAX_BACKUPS`). See `docs/tauri-hub.md` §6 for the
 step-2 status and pendings (no runtime test yet, `icon.icns`,
 updater public key, untested release workflow, Windows/macOS).
+
+The Capacitor step (branch `feat/capacitor-adapter`) is done:
+`CapacitorAdapter` + the plugin bridge + the hub configuration, the
+selector's native branch, and the Settings section for the mobile
+hub (`MobileHubSection`, gated on the selected adapter's kind like
+`HubSection` is gated on `tauri`). The three plugins the adapter
+needs (`@capacitor/filesystem`, `@capacitor/preferences`,
+`@capacitor/network`) are installed and `npx cap sync` passes for
+android and ios; the native projects allow the plain-HTTP LAN hub
+(Android `network_security_config.xml` with base-config cleartext —
+the hub address is user-typed, so it cannot be scoped per-domain;
+iOS `NSAllowsLocalNetworking`). Not yet verified: native compilation
+(no Android SDK or Xcode in the dev environment) and a real-device
+run. See `docs/capacitor-mobile.md` for the design and the pendings
+(hub-served media, native folder picker, mDNS discovery, the shell
+polish plugins `@capacitor/app` / `share` / `splash-screen` /
+`status-bar`).
