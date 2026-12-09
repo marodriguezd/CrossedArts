@@ -22,6 +22,7 @@ import {
   type HubConfig
 } from './hubConfig.ts';
 import { matchMediaFile } from './mediaMatch.ts';
+import { isSafeRelativePath, joinMountedPath } from './adapterShared.ts';
 
 export const CAPACITOR_MEDIA_FOLDER = 'CrossedArts';
 
@@ -32,18 +33,6 @@ export interface CapacitorAdapterOptions {
   local?: PlatformAdapter;
   createHub?: (baseUrl: string) => PlatformAdapter;
   loadConfig?: () => Promise<HubConfig>;
-}
-
-function joinMountedPath(mountedPath: string, relativePath: string): string {
-  const base = mountedPath.replace(/\/+$/, '');
-  const rel = relativePath.replace(/^\/+/, '');
-  return `${base}/${rel}`;
-}
-
-// Rechaza segmentos .. antes de que el plugin los vea: nunca escapar de la carpeta montada.
-function isSafeRelativePath(relativePath: string): boolean {
-  const segments = relativePath.split('/').filter((s) => s.length > 0 && s !== '.');
-  return segments.length > 0 && !segments.some((s) => s === '..');
 }
 
 function recoveryFileName(now: Date): string {
