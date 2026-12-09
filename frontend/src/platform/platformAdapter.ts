@@ -145,6 +145,7 @@ export type DbInitFailureCode =
   | 'corrupt-storage'
   | 'schema-invalid'
   | 'stale-other-tab'
+  | 'hub-pairing'
   | 'unknown';
 
 export interface DbInitFailure {

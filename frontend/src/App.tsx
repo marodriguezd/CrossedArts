@@ -34,6 +34,7 @@ import {
 } from './services/staleTabRecovery.ts';
 import type { DemoPresetId } from './db/demoPresets.ts';
 import { DemoSelectorModal } from './components/common/DemoSelectorModal.tsx';
+import { HubPairing } from './components/hub/HubPairing.tsx';
 import type { ResourceDestination } from './types/models.ts';
 import { parseUrlState, serializeUrlState } from './services/deepLinking.ts';
 import { Loader2, AlertTriangle, X, RotateCcw, RefreshCw } from 'lucide-react';
@@ -669,6 +670,16 @@ export const App: React.FC = () => {
    * confirmation in Settings.
    */
   if (initError) {
+    // Hub pairing: the HubAdapter rejects with code 'hub-pairing' when
+    // this device has no token yet (contract §5). Show the pairing
+    // screen instead of the generic failure card.
+    if (initError.code === 'hub-pairing') {
+      return (
+        <div className="flex min-h-screen w-screen items-center justify-center bg-canvas px-5 py-12 text-ink">
+          <HubPairing onPaired={() => void retryInit()} />
+        </div>
+      );
+    }
     return (
       <div className="flex min-h-screen w-screen items-center justify-center bg-canvas px-5 py-12 text-ink">
         <div
