@@ -59,6 +59,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
             variant="outline"
             onClick={onCreateCourse}
             title="Crear un curso estructurado"
+            className="min-h-[44px] w-full sm:w-auto"
           >
             <Plus size={15} aria-hidden="true" />
             Crear curso
@@ -69,6 +70,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
             onClick={onImportDocuments}
             disabled={isImporting}
             title="Importar documentos locales (.txt, .md, .pdf, .epub)"
+            className="min-h-[44px] w-full sm:w-auto"
           >
             {isImporting ? (
               <Loader2 size={15} className="animate-spin" aria-hidden="true" />
@@ -82,6 +84,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
             variant="outline"
             onClick={onMountLocalFolder}
             title="Escanear carpeta local con File System Access API"
+            className="min-h-[44px] w-full sm:w-auto"
           >
             <FolderOpen size={15} aria-hidden="true" />
             Vincular carpeta local
@@ -97,9 +100,9 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
           placeholder={t('library.searchPlaceholder')}
           value={query}
           onChange={onQueryChange}
-          className="sm:w-80"
+          className="w-full sm:w-80"
         />
-        <div className="flex items-center gap-1.5" role="group" aria-label="Filtrar por tipo">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por tipo">
           {(['all', 'courses', 'books'] as const).map((mode) => (
             <Chip key={mode} active={filter === mode} onClick={() => onFilterChange(mode)}>
               {mode === 'all' ? 'Todo' : mode === 'courses' ? 'Cursos' : 'Libros'}

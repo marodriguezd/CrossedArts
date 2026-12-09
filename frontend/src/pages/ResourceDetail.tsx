@@ -194,21 +194,21 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
             {canStudy && (
               <>
-                <Button size="sm" variant="solid" onClick={() => onStudyResource(resource.id, 'mixed')}>
+                <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => onStudyResource(resource.id, 'mixed')}>
                   <Play size={13} aria-hidden="true" /> {t('res.study')}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => onStudyResource(resource.id, 'flashcards')}>
+                <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource(resource.id, 'flashcards')}>
                   <Brain size={13} aria-hidden="true" /> {t('res.review')}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => onStudyResource(resource.id, 'practice')}>
+                <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource(resource.id, 'practice')}>
                   <ListChecks size={13} aria-hidden="true" /> {t('res.practice')}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setIsGenOpen(true)}>
+                <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => setIsGenOpen(true)}>
                   <Sparkles size={13} aria-hidden="true" /> {t('res.genCards')}
                 </Button>
               </>
             )}
-            <Button size="sm" variant="outline" onClick={() => onExplainResource(resource.id, resource.title)}>
+            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onExplainResource(resource.id, resource.title)}>
               <Sparkles size={13} aria-hidden="true" /> {t('res.explain')}
             </Button>
             {/*
@@ -219,6 +219,7 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
             <Button
               size="sm"
               variant="outline"
+              className="min-h-[44px]"
               onClick={handleExportPackage}
               title={t('res.packageTitle')}
             >
@@ -226,7 +227,7 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           </div>
         </div>
 
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-meta sm:grid-cols-3">
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-meta sm:grid-cols-3 [&_dd]:break-words [&_div]:min-w-0">
           <div>
             <dt className="text-faint">{t('res.type')}</dt>
             <dd className="text-ink">{graphNodeLabel(kind === 'resource' ? 'resource' : kind, effective)}</dd>
@@ -330,11 +331,11 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
                     className={INPUT_CLS}
                   />
                 </div>
-                <div className="flex justify-end gap-2">
-                  <Button size="sm" variant="quiet" onClick={() => setIsEditingBook(false)}>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <Button size="sm" variant="quiet" className="w-full sm:w-auto" onClick={() => setIsEditingBook(false)}>
                     {t('res.cancel')}
                   </Button>
-                  <Button size="sm" variant="solid" onClick={handleSaveBook}>
+                  <Button size="sm" variant="solid" className="min-h-[44px] w-full sm:w-auto" onClick={handleSaveBook}>
                     <Check size={12} aria-hidden="true" /> {t('res.save')}
                   </Button>
                 </div>
@@ -343,6 +344,7 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
               <Button
                 size="sm"
                 variant="outline"
+                className="min-h-[44px] w-full sm:w-auto"
                 onClick={() => {
                   setBookForm({ author: book.author || '', pageCount: String(book.page_count || ''), currentPage: String(book.current_page || '') });
                   setIsEditingBook(true);
@@ -369,7 +371,7 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
 
       {/* Extracted content (treated as data): the page's centerpiece */}
       {fragments.length > 0 && (
-        <section className="rounded-xl border border-line bg-surface p-5 shadow-card" aria-label={t('res.indexedLabel')}>
+        <section className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5" aria-label={t('res.indexedLabel')}>
           <h2 className="type-section mb-3 border-b border-line pb-2 text-ink">
             {t('res.indexedCount', { n: fragments.length })}
           </h2>
@@ -410,7 +412,7 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
       />
 
       {/* Related (canonical relations only) */}
-      <section className="rounded-xl border border-line bg-surface p-5 shadow-card" aria-label={t('res.relatedLabel')}>
+      <section className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5" aria-label={t('res.relatedLabel')}>
         <h2 className="type-section mb-3 border-b border-line pb-2 text-ink">
           {t('res.relatedCount', { n: related.length })}
         </h2>

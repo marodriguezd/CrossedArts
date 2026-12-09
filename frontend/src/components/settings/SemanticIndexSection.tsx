@@ -62,7 +62,7 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
           id="embedding-model"
           value={selectedEmbeddingModel}
           onChange={(e) => onSelectEmbeddingModel(e.target.value)}
-          className={INPUT_CLS}
+          className={`${INPUT_CLS} min-h-[44px]`}
         >
           <optgroup label="Recomendados y multilingües">
             {EMBEDDING_MODELS_REGISTRY.filter((m) => m.recommended || m.tier === 'advanced').map(
@@ -118,17 +118,17 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {embStatus === 'ready' && (
-              <Button size="sm" variant="quiet" onClick={onReleaseMemory}>
+              <Button size="sm" variant="quiet" onClick={onReleaseMemory} className="min-h-[44px]">
                 <Trash2 size={12} aria-hidden="true" /> Liberar memoria
               </Button>
             )}
             {embCount > 0 && (
-              <Button size="sm" variant="quiet" onClick={onClearCache}>
+              <Button size="sm" variant="quiet" onClick={onClearCache} className="min-h-[44px]">
                 <Trash2 size={12} aria-hidden="true" /> Vaciar caché
               </Button>
             )}
             {embStatus === 'embedding' ? (
-              <Button size="sm" variant="danger" onClick={onCancelIndexing}>
+              <Button size="sm" variant="danger" onClick={onCancelIndexing} className="min-h-[44px]">
                 <RotateCcw size={12} aria-hidden="true" /> Cancelar
               </Button>
             ) : (
@@ -137,6 +137,7 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
                 variant="solid"
                 disabled={embStatus === 'loading'}
                 onClick={onBuildIndex}
+                className="min-h-[44px]"
               >
                 {embStatus === 'loading' ? (
                   <RefreshCw size={12} className="animate-spin" aria-hidden="true" />

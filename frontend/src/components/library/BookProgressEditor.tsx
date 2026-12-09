@@ -43,12 +43,12 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
 
   return (
     <div className="mt-2 space-y-2">
-      <div className="flex items-center gap-3 pt-1">
+      <div className="flex flex-wrap items-center gap-3 pt-1">
         {onExplain && (
           <button
             type="button"
             onClick={onExplain}
-            className="flex items-center gap-0.5 text-meta text-accent hover:opacity-80"
+            className="flex min-h-[28px] items-center gap-0.5 py-1 text-meta text-accent hover:opacity-80"
           >
             <Sparkles size={11} aria-hidden="true" /> Explicar
           </button>
@@ -56,7 +56,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
         <button
           type="button"
           onClick={onToggleMeta}
-          className="flex items-center gap-0.5 text-meta text-muted hover:text-ink"
+          className="flex min-h-[28px] items-center gap-0.5 py-1 text-meta text-muted hover:text-ink"
         >
           <Edit3 size={11} aria-hidden="true" /> Metadatos
         </button>
@@ -75,7 +75,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
             placeholder="Autor"
             className="w-full rounded-md border border-line bg-surface px-2 py-1 text-meta text-ink focus:border-accent/50 focus:outline-none"
           />
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <label className="sr-only" htmlFor={`meta-pages-${book.id}`}>
               Páginas totales
             </label>
@@ -86,10 +86,10 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
               value={metaForm.pageCount}
               onChange={(e) => onMetaFormChange((f) => ({ ...f, pageCount: e.target.value }))}
               placeholder={t('library.pagesPlaceholder')}
-              className="w-20 rounded-md border border-line bg-surface px-2 py-1 text-right text-meta text-ink focus:border-accent/50 focus:outline-none"
+              className="w-20 rounded-md border border-line bg-surface px-2 py-1.5 text-right text-meta text-ink focus:border-accent/50 focus:outline-none"
             />
-            <span className="text-meta">páginas totales</span>
-            <Button size="sm" variant="solid" className="ml-auto" onClick={() => onSaveMeta(book)}>
+            <span className="whitespace-nowrap text-meta">páginas totales</span>
+            <Button size="sm" variant="solid" className="ml-auto min-h-[40px]" onClick={() => onSaveMeta(book)}>
               <Check size={11} aria-hidden="true" /> Guardar
             </Button>
           </div>
@@ -132,7 +132,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
                   String(adjustBookPage(parseInt(inputPage, 10) || 0, 10, book.page_count ?? 0))
                 )
               }
-              className="rounded-md border border-line bg-surface px-2 py-0.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+              className="min-h-[36px] rounded-md border border-line bg-surface px-2.5 py-1.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
               title={t('library.advance10')}
             >
               +10 pág
@@ -144,7 +144,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
                   String(adjustBookPage(parseInt(inputPage, 10) || 0, 25, book.page_count ?? 0))
                 )
               }
-              className="rounded-md border border-line bg-surface px-2 py-0.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+              className="min-h-[36px] rounded-md border border-line bg-surface px-2.5 py-1.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
               title={t('library.advance25')}
             >
               +25 pág
@@ -156,7 +156,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
                   String(adjustBookPage(parseInt(inputPage, 10) || 0, 50, book.page_count ?? 0))
                 )
               }
-              className="rounded-md border border-line bg-surface px-2 py-0.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+              className="min-h-[36px] rounded-md border border-line bg-surface px-2.5 py-1.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
               title={t('library.advance50')}
             >
               +50 pág
@@ -164,15 +164,15 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
             <button
               type="button"
               onClick={() => onInputPageChange(String(book.page_count))}
-              className="rounded-md border border-success/40 bg-success-soft px-2 py-0.5 text-micro font-medium text-success hover:opacity-80 transition-colors cursor-pointer"
+              className="min-h-[36px] rounded-md border border-success/40 bg-success-soft px-2.5 py-1.5 text-micro font-medium text-success hover:opacity-80 transition-colors cursor-pointer"
               title="Marcar libro como completado"
             >
               Terminado (100%)
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-line/60 pt-2">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <label htmlFor={`page-input-${book.id}`} className="text-micro text-muted">
                 Pág:
               </label>
@@ -183,15 +183,15 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
                 max={book.page_count}
                 value={inputPage}
                 onChange={(e) => onInputPageChange(e.target.value)}
-                className="w-16 rounded-md border border-line bg-surface px-2 py-1 text-right text-meta text-ink focus:border-accent/50 focus:outline-none"
+                className="w-16 rounded-md border border-line bg-surface px-2 py-1.5 text-right text-meta text-ink focus:border-accent/50 focus:outline-none"
               />
-              <span className="text-meta text-muted">/ {book.page_count}</span>
+              <span className="whitespace-nowrap text-meta text-muted">/ {book.page_count}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Button size="sm" variant="quiet" onClick={onToggleProgress}>
+              <Button size="sm" variant="quiet" className="min-h-[40px]" onClick={onToggleProgress}>
                 Cancelar
               </Button>
-              <Button size="sm" variant="solid" onClick={() => onSaveProgress(book)}>
+              <Button size="sm" variant="solid" className="min-h-[40px]" onClick={() => onSaveProgress(book)}>
                 <Check size={12} aria-hidden="true" /> Guardar
               </Button>
             </div>
