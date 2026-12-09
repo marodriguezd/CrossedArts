@@ -22,7 +22,7 @@ import {
   Check
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
-import { localMediaService } from '../services/localMediaService.ts';
+import { platformAdapter } from '../platform/index.ts';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 import { describeDestructiveAction, filterCourseLessons } from '../services/domainLogic.ts';
 import { deriveStagesFromModules } from '../services/mountainPath.ts';
@@ -160,7 +160,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
 
   useEffect(() => {
     return () => {
-      localMediaService.revokeAllObjectUrls();
+      platformAdapter.revokeAllMediaUrls();
     };
   }, [course.id]);
 
@@ -263,9 +263,9 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                 <CheckCircle size={13} className="text-success" aria-hidden="true" />
                 {course.completed_lessons}/{course.total_lessons} lecciones
               </span>
-              {localMediaService.hasActiveFolder() && (
+              {platformAdapter.getMountedDirectoryName() !== null && (
                 <span className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-meta text-muted">
-                  <FolderCheck size={13} aria-hidden="true" /> Carpeta: {localMediaService.getDirectoryName()}
+                  <FolderCheck size={13} aria-hidden="true" /> Carpeta: {platformAdapter.getMountedDirectoryName()}
                 </span>
               )}
             </div>

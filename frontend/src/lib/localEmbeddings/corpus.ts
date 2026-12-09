@@ -6,7 +6,7 @@ import {
 } from './chunking.ts';
 import { semanticContentManifest } from './contentManifest.ts';
 import { DEFAULT_EMBEDDING_MODEL_ID } from './registry.ts';
-import { dbBridge } from '../../db/sqliteBridge.ts';
+import { platformAdapter } from '../../platform/index.ts';
 
 /**
  * Semantic-corpus construction.
@@ -86,7 +86,7 @@ export async function buildCurrentChunkHashes(
   entities: DomainKnowledgeEntities,
   modelId: string = DEFAULT_EMBEDDING_MODEL_ID
 ): Promise<Map<string, string>> {
-  const key = `${dbBridge.getDataRevision()}::${modelId}`;
+  const key = `${platformAdapter.getDataRevision()}::${modelId}`;
   if (chunkHashMapCache && chunkHashMapCache.key === key) return chunkHashMapCache.map;
 
   const corpus = await buildSemanticCorpus(entities, modelId);

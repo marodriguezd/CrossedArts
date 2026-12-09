@@ -224,7 +224,9 @@ test('2.12 runWithStaleRetry: otro error NO refresca ni reintenta', async () => 
 test('2.13 App.tsx se suscribe a subscribeStorage() y muestra el banner global', () => {
   const source = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
-  assert.match(source, /dbBridge\.subscribeStorage\(/, 'App se suscribe al reporte de almacenamiento');
+  // Routed through the platform adapter since step 1, routing phase
+  // (App.tsx no longer imports dbBridge).
+  assert.match(source, /platformAdapter\.subscribeStorage\(/, 'App se suscribe al reporte de almacenamiento');
   assert.match(source, /role="alert"/, 'El banner es una alerta');
   assert.match(source, /t\('app\.staleBanner'\)/, 'El texto del banner sale de i18n');
   assert.match(source, /hasUnsavedStaleEdit/, 'El banner distingue la edición sin guardar');
@@ -253,6 +255,10 @@ test('2.14 Los manejadores de navegación reintentan ante stale y avisan si no',
 
 test('2.15 El bridge marca la edición perdedora y la limpia al persistir o recargar', () => {
   const source = readFileSync(new URL('../src/db/sqliteBridge.ts', import.meta.url), 'utf8');
+  // StorageStatusReport lives in the platform interface since step 1 of
+  // the data abstraction (platform/platformAdapter.ts); the bridge only
+  // re-exports it.
+  const platformSource = readFileSync(new URL('../src/platform/platformAdapter.ts', import.meta.url), 'utf8');
 
   assert.match(source, /getDatabaseForRecovery\(\): Database \| null/, 'Existe el acceso de recuperación');
   assert.match(
@@ -261,7 +267,7 @@ test('2.15 El bridge marca la edición perdedora y la limpia al persistir o reca
     'El catch de StaleWriteError marca la edición sin guardar'
   );
   assert.match(
-    source,
+    platformSource,
     /hasUnsavedStaleEdit: boolean/,
     'El flag se expone en StorageStatusReport'
   );
@@ -280,9 +286,11 @@ test('2.16 generateStaleBackupJson() usa la BD de recuperación y el volcado com
     /export function generateStaleBackupJson\(\): Record<string, any> \| null/,
     'Devuelve el volcado o null sin BD'
   );
+  // Routed through the platform adapter since step 1, routing phase
+  // (exportImport.ts no longer imports dbBridge).
   assert.match(
     source,
-    /export function generateJsonBackup\(\): Record<string, any> \{\s*\n\s*return dumpDatabaseTables\(dbBridge\.getDatabase\(\)\);/,
+    /export function generateJsonBackup\(\): Record<string, any> \{\s*\n\s*return dumpDatabaseTables\(platformAdapter\.getDatabase\(\)\);/,
     'El backup normal sigue usando getDatabase() a través del mismo helper'
   );
 });

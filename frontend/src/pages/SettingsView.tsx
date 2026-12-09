@@ -4,7 +4,7 @@ import { exportSqliteFile, importSqliteFile, exportJsonBackup, importJsonBackup,
 import { describeImportResult, describeConflicts, validateCoursePackage } from '../services/coursePackage.ts';
 import { describeMergeResult, planMergeBackup, toMergePreview, type MergeImportMode } from '../services/mergeImport.ts';
 import { assessMediaRelink, collectLessonCandidates, describeMediaRelink } from '../services/mediaRelink.ts';
-import { dbBridge } from '../db/sqliteBridge.ts';
+import { platformAdapter } from '../platform/index.ts';
 import { aiService, AISettings } from '../ai/aiService.ts';
 import { speechService, type SpeechSettings } from '../services/speechService.ts';
 import { detectWebGPUCapability, WebGPUCapabilityReport } from '../lib/localLlm/capabilities.ts';
@@ -294,7 +294,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     }
   };
 
-  const [storageReport, setStorageReport] = useState(dbBridge.getStorageReport());
+  const [storageReport, setStorageReport] = useState(platformAdapter.getStorageReport());
   const [storageEstimate, setStorageEstimate] = useState<{ usage?: number; quota?: number } | null>(null);
   const [persistRequesting, setPersistRequesting] = useState(false);
   const [persistFeedback, setPersistFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -338,7 +338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
   }, [pendingMergeFile, mergeMode, mergeCopyConflicts]);
 
   useEffect(() => {
-    const unsubStorage = dbBridge.subscribeStorage((rep) => {
+    const unsubStorage = platformAdapter.subscribeStorage((rep) => {
       setStorageReport(rep);
     });
     return () => unsubStorage();
@@ -346,7 +346,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
 
   /** Usage/quota is only readable after mount (and only where StorageManager exists). */
   const refreshStorageEstimate = useCallback(async () => {
-    const estimate = await dbBridge.getStorageEstimate();
+    const estimate = await platformAdapter.getStorageEstimate();
     setStorageEstimate(estimate);
     return estimate;
   }, []);
@@ -364,7 +364,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     setPersistRequesting(true);
     setPersistFeedback(null);
     try {
-      const granted = await dbBridge.requestPersistentStorage();
+      const granted = await platformAdapter.requestPersistentStorage();
       setPersistFeedback({
         type: granted ? 'success' : 'error',
         text: granted ? t('settings.storageGranted') : t('settings.storageDenied')
@@ -589,7 +589,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     setIsResetConfirmOpen(false);
     setDbFeedback(null);
     try {
-      await dbBridge.resetClean();
+      await platformAdapter.resetClean();
       setDbFeedback({ type: 'success', text: t('presets.cleanDesc') });
       onDataReset();
     } catch (err: any) {
