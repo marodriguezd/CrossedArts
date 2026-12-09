@@ -47,13 +47,31 @@ export function applySm2Review(
 }
 
 export const flashcardDao = {
-  async getDueFlashcards(resourceId?: string): Promise<Flashcard[]> {
+  /**
+   * Due flashcards, optionally scoped to one resource and/or one lesson.
+   *
+   * A lesson-scoped session must only review that lesson's cards: without the
+   * `lessonId` filter a lesson session silently reviewed the whole resource.
+   * Both filters are independent and optional, so existing callers that pass
+   * only a resource (or nothing) keep working unchanged.
+   */
+  async getDueFlashcards(resourceId?: string, lessonId?: string): Promise<Flashcard[]> {
     const db = dbBridge.getDatabase();
-    const base = `SELECT id, resource_id, front, back, repetition_count, interval_days, ease_factor, due_date, last_reviewed, lesson_id, card_type, extra_data
-      FROM flashcard WHERE datetime(due_date) <= datetime('now')`;
-    const res = resourceId
-      ? db.exec(`${base} AND resource_id = ? ORDER BY datetime(due_date) ASC, id ASC`, [resourceId])
-      : db.exec(`${base} ORDER BY datetime(due_date) ASC, id ASC`);
+    const conditions = [`datetime(due_date) <= datetime('now')`];
+    const params: string[] = [];
+    if (resourceId) {
+      conditions.push('resource_id = ?');
+      params.push(resourceId);
+    }
+    if (lessonId) {
+      conditions.push('lesson_id = ?');
+      params.push(lessonId);
+    }
+    const res = db.exec(
+      `SELECT id, resource_id, front, back, repetition_count, interval_days, ease_factor, due_date, last_reviewed, lesson_id, card_type, extra_data
+      FROM flashcard WHERE ${conditions.join(' AND ')} ORDER BY datetime(due_date) ASC, id ASC`,
+      params
+    );
     if (!res.length) return [];
     return res[0].values.map(mapFlashcardRow);
   },
