@@ -43,6 +43,51 @@ export const resourceDao = {
     if (!res.length || !res[0].values.length) return null;
     return mapBookRow(res[0].values[0]);
   },
+  /**
+   * What deleting this resource removes and what survives it, for the confirm
+   * dialog. Same asymmetry as courses: flashcards anchored to the resource
+   * are destroyed (`ON DELETE CASCADE` with their SM-2 progress), notes and
+   * practice work survive unlinked (`ON DELETE SET NULL`), and the explicit
+   * graph connections touching it are pruned.
+   */
+  async getResourceDeletionImpact(id: string): Promise<{ flashcards: number; notes: number; practiceWork: number; connections: number }> {
+    const db = dbBridge.getDatabase();
+    const count = (sql: string, params: unknown[] = [id]): number => {
+      const res = db.exec(sql, params as any[]);
+      return res.length && res[0].values.length ? Number(res[0].values[0][0]) || 0 : 0;
+    };
+    return {
+      flashcards: count('SELECT COUNT(*) FROM flashcard WHERE resource_id = ?'),
+      notes: count('SELECT COUNT(*) FROM note WHERE resource_id = ?'),
+      practiceWork: count('SELECT COUNT(*) FROM practice_work WHERE resource_id = ?'),
+      connections: count('SELECT COUNT(*) FROM knowledge_connection WHERE source_id = ? OR target_id = ?', [id, id])
+    };
+  },
+  /**
+   * Deletes any non-course learning resource (book, imported document,
+   * standalone resource) together with its `book` row and its flashcards.
+   * Notes and practice work survive unlinked; graph connections touching it
+   * are pruned. Courses keep their own entry point (`courseDao.deleteCourse`)
+   * with its course-specific warning.
+   */
+  async deleteResource(id: string): Promise<void> {
+    const db = dbBridge.getDatabase();
+    db.run('DELETE FROM learning_resource WHERE id = ?', [id]);
+    await graphDao.pruneDanglingConnections();
+    await dbBridge.persist();
+  },
+  /**
+   * Deletes a book. Refuses anything that is not a book: deleting through
+   * the generic path would silently remove a course or document instead.
+   */
+  async deleteBook(id: string): Promise<{ success: boolean; error?: string }> {
+    const db = dbBridge.getDatabase();
+    const res = db.exec('SELECT type FROM learning_resource WHERE id = ?', [id]);
+    if (!res.length || !res[0].values.length) return { success: false, error: translateKey(daoLang(), 'dao.err.notBook') };
+    if (String(res[0].values[0][0]) !== 'book') return { success: false, error: translateKey(daoLang(), 'dao.err.notBook') };
+    await resourceDao.deleteResource(id);
+    return { success: true };
+  },
   async getLearningResources(): Promise<LearningResource[]> {
     const db = dbBridge.getDatabase();
     const res = db.exec(`

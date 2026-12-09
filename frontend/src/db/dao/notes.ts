@@ -16,6 +16,7 @@ import { dbBridge } from '../sqliteBridge.ts';
 import { translateKey } from '../../i18n/dictionaries.ts';
 import { daoLang } from '../daoLanguage.ts';
 import { mapNoteRow } from './sqlRows.ts';
+import { graphDao } from './graph.ts';
 import type { Note } from '../../types/models.ts';
 
 /** Same width as the column and as the backend's `derive_note_title`. */
@@ -74,6 +75,10 @@ export const noteDao = {
   async deleteNote(id: string): Promise<boolean> {
     const db = dbBridge.getDatabase();
     db.run('DELETE FROM note WHERE id = ?', [id]);
+    // The note was a graph node: explicit connections touching it would
+    // dangle without an end, so prune them here instead of waiting for the
+    // next graph mount (same pattern as deleteCourse/deleteModule/deleteLesson).
+    await graphDao.pruneDanglingConnections();
     await dbBridge.persist();
     return true;
   },
