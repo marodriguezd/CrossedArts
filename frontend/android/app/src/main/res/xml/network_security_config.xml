@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The hub is a plain-HTTP server on a user-typed LAN address (the PC's
+  own IP, port 18731), so cleartext cannot be scoped to a fixed domain:
+  the address differs on every home network. This is a deliberate
+  trade-off for a local-first app whose only HTTP traffic is to the
+  user's own desktop on their own LAN (design: docs/capacitor-mobile.md).
+  All other traffic stays HTTPS; the WebView never loads remote pages.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
