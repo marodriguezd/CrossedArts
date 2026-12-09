@@ -43,6 +43,51 @@ export const resourceDao = {
     if (!res.length || !res[0].values.length) return null;
     return mapBookRow(res[0].values[0]);
   },
+  /**
+   * What deleting this resource removes and what survives it, for the confirm
+   * dialog. Same asymmetry as courses: flashcards anchored to the resource
+   * are destroyed (`ON DELETE CASCADE` with their SM-2 progress), notes and
+   * practice work survive unlinked (`ON DELETE SET NULL`), and the explicit
+   * graph connections touching it are pruned.
+   */
+  async getResourceDeletionImpact(id: string): Promise<{ flashcards: number; notes: number; practiceWork: number; connections: number }> {
+    const db = dbBridge.getDatabase();
+    const count = (sql: string, params: unknown[] = [id]): number => {
+      const res = db.exec(sql, params as any[]);
+      return res.length && res[0].values.length ? Number(res[0].values[0][0]) || 0 : 0;
+    };
+    return {
+      flashcards: count('SELECT COUNT(*) FROM flashcard WHERE resource_id = ?'),
+      notes: count('SELECT COUNT(*) FROM note WHERE resource_id = ?'),
+      practiceWork: count('SELECT COUNT(*) FROM practice_work WHERE resource_id = ?'),
+      connections: count('SELECT COUNT(*) FROM knowledge_connection WHERE source_id = ? OR target_id = ?', [id, id])
+    };
+  },
+  /**
+   * Deletes any non-course learning resource (book, imported document,
+   * standalone resource) together with its `book` row and its flashcards.
+   * Notes and practice work survive unlinked; graph connections touching it
+   * are pruned. Courses keep their own entry point (`courseDao.deleteCourse`)
+   * with its course-specific warning.
+   */
+  async deleteResource(id: string): Promise<void> {
+    const db = dbBridge.getDatabase();
+    db.run('DELETE FROM learning_resource WHERE id = ?', [id]);
+    await graphDao.pruneDanglingConnections();
+    await dbBridge.persist();
+  },
+  /**
+   * Deletes a book. Refuses anything that is not a book: deleting through
+   * the generic path would silently remove a course or document instead.
+   */
+  async deleteBook(id: string): Promise<{ success: boolean; error?: string }> {
+    const db = dbBridge.getDatabase();
+    const res = db.exec('SELECT type FROM learning_resource WHERE id = ?', [id]);
+    if (!res.length || !res[0].values.length) return { success: false, error: translateKey(daoLang(), 'dao.err.notBook') };
+    if (String(res[0].values[0][0]) !== 'book') return { success: false, error: translateKey(daoLang(), 'dao.err.notBook') };
+    await resourceDao.deleteResource(id);
+    return { success: true };
+  },
   async getLearningResources(): Promise<LearningResource[]> {
     const db = dbBridge.getDatabase();
     const res = db.exec(`
@@ -330,9 +375,12 @@ export const resourceDao = {
     const sourcePath = `local://${params.fileName}#sha256=${params.fingerprint}`;
     const destination = params.destination || { type: params.importAsBook ? 'book' : 'standalone' };
 
-    // Resolve target resource_id and lesson_id for created notes
+    // Resolve target resource_id and lesson_id for created notes (reads only).
+    // Whether the document gets its own learning_resource is decided here;
+    // the writes happen inside the transaction below.
     let linkedResourceId: string | null = null;
     let linkedLessonId: string | null = null;
+    let createStandaloneResource = false;
 
     if (destination.type === 'lesson' && destination.targetId) {
       linkedLessonId = destination.targetId;
@@ -352,59 +400,81 @@ export const resourceDao = {
     } else {
       // Standalone or new book: always register as the canonical learning_resource.
       linkedResourceId = resourceId;
-      const resourceType = params.importAsBook ? 'book' : 'learning_resource';
+      createStandaloneResource = true;
+    }
 
-      db.run(
-        `INSERT INTO learning_resource (id, title, description, category, status, source_path, type)
-         VALUES (?, ?, ?, ?, 'NOT_STARTED', ?, ?)`,
-        [
-          resourceId,
-          params.title,
-          `Documento importado localmente: ${params.fileName} (${params.fileType.toUpperCase()})`,
-          category,
-          sourcePath,
-          resourceType
-        ]
-      );
+    // G1: the resource, book row and notes are ONE transaction. A failure
+    // halfway used to leave the partial import in memory and the next
+    // persist() consolidated it; now the transaction rolls back and nothing
+    // is written.
+    db.run('BEGIN TRANSACTION;');
+    try {
+      if (createStandaloneResource) {
+        const resourceType = params.importAsBook ? 'book' : 'learning_resource';
 
-      if (params.importAsBook) {
-        const pageCount = params.pageCount || params.sections.length || 1;
         db.run(
-          `INSERT INTO book (id, author, page_count, current_page, reading_percentage)
-           VALUES (?, ?, ?, 0, 0.0)`,
+          `INSERT INTO learning_resource (id, title, description, category, status, source_path, type)
+           VALUES (?, ?, ?, ?, 'NOT_STARTED', ?, ?)`,
           [
             resourceId,
-            params.author || 'Autor local',
-            pageCount
+            params.title,
+            `Documento importado localmente: ${params.fileName} (${params.fileType.toUpperCase()})`,
+            category,
+            sourcePath,
+            resourceType
+          ]
+        );
+
+        if (params.importAsBook) {
+          const pageCount = params.pageCount || params.sections.length || 1;
+          db.run(
+            `INSERT INTO book (id, author, page_count, current_page, reading_percentage)
+             VALUES (?, ?, ?, 0, 0.0)`,
+            [
+              resourceId,
+              params.author || 'Autor local',
+              pageCount
+            ]
+          );
+        }
+      }
+
+      for (let i = 0; i < params.sections.length; i++) {
+        const sec = params.sections[i];
+        const noteId = `note-${resourceId}-${i + 1}`;
+        const candidateTitle = (
+          sec.title ||
+          (sec.chapter ? `${params.title} · ${sec.chapter}` : `${params.title} (pág. ${sec.page || i + 1})`)
+        )?.trim();
+        const noteTitle =
+          candidateTitle?.slice(0, TITLE_MAX_LENGTH) ||
+          deriveNoteTitle(sec.content, translateKey(daoLang(), 'dao.note.defaultTitle'));
+        const tags = `documento,${params.fileType},sha256:${params.fingerprint}${sec.page ? `,pág:${sec.page}` : ''}${destination.type !== 'standalone' ? `,asociado:${destination.type}` : ''}`;
+
+        db.run(
+          `INSERT INTO note (id, resource_id, lesson_id, title, content, tags)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            noteId,
+            linkedResourceId,
+            linkedLessonId,
+            noteTitle,
+            sec.content,
+            tags
           ]
         );
       }
-    }
 
-    for (let i = 0; i < params.sections.length; i++) {
-      const sec = params.sections[i];
-      const noteId = `note-${resourceId}-${i + 1}`;
-      const candidateTitle = (
-        sec.title ||
-        (sec.chapter ? `${params.title} · ${sec.chapter}` : `${params.title} (pág. ${sec.page || i + 1})`)
-      )?.trim();
-      const noteTitle =
-        candidateTitle?.slice(0, TITLE_MAX_LENGTH) ||
-        deriveNoteTitle(sec.content, translateKey(daoLang(), 'dao.note.defaultTitle'));
-      const tags = `documento,${params.fileType},sha256:${params.fingerprint}${sec.page ? `,pág:${sec.page}` : ''}${destination.type !== 'standalone' ? `,asociado:${destination.type}` : ''}`;
-      
-      db.run(
-        `INSERT INTO note (id, resource_id, lesson_id, title, content, tags)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          noteId,
-          linkedResourceId,
-          linkedLessonId,
-          noteTitle,
-          sec.content,
-          tags
-        ]
-      );
+      // Belt and braces: a dangling note anchor can never slip into a
+      // committed import.
+      const fk = db.exec('PRAGMA foreign_key_check;');
+      if (fk.length && fk[0].values.length > 0) {
+        throw new Error(translateKey(daoLang(), 'dao.err.unsafeRef'));
+      }
+      db.run('COMMIT;');
+    } catch (err) {
+      try { db.run('ROLLBACK;'); } catch { /* defensive rollback */ }
+      throw err;
     }
 
     await dbBridge.persist();

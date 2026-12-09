@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useReducer, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useReducer, useMemo, useCallback, useRef } from 'react';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import type { Flashcard, LearningResource, LearningSession, StudySessionMode } from '../types/models.ts';
 import {
@@ -115,6 +115,15 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
   const [isPreparing, setIsPreparing] = useState(false);
   const [prepareError, setPrepareError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // In-flight guards: the SM-2 write and the session counter are one await,
+  // and the grade buttons stay mounted until it resolves. A second click (or
+  // a repeated shortcut key) in that window used to apply SM-2 twice and
+  // increment `cards_reviewed` twice. The refs guard synchronously — a state
+  // flag alone would still see the stale closure on the second invocation —
+  // while the state drives the disabled buttons.
+  const gradingRef = useRef(false);
+  const [isGrading, setIsGrading] = useState(false);
+  const submittingRef = useRef(false);
 
   const [showAnswer, setShowAnswer] = useState(false);
   const [gradeFeedback, setGradeFeedback] = useState<{ label: string; nextReview: string } | null>(null);
@@ -173,8 +182,8 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
   );
 
   const dueCount = useMemo(
-    () => filteredFlashcards.filter(f => isDue(f.due_date) && (!selectedResourceId || f.resource_id === selectedResourceId)).length,
-    [filteredFlashcards, selectedResourceId]
+    () => filteredFlashcards.filter(f => isDue(f.due_date) && (!selectedResourceId || f.resource_id === selectedResourceId) && (!selectedLessonId || f.lesson_id === selectedLessonId)).length,
+    [filteredFlashcards, selectedResourceId, selectedLessonId]
   );
 
   const currentItem = items[itemIndex];
@@ -201,7 +210,9 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
       let questions: GeneratedQuestion[] = [];
 
       if (sessionMode === 'flashcards' || sessionMode === 'mixed') {
-        const rawDue = await dao.getDueFlashcards(resourceId);
+        // Lesson scope reaches the DAO: a lesson session reviews only that
+        // lesson's due cards, not the whole resource.
+        const rawDue = await dao.getDueFlashcards(resourceId, lessonId);
         dueCards = filterFlashcardsByOrigin(rawDue, originFilter, resourceKindMap);
       }
 
@@ -245,7 +256,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
     } finally {
       setIsPreparing(false);
     }
-  }, [count, difficulty, topic, t]);
+  }, [count, difficulty, topic, t, originFilter, resourceKindMap]);
 
   const handleStart = async () => {
     const resourceId = selectedResourceId || undefined;
@@ -364,7 +375,9 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
   }, [currentCard, showAnswer, state.phase]);
 
   const handleGrade = useCallback(async (grade: number) => {
-    if (!currentCard || !state.sessionId) return;
+    if (!currentCard || !state.sessionId || gradingRef.current) return;
+    gradingRef.current = true;
+    setIsGrading(true);
     setActionError(null);
     try {
       // One compound write: the card's SM-2 schedule and the session counter
@@ -384,11 +397,15 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
       });
     } catch (err: any) {
       setActionError(err?.message || 'No se pudo guardar el repaso SM-2 en el almacenamiento local.');
+    } finally {
+      gradingRef.current = false;
+      setIsGrading(false);
     }
   }, [currentCard, state.sessionId, t]);
 
   const handleSubmitAnswer = useCallback(async () => {
-    if (selectedOption === null || !currentQuestion) return;
+    if (selectedOption === null || !currentQuestion || submittingRef.current) return;
+    submittingRef.current = true;
     setIsAnswerSubmitted(true);
     const correct = selectedOption === currentQuestion.correctIndex;
     if (state.sessionId) {
@@ -396,7 +413,11 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
         await dao.recordStudyQuestionAnswer(state.sessionId, correct);
       } catch {
         setActionError(t('review.err.record'));
+      } finally {
+        submittingRef.current = false;
       }
+    } else {
+      submittingRef.current = false;
     }
   }, [selectedOption, currentQuestion, state.sessionId, t]);
 
@@ -692,6 +713,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
                     onGrade={handleGrade}
                     onAdvance={advance}
                     isLastItem={itemIndex + 1 >= items.length}
+                    disabled={isGrading}
                   />
                 </div>
               )}
@@ -745,7 +767,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
                 {prepareError || t('review.emptyItems')}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" className="min-h-[44px]" onClick={() => prepareItems(state.mode, state.resourceId, selectedResource?.title)}>
+                <Button variant="outline" className="min-h-[44px]" onClick={() => prepareItems(state.mode, state.resourceId, selectedResource?.title, state.lessonId)}>
                   Reintentar preparación
                 </Button>
                 <Button variant="solid" className="min-h-[44px]" onClick={handleFinishPartial}>

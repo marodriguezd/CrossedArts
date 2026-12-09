@@ -112,7 +112,7 @@ test('2.7 dao.getActiveStreak calculates real streak based on calendar days with
   const db = dbBridge.getDatabase();
   
   // Backup de sesiones existentes
-  const existingSessions = db.exec('SELECT id, resource_id, lesson_id, scope, started_at, duration_minutes FROM learning_session');
+  const existingSessions = db.exec('SELECT id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, status FROM learning_session');
   
   try {
     // 1. Caso: Sin sesiones
@@ -120,24 +120,25 @@ test('2.7 dao.getActiveStreak calculates real streak based on calendar days with
     let streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 0, 'Streak with no sessions must be 0');
 
-    // 2. Caso: Una sesión hoy
-    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes) VALUES ('test-s1', 'c1-react', 'resource', datetime('now'), 30)");
+    // 2. Caso: Una sesión hoy (completada, con ended_at: el predicado
+    // canónico de estudio exige ambas cosas).
+    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s1', 'c1-react', 'resource', datetime('now'), datetime('now', '+30 minutes'), 30, 'completed')");
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 1, 'Streak with one session today must be 1');
 
     // 3. Caso: Múltiples sesiones en el mismo día (hoy)
-    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes) VALUES ('test-s2', 'c1-react', 'resource', datetime('now'), 45)");
+    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s2', 'c1-react', 'resource', datetime('now'), datetime('now', '+45 minutes'), 45, 'completed')");
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 1, 'Multiple sessions on the same calendar day count as 1 day towards streak');
 
     // 4. Caso: Días consecutivos (hoy, ayer, anteayer -> 3 días)
-    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes) VALUES ('test-s3', 'c1-react', 'resource', datetime('now', '-1 day'), 25)");
-    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes) VALUES ('test-s4', 'c1-react', 'resource', datetime('now', '-2 days'), 60)");
+    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s3', 'c1-react', 'resource', datetime('now', '-1 day'), datetime('now', '-1 day', '+25 minutes'), 25, 'completed')");
+    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s4', 'c1-react', 'resource', datetime('now', '-2 days'), datetime('now', '-2 days', '+60 minutes'), 60, 'completed')");
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 3, 'Consecutive study days (today, yesterday, 2 days ago) must yield 3');
 
     // 5. Caso: Brecha/hueco en la racha (sesión hace 4 días no debe sumar si hay un hueco el día 3)
-    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes) VALUES ('test-s5', 'c1-react', 'resource', datetime('now', '-4 days'), 30)");
+    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s5', 'c1-react', 'resource', datetime('now', '-4 days'), datetime('now', '-4 days', '+30 minutes'), 30, 'completed')");
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 3, 'Gap in study dates stops streak increment');
 
@@ -156,8 +157,10 @@ test('2.7 dao.getActiveStreak calculates real streak based on calendar days with
     assert.strictEqual(streak, 2, 'Streak counts backwards from yesterday if no session has been recorded yet today');
 
     // 7. Caso: una sesión sin minutos no convierte el día en día de estudio.
-    //    La regla vive en `getActiveStreak` (`duration_minutes > 0`).
-    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes) VALUES ('test-s0', 'c1-react', 'resource', datetime('now'), 0)");
+    //    La regla vive en `getActiveStreak` (`duration_minutes > 0`): la fila
+    //    es completada y con `ended_at` a propósito, para que el test aísle
+    //    la regla de los minutos y no el predicado de estudio.
+    db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s0', 'c1-react', 'resource', datetime('now'), datetime('now'), 0, 'completed')");
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 2, 'A zero-minute session must not count as a study day');
   } finally {
@@ -166,7 +169,7 @@ test('2.7 dao.getActiveStreak calculates real streak based on calendar days with
     if (existingSessions.length && existingSessions[0].values) {
       for (const row of existingSessions[0].values) {
         db.run(
-          'INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, duration_minutes) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT INTO learning_session (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           row
         );
       }

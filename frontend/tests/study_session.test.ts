@@ -228,8 +228,10 @@ test('13.9 Future-dated sessions do not count toward the streak', async () => {
   const db = dbBridge.getDatabase();
   const before = await dao.getActiveStreak();
 
-  db.run(`INSERT INTO learning_session (id, resource_id, scope, started_at, duration_minutes, mode, status)
-          VALUES ('test-future-ss', 'c1-react', 'resource', datetime('now', '+2 days'), 30, 'flashcards', 'completed')`);
+  // Futura Y completada con `ended_at`: el test aísla la regla de la fecha
+  // futura (el predicado de estudio ya se cumpliría sin ella).
+  db.run(`INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, mode, status)
+          VALUES ('test-future-ss', 'c1-react', 'resource', datetime('now', '+2 days'), datetime('now', '+2 days', '+30 minutes'), 30, 'flashcards', 'completed')`);
 
   const after = await dao.getActiveStreak();
   assert.equal(after, before, 'Los registros con fecha futura no deben extender la racha');

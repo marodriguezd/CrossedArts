@@ -354,16 +354,25 @@ export function resolveGraphNodeDestination(node: Pick<ConceptNode, 'id' | 'node
   }
 }
 
-export type DestructiveAction = 'delete-course' | 'delete-module' | 'delete-lesson' | 'delete-connection';
+export type DestructiveAction = 'delete-course' | 'delete-module' | 'delete-lesson' | 'delete-connection' | 'delete-book' | 'delete-resource' | 'delete-concept';
 
 /**
  * Explicit honest description of a destructive action for the confirm dialog:
  * what is removed, what may remain, and whether it is reversible.
+ *
+ * Deleting a course, book or resource DESTROYS its flashcards: the schema
+ * declares `flashcard.resource_id … ON DELETE CASCADE`, so the cards and
+ * their SM-2 progress go away with the resource. Notes and practice work
+ * survive (both anchors are `ON DELETE SET NULL`) and only lose the link.
+ * That asymmetry used to be invisible — the old course copy even claimed the
+ * cards were kept — so the consequence must say it out loud, with the exact
+ * card count when the caller measured it (`impact.flashcards`).
  */
 export function describeDestructiveAction(
   action: DestructiveAction,
   targetLabel: string,
-  lang: LanguageCode = 'es'
+  lang: LanguageCode = 'es',
+  impact?: { flashcards?: number }
 ): { title: string; consequence: string; confirmLabel: string; reversible: boolean } {
   const tr = (key: string, params?: Record<string, string | number | null | undefined>): string =>
     translateKey(lang, key, params);
@@ -371,8 +380,35 @@ export function describeDestructiveAction(
     case 'delete-course':
       return {
         title: tr('destroy.courseT'),
-        consequence: tr('destroy.courseC', { label: targetLabel }),
+        consequence: impact?.flashcards !== undefined
+          ? tr('destroy.courseCWithCards', { label: targetLabel, flashcards: impact.flashcards })
+          : tr('destroy.courseC', { label: targetLabel }),
         confirmLabel: tr('destroy.courseOk'),
+        reversible: false
+      };
+    case 'delete-book':
+      return {
+        title: tr('destroy.bookT'),
+        consequence: impact?.flashcards !== undefined
+          ? tr('destroy.bookCWithCards', { label: targetLabel, flashcards: impact.flashcards })
+          : tr('destroy.bookC', { label: targetLabel }),
+        confirmLabel: tr('destroy.bookOk'),
+        reversible: false
+      };
+    case 'delete-resource':
+      return {
+        title: tr('destroy.resourceT'),
+        consequence: impact?.flashcards !== undefined
+          ? tr('destroy.resourceCWithCards', { label: targetLabel, flashcards: impact.flashcards })
+          : tr('destroy.resourceC', { label: targetLabel }),
+        confirmLabel: tr('destroy.resourceOk'),
+        reversible: false
+      };
+    case 'delete-concept':
+      return {
+        title: tr('destroy.conceptT'),
+        consequence: tr('destroy.conceptC', { label: targetLabel }),
+        confirmLabel: tr('destroy.conceptOk'),
         reversible: false
       };
     case 'delete-module':

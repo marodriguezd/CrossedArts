@@ -107,6 +107,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [pendingDeleteEdge, setPendingDeleteEdge] = useState<{ id: string; label: string } | null>(null);
+  const [pendingDeleteConcept, setPendingDeleteConcept] = useState<{ id: string; label: string } | null>(null);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [nodeSearchQuery, setNodeSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -405,6 +406,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
 
   const handleDeleteConnection = async (edgeId: string) => {
     await dao.deleteKnowledgeConnection(edgeId);
+    onGraphMutated?.();
+  };
+
+  const handleDeleteConcept = async (conceptId: string) => {
+    await dao.deleteConcept(conceptId);
+    setSelectedNodeId(null);
+    await loadGraph();
     onGraphMutated?.();
   };
 
@@ -742,6 +750,18 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                     <Lightbulb size={13} aria-hidden="true" /> {tr('graph.study')}
                   </Button>
                 )}
+                {selectedNode.node_type === 'concept' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setPendingDeleteConcept({ id: selectedNode.id, label: selectedNode.name })}
+                    title={tr('graph.deleteConceptSr', { name: selectedNode.name })}
+                    aria-label={tr('graph.deleteConceptSr', { name: selectedNode.name })}
+                    className="min-h-[44px] text-error hover:border-error/50"
+                  >
+                    <Trash2 size={13} aria-hidden="true" /> {tr('graph.deleteConcept')}
+                  </Button>
+                )}
               </div>
             </>
           ) : (
@@ -896,6 +916,20 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           const target = pendingDeleteEdge;
           setPendingDeleteEdge(null);
           if (target) await handleDeleteConnection(target.id);
+        }}
+      />
+
+      {/* Accessible confirmation to delete a concept (destructive action) */}
+      <ConfirmDialog
+        isOpen={!!pendingDeleteConcept}
+        title={describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).title}
+        consequence={describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).consequence}
+        confirmLabel={describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).confirmLabel}
+        onCancel={() => setPendingDeleteConcept(null)}
+        onConfirm={async () => {
+          const target = pendingDeleteConcept;
+          setPendingDeleteConcept(null);
+          if (target) await handleDeleteConcept(target.id);
         }}
       />
 
