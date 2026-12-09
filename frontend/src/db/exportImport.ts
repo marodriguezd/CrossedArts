@@ -6,6 +6,16 @@ import {
   STUDY_SESSION_SCOPES,
   type StudySessionScope
 } from '../services/sessionScope.ts';
+import {
+  advancedFlashcardFields,
+  MERGE_TABLE_ORDER,
+  planMergeBackup,
+  type MergeExecutionResult,
+  type MergeMode,
+  type MergePlan
+} from '../services/mergeImport.ts';
+
+export type { MergeExecutionResult, MergeMode, MergePlan };
 
 /**
  * JSON backup format version.
@@ -547,6 +557,164 @@ export async function importJsonBackup(data: Record<string, any[]>, lang: Langua
       console.warn('El respaldo se restauró, pero la caché de embeddings no pudo importarse:', err);
     }
   }
+}
+
+/**
+ * Reads the current local database as a plain dump (table -> rows), in the
+ * same shape as `generateJsonBackup()`, for merge planning. No `__meta` and
+ * no embeddings section: the planner only compares canonical tables.
+ */
+function readLocalBackup(): Record<string, any[]> {
+  const db = dbBridge.getDatabase();
+  const dump: Record<string, any[]> = {};
+  for (const table of getDatabaseTables()) {
+    const res = db.exec(`SELECT * FROM ${table}`);
+    if (!res.length) {
+      dump[table] = [];
+      continue;
+    }
+    const columns = res[0].columns;
+    dump[table] = res[0].values.map((vals) => {
+      const row: Record<string, any> = {};
+      columns.forEach((col, idx) => {
+        row[col] = vals[idx];
+      });
+      return row;
+    });
+  }
+  return dump;
+}
+
+export interface MergeImportOptions {
+  /** 'add-only' inserts only new rows; 'merge' also advances flashcards and copies conflicts. */
+  mode?: MergeMode;
+  /** Duplicate conflicting rows as new rows (merge mode only). Default false. */
+  copyConflicts?: boolean;
+  lang?: LanguageCode;
+}
+
+/**
+ * Merges a JSON backup into the local database instead of replacing it.
+ *
+ * The existing `importJsonBackup()` (replace-all) is untouched: this is the
+ * additive path. It reuses the same safety contract: `validateJsonBackup()`
+ * runs BEFORE any write, the plan is computed from the validated payload,
+ * and all inserts / updates / copies run in ONE transaction with a
+ * `foreign_key_check` before COMMIT and a ROLLBACK on any failure, followed
+ * by `persist()`. The incoming embeddings section is always discarded:
+ * vectors are derived data and are rebuilt by the next indexing pass.
+ *
+ * Local content always wins a conflict; conflicting rows are skipped (or
+ * duplicated as copies when `copyConflicts` is set in merge mode) and
+ * reported in the returned result, never overwritten silently.
+ */
+export async function importJsonBackupMerge(
+  data: Record<string, any[]>,
+  options: MergeImportOptions = {}
+): Promise<MergeExecutionResult> {
+  const lang = options.lang ?? 'es';
+  const mode: MergeMode = options.mode ?? 'add-only';
+  const copyConflicts = options.copyConflicts === true && mode === 'merge';
+
+  const validation = validateJsonBackup(data, lang);
+  if (!validation.valid) {
+    throw new Error(validation.error || translateKey(lang, 'backup.err.invalidFile'));
+  }
+
+  const local = readLocalBackup();
+  const plan = planMergeBackup(data, local, { mode, copyConflicts });
+  const embeddingsDiscarded = validation.embeddings?.section !== undefined;
+
+  const db = dbBridge.getDatabase();
+  const incomingById = new Map<string, Map<string, Record<string, any>>>();
+  for (const table of MERGE_TABLE_ORDER) {
+    const rows = data[table];
+    const tableIndex = new Map<string, Record<string, any>>();
+    if (Array.isArray(rows)) {
+      for (const row of rows) {
+        if (row && typeof row === 'object' && typeof (row as Record<string, any>).id === 'string') {
+          tableIndex.set((row as Record<string, any>).id as string, row as Record<string, any>);
+        }
+      }
+    }
+    incomingById.set(table, tableIndex);
+  }
+
+  const insertRow = (table: string, row: Record<string, any>): void => {
+    const normalized = normalizeRestoredRow(table, row);
+    const keys = Object.keys(normalized);
+    if (keys.length === 0) return;
+    const cols = keys.join(', ');
+    const placeholders = keys.map(() => '?').join(', ');
+    const values = keys.map((key) => normalized[key]);
+    db.run(`INSERT INTO ${table} (${cols}) VALUES (${placeholders});`, values);
+  };
+
+  // The merge must be a single transaction, like the replace-all restore.
+  db.run('PRAGMA foreign_keys = OFF;');
+  db.run('BEGIN TRANSACTION;');
+  try {
+    for (const table of MERGE_TABLE_ORDER) {
+      const entry = plan.tables.find((item) => item.table === table);
+      if (!entry) continue;
+      const tableIndex = incomingById.get(table) ?? new Map();
+      for (const id of entry.toCreate) {
+        const row = tableIndex.get(id);
+        if (row) insertRow(table, row);
+      }
+      // Flashcard SM-2 advancement (merge mode only): update state columns
+      // of the local row, never its content.
+      if (table === 'flashcard') {
+        for (const id of entry.updated) {
+          const incomingRow = tableIndex.get(id);
+          if (!incomingRow) continue;
+          const fields = advancedFlashcardFields(incomingRow);
+          db.run(
+            'UPDATE flashcard SET repetition_count = ?, interval_days = ?, ease_factor = ?, due_date = ?, last_reviewed = ? WHERE id = ?;',
+            [
+              fields.repetition_count,
+              fields.interval_days,
+              fields.ease_factor,
+              fields.due_date,
+              fields.last_reviewed,
+              id
+            ]
+          );
+        }
+      }
+      for (const copy of entry.copies) {
+        insertRow(table, copy.row);
+      }
+    }
+    const foreignKeyViolations = db.exec('PRAGMA foreign_key_check;');
+    if (foreignKeyViolations.length && foreignKeyViolations[0].values.length > 0) {
+      throw new Error(translateKey(lang, 'backup.err.unsafeRef'));
+    }
+    db.run('COMMIT;');
+  } catch (err) {
+    try {
+      db.run('ROLLBACK;');
+    } catch {
+      /* defensive rollback */
+    }
+    throw err;
+  } finally {
+    // SQLite ignores `PRAGMA foreign_keys` inside a transaction: re-assert it
+    // outside, after COMMIT or ROLLBACK, or the connection keeps referential
+    // integrity off for everything after.
+    db.run('PRAGMA foreign_keys = ON;');
+  }
+  await dbBridge.persist();
+
+  return {
+    created: plan.totalNew,
+    updated: plan.totalUpdated,
+    skipped: plan.totalIdentical,
+    conflicts: plan.totalConflicts,
+    orphans: plan.totalOrphans,
+    copies: plan.totalCopies,
+    embeddingsDiscarded
+  };
 }
 
 export async function exportSqliteFile(): Promise<string> {
