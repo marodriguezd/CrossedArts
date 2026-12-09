@@ -235,6 +235,11 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
               {mergePreview.totalConflicts > 0 && (
                 <p className="text-meta text-muted">{t('merge.conflictNote')}</p>
               )}
+              {mergePreview.mode === 'replace' && mergePreview.replaceClearsTables.length > 0 && (
+                <p className="text-meta text-muted" role="alert">
+                  {t('merge.replaceClearsTables', { tables: mergePreview.replaceClearsTables.join(', ') })}
+                </p>
+              )}
               <p className="text-meta text-muted">{t('merge.autoBackupNote')}</p>
               <fieldset className="space-y-2">
                 <legend className="type-micro">{t('merge.modeLabel')}</legend>

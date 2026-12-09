@@ -53,6 +53,21 @@ export class SqlRow {
     return v === null || v === undefined ? undefined : this.str(index);
   }
 
+  /**
+   * A required string that degrades to a fallback instead of throwing on
+   * NULL (audit I3). The schema leaves several timestamp columns nullable
+   * and imports used to accept explicit NULLs, so one bad row broke the
+   * read of its whole table. Only columns whose type tolerates "unknown"
+   * use this: genuinely required content (id, title, front, back) still
+   * throws through `str()`, because a NULL there is corruption, not a
+   * missing timestamp. The empty-string fallback keeps the row readable
+   * and, for `due_date`, out of the due queue (`datetime('')` is NULL).
+   */
+  strOr(index: number, fallback = ''): string {
+    const v = this.row[index];
+    return v === null || v === undefined ? fallback : this.str(index);
+  }
+
   num(index: number, fallback = 0): number {
     const v = this.row[index];
     const n = typeof v === 'number' ? v : Number(v);
@@ -121,7 +136,7 @@ export function mapFlashcardRow(row: readonly unknown[]): Flashcard {
     // floor: a stored zero (legacy import) keeps the previous defaults.
     interval_days: r.num(5) || 1,
     ease_factor: r.num(6) || 2.5,
-    due_date: r.str(7),
+    due_date: r.strOr(7),
     last_reviewed: r.optionalStr(8),
     lesson_id: r.optionalStr(9),
     card_type: (r.optionalStr(10) as FlashcardType) || 'standard',
@@ -216,15 +231,15 @@ export function mapLearningSessionRow(row: readonly unknown[]): LearningSession 
     id: r.str(0),
     resource_id: resourceId,
     scope,
-    started_at: r.str(2),
+    started_at: r.strOr(2),
     ended_at: r.optionalStr(3),
     duration_minutes: r.num(4),
     inactive_seconds: r.num(5),
-    mode: (r.str(6) as StudySessionMode) || 'flashcards',
+    mode: (r.optionalStr(6) as StudySessionMode) || 'flashcards',
     cards_reviewed: r.num(7),
     questions_answered: r.num(8),
     correct_answers: r.num(9),
-    status: (r.str(10) as StudySessionStatus) || 'completed',
+    status: (r.optionalStr(10) as StudySessionStatus) || 'completed',
     resource_title: r.optionalStr(11),
     lesson_id: lessonId,
     lesson_title: r.optionalStr(13)
@@ -241,8 +256,8 @@ export function mapNoteRow(row: readonly unknown[]): Note {
     title: r.str(3),
     content: r.str(4),
     tags: r.optionalStr(5),
-    created_at: r.str(6),
-    updated_at: r.str(7)
+    created_at: r.strOr(6),
+    updated_at: r.strOr(7)
   };
 }
 

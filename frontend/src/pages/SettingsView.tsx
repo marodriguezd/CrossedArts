@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Download, Upload, RotateCcw, Database, Check, Cpu, AlertTriangle, RefreshCw, Trash2, Info, Palette, Volume2, VolumeX, Mic } from 'lucide-react';
-import { exportSqliteFile, importSqliteFile, exportJsonBackup, importJsonBackup, importJsonBackupMerge, generateJsonBackup, parseJsonBackupText, validateJsonBackup } from '../db/exportImport.ts';
+import { exportSqliteFile, importSqliteFile, exportJsonBackup, importJsonBackup, importJsonBackupMerge, generateJsonBackup, getDatabaseTables, parseJsonBackupText, validateJsonBackup } from '../db/exportImport.ts';
 import { describeImportResult, describeConflicts, validateCoursePackage } from '../services/coursePackage.ts';
 import { describeMergeResult, planMergeBackup, toMergePreview, type MergeImportMode } from '../services/mergeImport.ts';
 import { assessMediaRelink, collectLessonCandidates, describeMediaRelink } from '../services/mediaRelink.ts';
@@ -317,15 +317,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     if (!pendingMergeFile) return null;
     // 'replace' needs no merge plan of its own: the preview shows the
     // add-only counts (what the backup holds vs. what already exists).
+    const localDump = generateJsonBackup();
     const plan = planMergeBackup(
       pendingMergeFile.parsed,
-      generateJsonBackup(),
+      localDump,
       {
         mode: mergeMode === 'replace' ? 'add-only' : mergeMode,
         copyConflicts: mergeCopyConflicts
       }
     );
-    return toMergePreview(plan, pendingMergeFile.fileName, mergeMode);
+    // A replace restore is TOTAL (audit I2): tables the backup does not
+    // carry are emptied. Name them here, before the user confirms — only
+    // the ones that actually hold rows, so an empty table never cries wolf.
+    const replaceClearsTables = getDatabaseTables().filter(
+      (table) =>
+        !Array.isArray(pendingMergeFile.parsed[table]) &&
+        (localDump[table]?.length ?? 0) > 0
+    );
+    return toMergePreview(plan, pendingMergeFile.fileName, mergeMode, replaceClearsTables);
   }, [pendingMergeFile, mergeMode, mergeCopyConflicts]);
 
   useEffect(() => {
@@ -553,8 +562,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       setLastExported(backupName);
       let restoredText: string;
       if (mergeMode === 'replace') {
-        await importJsonBackup(pending.parsed, effective);
+        const { clearedTables } = await importJsonBackup(pending.parsed, effective);
         restoredText = t('settings.db.restoredJson', { file: pending.fileName });
+        if (clearedTables.length > 0) {
+          restoredText += ` ${t('merge.replaceCleared', { tables: clearedTables.join(', ') })}`;
+        }
       } else {
         const result = await importJsonBackupMerge(pending.parsed, {
           mode: mergeMode,

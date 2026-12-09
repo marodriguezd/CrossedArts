@@ -197,7 +197,11 @@ test('1.11 JSON restore rolls back completely when an insert fails', async () =>
     ]
   } as any;
 
-  await assert.rejects(() => importJsonBackup(duplicate), /UNIQUE|constraint|duplicate/i);
+  // Since point 7 the duplicate id is caught by content validation BEFORE
+  // any DELETE (clear Spanish message), instead of by the SQLite UNIQUE
+  // failure mid-transaction. The property under test is unchanged: nothing
+  // is written and the database is exactly as it was.
+  await assert.rejects(() => importJsonBackup(duplicate), /UNIQUE|constraint|duplicate|repetido/i);
 
   const after = db.exec("SELECT id, title FROM learning_resource ORDER BY id");
   assert.deepStrictEqual(after[0]?.values, before[0]?.values);

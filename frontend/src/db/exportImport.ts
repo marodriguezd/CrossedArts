@@ -75,6 +75,80 @@ function getTableColumns(db: any, table: string): Set<string> {
   return new Set(res[0].values.map((row: any[]) => String(row[1])));
 }
 
+/** Expected value kind of a column, for content validation (audit I1). */
+type ColumnKind = 'text' | 'integer' | 'number' | 'boolean';
+
+/** A column's validation rule, read from the live schema. */
+interface ColumnRule {
+  name: string;
+  /** True when the schema declares the column NOT NULL. */
+  notNull: boolean;
+  /** True when the schema gives the column a DEFAULT (a missing value is fine). */
+  hasDefault: boolean;
+  kind: ColumnKind;
+}
+
+/**
+ * Columns that hold datetimes. SQLite reports them as `DATETIME` (NUMERIC
+ * affinity), but every value the app writes is ISO text, so they validate
+ * as text.
+ */
+const DATETIME_COLUMNS = new Set([
+  'created_at', 'updated_at', 'started_at', 'ended_at', 'due_date',
+  'last_reviewed', 'completed_at', 'target_date'
+]);
+
+/** Derive the expected value kind from a column name and its declared type. */
+function columnKind(name: string, declaredType: string): ColumnKind {
+  if (DATETIME_COLUMNS.has(name)) return 'text';
+  const type = (declaredType || '').toUpperCase();
+  if (type === 'BOOLEAN') return 'boolean';
+  if (type.includes('INT')) return 'integer';
+  if (type.includes('REAL') || type.includes('FLOA') || type.includes('DOUB')) return 'number';
+  return 'text';
+}
+
+/**
+ * A table's content-validation rules, read from `PRAGMA table_info` (columns
+ * are `cid, name, type, notnull, dflt_value, pk`) so they never drift from
+ * the schema. `id` is covered by its own check below (a `TEXT PRIMARY KEY`
+ * reports `notnull = 0` even though it cannot be NULL).
+ */
+function getTableColumnRules(db: any, table: string): ColumnRule[] {
+  const res = db.exec(`PRAGMA table_info(${table})`);
+  if (!res.length || !res[0].values.length) return [];
+  return res[0].values.map((row: any[]) => ({
+    name: String(row[1]),
+    notNull: row[3] === 1,
+    hasDefault: row[4] !== null && row[4] !== undefined,
+    kind: columnKind(String(row[1]), String(row[2] ?? ''))
+  }));
+}
+
+/** Human-readable label of an expected kind, for the validation error. */
+function expectedKindLabel(kind: ColumnKind, lang: LanguageCode): string {
+  switch (kind) {
+    case 'integer': return translateKey(lang, 'backup.type.integer');
+    case 'number': return translateKey(lang, 'backup.type.number');
+    case 'boolean': return translateKey(lang, 'backup.type.boolean');
+    default: return translateKey(lang, 'backup.type.text');
+  }
+}
+
+/** Whether a JSON value is acceptable for a column of the given kind. */
+function valueMatchesKind(value: unknown, kind: ColumnKind): boolean {
+  switch (kind) {
+    case 'integer':
+      return typeof value === 'number' && Number.isInteger(value);
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value);
+    case 'boolean':
+      return typeof value === 'number' || typeof value === 'boolean';
+    default:
+      return typeof value === 'string';
+  }
+}
+
 export interface EmbeddingsBackupSection {
   format: 'crossedarts-embeddings';
   modelId: string;
@@ -363,6 +437,10 @@ export interface BackupValidationResult {
  *  2. Known tables must be arrays when present.
  *  3. Unknown top-level tables are rejected.
  *  4. Every row must be a plain object whose columns exist in the real schema.
+ *  5. Content rules (audit I1): ids are unique strings per table, NOT NULL
+ *     fields are present and non-NULL, values match their column kind, and
+ *     `learning_session.scope` is a valid enum when present. Each failure
+ *     names the table, the row and the column.
  */
 export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): BackupValidationResult {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) {
@@ -408,10 +486,15 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
     return { valid: false, error: embeddingsCheck.error };
   }
 
-  // 2 + 4. Every known table must be a row array with real columns.
+  // 2 + 4 + 5. Every known table must be a row array with real columns, and
+  // every row must hold CONTENT the schema can actually store (audit I1):
+  // no duplicate ids, no missing or NULL NOT NULL field, no wrong-typed
+  // value, no invalid enum. A backup that only fails at INSERT time used to
+  // abort the whole restore with a bare SQLite error; the failure is now
+  // named here, before anything is written.
   for (const table of getDatabaseTables()) {
     const rows = payload[table];
-    if (rows === undefined) continue; // Absent table: not an error, keep existing rows.
+    if (rows === undefined) continue; // Absent table: not an error (see I2 below).
     if (!Array.isArray(rows)) {
       return { valid: false, error: `La tabla "${table}" del respaldo debería ser una lista de registros y no es válida.` };
     }
@@ -420,22 +503,79 @@ export function validateJsonBackup(data: unknown, lang: LanguageCode = 'es'): Ba
     if (allowed.size === 0) {
       return { valid: false, error: `La tabla "${table}" no existe en la base de datos actual: el respaldo no es compatible.` };
     }
+    const rules = getTableColumnRules(db, table);
+    const seenIds = new Set<string>();
 
     for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
+      const row = rows[i] as Record<string, unknown>;
+      const rowNo = i + 1;
       if (row === null || typeof row !== 'object' || Array.isArray(row)) {
-        return { valid: false, error: `El registro ${i + 1} de la tabla "${table}" no es un objeto válido.` };
+        return { valid: false, error: `El registro ${rowNo} de la tabla "${table}" no es un objeto válido.` };
       }
-      const rowKeys = Object.keys(row as Record<string, unknown>);
+      const rowKeys = Object.keys(row);
       const unknownColumns = rowKeys.filter(col => !allowed.has(col));
       if (unknownColumns.length > 0) {
         return {
           valid: false,
-          error: `El registro ${i + 1} de la tabla "${table}" contiene columnas que no existen en el esquema actual (${unknownColumns.join(', ')}).`
+          error: `El registro ${rowNo} de la tabla "${table}" contiene columnas que no existen en el esquema actual (${unknownColumns.join(', ')}).`
         };
       }
-      if (!rowKeys.includes('id') || row.id === null || row.id === undefined || row.id === '') {
-        return { valid: false, error: `El registro ${i + 1} de la tabla "${table}" no contiene una clave primaria "id" válida.` };
+      if (typeof row.id !== 'string' || row.id === '') {
+        return { valid: false, error: `El registro ${rowNo} de la tabla "${table}" no contiene una clave primaria "id" válida.` };
+      }
+      if (seenIds.has(row.id)) {
+        return {
+          valid: false,
+          error: translateKey(lang, 'backup.err.dupId', { table, id: row.id, row: rowNo })
+        };
+      }
+      seenIds.add(row.id);
+
+      for (const rule of rules) {
+        const value = row[rule.name];
+        if (value === undefined) {
+          if (rule.notNull && !rule.hasDefault) {
+            return {
+              valid: false,
+              error: translateKey(lang, 'backup.err.missingField', { table, row: rowNo, column: rule.name })
+            };
+          }
+          continue;
+        }
+        if (value === null) {
+          if (rule.notNull) {
+            return {
+              valid: false,
+              error: translateKey(lang, 'backup.err.nullField', { table, row: rowNo, column: rule.name })
+            };
+          }
+          continue;
+        }
+        if (!valueMatchesKind(value, rule.kind)) {
+          return {
+            valid: false,
+            error: translateKey(lang, 'backup.err.badType', {
+              table, row: rowNo, column: rule.name, expected: expectedKindLabel(rule.kind, lang)
+            })
+          };
+        }
+      }
+
+      // The only enum the schema constrains with a CHECK: session scope.
+      // A missing scope is NOT an error: legacy backups predate the column
+      // and `normalizeRestoredRow` derives it from the anchors on import.
+      // A present but invalid scope is incoherent data, not a legacy row.
+      if (table === 'learning_session') {
+        const scope = row.scope;
+        if (scope !== undefined && scope !== null && !STUDY_SESSION_SCOPES.includes(scope as StudySessionScope)) {
+          return {
+            valid: false,
+            error: translateKey(lang, 'backup.err.badEnum', {
+              table, row: rowNo, column: 'scope',
+              value: String(scope), allowed: STUDY_SESSION_SCOPES.join(', ')
+            })
+          };
+        }
       }
     }
   }
@@ -513,7 +653,31 @@ export function parseJsonBackupText(text: string, lang: LanguageCode = 'es'): Re
   }
 }
 
-export async function importJsonBackup(data: Record<string, any[]>, lang: LanguageCode = 'es'): Promise<void> {
+/**
+ * Restore semantics (audit I2, decided Dec 2026): a replace-all restore is
+ * TOTAL. Every canonical table is emptied first — including tables the
+ * payload does not carry — and then the payload rows are inserted, so the
+ * database after the restore is exactly the backup, never a silent mix of
+ * old rows and new ones. The mode is named "Reemplazar todo" and described
+ * as deleting all current data; a partial restore would make the same
+ * backup restore different results depending on what was already local, and
+ * the backup could never be trusted as a snapshot. Additive semantics are
+ * the merge modes (`importJsonBackupMerge`); replace must not double as a
+ * partial merge. The preview warns before executing (see
+ * `merge.replaceClearsTables`), and the returned `clearedTables` names the
+ * tables that were emptied although the backup did not contain them.
+ *
+ * One honest limit: a payload whose rows reference a table the payload
+ * does not carry (for example practice-work rows pointing at concepts of
+ * an omitted `concept` table) fails the final `foreign_key_check` and
+ * rolls back with `backup.err.unsafeRef`. That is a loud failure, never a
+ * silent mix or a silent drop — and the merge modes are the path for a
+ * partial payload, since they skip orphan rows instead of failing.
+ */
+export async function importJsonBackup(
+  data: Record<string, any[]>,
+  lang: LanguageCode = 'es'
+): Promise<{ clearedTables: string[] }> {
   const validation = validateJsonBackup(data, lang);
   if (!validation.valid) {
     throw new Error(validation.error || translateKey(lang, 'backup.err.invalidFile'));
@@ -521,6 +685,7 @@ export async function importJsonBackup(data: Record<string, any[]>, lang: Langua
 
   const db = dbBridge.getDatabase();
   const tables = getDatabaseTables();
+  const clearedTables: string[] = [];
 
   // The full restore must be a single transaction.
   db.run('PRAGMA foreign_keys = OFF;');
@@ -529,7 +694,14 @@ export async function importJsonBackup(data: Record<string, any[]>, lang: Langua
   try {
     for (const table of tables) {
       const rows = data[table];
-      if (!rows || !Array.isArray(rows)) continue;
+      if (!rows || !Array.isArray(rows)) {
+        // Absent from the payload: emptied anyway (total replace, see above).
+        // Only tables that actually held rows are reported as cleared.
+        const before = db.exec(`SELECT COUNT(*) FROM ${table}`)[0]?.values[0][0] as number;
+        if (before > 0) clearedTables.push(table);
+        db.run(`DELETE FROM ${table};`);
+        continue;
+      }
       db.run(`DELETE FROM ${table};`);
 
       for (const row of rows) {
@@ -591,6 +763,8 @@ export async function importJsonBackup(data: Record<string, any[]>, lang: Langua
       console.warn('El respaldo se restauró, pero la caché de embeddings no pudo importarse:', err);
     }
   }
+
+  return { clearedTables };
 }
 
 /**
