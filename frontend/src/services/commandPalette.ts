@@ -334,7 +334,7 @@ const NAV_ACTION_STRINGS: Record<string, { titleKey: string; subtitleKey: string
   'accion:settings': { titleKey: 'palette.nav.settings', subtitleKey: 'palette.nav.settingsSub' }
 };
 
-export function navigationActions(lang: LanguageCode = 'es'): PaletteItem[] {
+function navigationActions(lang: LanguageCode = 'es'): PaletteItem[] {
   return NAVIGATION_ACTIONS.map(action => {
     const keys = NAV_ACTION_STRINGS[action.id];
     if (!keys) return { ...action };

@@ -14,7 +14,7 @@ export interface PomodoroState {
   completedFocus: number;
 }
 
-export function phaseDuration(phase: PomodoroPhase): number {
+function phaseDuration(phase: PomodoroPhase): number {
   return phase === 'focus' ? POMODORO_FOCUS_MS : POMODORO_BREAK_MS;
 }
 
