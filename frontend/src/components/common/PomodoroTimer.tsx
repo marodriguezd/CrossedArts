@@ -96,13 +96,13 @@ export const PomodoroTimer: React.FC = () => {
   };
 
   const btn =
-    'inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-accent-soft/60 hover:text-ink';
+    'inline-flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-accent-soft/60 hover:text-ink';
 
   return (
     <div className="relative">
       <div
         className={cn(
-          'flex h-10 items-center gap-1.5 rounded-lg border px-2',
+          'flex h-11 items-center gap-1.5 rounded-lg border px-2',
           running ? 'border-accent/50 bg-accent-soft/50' : 'border-line bg-surface'
         )}
         role="group"
@@ -110,7 +110,7 @@ export const PomodoroTimer: React.FC = () => {
       >
         <PhaseIcon size={14} className={running ? 'text-accent' : 'text-muted'} aria-hidden="true" />
         <span
-          className="hidden min-w-[3.1rem] text-center font-mono text-secondary font-semibold text-ink sm:inline"
+          className="min-w-[3.1rem] text-center font-mono text-secondary font-semibold text-ink"
           aria-live="off"
           title={`${PHASE_LABEL[state.phase]} · ciclos completados: ${state.completedFocus}`}
         >
@@ -155,7 +155,7 @@ export const PomodoroTimer: React.FC = () => {
         <div
           role="status"
           aria-live="assertive"
-          className="absolute right-0 top-12 z-50 flex w-64 items-start gap-2 rounded-lg border border-accent/40 bg-raised p-3 shadow-pop animate-fade-in"
+          className="fixed inset-x-4 top-16 z-50 flex items-start gap-2 rounded-lg border border-accent/40 bg-raised p-3 shadow-pop animate-fade-in sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-64"
         >
           <Timer size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0 flex-1">
@@ -169,7 +169,7 @@ export const PomodoroTimer: React.FC = () => {
           <button
             type="button"
             onClick={() => setAlert(null)}
-            className="text-muted hover:text-ink"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted hover:text-ink"
             aria-label="Cerrar aviso"
           >
             <X size={14} aria-hidden="true" />

@@ -51,7 +51,7 @@ interface PracticeWorkPanelProps {
 }
 
 const INPUT_CLS =
-  'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-meta text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
+  'w-full min-w-0 rounded-lg border border-line bg-canvas px-3 py-2 text-meta text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
 
 const STATUS_ICONS = {
   PLANNED: Circle,
@@ -297,7 +297,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
 
   return (
     <section
-      className={cn('rounded-xl border border-line bg-surface p-5 shadow-card', className)}
+      className={cn('rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5', className)}
       aria-label={t('practice.sectionLabel')}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
@@ -360,9 +360,9 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
             />
           </label>
           {formError && <p className="text-meta text-error" role="alert">{formError}</p>}
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="quiet" onClick={() => setIsAdding(false)}>Cancelar</Button>
-            <Button size="sm" variant="solid" onClick={handleAdd}>Guardar</Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => setIsAdding(false)}>Cancelar</Button>
+            <Button size="sm" variant="solid" className="min-h-[44px]" onClick={handleAdd}>Guardar</Button>
           </div>
         </div>
       )}
@@ -387,7 +387,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                 key={item.id}
                 className="rounded-lg border border-line bg-canvas"
               >
-                <div className="flex items-start gap-3 p-2.5">
+                <div className="flex flex-wrap items-start gap-3 p-2.5">
                   <StatusIcon
                     size={16}
                     className={cn(
@@ -418,10 +418,11 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                       <p className="type-meta mt-1 break-words text-muted">{item.description}</p>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1 sm:shrink-0">
                     <Button
                       size="sm"
                       variant={isOpen ? 'solid' : 'outline'}
+                      className="min-h-[44px]"
                       onClick={() => openWorkspace(item)}
                       aria-expanded={isOpen}
                       aria-controls={`workspace-${item.id}`}
@@ -433,6 +434,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                     <Button
                       size="sm"
                       variant="quiet"
+                      className="min-h-[44px] whitespace-normal text-left"
                       onClick={() => handleAdvance(item)}
                       title={`Marcar como ${practiceWorkStatusLabel(nextPracticeWorkStatus(item.status))}`}
                     >
@@ -443,7 +445,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                       onClick={() => setPendingDelete(item)}
                       aria-label={`Eliminar ${item.title}`}
                       title={t('practice.deleteTitle')}
-                      className="rounded p-1 text-faint transition hover:text-error"
+                      className="flex h-11 w-11 items-center justify-center rounded text-faint transition hover:text-error"
                     >
                       <Trash2 size={13} aria-hidden="true" />
                     </button>
@@ -495,7 +497,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={link.onClick}
-                                  className="rounded-full border border-accent/30 bg-accent-soft px-2.5 py-0.5 text-micro font-medium text-accent hover:border-accent/60"
+                                  className="min-w-0 max-w-full break-words rounded-full border border-accent/30 bg-accent-soft px-2.5 py-0.5 text-left text-micro font-medium whitespace-normal text-accent hover:border-accent/60"
                                 >
                                   {link.label}
                                 </button>
@@ -536,7 +538,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                               id={`check-${item.id}-${entry.id}`}
                               checked={entry.done}
                               onChange={() => toggleCheckItem(entry.id)}
-                              className="h-4 w-4 rounded border-line accent-[var(--c-accent)]"
+                              className="h-6 w-6 shrink-0 rounded border-line accent-[var(--c-accent)]"
                             />
                             <label
                               htmlFor={`check-${item.id}-${entry.id}`}
@@ -551,14 +553,14 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                               type="button"
                               onClick={() => removeCheckItem(entry.id)}
                               aria-label={`Quitar paso ${entry.text}`}
-                              className="rounded p-1 text-faint transition hover:text-error"
+                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded text-faint transition hover:text-error"
                             >
                               <Trash2 size={12} aria-hidden="true" />
                             </button>
                           </li>
                         ))}
                       </ul>
-                      <div className="mt-2 flex gap-2">
+                      <div className="mt-2 flex flex-wrap gap-2">
                         <input
                           type="text"
                           value={newCheckText}
@@ -571,9 +573,9 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                           }}
                           placeholder={t('practice.stepPlaceholder')}
                           aria-label={t('practice.stepLabel')}
-                          className={INPUT_CLS}
+                          className={cn(INPUT_CLS, 'flex-1')}
                         />
-                        <Button size="sm" variant="outline" onClick={addCheckItem} disabled={!newCheckText.trim()}>
+                        <Button size="sm" variant="outline" className="min-h-[44px]" onClick={addCheckItem} disabled={!newCheckText.trim()}>
                           <Plus size={13} aria-hidden="true" /> Añadir
                         </Button>
                       </div>
@@ -632,7 +634,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                             aria-label={`Valorar con ${value} de 5`}
                             title={`${value} de 5`}
                             className={cn(
-                              'rounded p-1 transition',
+                              'flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1 transition',
                               wsRating !== null && wsRating >= value
                                 ? 'text-warning'
                                 : 'text-faint hover:text-muted'
@@ -658,7 +660,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                         Creado: {openItem.created_at?.slice(0, 10) || '-'} ·
                         Actualizado: {openItem.updated_at?.slice(0, 10) || '-'}
                       </p>
-                      <Button size="sm" variant="solid" onClick={() => void handleSaveWorkspace()}>
+                      <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => void handleSaveWorkspace()}>
                         <Save size={13} aria-hidden="true" /> Guardar
                       </Button>
                     </div>

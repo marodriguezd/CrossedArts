@@ -28,12 +28,12 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
 
   return (
     <Panel className="border-warning/40 p-4">
-      <div className="mb-2 flex items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="type-micro flex items-center gap-2 text-warning">
           <Link2 size={13} aria-hidden="true" />
           Recursos sin organizar ({unorganized.length})
         </h2>
-        {organizeFeedback && <span className="type-meta">{organizeFeedback}</span>}
+        {organizeFeedback && <span className="type-meta min-w-0 break-words">{organizeFeedback}</span>}
       </div>
       <p className="type-meta">
         Documentos importados que aún no están asociados a ningún curso, libro o concepto.
@@ -52,6 +52,7 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
               <Button
                 size="sm"
                 variant="outline"
+                className="min-h-[40px]"
                 onClick={() => onOpenResource?.(item.resource.id)}
                 aria-label={`Abrir recurso ${item.resource.title}`}
               >
@@ -60,6 +61,7 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
               <Button
                 size="sm"
                 variant="outline"
+                className="min-h-[40px]"
                 onClick={() => onStudyResource?.(item.resource.id, 'mixed')}
                 aria-label={`Estudiar recurso ${item.resource.title}`}
               >
@@ -68,7 +70,7 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
               <select
                 value={organizeTarget[item.resource.id] || ''}
                 onChange={(e) => onOrganizeTargetChange(item.resource.id, e.target.value)}
-                className="rounded-lg border border-line bg-canvas px-2 py-1.5 text-meta text-ink focus:border-accent/50 focus:outline-none"
+                className="min-h-[40px] w-full rounded-lg border border-line bg-canvas px-2 py-2 text-meta text-ink focus:border-accent/50 focus:outline-none sm:w-auto"
                 aria-label={`Asociar ${item.resource.title} a un curso`}
               >
                 <option value="">Elegir curso…</option>
@@ -81,6 +83,7 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
               <Button
                 size="sm"
                 variant="solid"
+                className="min-h-[40px]"
                 onClick={() => onOrganizeResource(item.resource.id)}
                 disabled={!organizeTarget[item.resource.id]}
               >

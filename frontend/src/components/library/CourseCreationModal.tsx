@@ -40,17 +40,17 @@ export const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-course-title"
-        className="max-h-[90vh] w-full max-w-md animate-fade-in space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-6 shadow-pop"
+        className="max-h-[90vh] w-full max-w-md animate-fade-in space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-4 shadow-pop sm:p-6"
       >
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <h3 id="create-course-title" className="type-section flex items-center gap-2 text-ink">
-            <GraduationCap size={17} className="text-accent" aria-hidden="true" /> Crear curso
+        <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+          <h3 id="create-course-title" className="type-section flex min-w-0 items-center gap-2 text-ink">
+            <GraduationCap size={17} className="shrink-0 text-accent" aria-hidden="true" /> Crear curso
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('library.closeDialog')}
-            className="text-faint hover:text-ink"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-2 text-faint hover:text-ink"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -83,7 +83,7 @@ export const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
               className={cn(INPUT_CLS, 'resize-none')}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className={LABEL_CLS} htmlFor="course-category">
                 Categoría
@@ -120,11 +120,11 @@ export const CourseCreationModal: React.FC<CourseCreationModalProps> = ({
           </div>
         )}
 
-        <div className="flex justify-end gap-2">
-          <Button variant="quiet" onClick={onClose}>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="quiet" className="w-full sm:w-auto" onClick={onClose}>
             Cancelar
           </Button>
-          <Button variant="solid" type="submit">
+          <Button variant="solid" type="submit" className="min-h-[44px] w-full sm:w-auto">
             Crear curso
           </Button>
         </div>

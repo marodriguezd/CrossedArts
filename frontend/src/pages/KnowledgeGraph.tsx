@@ -463,7 +463,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   };
 
   const SelectedIcon = selectedNode ? NODE_ICONS[(selectedNode.node_type || 'resource')] : Share2;
-  const INPUT_CLS = 'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink focus:border-accent/50 focus:outline-none';
+  const INPUT_CLS = 'w-full min-h-[44px] rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink focus:border-accent/50 focus:outline-none';
 
   return (
     <div className="animate-fade-in space-y-5">
@@ -480,12 +480,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             onClick={handleExportPng}
             disabled={graphData.nodes.length === 0}
             title={tr('graph.exportTitle')}
+            className="min-h-[44px] w-full sm:w-auto"
           >
             <Download size={14} aria-hidden="true" /> {tr('graph.exportPng')}
           </Button>
           <Button
             variant="outline"
             onClick={() => { setConnectionError(null); setIsConnectionDialogOpen(true); }}
+            className="min-h-[44px] w-full sm:w-auto"
           >
             <Plus size={15} aria-hidden="true" /> {tr('graph.addConn')}
           </Button>
@@ -494,6 +496,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             onClick={() => setIsStatsOpen(value => !value)}
             aria-expanded={isStatsOpen}
             aria-controls="graph-analytics-panel"
+            className="min-h-[44px] w-full sm:w-auto"
           >
             <BarChart3 size={14} aria-hidden="true" /> {tr('graph.stats')}
           </Button>
@@ -506,6 +509,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             <Chip
               active={activeTypes.size === FILTER_ORDER.length}
               onClick={() => setActiveTypes(new Set(FILTER_ORDER))}
+              className="min-h-[44px]"
             >
               {tr('graph.all')}
             </Chip>
@@ -513,7 +517,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               const Icon = NODE_ICONS[type];
               const active = activeTypes.has(type);
               return (
-                <Chip key={type} active={active} onClick={() => toggleType(type)}>
+                <Chip key={type} active={active} onClick={() => toggleType(type)} className="min-h-[44px]">
                   <Icon size={13} aria-hidden="true" /> {graphNodeLabel(type, effective)}
                 </Chip>
               );
@@ -523,7 +527,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           {relationTypes.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr('graph.relFilters')}>
               <span className="type-micro text-faint">{tr('graph.rels')}</span>
-              <Chip active={hiddenRelations.size === 0} onClick={() => setHiddenRelations(new Set())}>
+              <Chip active={hiddenRelations.size === 0} onClick={() => setHiddenRelations(new Set())} className="min-h-[44px]">
                 {tr('graph.allF')}
               </Chip>
               {relationTypes.map(relation => (
@@ -531,6 +535,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                   key={relation}
                   active={!hiddenRelations.has(relation)}
                   onClick={() => toggleRelation(relation)}
+                  className="min-h-[44px]"
                 >
                   {relation in GRAPH_RELATION_LABELS ? graphRelationLabel(relation as GraphRelationType, effective) : relation}
                 </Chip>
@@ -550,7 +555,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               }}
               onFocus={() => setIsSearchOpen(true)}
               placeholder={tr('graph.searchPh')}
-              className="w-full rounded-lg border border-line bg-canvas pl-8 pr-3 py-1.5 text-meta text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
+              className="w-full min-h-[44px] rounded-lg border border-line bg-canvas pl-8 pr-3 py-1.5 text-meta text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
               aria-label={tr('graph.searchPh')}
             />
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
@@ -569,7 +574,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                       key={node.id}
                       type="button"
                       onClick={() => handleSelectSearchResult(node)}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-meta text-ink hover:bg-accent-soft transition-colors"
+                      className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-meta text-ink hover:bg-accent-soft transition-colors"
                     >
                       <Icon size={13} className="shrink-0 text-accent" aria-hidden="true" />
                       <span className="truncate flex-1 font-medium">{node.name}</span>
@@ -584,7 +589,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="relative h-[560px] w-full overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:col-span-2">
+        <div className="relative h-[420px] w-full overflow-hidden rounded-xl border border-line bg-surface shadow-card sm:h-[500px] lg:col-span-2 lg:h-[560px]">
           {isLoading ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted">
               <Loader2 className="animate-spin text-accent" size={28} aria-hidden="true" />
@@ -641,7 +646,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         </div>
 
         {/* Accessible detail panel */}
-        <div className="max-h-[560px] space-y-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card" aria-live="polite">
+        <div className="max-h-[420px] space-y-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card sm:max-h-[500px] lg:max-h-[560px]" aria-live="polite">
           {selectedNode ? (
             <>
               <div className="flex items-start gap-2.5">
@@ -660,13 +665,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 role="group"
                 aria-label={tr('graph.focusSr')}
               >
-                <Chip active={focusDepth === 0} onClick={() => setFocusDepth(0)}>
+                <Chip active={focusDepth === 0} onClick={() => setFocusDepth(0)} className="min-h-[44px]">
                   {tr('graph.fullGraph')}
                 </Chip>
-                <Chip active={focusDepth === 1} onClick={() => setFocusDepth(1)}>
+                <Chip active={focusDepth === 1} onClick={() => setFocusDepth(1)} className="min-h-[44px]">
                   {tr('graph.neighbors')}
                 </Chip>
-                <Chip active={focusDepth === 2} onClick={() => setFocusDepth(2)}>
+                <Chip active={focusDepth === 2} onClick={() => setFocusDepth(2)} className="min-h-[44px]">
                   {tr('graph.hops2')}
                 </Chip>
               </div>
@@ -676,7 +681,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               )}
 
               {/* Readable metadata (no raw internals) */}
-              <dl className="grid grid-cols-2 gap-2 text-meta">
+              <dl className="grid grid-cols-2 gap-2 break-words text-meta">
                 {selectedNode.meta?.category && (<><dt className="text-faint">{tr('graph.metaCat')}</dt><dd className="text-ink">{selectedNode.meta.category}</dd></>)}
                 {selectedNode.meta?.status && (<><dt className="text-faint">{tr('graph.metaStatus')}</dt><dd className="text-ink">{selectedNode.meta.status}</dd></>)}
                 {selectedNode.meta?.author && (<><dt className="text-faint">{tr('graph.metaAuthor')}</dt><dd className="text-ink">{selectedNode.meta.author}</dd></>)}
@@ -707,7 +712,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                           </span>
                           <button
                             onClick={() => handleSelectNodeClick(counterpartId)}
-                            className="block w-full truncate text-left text-meta text-accent hover:underline"
+                            className="block min-h-[44px] w-full truncate py-1 text-left text-meta text-accent hover:underline"
                           >
                             {counterpartName}
                           </button>
@@ -717,7 +722,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                             onClick={() => setPendingDeleteEdge({ id: edge.id, label: tr('graph.connWith', { rel: relationLabel, name: counterpartName }) })}
                             title={tr('graph.deleteConn')}
                             aria-label={tr('graph.deleteConnSr', { rel: relationLabel, name: counterpartName })}
-                            className="shrink-0 rounded p-1 text-faint transition hover:text-error"
+                            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded p-1 text-faint transition hover:text-error"
                           >
                             <Trash2 size={12} aria-hidden="true" />
                           </button>
@@ -729,11 +734,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button size="sm" variant="outline" onClick={handleSelectedNodeNavigation}>
+                <Button size="sm" variant="outline" onClick={handleSelectedNodeNavigation} className="min-h-[44px]">
                   <ArrowUpRight size={13} aria-hidden="true" /> {tr('graph.open', { label: navigationLabel })}
                 </Button>
                 {(selectedNode.node_type === 'course' || selectedNode.node_type === 'book' || selectedNode.node_type === 'resource') && (
-                  <Button size="sm" variant="solid" onClick={() => onStudyResource(selectedNode.id)}>
+                  <Button size="sm" variant="solid" onClick={() => onStudyResource(selectedNode.id)} className="min-h-[44px]">
                     <Lightbulb size={13} aria-hidden="true" /> {tr('graph.study')}
                   </Button>
                 )}
@@ -755,7 +760,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         <section
           id="graph-analytics-panel"
           aria-label={tr('graph.statsSr')}
-          className="rounded-xl border border-line bg-surface p-5 shadow-card"
+          className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5"
         >
           <div className="mb-4 border-b border-line pb-3">
             <h2 className="type-section text-ink">{tr('graph.statsTitle')}</h2>
@@ -811,7 +816,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStatsNodeClick(entry.id)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-left transition hover:border-accent/40"
+                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-left transition hover:border-accent/40"
                       >
                         <span className="min-w-0 truncate text-meta text-ink">{entry.name}</span>
                         <span className="shrink-0 text-micro text-muted">
@@ -835,7 +840,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStatsNodeClick(entry.id)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-left transition hover:border-accent/40"
+                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-left transition hover:border-accent/40"
                       >
                         <span className="min-w-0 truncate text-meta text-ink">{entry.name}</span>
                         <span className="shrink-0 text-micro text-muted">
@@ -864,7 +869,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStatsNodeClick(entry.id)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-left transition hover:border-accent/40"
+                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-left transition hover:border-accent/40"
                       >
                         <span className="min-w-0 truncate text-meta text-ink">{entry.name}</span>
                         <span className="shrink-0 text-micro text-muted">
@@ -901,13 +906,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="conn-title"
-            className="w-full max-w-md space-y-4 rounded-xl border border-line bg-raised p-5 shadow-pop"
+            className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-5 shadow-pop"
           >
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 id="conn-title" className="type-section flex items-center gap-2 text-ink">
                 <Link2 size={16} className="text-accent" aria-hidden="true" /> {tr('graph.connTitle')}
               </h3>
-              <button type="button" onClick={() => setIsConnectionDialogOpen(false)} aria-label={tr('graph.closeDialog')} className="rounded p-1 text-faint hover:text-ink">
+              <button type="button" onClick={() => setIsConnectionDialogOpen(false)} aria-label={tr('graph.closeDialog')} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1 text-faint hover:text-ink">
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
@@ -965,14 +970,15 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               </div>
             )}
 
-            <div className="flex justify-end gap-2 border-t border-line pt-3">
-              <Button variant="quiet" onClick={() => setIsConnectionDialogOpen(false)}>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+              <Button variant="quiet" onClick={() => setIsConnectionDialogOpen(false)} className="min-h-[44px]">
                 {tr('graph.cancel')}
               </Button>
               <Button
                 variant="solid"
                 type="submit"
                 disabled={isSavingConnection || !connectionForm.sourceId || !connectionForm.targetId || connectionForm.sourceId === connectionForm.targetId}
+                className="min-h-[44px]"
               >
                 {isSavingConnection ? tr('graph.saving') : tr('graph.saveConn')}
               </Button>

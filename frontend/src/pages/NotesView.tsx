@@ -270,6 +270,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
           {notes.length > 0 && (
             <Button
               variant="outline"
+              className="min-h-[44px] w-full sm:w-auto"
               onClick={() => {
                 const md = exportNotesToSingleMarkdown(filteredNotes.length > 0 ? filteredNotes : notes, effective);
                 triggerTextDownload(md, `crossedarts-notas-${new Date().toISOString().slice(0, 10)}.md`);
@@ -279,15 +280,15 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
               <Download size={14} aria-hidden="true" /> {t('notes.exportNotes', { n: filteredNotes.length > 0 ? filteredNotes.length : notes.length })}
             </Button>
           )}
-          <Button variant="solid" onClick={handleStartCreate}>
+          <Button variant="solid" className="min-h-[44px] w-full sm:w-auto" onClick={handleStartCreate}>
             <Plus size={15} aria-hidden="true" /> {t('notes.newNote')}
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Note list (left pane) */}
-        <div className="md:col-span-1">
+        <div className="lg:col-span-1">
           <SearchInput
             label={t('notes.searchLabel')}
             placeholder={t('notes.searchPh')}
@@ -316,7 +317,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
             </div>
           )}
 
-          <div className="max-h-[600px] space-y-2 overflow-y-auto pr-1">
+          <div className="max-h-[320px] space-y-2 overflow-y-auto pr-1 lg:max-h-[600px]">
             {filteredNotes.length === 0 ? (
               <div className="rounded-xl border border-line bg-surface/50 p-4 text-center">
                 <p className="type-meta text-muted">
@@ -396,14 +397,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
         </div>
 
         {/* Document reader / editor (right pane) */}
-        <div className="min-h-[450px] rounded-xl border border-line bg-surface p-6 shadow-card md:col-span-2 sm:p-8">
+        <div className="min-h-[450px] rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6 lg:col-span-2 lg:p-8">
           {isCreating || isEditing ? (
             <form onSubmit={handleSubmitForm} className="space-y-4">
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <h3 className="type-section text-ink">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <h3 className="type-section min-w-0 break-words text-ink">
                   {isCreating ? t('notes.createTitle') : t('notes.editTitle', { title: selectedNote?.title ?? '' })}
                 </h3>
-                <div className="flex items-center gap-1 rounded-lg border border-line bg-canvas p-1" role="tablist">
+                <div className="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-canvas p-1" role="tablist">
                   <button
                     type="button"
                     role="tab"
@@ -488,7 +489,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
 
               {activeTab === 'write' ? (
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                     <label className={LABEL_CLS} htmlFor="note-content">{t('notes.contentLabel')}</label>
                     <button
                       type="button"
@@ -528,11 +529,11 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 border-t border-line pt-3">
-                <Button variant="quiet" onClick={handleCancelForm}>
+              <div className="flex flex-col-reverse gap-2 border-t border-line pt-3 sm:flex-row sm:justify-end">
+                <Button variant="quiet" className="w-full sm:w-auto" onClick={handleCancelForm}>
                   <X size={14} aria-hidden="true" /> {t('notes.cancel')}
                 </Button>
-                <Button variant="solid" type="submit">
+                <Button variant="solid" type="submit" className="min-h-[44px] w-full sm:w-auto">
                   <Save size={14} aria-hidden="true" /> {isCreating ? t('notes.saveNote') : t('notes.saveChanges')}
                 </Button>
               </div>
@@ -590,10 +591,11 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
+                    className="min-h-[40px]"
                     onClick={handleToggleNoteSpeech}
                     title={isPlayingNoteAudio ? t('notes.stopReading') : t('notes.readAloud')}
                   >
@@ -603,6 +605,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                   <Button
                     size="sm"
                     variant="outline"
+                    className="min-h-[40px]"
                     onClick={() => {
                       const md = exportNoteToMarkdown(selectedNote, {
                         resourceTitle: resourceName(selectedNote.resource_id),
@@ -615,10 +618,10 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                   >
                     <Download size={13} aria-hidden="true" /> {t('notes.exportMd')}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={handleStartEdit}>
+                  <Button size="sm" variant="outline" className="min-h-[40px]" onClick={handleStartEdit}>
                     <Edit3 size={13} aria-hidden="true" /> {t('notes.edit')}
                   </Button>
-                  <Button size="sm" variant="danger" onClick={() => setDeleteConfirmOpen(true)}>
+                  <Button size="sm" variant="danger" className="min-h-[40px]" onClick={() => setDeleteConfirmOpen(true)}>
                     <Trash2 size={13} aria-hidden="true" /> {t('notes.delete')}
                   </Button>
                 </div>

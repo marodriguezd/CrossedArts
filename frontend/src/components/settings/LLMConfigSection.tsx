@@ -56,7 +56,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
         description="Elige el motor de inferencia. La privacidad depende del proveedor seleccionado."
       />
 
-      <div className="space-y-4 rounded-xl border border-line bg-surface p-5 shadow-card">
+      <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
         <div>
           <label className={LABEL_CLS} htmlFor="ai-provider">
             Proveedor de inferencia activo
@@ -65,7 +65,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
             id="ai-provider"
             value={aiConfig.provider}
             onChange={(e) => onProviderChange(e.target.value)}
-            className={INPUT_CLS}
+            className={`${INPUT_CLS} min-h-[44px]`}
           >
             <option value="gemini">{t('settings.providerGeminiOption')}</option>
             <option value="demo">Modo demostración / heurístico (sin conexión)</option>
@@ -104,7 +104,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                     onAiConfigChange({ ...aiConfig, geminiModel: e.target.value })
                   }
                   placeholder="gemini-3.5-flash-lite"
-                  className={INPUT_CLS}
+                  className={`${INPUT_CLS} min-h-[44px]`}
                 />
               </div>
               <div>
@@ -120,7 +120,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                   }
                   placeholder="https://crossedarts-gemini-proxy....workers.dev"
                   spellCheck={false}
-                  className={INPUT_CLS}
+                  className={`${INPUT_CLS} min-h-[44px]`}
                 />
               </div>
             </div>
@@ -140,7 +140,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                 placeholder="AQ.... o AIza..."
                 autoComplete="off"
                 spellCheck={false}
-                className={INPUT_CLS}
+                className={`${INPUT_CLS} min-h-[44px]`}
               />
               <p className="type-micro text-meta mt-1.5">{t('settings.geminiKeyHint')}</p>
             </div>
@@ -201,6 +201,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                     variant="solid"
                     disabled={engineStatus === 'loading'}
                     onClick={() => void onActivateLocalAi()}
+                    className="min-h-[44px]"
                   >
                     {runtimeStatus.stage === 'consent-required'
                       ? 'Activar IA local'
@@ -230,7 +231,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                   onAiConfigChange({ ...aiConfig, localModelId: e.target.value })
                 }
                 disabled={gpuReport.state !== 'supported' && !gpuReport.hasWasmFallback}
-                className={INPUT_CLS}
+                className={`${INPUT_CLS} min-h-[44px]`}
               >
                 <optgroup label={t('settings.multilingualGroup')}>
                   <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">
@@ -279,7 +280,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                 </strong>
               </span>
               {engineStatus === 'ready' && (
-                <Button size="sm" variant="quiet" onClick={() => void onReleaseMemory()}>
+                <Button size="sm" variant="quiet" onClick={() => void onReleaseMemory()} className="min-h-[44px]">
                   <Trash2 size={13} aria-hidden="true" /> Liberar memoria
                 </Button>
               )}
@@ -298,10 +299,10 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button size="sm" variant="outline" onClick={onTryLlama}>
+                  <Button size="sm" variant="outline" onClick={onTryLlama} className="min-h-[44px]">
                     Probar con Llama 3.2 1B (WebGPU)
                   </Button>
-                  <Button size="sm" variant="outline" onClick={onSwitchToWasm}>
+                  <Button size="sm" variant="outline" onClick={onSwitchToWasm} className="min-h-[44px]">
                     <Cpu size={13} aria-hidden="true" /> Cambiar a CPU / WASM
                   </Button>
                 </div>
@@ -324,7 +325,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                   onAiConfigChange({ ...aiConfig, ollamaUrl: e.target.value })
                 }
                 placeholder="http://localhost:11434"
-                className={INPUT_CLS}
+                className={`${INPUT_CLS} min-h-[44px]`}
               />
             </div>
             <div>
@@ -339,7 +340,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                   onAiConfigChange({ ...aiConfig, ollamaModel: e.target.value })
                 }
                 placeholder="llama3:8b"
-                className={INPUT_CLS}
+                className={`${INPUT_CLS} min-h-[44px]`}
               />
             </div>
           </div>
@@ -361,7 +362,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                 placeholder="sk-..."
                 autoComplete="off"
                 spellCheck={false}
-                className={INPUT_CLS}
+                className={`${INPUT_CLS} min-h-[44px]`}
               />
               <p className="type-micro text-meta mt-1.5">
                 {aiConfig.apiKey ? t('settings.apiKeySet') : t('settings.apiKeyMemory')}

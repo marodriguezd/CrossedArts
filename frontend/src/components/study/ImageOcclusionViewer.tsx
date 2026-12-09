@@ -65,7 +65,7 @@ export const ImageOcclusionViewer: React.FC<ImageOcclusionViewerProps> = ({
             className="block max-h-[60vh] max-w-full object-contain pointer-events-none"
           />
         ) : (
-          <div className="flex h-64 w-96 items-center justify-center text-sm text-[var(--c-faint)]">
+          <div className="flex h-64 w-full max-w-96 items-center justify-center px-4 text-center text-sm text-[var(--c-faint)]">
             Sin imagen disponible
           </div>
         )}
@@ -127,7 +127,7 @@ export const ImageOcclusionViewer: React.FC<ImageOcclusionViewerProps> = ({
           <button
             type="button"
             onClick={onToggleReveal}
-            className="flex items-center gap-1.5 font-medium text-[var(--c-accent)] hover:underline cursor-pointer"
+            className="flex min-h-[44px] items-center gap-1.5 rounded px-2 py-2 font-medium text-[var(--c-accent)] hover:underline cursor-pointer"
           >
             {isRevealed ? (
               <>

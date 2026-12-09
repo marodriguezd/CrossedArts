@@ -544,7 +544,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     : 'Al inicio';
 
   return (
-    <div className="mx-auto max-w-4xl animate-fade-in space-y-10">
+    <div className="mx-auto max-w-4xl animate-fade-in space-y-8 sm:space-y-10">
       <header className="border-b border-line pb-5">
         <h1 className="type-display text-ink">Ajustes</h1>
         <p className="type-secondary mt-1">
@@ -628,7 +628,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
           }}
         />
 
-        <div className="rounded-xl border border-line bg-surface p-5 shadow-card">
+        <div className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <SemanticIndexSection
             selectedEmbeddingModel={selectedEmbeddingModelId}
             onSelectEmbeddingModel={handleSelectEmbeddingModel}
@@ -645,13 +645,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
           />
         </div>
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           {savedSuccess && (
             <span className="flex items-center gap-1 text-meta text-success" role="status" aria-live="polite">
               <Check size={14} aria-hidden="true" /> Preferencias guardadas correctamente
             </span>
           )}
-          <Button variant="solid" type="submit">
+          <Button variant="solid" type="submit" className="min-h-[44px] w-full sm:w-auto">
             Guardar configuración
           </Button>
         </div>

@@ -301,7 +301,7 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
                   <Button
                     size="sm"
                     variant={index === 0 ? 'solid' : 'outline'}
-                    className="shrink-0 self-start sm:self-auto"
+                    className="min-h-[44px] w-full shrink-0 sm:w-auto sm:self-auto"
                     onClick={() => activateItem(item)}
                   >
                     {item.actionLabel} <ArrowRight size={13} aria-hidden="true" />
@@ -350,13 +350,13 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
       </Panel>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => onNavigate('goals')}>
+        <Button variant="outline" className="min-h-[44px] w-full sm:w-auto" onClick={() => onNavigate('goals')}>
           {t('focus.viewGoals')} <ArrowRight size={14} aria-hidden="true" />
         </Button>
-        <Button variant="outline" onClick={() => onNavigate('analytics')}>
+        <Button variant="outline" className="min-h-[44px] w-full sm:w-auto" onClick={() => onNavigate('analytics')}>
           {t('focus.viewAnalytics')} <ArrowRight size={14} aria-hidden="true" />
         </Button>
-        <Button variant="outline" onClick={() => onNavigate('review')}>
+        <Button variant="outline" className="min-h-[44px] w-full sm:w-auto" onClick={() => onNavigate('review')}>
           {t('focus.goReviewBtn')} <ArrowRight size={14} aria-hidden="true" />
         </Button>
       </div>

@@ -189,6 +189,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
               variant={range === option ? 'solid' : 'outline'}
               aria-pressed={range === option}
               onClick={() => setRange(option)}
+              className="min-h-[44px]"
             >
               {analyticsRangeLabel(option, effective)}
             </Button>
@@ -213,9 +214,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
       {overview && (
         <>
           <section aria-label={t('analytics.periodLabel')} className="grid grid-cols-2 divide-line rounded-xl border border-line bg-surface shadow-card md:grid-cols-4 md:divide-x">
-            <div className="px-4 py-3.5">
+            <div className="min-w-0 px-4 py-3.5">
               <p className="type-micro flex items-center gap-1.5"><Clock size={12} aria-hidden="true" /> {t('analytics.studyTime')}</p>
-              <p className="mt-1 text-xl font-mono font-semibold text-ink">{formatMinutes(overview.studyMinutes, effective)}</p>
+              <p className="mt-1 text-lg font-mono font-semibold text-ink sm:text-xl">{formatMinutes(overview.studyMinutes, effective)}</p>
               <p className="text-micro text-faint">
                 {comparison?.deltaMinutes !== null && comparison?.deltaMinutes !== undefined
                   ? comparison.deltaMinutes >= 0
@@ -224,21 +225,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   : t('analytics.noCompare')}
               </p>
             </div>
-            <div className="border-line px-4 py-3.5 md:border-0">
+            <div className="min-w-0 border-line px-4 py-3.5 md:border-0">
               <p className="type-micro flex items-center gap-1.5"><CalendarDays size={12} aria-hidden="true" /> {t('analytics.activeDays')}</p>
-              <p className="mt-1 text-xl font-mono font-semibold text-ink">{overview.activeDays}</p>
+              <p className="mt-1 text-lg font-mono font-semibold text-ink sm:text-xl">{overview.activeDays}</p>
               <p className="text-micro text-faint">
                 {overview.daysInRange ? t('analytics.ofRange', { n: overview.daysInRange }) : t('analytics.ofHistory')}
               </p>
             </div>
-            <div className="border-t border-line px-4 py-3.5 md:border-0">
+            <div className="min-w-0 border-t border-line px-4 py-3.5 md:border-0">
               <p className="type-micro flex items-center gap-1.5"><ListChecks size={12} aria-hidden="true" /> {t('analytics.sessionsDone')}</p>
-              <p className="mt-1 text-xl font-mono font-semibold text-ink">{overview.sessionsCompleted}</p>
+              <p className="mt-1 text-lg font-mono font-semibold text-ink sm:text-xl">{overview.sessionsCompleted}</p>
               <p className="text-micro text-faint">{t('analytics.perActiveDay', { t: formatMinutes(overview.avgMinutesPerActiveDay, effective) })}</p>
             </div>
-            <div className="border-t border-line px-4 py-3.5 md:border-0">
+            <div className="min-w-0 border-t border-line px-4 py-3.5 md:border-0">
               <p className="type-micro flex items-center gap-1.5"><Flame size={12} aria-hidden="true" /> {t('analytics.streak')}</p>
-              <p className="mt-1 text-xl font-mono font-semibold text-ink">{t('analytics.streakDays', { n: overview.streakDays })}</p>
+              <p className="mt-1 text-lg font-mono font-semibold text-ink sm:text-xl">{t('analytics.streakDays', { n: overview.streakDays })}</p>
               <p className="text-micro text-faint">{t('analytics.streakHint')}</p>
             </div>
           </section>
@@ -282,7 +283,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   onClick={() => setMetric('minutes')}
                   aria-pressed={metric === 'minutes'}
                   className={cn(
-                    'rounded-md px-3 py-1.5 text-meta font-medium transition',
+                    'min-h-[44px] rounded-md px-3 py-1.5 text-meta font-medium transition',
                     metric === 'minutes' ? 'bg-accent-soft text-ink shadow-card' : 'text-muted hover:text-ink'
                   )}
                 >
@@ -293,7 +294,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   onClick={() => setMetric('reviews')}
                   aria-pressed={metric === 'reviews'}
                   className={cn(
-                    'rounded-md px-3 py-1.5 text-meta font-medium transition',
+                    'min-h-[44px] rounded-md px-3 py-1.5 text-meta font-medium transition',
                     metric === 'reviews' ? 'bg-accent-soft text-ink shadow-card' : 'text-muted hover:text-ink'
                   )}
                 >
@@ -306,29 +307,37 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
               <p className="mt-4 type-meta text-muted">{t('analytics.noData')}</p>
             ) : (
               <>
-                <div className="mt-4 flex h-40 items-end gap-[3px]" aria-hidden="true">
-                  {chartPoints.map((point, index) => {
-                    const value = metric === 'minutes' ? point.minutes : point.reviews;
-                    const height = value === 0 ? 2 : Math.max(6, Math.round((value / chartMax) * 100));
-                    return (
-                      <div
-                        key={`${point.date}-${index}`}
-                        className={cn(
-                          'min-w-[3px] flex-1 rounded-t',
-                          value === 0 ? 'bg-line' : 'bg-accent'
-                        )}
-                        style={{ height: `${height}%` }}
-                        title={metric === 'minutes' ? t('analytics.barMin', { label: point.label, v: value }) : t('analytics.barItems', { label: point.label, v: value })}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="mt-1.5 flex justify-between text-micro text-faint" aria-hidden="true">
-                  {chartPoints.map((point, index) =>
-                    index % labelStep === 0 ? (
-                      <span key={`label-${point.date}-${index}`}>{point.label}</span>
-                    ) : null
-                  )}
+                {/* Up to 60 buckets at min 3 px + 3 px gaps need ~360 px: wider
+                    than a 360 px phone once the panel padding is subtracted,
+                    so the chart scrolls horizontally instead of overflowing
+                    the page. */}
+                <div className="mt-4 overflow-x-auto pb-1">
+                  <div className="min-w-[28rem]">
+                    <div className="flex h-40 items-end gap-[3px]" aria-hidden="true">
+                      {chartPoints.map((point, index) => {
+                        const value = metric === 'minutes' ? point.minutes : point.reviews;
+                        const height = value === 0 ? 2 : Math.max(6, Math.round((value / chartMax) * 100));
+                        return (
+                          <div
+                            key={`${point.date}-${index}`}
+                            className={cn(
+                              'min-w-[3px] flex-1 rounded-t',
+                              value === 0 ? 'bg-line' : 'bg-accent'
+                            )}
+                            style={{ height: `${height}%` }}
+                            title={metric === 'minutes' ? t('analytics.barMin', { label: point.label, v: value }) : t('analytics.barItems', { label: point.label, v: value })}
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="mt-1.5 flex justify-between text-micro text-faint" aria-hidden="true">
+                      {chartPoints.map((point, index) =>
+                        index % labelStep === 0 ? (
+                          <span key={`label-${point.date}-${index}`}>{point.label}</span>
+                        ) : null
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Accessible text summary: the same information as a table. */}
@@ -336,7 +345,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   <summary className="cursor-pointer text-meta text-muted focus-visible:underline">
                     {t('analytics.tableToggle')}
                   </summary>
-                  <div className="mt-2 max-h-64 overflow-y-auto">
+                  <div className="mt-2 max-h-64 overflow-y-auto overflow-x-auto">
                     <table className="w-full text-left text-meta">
                       <caption className="sr-only">
                                               {t('analytics.tableCap', { range: analyticsRangeLabel(range, effective), grouped: chartPoints.some(point => point.days > 1) ? t('analytics.tableGrouped') : '' })}
@@ -447,7 +456,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   const width = Math.max(2, Math.round((row.minutes / maxMinutes) * 100));
                   return (
                     <li key={`${row.resourceId ?? 'general'}-${index}`}>
-                      <div className="flex items-baseline justify-between gap-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                         <span className="min-w-0 truncate text-item font-medium text-ink" title={row.label}>
                           {row.label}
                         </span>
@@ -474,7 +483,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
               <ul className="mt-3 divide-y divide-line">
                 {recent.map(({ session, day }) => (
                   <li key={session.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate text-item font-medium text-ink">
                         {session.resource_title || session.lesson_title || t('analytics.general')}
                       </span>
