@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "preview:qa": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "qa:visual": "node scripts/visual-qa.mjs",
-    "qa:embeddings": "node scripts/embedding-qa.mjs"
+    "qa:embeddings": "node scripts/embedding-qa.mjs",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "keywords": [
     "lms",
@@ -42,6 +45,7 @@
     "vis-network": "^10.1.2"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2",
     "@types/canvas-confetti": "^1.9.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
