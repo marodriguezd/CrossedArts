@@ -200,11 +200,29 @@ test('ámbito: el aprendizaje global cuenta para analítica y racha', async () =
 });
 test('ámbito: un respaldo JSON heredado sin `scope` se restaura con su ámbito derivado', async () => {
   await dbBridge.init();
+  const { importJsonBackup, generateJsonBackup } = await import('../src/db/exportImport.ts');
+  const initialDump = generateJsonBackup();
   const course = await dao.createCourse({ title: 'Curso Respaldo Legado', category: 'Test' });
   const courseId = course.id!;
 
   // Respaldo creado por una versión anterior: la fila de sesión NO trae `scope`.
+  // Since point 7 a replace restore is TOTAL, so the payload must be
+  // self-contained: the session's resource row travels in the backup too.
+  // (Before, absent tables kept their rows and the course survived in the
+  // live database; that silent partial mix is exactly what I2 removed.)
   const legacyBackup: Record<string, any[]> = {
+    learning_resource: [{
+      id: courseId,
+      title: 'Curso Respaldo Legado',
+      description: null,
+      cover_path: null,
+      category: 'Test',
+      status: 'NOT_STARTED',
+      source_path: null,
+      type: 'course',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z'
+    }],
     learning_session: [{
       id: 'ss-legacy-backup',
       resource_id: courseId,
@@ -221,19 +239,20 @@ test('ámbito: un respaldo JSON heredado sin `scope` se restaura con su ámbito 
     }]
   };
 
-  const { importJsonBackup } = await import('../src/db/exportImport.ts');
-  await importJsonBackup(legacyBackup);
+  try {
+    await importJsonBackup(legacyBackup);
 
-  const restored = await dao.getStudySessionById('ss-legacy-backup');
-  assert.ok(restored, 'El respaldo heredado se restaura sin perder la sesión');
-  assert.strictEqual(restored!.duration_minutes, 30, 'La actividad del usuario se conserva');
-  assert.strictEqual(
-    restored!.scope,
-    'resource',
-    'El ámbito se deriva de las anclas: el valor por defecto global no se impone'
-  );
-
-  const db = dbBridge.getDatabase();
-  db.run('DELETE FROM learning_session WHERE id = ?', ['ss-legacy-backup']);
-  await dao.deleteCourse(courseId);
+    const restored = await dao.getStudySessionById('ss-legacy-backup');
+    assert.ok(restored, 'El respaldo heredado se restaura sin perder la sesión');
+    assert.strictEqual(restored!.duration_minutes, 30, 'La actividad del usuario se conserva');
+    assert.strictEqual(
+      restored!.scope,
+      'resource',
+      'El ámbito se deriva de las anclas: el valor por defecto global no se impone'
+    );
+  } finally {
+    // The restore emptied the other tables: put the previous state back so
+    // later tests in this file still see the demo library.
+    await importJsonBackup(initialDump);
+  }
 });
