@@ -135,8 +135,15 @@ export function validateCoursePackage(data: unknown, lang: LanguageCode = 'es'):
     };
   }
 
+  // The version must match EXACTLY. 0 and 1.5 are not readable older
+  // versions: they are malformed packages.
   const version = data.version;
-  if (typeof version !== 'number' || !Number.isFinite(version)) {
+  if (
+    typeof version !== 'number' ||
+    !Number.isFinite(version) ||
+    !Number.isInteger(version) ||
+    version < COURSE_PACKAGE_VERSION
+  ) {
     return { valid: false, error: translateKey(lang, 'pkg.badVersion') };
   }
   if (version > COURSE_PACKAGE_VERSION) {
@@ -153,34 +160,170 @@ export function validateCoursePackage(data: unknown, lang: LanguageCode = 'es'):
   if (typeof (resource as any).type !== 'string' || !(resource as any).type.trim()) {
     return { valid: false, error: 'El recurso del paquete no declara su tipo.' };
   }
+  for (const field of ['description', 'category', 'cover_path']) {
+    const value = (resource as any)[field];
+    if (value !== undefined && value !== null && typeof value !== 'string') {
+      return { valid: false, error: translateKey(lang, 'pkg.badResource') };
+    }
+  }
 
-  const listChecks: Array<[string, unknown]> = [
-    ['modules', data.modules],
-    ['lessons', data.lessons],
-    ['practiceWork', data.practiceWork]
-  ];
-  for (const [name, value] of listChecks) {
-    if (value === undefined || value === null) continue;
+  const modules = (data.modules ?? []) as unknown[];
+  const lessons = (data.lessons ?? []) as unknown[];
+  const practiceWork = (data.practiceWork ?? []) as unknown[];
+  for (const [name, value] of [
+    ['modules', modules],
+    ['lessons', lessons],
+    ['practiceWork', practiceWork]
+  ] as const) {
     if (!Array.isArray(value)) {
       return { valid: false, error: `El campo "${name}" del paquete debe ser una lista.` };
     }
-    for (let i = 0; i < value.length; i += 1) {
-      if (!hasValidId(value[i])) {
-        return { valid: false, error: `El elemento ${i + 1} de "${name}" no tiene un id válido.` };
-      }
+  }
+
+  // Ids are global: the import plan keeps one `existing` set for all four
+  // tables, so an id may not repeat within a list or across lists either.
+  const seenIds = new Set<string>([String((resource as any).id)]);
+  const duplicateId = (id: string): string | null => {
+    if (seenIds.has(id)) return id;
+    seenIds.add(id);
+    return null;
+  };
+  const badId = (list: string, index: number): string =>
+    `El elemento ${index + 1} de "${list}" no tiene un id válido.`;
+  const isFiniteNumber = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value);
+  const isOptionalFiniteNumber = (value: unknown): boolean =>
+    value === undefined || value === null || isFiniteNumber(value);
+  const isOptionalString = (value: unknown): boolean =>
+    value === undefined || value === null || typeof value === 'string';
+
+  for (let i = 0; i < modules.length; i += 1) {
+    const module = modules[i] as any;
+    if (!hasValidId(module)) {
+      return { valid: false, error: badId('modules', i) };
+    }
+    const dup = duplicateId(String(module.id));
+    if (dup) {
+      return { valid: false, error: translateKey(lang, 'pkg.duplicateId', { id: dup }) };
+    }
+    if (
+      typeof module.title !== 'string' ||
+      !module.title.trim() ||
+      !isOptionalFiniteNumber(module.order_index)
+    ) {
+      return { valid: false, error: translateKey(lang, 'pkg.badModule', { id: String(module.id) }) };
     }
   }
 
   // Every lesson must point at a module present in the package: a package with
   // orphan lessons would produce broken courses on import.
-  const moduleIds = new Set(((data.modules as any[]) || []).map((m) => m.id));
-  for (const lesson of ((data.lessons as any[]) || [])) {
+  const moduleIds = new Set((modules as any[]).map((m) => m.id));
+  for (let i = 0; i < lessons.length; i += 1) {
+    const lesson = lessons[i] as any;
+    if (!hasValidId(lesson)) {
+      return { valid: false, error: badId('lessons', i) };
+    }
+    const dup = duplicateId(String(lesson.id));
+    if (dup) {
+      return { valid: false, error: translateKey(lang, 'pkg.duplicateId', { id: dup }) };
+    }
     if (typeof lesson.module_id !== 'string' || !moduleIds.has(lesson.module_id)) {
       return {
         valid: false,
         error: `La lección "${lesson.id}" apunta a un módulo que no está en el paquete.`
       };
     }
+    // Required lesson fields: title is NOT NULL in the schema, and a bad
+    // duration or type would only fail halfway through the import.
+    if (
+      typeof lesson.title !== 'string' ||
+      !lesson.title.trim() ||
+      !isOptionalFiniteNumber(lesson.order_index) ||
+      (lesson.duration_minutes !== undefined &&
+        lesson.duration_minutes !== null &&
+        (!isFiniteNumber(lesson.duration_minutes) || lesson.duration_minutes < 0)) ||
+      (lesson.lesson_type !== undefined &&
+        lesson.lesson_type !== null &&
+        (typeof lesson.lesson_type !== 'string' || !lesson.lesson_type.trim())) ||
+      !isOptionalString(lesson.content) ||
+      !isOptionalString(lesson.media_url)
+    ) {
+      return { valid: false, error: translateKey(lang, 'pkg.badLesson', { id: String(lesson.id) }) };
+    }
+  }
+
+  const lessonIds = new Set((lessons as any[]).map((l) => l.id));
+  for (let i = 0; i < practiceWork.length; i += 1) {
+    const work = practiceWork[i] as any;
+    if (!hasValidId(work)) {
+      return { valid: false, error: badId('practiceWork', i) };
+    }
+    const dup = duplicateId(String(work.id));
+    if (dup) {
+      return { valid: false, error: translateKey(lang, 'pkg.duplicateId', { id: dup }) };
+    }
+    const lessonId = work.lesson_id ?? null;
+    if (
+      typeof work.title !== 'string' ||
+      !work.title.trim() ||
+      (work.kind !== undefined &&
+        work.kind !== null &&
+        (typeof work.kind !== 'string' || !work.kind.trim())) ||
+      (work.status !== undefined &&
+        work.status !== null &&
+        (typeof work.status !== 'string' || !work.status.trim())) ||
+      !isOptionalString(work.description) ||
+      !isOptionalString(work.notes) ||
+      // A practice item is anchored to a lesson of the package: the package is
+      // self-contained, so a lesson_id outside it names a lesson that does
+      // not exist for this import.
+      (lessonId !== null && (typeof lessonId !== 'string' || !lessonIds.has(lessonId)))
+    ) {
+      return { valid: false, error: translateKey(lang, 'pkg.badPracticeWork', { id: String(work.id) }) };
+    }
+  }
+
+  // The optional course/book sections, when present, must be objects with
+  // sane fields. A resource is either a course or a book, never both.
+  const course = data.course ?? null;
+  const book = data.book ?? null;
+  if (course !== null && book !== null) {
+    return { valid: false, error: translateKey(lang, 'pkg.badCourseBook') };
+  }
+  for (const section of [course, book]) {
+    if (section === null) continue;
+    if (!isPlainObject(section)) {
+      return { valid: false, error: translateKey(lang, 'pkg.badCourseBook') };
+    }
+  }
+  if (isPlainObject(course)) {
+    if (
+      !isOptionalString(course.instructor) ||
+      !isOptionalString(course.difficulty) ||
+      (course.total_duration_minutes !== undefined &&
+        course.total_duration_minutes !== null &&
+        (!isFiniteNumber(course.total_duration_minutes) || course.total_duration_minutes < 0)) ||
+      (course.total_lessons !== undefined &&
+        course.total_lessons !== null &&
+        (!isFiniteNumber(course.total_lessons) || course.total_lessons < 0))
+    ) {
+      return { valid: false, error: translateKey(lang, 'pkg.badCourseBook') };
+    }
+  }
+  if (isPlainObject(book)) {
+    if (
+      !isOptionalString(book.author) ||
+      !isOptionalString(book.isbn) ||
+      (book.page_count !== undefined &&
+        book.page_count !== null &&
+        (!isFiniteNumber(book.page_count) || book.page_count < 0))
+    ) {
+      return { valid: false, error: translateKey(lang, 'pkg.badCourseBook') };
+    }
+  }
+
+  if (data.exportedAt !== undefined && typeof data.exportedAt !== 'string') {
+    return { valid: false, error: translateKey(lang, 'pkg.badFormat') };
   }
 
   return { valid: true, package: data as unknown as CoursePackage };
