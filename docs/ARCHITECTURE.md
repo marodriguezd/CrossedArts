@@ -27,6 +27,12 @@ CrossedArts is a **local-first, offline-capable learning operating system**.
    - Static SPA (React 19 + TypeScript + Vite) deployed to GitHub Pages (`main -> GitHub Actions -> GitHub Pages`).
    - SQLite WASM (`sql-wasm.wasm`) is shipped locally in `frontend/public/`—zero external CDN script dependencies.
    - Optional Python FastAPI backend for offline batch processing and heavy metadata extraction.
+7. **Backend as a parallel store — product decision (Dec 2026)**:
+   - The backend keeps its **own** SQLite database (`<data_dir>/crossedarts.db`, see `backend/app/core/settings.py`) with its own copies of: content structure (`course`, `module`, `lesson`, `task`, `learning_resource`, `book`, `media_asset`), learning activity (`learning_session`, `note`, `media_progress`, `quiz`), knowledge (`concept`, `knowledge_connection`), AI/derived data (`extracted_metadata`, `transcript`, `transcript_segment`, `content_index`, `embedding_record`), and planning (`learning_path`, `learning_path_item`, `study_plan`). Progress is derived from sessions/lessons, not stored as a separate table.
+   - The browser never reads the backend database and the backend never reads the browser's IndexedDB. The frontend makes no HTTP calls to the backend at all — its only outbound calls are to the configured AI providers (Gemini proxy/direct, Ollama, OpenAI).
+   - The two copies can diverge, silently, by design: there is **no synchronization and no warning**. A note created in the browser does not exist in the backend database, and a batch ingestion run on the backend does not appear in the browser.
+   - **Decision: no synchronization is planned.** The browser (SQLite WASM + IndexedDB) remains the single canonical source of truth for learning state (principle 1). The backend stays an optional helper for batch ingestion and server-side LLM orchestration; its database is its own working copy, not a replica. This resolves the audit finding "backend is a second, disconnected learning-state store" (audit 2026-12-09) without writing sync code.
+   - If synchronization is ever reconsidered, it must be an explicit, user-approved export/import using the existing JSON backup format (v2 / merge import), never silent or automatic, one direction at a time, and the decision must be recorded here before any code is written. No frontend wiring to the backend until then.
 
 ---
 
