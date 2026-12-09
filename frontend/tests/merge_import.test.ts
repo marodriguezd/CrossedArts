@@ -291,6 +291,66 @@ test('merge plan: orphans are reported and never inserted, transitively', () => 
   assert.equal(plan.totalNew, 0);
 });
 
+test('merge plan: a flashcard without resource_id is merged, not orphaned (B1)', () => {
+  const local = baseLocal();
+  const incoming = emptyDump();
+  const cardFields = {
+    card_type: 'standard', extra_data: null, repetition_count: 0, interval_days: 1,
+    ease_factor: 2.5, due_date: '2026-02-01T00:00:00Z', last_reviewed: null
+  };
+  incoming.flashcard = [
+    // Lesson-scoped: valid lesson anchor, no resource anchor.
+    {
+      id: 'card-lesson', resource_id: null, lesson_id: 'les-1',
+      front: 'Pregunta de lección', back: 'Respuesta', ...cardFields
+    },
+    // Standalone: no anchors at all.
+    {
+      id: 'card-standalone', resource_id: null, lesson_id: null,
+      front: 'Pregunta suelta', back: 'Respuesta', ...cardFields
+    },
+    // Ghost resource: still an orphan.
+    {
+      id: 'card-ghost', resource_id: 'res-ghost', lesson_id: null,
+      front: 'Pregunta fantasma', back: 'Respuesta', ...cardFields
+    }
+  ];
+
+  const plan = planMergeBackup(incoming, local, { mode: 'add-only' });
+  const flashcards = plan.tables.find((entry) => entry.table === 'flashcard')!;
+  assert.deepEqual(flashcards.toCreate, ['card-lesson', 'card-standalone']);
+  assert.deepEqual(
+    flashcards.orphans.map((orphan) => orphan.id),
+    ['card-ghost']
+  );
+  assert.equal(plan.totalOrphans, 1);
+});
+
+test('merge plan: a conflicting flashcard whose resource was deep-copied attaches to the copy', () => {
+  const local = baseLocal();
+  const incoming = emptyDump();
+  // The resource conflicts (different title) and is deep-copied; the
+  // flashcard conflicts too (different front). The flashcard copy must
+  // point at the copied resource, not be dropped.
+  incoming.learning_resource = [
+    { ...local.learning_resource[0], title: 'Curso entrante DISTINTO' }
+  ];
+  incoming.flashcard = [
+    {
+      ...local.flashcard[0],
+      front: 'Pregunta entrante DISTINTA'
+    }
+  ];
+
+  const plan = planMergeBackup(incoming, local, { mode: 'merge', copyConflicts: true });
+  const resources = plan.tables.find((entry) => entry.table === 'learning_resource')!;
+  assert.equal(resources.copies.length, 1);
+  const resourceCopyId = resources.copies[0].toId;
+  const flashcards = plan.tables.find((entry) => entry.table === 'flashcard')!;
+  assert.equal(flashcards.copies.length, 1);
+  assert.equal(flashcards.copies[0].row.resource_id, resourceCopyId);
+});
+
 test('merge plan: concept merges by name, connection by triple', () => {
   const local = baseLocal();
   const incoming = emptyDump();
@@ -365,6 +425,36 @@ test('importJsonBackupMerge: inserts a new hierarchy in FK order and is idempote
 
     const db = dbBridge.getDatabase();
     assert.equal(db.exec("SELECT title FROM lesson WHERE id = 'merge-les'")[0].values[0][0], 'Lección fusionada');
+
+    // Second merge of the same backup creates nothing: idempotent.
+    const second = await importJsonBackupMerge(incoming, { mode: 'add-only' });
+    assert.equal(second.created, 0);
+    assert.ok(second.skipped > 0);
+  } finally {
+    await importJsonBackup(initialDump);
+  }
+});
+
+test('importJsonBackupMerge: a flashcard without resource_id is inserted, not dropped (B1)', async () => {
+  await dbBridge.init();
+  const initialDump = generateJsonBackup();
+  try {
+    const incoming = JSON.parse(JSON.stringify(initialDump)) as Record<string, any[]>;
+    (incoming.flashcard as any[]).push({
+      id: 'card-standalone', resource_id: null, lesson_id: null,
+      front: 'Pregunta suelta', back: 'Respuesta',
+      card_type: 'standard', extra_data: null, repetition_count: 0, interval_days: 1,
+      ease_factor: 2.5, due_date: '2026-02-01T00:00:00Z', last_reviewed: null
+    });
+
+    const first = await importJsonBackupMerge(incoming, { mode: 'add-only' });
+    assert.equal(first.created, 1);
+    assert.equal(first.orphans, 0);
+
+    const db = dbBridge.getDatabase();
+    const rows = db.exec("SELECT front, resource_id FROM flashcard WHERE id = 'card-standalone'");
+    assert.equal(rows[0].values[0][0], 'Pregunta suelta');
+    assert.equal(rows[0].values[0][1], null);
 
     // Second merge of the same backup creates nothing: idempotent.
     const second = await importJsonBackupMerge(incoming, { mode: 'add-only' });
