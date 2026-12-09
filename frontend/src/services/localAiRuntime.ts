@@ -122,7 +122,7 @@ export const LOCAL_AI_CACHED_MODEL_KEY = 'crossedarts_local_ai_cached_model';
 const INITIAL_LLM_STATUS: LocalAiStatus = {
   stage: 'idle',
   progress: 0,
-  message: 'IA local en reposo'
+  message: tr('ai.local.idle')
 };
 
 const INITIAL_SEMANTIC_STATUS: SemanticStatus = {
@@ -193,19 +193,22 @@ function categorizeLlmError(err: any): Pick<LocalAiStatus, 'errorCategory' | 'er
   }
   return {
     errorCategory: 'initialization-failed',
-    errorAction: 'Vuelve a intentarlo cuando quieras; tus datos no se han modificado.'
+      errorAction: tr('ai.local.retryUnchanged')
   };
 }
 
 function stageFromProgress(progress: LoadingProgress): Pick<LocalAiStatus, 'stage' | 'message'> {
   const text = (progress.text || '').toLowerCase();
   if (text.includes('fetch') || text.includes('descarg') || text.includes('download')) {
-    return { stage: 'downloading', message: `Descargando recursos… ${progress.progress}%` };
+    return {
+      stage: 'downloading',
+      message: tr('ai.local.downloading', { progress: progress.progress })
+    };
   }
   if (text.includes('compil') || text.includes('shader') || text.includes('wasm')) {
-    return { stage: 'compiling', message: 'Compilando…' };
+    return { stage: 'compiling', message: tr('ai.local.compiling') };
   }
-  return { stage: 'preparing', message: 'Preparando tu IA…' };
+  return { stage: 'preparing', message: tr('ai.local.preparing') };
 }
 
 export class LocalAiRuntime {
@@ -319,7 +322,7 @@ export class LocalAiRuntime {
       return this.setLlmStatus({
         stage: 'ready',
         progress: 100,
-        message: 'Listo',
+        message: tr('ai.local.ready'),
         modelId: loadedId ?? undefined,
         modelName: loadedId ? this.deps.getModelDefinition(loadedId)?.name : undefined
       });
@@ -331,7 +334,7 @@ export class LocalAiRuntime {
       .catch((err: any) => this.setLlmStatus({
         stage: 'error',
         progress: 0,
-        message: err?.message || 'No se pudo preparar la IA local.',
+        message: err?.message || tr('ai.local.prepareFailed'),
         ...categorizeLlmError(err)
       }))
       .finally(() => { this.inFlightLlm = null; });
@@ -340,7 +343,7 @@ export class LocalAiRuntime {
   }
 
   private async prepareLlm(options?: { overrideModelId?: string; task?: AIModelTask }): Promise<LocalAiStatus> {
-    this.setLlmStatus({ stage: 'preparing', progress: 0, message: 'Preparando tu IA…', errorCategory: undefined, errorAction: undefined });
+    this.setLlmStatus({ stage: 'preparing', progress: 0, message: tr('ai.local.preparing'), errorCategory: undefined, errorAction: undefined });
 
     const cap = await this.deps.detectCapabilities();
     const capabilities = {
@@ -394,7 +397,7 @@ export class LocalAiRuntime {
       return this.setLlmStatus({
         stage: 'consent-required',
         progress: 0,
-        message: `Para activar la IA local necesitamos descargar aproximadamente ${model.downloadSizeApprox}. Después podrás usarla sin conexión.`,
+        message: tr('ai.local.downloadNeeded', { size: model.downloadSizeApprox }),
         modelId: model.id,
         modelName: model.name,
         downloadSize: model.downloadSizeApprox
@@ -434,7 +437,9 @@ export class LocalAiRuntime {
       this.setLlmStatus({
         stage: 'preparing',
         progress: 0,
-        message: isFallback ? `Ajustando a ${candidate.name} por límites de memoria GPU…` : 'Preparando tu IA…',
+        message: isFallback
+          ? tr('ai.local.adjustingFallback', { model: candidate.name })
+          : tr('ai.local.preparing'),
         modelId: candidate.id,
         modelName: candidate.name
       });
@@ -445,7 +450,12 @@ export class LocalAiRuntime {
           this.setLlmStatus({
             stage: mapped.stage,
             progress: Math.max(0, Math.min(100, progress.progress || 0)),
-            message: isFallback ? `Descargando ${candidate.name} (${progress.progress || 0}%) por límites de VRAM…` : mapped.message,
+            message: isFallback
+              ? tr('ai.local.downloadingFallback', {
+                  model: candidate.name,
+                  progress: progress.progress || 0
+                })
+              : mapped.message,
             modelId: candidate.id,
             modelName: candidate.name
           });
@@ -455,7 +465,9 @@ export class LocalAiRuntime {
         return this.setLlmStatus({
           stage: 'ready',
           progress: 100,
-          message: isFallback ? `Listo con ${candidate.name} (configuración más ligera adaptada a tu hardware)` : 'Listo',
+          message: isFallback
+            ? tr('ai.local.readyFallback', { model: candidate.name })
+            : tr('ai.local.ready'),
           modelId: candidate.id,
           modelName: candidate.name,
           errorCategory: undefined,
@@ -468,7 +480,7 @@ export class LocalAiRuntime {
       }
     }
 
-    throw lastError instanceof Error ? lastError : new Error('No se pudo preparar la IA local.');
+    throw lastError instanceof Error ? lastError : new Error(tr('ai.local.prepareFailed'));
   }
 
   /**

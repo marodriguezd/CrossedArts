@@ -90,15 +90,15 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
       <section aria-labelledby="settings-storage" className="space-y-4">
         <SectionHeading
           id="settings-storage"
-          title="Almacenamiento y respaldos"
-          description="SQLite WASM e IndexedDB: tus datos nunca salen de este navegador."
+          title={t('settings.db.title')}
+          description={t('settings.db.desc')}
         />
 
         <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-item text-ink">
               <Database size={17} className="text-accent" aria-hidden="true" />
-              Base de datos local
+              {t('settings.db.localDb')}
             </span>
             <Badge
               tone={
@@ -109,28 +109,32 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
                     : 'error'
               }
             >
-              Estado: {storageReport.state.toUpperCase()}
+              {t('settings.db.state.label', {
+                state: t(`settings.db.state.${storageReport.state}`)
+              })}
             </Badge>
           </div>
 
           {/* Real storage metrics */}
           <dl className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-canvas p-3 text-meta sm:grid-cols-3">
             <div>
-              <dt className="text-faint">Tamaño BD SQLite</dt>
+              <dt className="text-faint">{t('settings.db.dbSize')}</dt>
               <dd className="font-mono text-ink">
                 {storageReport.databaseSizeBytes
                   ? `${(storageReport.databaseSizeBytes / 1024).toFixed(1)} KB`
-                  : 'Desconocido'}
+                  : t('settings.db.unknown')}
               </dd>
             </div>
             <div>
               <dt className="text-faint">IndexedDB</dt>
               <dd className="font-mono text-ink">
-                {storageReport.hasIndexedDB ? 'Disponible (navegador)' : 'No soportado (memoria)'}
+                  {storageReport.hasIndexedDB
+                    ? t('settings.db.available')
+                    : t('settings.db.notSupported')}
               </dd>
             </div>
             <div>
-              <dt className="text-faint">Última persistencia</dt>
+              <dt className="text-faint">{t('settings.db.lastPersisted')}</dt>
               <dd className="font-mono text-ink">{lastPersistedFormatted}</dd>
             </div>
           </dl>
@@ -179,13 +183,13 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Button variant="outline" onClick={onExportSqlite} className="min-h-[44px]">
-              <Download size={15} aria-hidden="true" /> Exportar (.sqlite)
+              <Download size={15} aria-hidden="true" /> {t('settings.db.exportSqlite')}
             </Button>
             <Button variant="outline" onClick={() => void onExportJson()} className="min-h-[44px]">
-              <Download size={15} aria-hidden="true" /> Exportar JSON
+              <Download size={15} aria-hidden="true" /> {t('settings.db.exportJson')}
             </Button>
             <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
-              <Upload size={15} aria-hidden="true" /> Importar respaldo
+              <Upload size={15} aria-hidden="true" /> {t('settings.db.importBackup')}
               <input
                 type="file"
                 accept=".sqlite,.db,.json"
@@ -291,9 +295,9 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
 
           {/* Course packages */}
           <div className="rounded-lg border border-line bg-canvas p-3">
-            <p className="type-micro mb-2">Paquete de curso</p>
+            <p className="type-micro mb-2">{t('settings.db.packageTitle')}</p>
             <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
-              <Upload size={15} aria-hidden="true" /> Importar paquete (.json)
+              <Upload size={15} aria-hidden="true" /> {t('settings.db.importPackage')}
               <input
                 type="file"
                 accept=".json"
@@ -302,9 +306,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
               />
             </label>
             <p className="type-meta mt-2 text-muted">
-              Importar un paquete de curso AÑADE el material (recurso, módulos, lecciones y trabajo
-              práctico) sin borrar ni sobrescribir nada de lo que ya tienes. Exporta un paquete desde
-              el detalle de cualquier recurso.
+              {t('settings.db.packageBody')}
             </p>
             {packageFeedback && (
               <InlineStatus tone={packageFeedback.type === 'success' ? 'success' : 'error'}>
@@ -320,7 +322,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
 
           {lastExported && (
             <p className="flex items-center gap-1 text-meta text-success">
-              <Check size={13} aria-hidden="true" /> Último respaldo descargado:{' '}
+              <Check size={13} aria-hidden="true" /> {t('settings.db.lastExported')}{' '}
               <span className="font-mono text-muted">{lastExported}</span>
             </p>
           )}
@@ -369,9 +371,9 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
       {/* Confirmation dialogs */}
       <ConfirmDialog
         isOpen={!!pendingImport}
-        title="Restaurar base de datos"
-        consequence={`Esta acción reemplazará por completo tus datos locales actuales con el contenido de "${pendingImport?.name || ''}". Asegúrate de haber realizado un respaldo previo si deseas conservarlos.`}
-        confirmLabel="Restaurar"
+        title={t('settings.db.restoreTitle')}
+        consequence={t('settings.db.restoreConsequence', { file: pendingImport?.name || '' })}
+        confirmLabel={t('settings.db.restoreConfirm')}
         onCancel={onClosePendingImport}
         onConfirm={onExecuteImport}
       />

@@ -11,6 +11,7 @@ export interface AppearanceSectionProps {
 }
 
 export const ThemeToggle: React.FC = () => {
+  const { t } = useLanguage();
   const [currentTheme, setCurrentTheme] = React.useState<ThemeMode>(getTheme());
 
   const handleSelect = (mode: ThemeMode) => {
@@ -21,7 +22,7 @@ export const ThemeToggle: React.FC = () => {
   return (
     <div
       role="radiogroup"
-      aria-label="Tema"
+      aria-label={t('settings.theme.label')}
       className="inline-flex rounded-lg border border-line bg-canvas p-1"
     >
       <button
@@ -36,7 +37,7 @@ export const ThemeToggle: React.FC = () => {
         }`}
       >
         <Sun size={14} aria-hidden="true" />
-        <span>Claro</span>
+        <span>{t('settings.theme.light')}</span>
       </button>
       <button
         type="button"
@@ -50,7 +51,7 @@ export const ThemeToggle: React.FC = () => {
         }`}
       >
         <Moon size={14} aria-hidden="true" />
-        <span>Oscuro</span>
+        <span>{t('settings.theme.dark')}</span>
       </button>
     </div>
   );
@@ -64,19 +65,19 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = () => {
       <section aria-labelledby="settings-theme" className="space-y-4">
         <SectionHeading
           id="settings-theme"
-          title="Apariencia"
-          description="El tema se guarda localmente y se aplica antes de la primera carga."
+          title={t('settings.appearance.title')}
+          description={t('settings.appearance.desc')}
         />
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex items-start gap-3">
             <Palette size={17} className="mt-0.5 text-accent" aria-hidden="true" />
             <div>
-              <p className="text-item text-ink">Tema de la aplicación</p>
+              <p className="text-item text-ink">{t('settings.appearance.themeLabel')}</p>
               <p className="type-meta mt-0.5 max-w-md">
-                <strong className="text-muted">Claro (crema)</strong> es el tema por defecto:{' '}
-                superficies cálidas, tinta carbón y acento ciruela contenido.{' '}
-                <strong className="text-muted">Oscuro (carbón)</strong> es bajo en saturación y brillo,
-                sin negros puros ni morados neón.
+                <strong className="text-muted">{t('settings.appearance.lightName')}</strong>{' '}
+                {t('settings.appearance.lightDesc')}{' '}
+                <strong className="text-muted">{t('settings.appearance.darkName')}</strong>{' '}
+                {t('settings.appearance.darkDesc')}
               </p>
             </div>
           </div>
