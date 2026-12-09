@@ -58,6 +58,16 @@ export function buildPracticeWorkTableSql(tableName: string): string {
  * exactly the same definition (a single source of truth): two hand-maintained
  * copies drifted before, and any formatting difference made the migration
  * rerun on every boot.
+ *
+ * Canonical "counts as study" rule (F1): a session counts as study if and
+ * only if `status = 'completed' AND ended_at IS NOT NULL` — the frontend
+ * equivalent of the backend's `finalized AND ended_at IS NOT NULL`.
+ * `status = 'completed'` already IS the formal close marker here (only
+ * `finalizeStudySession` sets it, and only when the session did real work),
+ * so no separate `finalized` column duplicates it on every write. The
+ * predicate lives as a shared constant in `dao/sessionQueries.ts` and every
+ * metric reader uses it; `ended_at` for legacy completed rows is
+ * reconstructed by the backfill in `sqliteBridge` / `exportImport`.
  */
 export function buildLearningSessionTableSql(tableName: string): string {
   return `CREATE TABLE IF NOT EXISTS ${tableName} (

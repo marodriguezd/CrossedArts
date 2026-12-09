@@ -12,7 +12,9 @@
 import { dbBridge } from '../sqliteBridge.ts';
 import {
   SESSION_SELECT,
-  SESSION_LIVE_DURATION_SQL
+  SESSION_LIVE_DURATION_SQL,
+  SESSION_STUDY_PREDICATE,
+  SESSION_STUDY_PREDICATE_ALIASED
 } from './sessionQueries.ts';
 import { mapLearningSessionRow } from './sqlRows.ts';
 import { resolveLocalDay, computeActiveStreak } from '../../services/localDate.ts';
@@ -94,7 +96,7 @@ export const sessionDao = {
     const db = dbBridge.getDatabase();
     const resTotal = db.exec("SELECT COUNT(*) FROM learning_resource")[0]?.values[0][0] as number || 0;
     const resCompleted = db.exec("SELECT COUNT(*) FROM learning_resource WHERE status = 'COMPLETED'")[0]?.values[0][0] as number || 0;
-    const studyMins = db.exec("SELECT SUM(duration_minutes) FROM learning_session")[0]?.values[0][0] as number || 0;
+    const studyMins = db.exec(`SELECT SUM(duration_minutes) FROM learning_session WHERE ${SESSION_STUDY_PREDICATE}`)[0]?.values[0][0] as number || 0;
     const pendingReviews = db.exec("SELECT COUNT(*) FROM flashcard WHERE datetime(due_date) <= datetime('now')")[0]?.values[0][0] as number || 0;
 
     const streakDays = await this.getActiveStreak();
@@ -118,7 +120,7 @@ export const sessionDao = {
     const res = db.exec(`
       SELECT COALESCE(SUM(cards_reviewed), 0), COALESCE(SUM(questions_answered), 0), COALESCE(SUM(correct_answers), 0)
       FROM learning_session
-      WHERE date(started_at, ?) = ?
+      WHERE date(started_at, ?) = ? AND ${SESSION_STUDY_PREDICATE}
     `, [utcOffsetModifier, day]);
     const row = res.length ? res[0].values[0] : [0, 0, 0];
     const flashcards = Number(row[0]) || 0;
@@ -139,7 +141,8 @@ export const sessionDao = {
              COALESCE(SUM(duration_minutes), 0) AS total_minutes,
              COALESCE(SUM(cards_reviewed + questions_answered), 0) AS total_reviews
       FROM learning_session
-      WHERE (cards_reviewed + questions_answered) > 0 OR duration_minutes > 0
+      WHERE ${SESSION_STUDY_PREDICATE}
+        AND ((cards_reviewed + questions_answered) > 0 OR duration_minutes > 0)
       GROUP BY study_day
       ORDER BY study_day ASC
     `, [utcOffsetModifier]);
@@ -164,9 +167,11 @@ export const sessionDao = {
     // stays (a cancelled or activity-less session is not history), and the
     // global scope is no longer dropped: it is a legitimate, explicit session,
     // not a "scopeless" one. No resource_id is invented: `resource_title` and
-    // `lesson_title` still resolve via LEFT JOIN.
+    // `lesson_title` still resolve via LEFT JOIN. The shared study predicate
+    // additionally requires `ended_at`: a completed session without an end
+    // stamp is legacy data, not history (see `sessionQueries.ts`).
     const res = db.exec(`${SESSION_SELECT}
-      WHERE s.status = 'completed'
+      WHERE ${SESSION_STUDY_PREDICATE_ALIASED}
       ORDER BY datetime(s.started_at) DESC, s.id DESC
       LIMIT ?`, [Math.max(1, Math.floor(limit))]);
     if (!res.length) return [];
@@ -263,7 +268,7 @@ export const sessionDao = {
     const res = db.exec(`
       SELECT DISTINCT date(started_at, ?) AS study_day
       FROM learning_session
-      WHERE duration_minutes > 0
+      WHERE ${SESSION_STUDY_PREDICATE} AND duration_minutes > 0
       ORDER BY study_day DESC
     `, [utcOffsetModifier]);
 
@@ -276,17 +281,17 @@ export const sessionDao = {
     const db = dbBridge.getDatabase();
     const res = sinceIso
       ? db.exec(
-          "SELECT COALESCE(SUM(duration_minutes), 0) FROM learning_session WHERE datetime(started_at) >= datetime(?)",
+          `SELECT COALESCE(SUM(duration_minutes), 0) FROM learning_session WHERE ${SESSION_STUDY_PREDICATE} AND datetime(started_at) >= datetime(?)`,
           [sinceIso]
         )
-      : db.exec('SELECT COALESCE(SUM(duration_minutes), 0) FROM learning_session');
+      : db.exec(`SELECT COALESCE(SUM(duration_minutes), 0) FROM learning_session WHERE ${SESSION_STUDY_PREDICATE}`);
     return res.length ? Number(res[0].values[0][0]) || 0 : 0;
   },
   async getSessionsForAnalytics(): Promise<LearningSession[]> {
     const db = dbBridge.getDatabase();
     const res = db.exec(
       `${SESSION_SELECT}
-       WHERE s.status = 'completed'
+       WHERE ${SESSION_STUDY_PREDICATE_ALIASED}
        ORDER BY datetime(s.started_at) ASC, s.id ASC`
     );
     if (!res.length) return [];
