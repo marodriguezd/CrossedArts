@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { dao, setDaoLanguage } from './db/dao.ts';
-import { platformAdapter } from './platform/index.ts';
+import { platformAdapter, platformPairWithHub } from './platform/index.ts';
 import { Shell } from './components/layout/Shell.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { CommandPalette } from './components/common/CommandPalette.ts';
@@ -676,7 +676,7 @@ export const App: React.FC = () => {
     if (initError.code === 'hub-pairing') {
       return (
         <div className="flex min-h-screen w-screen items-center justify-center bg-canvas px-5 py-12 text-ink">
-          <HubPairing onPaired={() => void retryInit()} />
+          <HubPairing onPaired={() => void retryInit()} onPair={platformPairWithHub} />
         </div>
       );
     }

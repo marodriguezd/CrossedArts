@@ -48,5 +48,13 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<!-- The hub is a plain-HTTP server on the user's own LAN (the PC's
+	     address, port 18731): allow local-network HTTP only. Public
+	     hosts stay HTTPS-only (design: docs/capacitor-mobile.md). -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
