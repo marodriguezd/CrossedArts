@@ -13,30 +13,17 @@ import { goalKindLabel } from './goals.ts';
 import { resolveArtifactContextDestination } from './domainLogic.ts';
 
 /**
- * Global command-palette logic (Ctrl+K / Cmd+K).
+ * Global command-palette logic (Ctrl+K / Cmd+K). PURE module: no SQLite,
+ * DOM, network or React, so it tests with `node:test`.
  *
- * This module is PURE: no SQLite, no DOM reads, no network, no React. All
- * palette smarts live here so it tests with `node:test` and no browser.
- *
- * Design call: results are NOT fetched with SQL per keystroke. The palette builds
- * an in-memory catalog (actions, plus the courses, books, and notes `useAppData`
- * already holds, plus flat lesson/concept indexes) and filters locally.
- * Consequences:
- *
- * - Zero network requests and zero queries per keystroke (Rule 1).
- * - Matches from the FIRST character, not the 2-char minimum imposed by
- *   `dao.searchKnowledge` (SQL `LIKE`).
- * - True relevance order, not the DAO's flat alphabetic order.
- * - Diacritic-insensitive: Spanish "Introduccion" must match without accents
- *   even when the user skips the accent.
- * - Also searches note/lesson BODIES, where the user remembers writing
- *   something. `dao.searchKnowledge` did (SQL `LIKE` over `note.content`);
- *   titles-only search would be a regression.
- * - Highlights the match with exact offsets over the original text.
- * - Subsequence fuzzy safety net: "itn" finds "introduccion".
+ * Design call: results are NOT fetched with SQL per keystroke. The palette
+ * builds an in-memory catalog from data already held and filters locally:
+ * zero queries per keystroke, matches from the first character (not the
+ * 2-char SQL `LIKE` minimum), true relevance order, diacritic-insensitive,
+ * searches note/lesson BODIES too (titles-only would be a regression), and
+ * highlights with exact offsets over the original text.
  */
 
-/** Visual/semantic grouping of a palette item. */
 export type PaletteGroup =
   | 'accion'
   | 'meta'
@@ -49,35 +36,19 @@ export type PaletteGroup =
   | 'concepto';
 
 export interface PaletteItem {
-  /** Stable unique id within the catalog. */
   id: string;
   group: PaletteGroup;
   title: string;
   subtitle?: string;
-  /** Icon kind to show. `accion` covers navigation and utilities. */
   icon: GraphNodeType | 'accion';
-  /**
-   * Navigation target of an ENTITY, or `null` when the item is an ACTION (go to
-   * a tab, review, export, switch theme), dispatched through its own callback.
-   */
+/** Navigation target of an ENTITY, or `null` when the item is an ACTION, dispatched through its own callback. */
   destination: ResourceDestination | null;
-  /** Extra aliases/synonyms that must also find it. */
   keywords?: string[];
-  /**
-   * Long text that is also searched: note body, lesson content. The field that
-   * finds things by what was written, not just how they were titled.
-   */
   body?: string;
-  /**
-   * Normalized form of `body`, filled by `buildPaletteCatalog`.
-   *
-   * Exists so bodies are NOT renormalized per keystroke: with 30 long lessons,
-   * renormalizing on every key would be the palette's bottleneck.
-   */
+/** Normalized form of `body`, precomputed by `buildPaletteCatalog`: renormalizing per keystroke would be the palette's bottleneck. */
   bodyNormalized?: string;
 }
 
-/** Lesson index row (`dao.getLessonIndex`). */
 export interface LessonIndexRow {
   lessonId: string;
   lessonTitle: string;
@@ -88,7 +59,6 @@ export interface LessonIndexRow {
   courseTitle: string;
 }
 
-/** Concept index row (`dao.getConceptIndex`). */
 export interface ConceptIndexRow {
   conceptId: string;
   conceptName: string;
@@ -102,7 +72,6 @@ export interface ResourceIndexRow {
   resourceType: string;
 }
 
-/** Practice-work index row (`dao.getPracticeWorkIndex`). */
 export interface PracticeWorkIndexRow {
   practiceId: string;
   practiceTitle: string;
@@ -122,28 +91,19 @@ export interface PaletteCatalogInput {
   lessons: LessonIndexRow[];
   concepts: ConceptIndexRow[];
   resources: ResourceIndexRow[];
-  /** User practice work: evidence without its own view. */
   practiceWork: PracticeWorkIndexRow[];
-  /** User learning goals (optional: legacy catalogs omit them). */
   goals?: readonly LearningGoal[];
-  /** Pending review cards, used to label the review action. */
   pendingReviews: number;
-  /** Resume target: next pending lesson, or null when none remains. */
   continueTarget: { courseId: string; lessonId: string; courseTitle: string; lessonTitle: string } | null;
-  /** True when the current theme is dark. */
   isDarkTheme: boolean;
 }
 
 /**
- * Normalize text while keeping the map to the ORIGINAL indexes.
- *
- * Why normalizing is not enough: `"Introduccion"` is 12 chars in NFC and 13 in
- * NFD, because the accent decomposes into `o` + combining mark. Any `indexOf`
- * over the normalized form returns offsets that do NOT match the original text,
- * and highlighting would split words mid-way. Space collapsing shifts too.
- *
- * `origin[i]` is the original-text index of the char that produced
- * `normalized[i]`. That is what highlights without guessing.
+ * Normalize while keeping the map to ORIGINAL indexes. Trap: "Introducción"
+ * is 12 chars in NFC and 13 in NFD (accent = `o` + combining mark), so
+ * `indexOf` over the normalized form returns offsets that do NOT match the
+ * original text and highlighting would split words. `origin[i]` is the
+ * original index of the char that produced `normalized[i]`.
  */
 export function normalizeWithMap(text: string): { normalized: string; origin: number[] } {
   if (!text) return { normalized: '', origin: [] };
@@ -162,7 +122,6 @@ export function normalizeWithMap(text: string): { normalized: string; origin: nu
 
     for (const piece of folded) {
       if (/\s/.test(piece)) {
-        // Collapse space runs; drop leading ones.
         if (previousWasSpace || normalized.length === 0) continue;
         normalized += ' ';
         origin.push(index);
@@ -175,7 +134,6 @@ export function normalizeWithMap(text: string): { normalized: string; origin: nu
     }
   }
 
-  // Trailing-space text must not leave a tail that breaks search.
   while (normalized.endsWith(' ')) {
     normalized = normalized.slice(0, -1);
     origin.pop();
@@ -184,18 +142,12 @@ export function normalizeWithMap(text: string): { normalized: string; origin: nu
   return { normalized, origin };
 }
 
-/**
- * Normalize a query or text for case/accent/extra-space-insensitive comparison.
- *
- * Delegates to `normalizeWithMap` so needle and haystack ALWAYS share one
- * transform: any divergence would shift the highlighted ranges.
- */
+/** Delegates to `normalizeWithMap` so needle and haystack ALWAYS share one transform: any divergence would shift the highlighted ranges. */
 export function normalizePaletteQuery(query: string): string {
   if (!query) return '';
   return normalizeWithMap(query).normalized;
 }
 
-/** Match-tier scores. Higher is better. */
 export const PALETTE_SCORE = {
   exact: 1000,
   prefix: 800,
@@ -205,27 +157,17 @@ export const PALETTE_SCORE = {
   keyword: 151,
   keywordPrefix: 150,
   keywordInner: 149,
-  /** Body match: the note or lesson mentions it. */
   body: 120,
-  /** Dense-subsequence fuzzy match: "int" ~ "introduccion". */
   fuzzy: 100,
   fuzzyMid: 90,
   fuzzyLow: 80
 } as const;
 
-/**
- * Minimum query length for fuzzy matches.
- *
- * Without this floor, any trigram would match half the library and flood the
- * list with noise. Fuzzy hits also rank last, so they only surface when
- * nothing better matches.
- */
+/** Fuzzy floor: without it, any trigram would match half the library and flood the list with noise. Fuzzy hits also rank last. */
 export const PALETTE_FUZZY_MIN_LENGTH = 3;
 
-/** Characters that mark a word start. */
 const WORD_SEPARATORS = new Set([' ', '-', ':', '>', ',', '.', '/', '(', '¡']);
 
-/** Title tier, keeping the BEST across all occurrences. */
 function bestTitleTier(haystack: string, needle: string): number | null {
   if (!haystack || !needle) return null;
   if (haystack === needle) return PALETTE_SCORE.exact;
@@ -251,13 +193,7 @@ function bestTitleTier(haystack: string, needle: string): number | null {
   return best;
 }
 
-/**
- * Subsequence fuzzy match over title and subtitle.
- *
- * Scores by DENSITY: "int" inside "introduccion" spans almost the whole
- * range and scores high; "itn" covers one in three chars and scores low. This
- * safety net ranks the relevant ahead of the merely possible.
- */
+/** Subsequence fuzzy match scored by DENSITY: "int" inside "introduccion" spans almost the whole range and scores high; "itn" covers one char in three and scores low. */
 function fuzzyScoreFor(item: PaletteItem, normalizedQuery: string): number | null {
   if (normalizedQuery.length < PALETTE_FUZZY_MIN_LENGTH) return null;
 
@@ -288,13 +224,6 @@ function fuzzyScoreFor(item: PaletteItem, normalizedQuery: string): number | nul
   return best;
 }
 
-/**
- * Scores an item against an ALREADY normalized query.
- * Returns `null` when the item does not match at all.
- *
- * Tiers are mutually exclusive per keyword: the strongest available match wins
- * and they evaluate in order. Title outranks everything else.
- */
 export function scorePaletteItem(item: PaletteItem, normalizedQuery: string): number | null {
   if (!normalizedQuery) return 0;
 
@@ -326,14 +255,7 @@ export interface TextRange {
   end: number;
 }
 
-/**
- * Finds all CONTIGUOUS query occurrences in a text and returns ranges as
- * ORIGINAL-TEXT indexes, not normalized-form offsets.
- *
- * Only contiguous matches are highlighted. Fuzzy matches are located by
- * subsequence, so they form no markable span without inventing intermediate
- * chars; they stand out by ranking last.
- */
+/** Only CONTIGUOUS matches are highlighted (ranges are original-text indexes). Fuzzy matches form no markable span without inventing intermediate chars; they stand out by ranking last. */
 export function matchRangesInText(text: string, normalizedQuery: string): TextRange[] {
   if (!text || !normalizedQuery) return [];
   const { normalized, origin } = normalizeWithMap(text);
@@ -352,16 +274,12 @@ export function matchRangesInText(text: string, normalizedQuery: string): TextRa
   return ranges;
 }
 
-/** Renderable text segment, flagged as match or not. */
 export interface HighlightSegment {
   text: string;
   match: boolean;
 }
 
-/**
- * Splits text into alternating segments so matches can be wrapped in `<mark>`.
- * Segments contain exactly the input text: renderers must never rewrite content.
- */
+/** Segments contain exactly the input text: renderers must never rewrite content. */
 export function segmentForHighlight(text: string, ranges: TextRange[]): HighlightSegment[] {
   if (!text) return [];
   if (!ranges.length) return [{ text, match: false }];
@@ -382,10 +300,6 @@ export function segmentForHighlight(text: string, ranges: TextRange[]): Highligh
   return segments;
 }
 
-/**
- * Extracts the matching body fragment, answering "why does this match?"
- * inline. Trims with left context and marks clipping with honest ellipses.
- */
 export function bodySnippet(body: string, normalizedQuery: string, maxLength = 80): string {
   if (!body || !normalizedQuery) return '';
   const ranges = matchRangesInText(body, normalizedQuery);
@@ -397,7 +311,6 @@ export function bodySnippet(body: string, normalizedQuery: string, maxLength = 8
   return `${left > 0 ? '…' : ''}${slice}${left + maxLength < body.length ? '…' : ''}`;
 }
 
-/** Human label per group, reused by the UI. */
 export const PALETTE_GROUP_LABELS: Record<PaletteGroup, string> = {
   accion: translateKey('es', 'palette.group.accion'),
   meta: translateKey('es', 'palette.group.meta'),
@@ -421,7 +334,6 @@ const NAV_ACTION_STRINGS: Record<string, { titleKey: string; subtitleKey: string
   'accion:settings': { titleKey: 'palette.nav.settings', subtitleKey: 'palette.nav.settingsSub' }
 };
 
-/** Navigation actions with localized title/subtitle (Spanish when omitted). */
 export function navigationActions(lang: LanguageCode = 'es'): PaletteItem[] {
   return NAVIGATION_ACTIONS.map(action => {
     const keys = NAV_ACTION_STRINGS[action.id];
@@ -434,12 +346,10 @@ export function navigationActions(lang: LanguageCode = 'es'): PaletteItem[] {
   });
 }
 
-/** Localized palette group label. Defaults to Spanish (callers omit it). */
 export function paletteGroupLabel(group: PaletteGroup, lang: LanguageCode = 'es'): string {
   return translateKey(lang, `palette.group.${group}`);
 }
 
-/** Fixed group order in the palette: predictable at-a-glance view. */
 const GROUP_ORDER: PaletteGroup[] = [
   'accion',
   'meta',
@@ -453,15 +363,9 @@ const GROUP_ORDER: PaletteGroup[] = [
 ];
 
 /**
- * Maps a navigation ACTION id to the top-level tab the app already exposes
- * via `handleNavigateTab`.
- *
- * `ResourceDestination` models an ENTITY destination (course, note, concept),
- * not a UI tab. Navigation actions need the top-level tabs held in `App.tsx`
- * state (`currentTab`), so they dispatch by id rather than destination.
- *
- * Returns `null` for non-navigation actions (continue, review, export, theme
- * switch, AI tutor, folder scan), which use their own callback.
+ * Maps a navigation ACTION id to a top-level tab. `ResourceDestination`
+ * models an ENTITY destination, not a UI tab, so navigation actions
+ * dispatch by id. Returns `null` for non-navigation actions (own callback).
  */
 export function resolveActionTab(actionId: string): string | null {
   switch (actionId) {
@@ -486,14 +390,12 @@ export function resolveActionTab(actionId: string): string | null {
   }
 }
 
-/** Spanish fallback for a static navigation action (the catalogue is the source). */
 function navEs(id: string, part: 'title' | 'subtitle'): string {
   const keys = NAV_ACTION_STRINGS[id];
   if (!keys) return '';
   return translateKey('es', part === 'title' ? keys.titleKey : keys.subtitleKey);
 }
 
-/** Static navigation actions. The destination resolves by id. */
 const NAVIGATION_ACTIONS: PaletteItem[] = [
   {
     id: 'accion:dashboard',
@@ -569,21 +471,10 @@ const NAVIGATION_ACTIONS: PaletteItem[] = [
   }
 ];
 
-/**
- * Indexed body cap, in characters.
- *
- * The body is used for content search, not reading: 4000 chars covers any term
- * a user remembers while bounding catalog memory and normalization cost. This
- * limit is deliberate, not an oversight.
- */
+/** Body cap (4000 chars): the body is used for content search, not reading; the limit bounds catalog memory/normalization cost and is deliberate. */
 export const PALETTE_BODY_MAX_CHARS = 4000;
 
-/**
- * Builds an item's `body` / `bodyNormalized` pair.
- *
- * Normalizing here instead of per keystroke keeps the palette instant: the
- * catalog is built when data changes, not on every keypress.
- */
+/** Normalizing at catalog build (when data changes), not per keystroke, keeps the palette instant. */
 function buildBody(text: string | undefined): { body?: string; bodyNormalized?: string } {
   if (!text) return {};
   const body = text.slice(0, PALETTE_BODY_MAX_CHARS);
@@ -591,13 +482,7 @@ function buildBody(text: string | undefined): { body?: string; bodyNormalized?: 
   return { body, bodyNormalized: normalizeWithMap(body).normalized };
 }
 
-/**
- * Builds the full palette catalog deterministically.
- *
- * Each entity collection is sorted by title then id BEFORE appending, so the
- * catalog never depends on fetch order: two loads returning the same rows in
- * different order produce exactly the same palette, which keeps ranking testable.
- */
+/** Each collection is sorted by title then id BEFORE appending: the catalog never depends on fetch order, which keeps ranking deterministic and testable. */
 export function buildPaletteCatalog(input: PaletteCatalogInput, lang: LanguageCode = 'es'): PaletteItem[] {
   const items: PaletteItem[] = navigationActions(lang);
   const tr = (key: string, params?: Record<string, string | number | null | undefined>): string =>
@@ -616,7 +501,6 @@ export function buildPaletteCatalog(input: PaletteCatalogInput, lang: LanguageCo
     concept => concept.conceptId
   );
 
-  // Contextual action: only shown while a real pending lesson exists.
   if (input.continueTarget) {
     items.push({
       id: 'accion:continue',
@@ -831,18 +715,12 @@ export function buildPaletteCatalog(input: PaletteCatalogInput, lang: LanguageCo
   return items;
 }
 
-/** Hard cap on shown results. */
 export const PALETTE_RESULT_LIMIT = 30;
 
 /**
- * Filters and sorts the catalog.
- *
- * Without a query returns the DEFAULT VIEW: actions first, then entities in
- * stable order, so opening the palette never dumps hundreds of rows at once.
- *
- * With a query returns relevance-sorted results. The tiebreak (title then id)
- * is explicit: the same input always yields the same list, which ranking tests
- * require.
+ * Without a query, the DEFAULT VIEW: actions first, then entities in stable
+ * order (opening never dumps hundreds of rows). With a query, relevance
+ * order with an explicit title-then-id tiebreak: same input, same list.
  */
 export function filterPaletteItems(
   items: PaletteItem[],
@@ -852,35 +730,19 @@ export function filterPaletteItems(
   return matchPaletteItems(items, query, limit).map(match => match.item);
 }
 
-/** One match, with everything the UI needs to explain it. */
 export interface PaletteMatch {
   item: PaletteItem;
   score: number;
-  /** Title text actually shown. */
   title: string;
-  /** Ranges to highlight in that title, as original-text indexes. */
   titleRanges: TextRange[];
-  /** Subtitle text actually shown: the context, or the matching body fragment. */
   subtitle: string;
-  /** Ranges to highlight in that subtitle. */
   subtitleRanges: TextRange[];
-  /** True when the body matched, not the title or subtitle. */
   matchedBody: boolean;
 }
 
-/** Threshold at or below which a match counts as coming from the body. */
 const BODY_SCORE_CEILING = PALETTE_SCORE.body;
 
-/**
- * Searches and SORTS, RETURNING match context.
- *
- * This is the function the component consumes. `filterPaletteItems` wraps it
- * for callers needing only the item list.
- *
- * With an empty query returns the default view (actions first, no highlight).
- * With a query returns results with highlight, body snippet, and the
- * content-match flag: without that, users cannot tell why a row appears.
- */
+/** The function the component consumes: with a query it returns highlight ranges, the body snippet and the content-match flag — without that, users cannot tell why a row appears. */
 export function matchPaletteItems(
   items: PaletteItem[],
   query: string,
@@ -932,10 +794,6 @@ export function matchPaletteItems(
   });
 }
 
-/**
- * Groups results while preserving relevance order within each group.
- * Empty groups are skipped and group order is fixed.
- */
 export function groupPaletteItems<T extends PaletteItem | PaletteMatch>(
   items: T[],
   lang: LanguageCode = 'es'
@@ -952,12 +810,6 @@ export function groupPaletteItems<T extends PaletteItem | PaletteMatch>(
   return result;
 }
 
-/**
- * Moves the selection index with wraparound at both ends.
- *
- * Pure and empty-list tolerant because the result is recomputed on every
- * arrow press, when the list length may have changed.
- */
 export function movePaletteSelection(current: number, delta: number, length: number): number {
   if (length <= 0) return -1;
   if (!Number.isFinite(current) || current < 0) return delta > 0 ? 0 : length - 1;
@@ -965,7 +817,6 @@ export function movePaletteSelection(current: number, delta: number, length: num
   return next < 0 ? next + length : next;
 }
 
-/** Minimal keyboard-event shape needed by the hotkey detector. */
 export interface PaletteHotkeyEvent {
   key: string;
   ctrlKey: boolean;
@@ -975,14 +826,9 @@ export interface PaletteHotkeyEvent {
 }
 
 /**
- * Detects the palette open/close hotkey: `Ctrl+K` or `Cmd+K`.
- *
- * Requires exactly one modifier (ctrl XOR meta) to avoid firing with both,
- * and excludes `alt` and `shift` because triple-modifier combos are reserved
- * by the OS and the browser.
- *
- * Deliberately ignores the focused element: `Ctrl+K` is a modified combo and
- * never collides with typing shortcuts.
+ * Palette hotkey: exactly one modifier (ctrl XOR meta) — both together, or
+ * `alt`/`shift` combos (reserved by OS/browser), must not fire. Deliberately
+ * ignores the focused element: a modified combo never collides with typing.
  */
 export function isPaletteHotkey(event: PaletteHotkeyEvent): boolean {
   if (!event || typeof event.key !== 'string') return false;
@@ -991,10 +837,6 @@ export function isPaletteHotkey(event: PaletteHotkeyEvent): boolean {
   return (event.ctrlKey ? 1 : 0) + (event.metaKey ? 1 : 0) === 1;
 }
 
-/**
- * Navigation callbacks the app already exposes for its views. Declared here
- * so `navigateToDestination` stays testable without React.
- */
 export interface PaletteNavigation {
   openCourse: (courseId: string) => void;
   openLesson: (lessonId: string) => void;
@@ -1002,18 +844,10 @@ export interface PaletteNavigation {
   openConcept: (conceptId: string) => void;
   openResource: (resourceId: string) => void;
   openLibrary: () => void;
-  /** Opens the Goals view, optionally with one goal selected. */
   openGoals?: (goalId?: string) => void;
 }
 
-/**
- * Runs a `ResourceDestination` against the existing navigation handlers.
- *
- * Covers all five type variants. The subtle case is lessons: when the target
- * carries `lessonId`, it routes to `openLesson`, which already resolves the
- * course and opens the exact lesson. `Library.tsx` dropped that `lessonId`
- * and opened only the course; the palette uses the full destination.
- */
+/** Lessons: when the target carries `lessonId` it routes to `openLesson`, which resolves the course and opens the exact lesson. (`Library.tsx` dropped that `lessonId` and opened only the course.) */
 export function navigateToDestination(destination: ResourceDestination, navigation: PaletteNavigation): void {
   switch (destination.tab) {
     case 'course':

@@ -11,12 +11,7 @@ router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
 @router.post("/start", response_model=LearningSessionResponse, status_code=status.HTTP_201_CREATED)
 def start_session(payload: StartSessionRequest, db: Session = Depends(get_db)):
-    """
-    Start a study session in one of the three canonical scopes: lesson,
-    resource, or global (cross-library review). Scope derives from anchors and
-    may be declared explicitly; an incoherent declared scope yields a 422. There
-    is no "scopeless" session: the global session IS the cross-cutting scope.
-    """
+    """Start a study session in one of the three canonical scopes: lesson, resource, or global (cross-library review)."""
     try:
         session = SessionService.start_session(
             db,
@@ -45,11 +40,7 @@ def update_session_heartbeat(session_id: uuid.UUID, db: Session = Depends(get_db
 
 @router.post("/{session_id}/end", response_model=LearningSessionResponse)
 def end_session(session_id: uuid.UUID, db: Session = Depends(get_db)):
-    """
-    Formally end a study session, computing the final net-minutes duration.
-    Idempotent: repeats return the persisted result without re-applying the
-    goal update.
-    """
+    """Formally end a study session, computing the final net-minutes duration."""
     try:
         session = SessionService.end_session(db, session_id)
         return session

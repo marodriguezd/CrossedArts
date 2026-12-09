@@ -5,7 +5,6 @@ import { useLanguage } from '../../hooks/useLanguage.ts';
 import type { ResourceStatus } from '../../types/models.ts';
 import { resourceInitials, type GalleryItem } from '../../services/galleryItems.ts';
 
-/** Gallery entry with its open action already resolved by the page. */
 export interface GalleryEntry extends GalleryItem {
   onOpen: () => void;
 }
@@ -14,11 +13,8 @@ interface ResourceGalleryProps {
   items: GalleryEntry[];
   title?: string;
   description?: string;
-  /** "See all" action (usually navigating to the Library). */
   onSeeAll?: () => void;
-  /** Label for the `onSeeAll` link. */
   seeAllLabel?: string;
-  /** Max visible cards; the rest stays behind "see all". */
   limit?: number;
   emptyHint?: string;
   className?: string;
@@ -31,24 +27,10 @@ const STATUS_LABELS: Record<ResourceStatus, { text: string; tone: 'neutral' | 'a
   COMPLETED: { text: 'Completado', tone: 'success' }
 };
 
-/**
- * Visual gallery of learning artifacts.
- *
- * Domain-agnostic: it only knows `GalleryItem`, so it serves courses, books,
- * imported documents, and practice work alike. Each card is a `<button>` with
- * an explicit accessible name, and progress uses `ProgressBar` (never color as
- * the only indicator).
- *
- * Two treatments within the SAME visual language:
- *  - Cover (`cover`): courses, books, and resources, with a 3:4 cover and
- *    fallback initials when there is no image.
- *  - Row (`row`): practice work, which has no cover; presented as an artifact
- *    with icon, status, and kind.
- *
- * Progress is drawn as a bar only when `measured`. When the model stores just a
- * state (`status`), the state is shown and NEVER an invented percentage (see
- * docs/PROGRESS.md).
- */
+/** Visual gallery over the normalized GalleryItem shape (courses, books, resources, practice
+ * work). Cards are <button> with an explicit accessible name; progress uses ProgressBar, never
+ * color alone. Progress is drawn ONLY when `measured`: a stored state is shown as a state,
+ * never as an invented percentage. */
 export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
   items,
   title,

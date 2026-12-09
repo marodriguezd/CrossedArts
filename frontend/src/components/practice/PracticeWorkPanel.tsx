@@ -38,15 +38,10 @@ import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { MessageBody } from '../ai/MarkdownMessage.ts';
 
 interface PracticeWorkPanelProps {
-  /** Resource the work belongs to (required in this view). */
   resourceId: string;
-  /** Concrete lesson, when the panel lives inside a lesson. */
   lessonId?: string;
-  /** Concept the work is linked to by default, when known. */
   conceptId?: string;
-  /** Notifies changes so the container refreshes its metrics. */
   onChanged?: () => void;
-  /** Opens the learning-context resource from the panel (optional). */
   onOpenResource?: (resourceId: string) => void;
   className?: string;
 }
@@ -60,15 +55,9 @@ const STATUS_ICONS = {
   DONE: CircleCheck
 } as const;
 
-/**
- * Practice-work workspace.
- *
- * Practice work stops being just a record and becomes a place to PRODUCE:
- * Markdown content, checklist, self-rating, and status, always next to its
- * learning context. Checklist progress and statuses are stored in
- * `practice_work` (JSON in `checklist`), never in parallel stores; neither
- * `blob:` URLs nor file-system handles are persisted.
- */
+/** Practice-work workspace: a place to PRODUCE (Markdown, checklist, self-rating, status)
+ * next to its learning context. State lives in `practice_work`; neither `blob:` URLs nor
+ * file-system handles are persisted. */
 export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
   resourceId,
   lessonId,
@@ -89,7 +78,6 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PracticeWork | null>(null);
 
-  // Workspace of the open item.
   const [openId, setOpenId] = useState<string | null>(null);
   const [wsContent, setWsContent] = useState('');
   const [wsChecklist, setWsChecklist] = useState<PracticeChecklistItem[]>([]);
@@ -119,7 +107,6 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
   const summary = summarizePracticeWork(items);
   const openItem = useMemo(() => items.find(item => item.id === openId) ?? null, [items, openId]);
 
-  // Learning-context titles (resource, lesson, concept).
   useEffect(() => {
     if (!openItem) return;
     const ids = [openItem.resource_id, openItem.lesson_id, openItem.concept_id].filter(
@@ -207,7 +194,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
     }
   };
 
-  /** Saves workspace Markdown content and self-rating. */
+/** Saves workspace Markdown content and self-rating. */
   const handleSaveWorkspace = async () => {
     if (!openItem) return;
     const validation = validatePracticeWorkDraft(
@@ -247,7 +234,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
     }
   };
 
-  /** Checklist changes persist immediately: they are discrete actions, not free text. */
+  /** Checklist changes persist immediately: discrete actions, not free text. */
   const persistChecklist = async (next: PracticeChecklistItem[]) => {
     if (!openItem) return;
     setWsChecklist(next);
@@ -698,5 +685,4 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
   );
 };
 
-/** Re-export for consumers that only need the available statuses. */
 export { PRACTICE_WORK_STATUSES };

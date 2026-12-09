@@ -1,20 +1,4 @@
-/**
- * Tests for the TauriAdapter against a fake `invoke` that plays the Rust
- * side of the contract (`docs/tauri-hub.md` §4):
- * same command names, same argument shapes, same return shapes, backed
- * by a real in-memory sql.js database standing in for the native file.
- *
- * What this pins down: the handle round-trips CRUD through the sql.js
- * mirror, `persist()` pushes the whole file with `db_import` and the
- * persisted revision moves by exactly 1, export/import round-trips,
- * `resetDemo` loads the demo preset through `db_reset`, files and media
- * resolve inside the picked directory with `asset://` URLs, and
- * `getHubLanUrl()` returns the hub URL and pairing code.
- *
- * What it does NOT prove: the real Rust commands (the Rust agent owns
- * those; `cargo check` / `cargo test` cover them). If the real command
- * shapes ever drift from the contract, this fake goes stale with them.
- */
+// shapes ever drift from the contract, this fake goes stale with them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -212,8 +196,7 @@ test('tauri adapter: files and media resolve inside the picked directory', async
   const pathUrl = await adapter.mediaUrl({ path: '01-numpy-vectors.mp4' });
   assert.ok(pathUrl.startsWith('asset://localhost/'));
 
-  // The demo lesson l-py1 links 01-numpy-vectors.mp4: same tiered
-  // matching as the web service resolves it inside the mounted folder.
+  // The demo lesson l-py1 links 01-numpy-vectors.mp4: same tiered matching as the web service resolves it inside the mounted folder.
   const lessonUrl = await adapter.mediaUrl({ lessonId: 'l-py1' });
   assert.ok(lessonUrl.startsWith('asset://localhost/'));
   assert.ok(lessonUrl.includes('01-numpy-vectors'));

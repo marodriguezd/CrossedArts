@@ -4,13 +4,7 @@ import 'fake-indexeddb/auto';
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
 
-/**
- * P0.3 — La conexión IndexedDB se reutiliza y las escrituras se serializan.
- *
- * La regresión original: cada `persist()` abría una conexión nueva y dos
- * persist() concurrentes leían la misma revisión coordinada, de modo que la
- * segunda abortaba con un `StaleWriteError` falso.
- */
+// La regresión original: cada `persist()` abría una conexión nueva y dos persist() concurrentes leían la misma revisión coordinada, de modo que la segunda abortaba con un `StaleWriteError` falso.
 
 // Contador de aperturas: envuelve el `open` real de fake-indexeddb.
 const realOpen = indexedDB.open.bind(indexedDB);
@@ -64,8 +58,7 @@ test('P0.3: calificar una tarjeta escribe el snapshot una sola vez y actualiza e
   assert.ok(sessionId, 'debe existir una sesión activa');
 
   const before = dbBridge.getStorageReport().lastPersistedTimestamp;
-  // Una sola escritura: el timestamp de persistencia solo puede avanzar una vez
-  // dentro de la operación compuesta, así que medimos las escrituras del bridge.
+  // Una sola escritura: el timestamp de persistencia solo puede avanzar una vez dentro de la operación compuesta, así que medimos las escrituras del bridge.
   const writes = countPersists();
 
   const { result, sessionUpdated } = await dao.reviewFlashcardInSession(card.id, 4, sessionId);
@@ -89,10 +82,7 @@ test('P0.3: una sesión inactiva no impide guardar el repaso', async () => {
   assert.equal(sessionUpdated, false, 'sin sesión activa no hay contador que actualizar');
 });
 
-/**
- * Cuenta llamadas a `dbBridge.persist` durante un bloque, sin tocar la
- * implementación real: envuelve el método y lo restaura al terminar.
- */
+// Cuenta llamadas a `dbBridge.persist` durante un bloque, sin tocar la implementación real: envuelve el método y lo restaura al terminar.
 function countPersists(): () => number {
   const original = dbBridge.persist.bind(dbBridge);
   let calls = 0;

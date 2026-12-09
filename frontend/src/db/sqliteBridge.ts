@@ -13,17 +13,10 @@ import { resolveSqliteWasmUrl, deployedSqliteWasmFilename } from './sqliteWasmUr
 
 const DB_STORE_NAME = 'crossedarts_sqlite_store';
 const DB_KEY = 'current_database_bytes';
-/** Multi-tab coordination metadata record (persisted revision). */
 const DB_META_KEY = 'coordinator_meta';
 
-/**
- * Coordination metadata persisted ALONGSIDE the snapshot in IndexedDB.
- *
- * The revision is the shared source of truth across tabs: on write, each tab
- * confirms the persisted revision is still the one it knew (compare-and-swap).
- * When another tab advanced the revision meanwhile, the local write is rejected
- * instead of silently clobbering its snapshot.
- */
+// CAS multi-pestaña: la revisión persistida junto al snapshot es la verdad compartida;
+// si otra pestaña la avanzó, la escritura local se rechaza en vez de pisar su snapshot.
 interface PersistedCoordinatorMeta {
   revision: number;
   lastWriterTabId: string;
@@ -32,15 +25,11 @@ interface PersistedCoordinatorMeta {
 
 let dbLang: LanguageCode = resolveAppLanguage();
 
-/** Module-level UI language for DB failure messages (mirrors Settings). */
 export function setDbLanguage(lang: LanguageCode): void {
   dbLang = lang;
   setPlatformAdapterLanguage(lang);
 }
 
-// Shared platform types live in `platform/platformAdapter.ts` (the
-// interface must not import this bridge); they are re-exported here so
-// existing imports keep working.
 export { StaleWriteError, DatabaseInitializationError, setPlatformAdapterLanguage };
 export type { StorageState, StorageStatusReport, StorageReport } from '../platform/platformAdapter.ts';
 export type { InitState, DbInitFailureCode, DbInitFailure } from '../platform/platformAdapter.ts';
@@ -117,7 +106,6 @@ export function isValidSqliteBuffer(buffer: ArrayBuffer | Uint8Array): boolean {
   return header === SQLITE_HEADER_STRING;
 }
 
-/** Unique id for this tab, used to ignore its own broadcast messages. */
 const TAB_ID = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 class SQLiteBridge {
@@ -129,61 +117,31 @@ class SQLiteBridge {
   private lastError: string | null = null;
   private broadcastChannel: BroadcastChannel | null = null;
   private stateListeners: Set<(report: StorageStatusReport) => void> = new Set();
-  /**
-   * Shared init promise. While present, EVERY caller gets exactly the same
-   * operation: no parallel `init()` sequences racing to write `this.db`.
-   */
+  // Una sola promesa de init compartida: secuencias en paralelo competían por this.db.
   private initPromise: Promise<Database> | null = null;
   private initState: InitState = 'idle';
   private initFailure: DbInitFailure | null = null;
-  /**
-   * Monotone persisted-version revision. Bumped on every `persist()` and carried
-   * in the coordination message so another tab can tell its in-memory state may
-   * be stale, without resolving conflicts.
-   */
   private persistedRevision = 0;
-  /**
-   * Local data revision, bumped on EVERY mutation attempt of this tab.
-   *
-   * It is the invalidation signal for derived caches (e.g. the corpus hash map):
-   * unlike `persistedRevision` it also advances when a write fails or when the
-   * app runs without IndexedDB, so a cache never outlives its data.
-   */
+  // Avanza en TODO intento de mutación (también si persist falla o no hay IndexedDB): es la
+  // invalidación de las cachés derivadas, a diferencia de persistedRevision.
   private dataRevision = 0;
   private lastSeenRevision = 0;
-  /** Second-highest revision seen on the channel: our local version is old. */
   private remoteRevision = 0;
   private reloadPromise: Promise<void> | null = null;
-  /**
-   * Cached last-export size: `db.export()` closes and reopens the connection,
-   * resetting PRAGMAs, which is too costly for a status notice.
-   */
   private databaseSizeBytes = 0;
   private persistentStorageGranted = false;
-  /**
-   * Reused IndexedDB connection, reopened lazily if closed: one handle per
-   * operation leaked memory and kept other tabs' `deleteDatabase` blocked.
-   */
+  // Conexión IDB reutilizada: un handle por operación filtraba memoria y bloqueaba el deleteDatabase de otras pestañas.
   private idbPromise: Promise<IDBDatabase> | null = null;
-  /**
-   * Serialized persistence queue. Two concurrent persists made the second read
-   * a revision the first had already bumped, surfacing a false StaleWriteError.
-   */
+  // Cola serializada: dos persists concurrentes leían la misma revisión y el segundo daba un falso StaleWriteError.
   private persistQueue: Promise<void> = Promise.resolve();
-  /** Writes enqueued but not yet settled (see `pagehide` handling). */
   private pendingPersists = 0;
-  /**
-   * An in-memory edit that lost the CAS write to another tab. Set only in
-   * the `StaleWriteError` branch of `runPersist()`; cleared when a persist
-   * finally succeeds or when `ensureFresh()` reloads the winning snapshot.
-   */
+  // Edición en memoria que perdió el CAS: vive hasta el reload; la UI puede ofrecer su copia de respaldo antes.
   private hasUnsavedStaleEdit = false;
 
   constructor() {
     void this.refreshPersistentStorageState();
     if (typeof window !== 'undefined') {
-      // Release the handle when the page goes away, but never in the middle of a
-      // write: closing the connection would abort the pending transaction.
+      // No cerrar con un persist pendiente: abortaría su transacción.
       window.addEventListener('pagehide', () => {
         if (this.pendingPersists === 0) this.closeStorageConnection();
       });
@@ -194,15 +152,10 @@ class SQLiteBridge {
         this.broadcastChannel.onmessage = (event) => {
           if (event.data?.type === 'DATABASE_MUTATED_ANOTHER_TAB') {
             const revision = Number(event.data.revision) || 0;
-            // Ignore our own messages and any already-absorbed revision: never
-            // enter a reload loop.
+            // Ignorar los mensajes propios: bucle de recarga.
             if (event.data.origin === TAB_ID) return;
             this.lastSeenRevision = Math.max(this.lastSeenRevision, revision);
             if (revision > this.persistedRevision) {
-              // Another tab persisted a newer version than ours: our in-memory
-              // state may be stale. No conflict is resolved here; it is only
-              // flagged for reload BEFORE the next data operation (see
-              // `ensureFresh`).
               this.remoteRevision = Math.max(this.remoteRevision, revision);
               this.setStorageState('stale-other-tab');
               console.info('[CrossedArts Storage] Otra pestaña guardó una versión más nueva; se recargará antes de la siguiente lectura.');
@@ -266,29 +219,21 @@ class SQLiteBridge {
   }
 
   private async getSqlJsOptions(): Promise<SqlJsConfig> {
-    // In the browser, resolve the WASM against the deployed document's REAL base
-    // (`document.baseURI`), not a bundle-relative path. On GitHub Pages under
-    // `/CrossedArts/` the request becomes `https://.../CrossedArts/sql-wasm.wasm`
-    // without hardcoding the repo name, staying portable to any static base.
-    //
-    // Also normalize to the file actually deployed: Vite resolves `sql.js` via
-    // its `browser` condition, whose build asks for `sql-wasm-browser.wasm`
-    // (absent from `public/`). Both binaries are identical, so pointing at
-    // `sql-wasm.wasm` is correct and deterministic.
+    // Resolver contra document.baseURI (la base real desplegada, p. ej. /CrossedArts/) y normalizar
+    // al binario desplegado: el build browser de sql.js pide sql-wasm-browser.wasm, que no está en
+    // public/; es el mismo binario.
     let initOptions: SqlJsConfig = {
       locateFile: (file: string) =>
         resolveSqliteWasmUrl(deployedSqliteWasmFilename(file), document.baseURI)
     };
 
-    // Node.js / CLI test support without network (0 web access)
     if (typeof window === 'undefined') {
       try {
         const fs = await import('node:fs');
         const path = await import('node:path');
         const wasmPath = path.resolve('public/sql-wasm.wasm');
         if (fs.existsSync(wasmPath)) {
-          // `wasmBinary` exige un ArrayBuffer: la copia evita depender del
-          // buffer (posiblemente compartido) que devuelve `readFileSync`.
+          // La copia evita depender del buffer (posiblemente compartido) que devuelve readFileSync.
           initOptions = { wasmBinary: new Uint8Array(fs.readFileSync(wasmPath)).buffer as ArrayBuffer };
         }
       } catch (err) {
@@ -298,27 +243,17 @@ class SQLiteBridge {
     return initOptions;
   }
 
-  /**
-   * Initialize SQLite concurrency-safely: ONE shared promise, the first caller
-   * runs the sequence and the rest await it. Overlapping sequences used to race
-   * to write `this.db` (StrictMode mount-unmount-mount, lazy views initializing
-   * on their own) and `getDatabase()` threw while the app was already rendered.
-   */
   public async init(): Promise<Database> {
     if (this.db && this.isInitialized) return this.db;
 
-    // An in-flight initializer is shared, never duplicated.
     if (!this.initPromise) {
       this.initPromise = this.runInit().finally(() => {
-        // Release the slot only while still the current promise: an explicit
-        // retry creates a new promise that must not be clobbered.
         this.initPromise = null;
       });
     }
     return this.initPromise;
   }
 
-  /** Run the real init sequence (once per attempt). */
   private async runInit(): Promise<Database> {
     this.initState = 'initializing';
     this.initFailure = null;
@@ -326,8 +261,6 @@ class SQLiteBridge {
 
     try {
       const options = await this.getSqlJsOptions();
-      // The WASM is a critical resource: when it fails to load, init fails
-      // terminally and in a controlled way; the app never half-renders.
       const SQL: SqlJsStatic = await initSqlJs(options).catch((err) => {
         throw new DatabaseInitializationError(classifyInitError(err));
       });
@@ -349,9 +282,8 @@ class SQLiteBridge {
             detail: msg
           });
         }
-        // Con IndexedDB presente, un fallo de lectura es terminal: seguir con
-        // una base sembrada escribiría la demo encima de la instantánea real.
-        // Sin IndexedDB no se llega aquí (loadFromStorage no lanza).
+        // Con IDB presente, un fallo de lectura es terminal: seguir con una base sembrada
+        // escribiría la demo encima de la instantánea real.
         this.setStorageState('storage-unavailable', msg || 'IndexedDB no disponible');
         throw new DatabaseInitializationError(classifyInitError(err));
       }
@@ -391,8 +323,6 @@ class SQLiteBridge {
           this.initState = 'ready';
           this.setStorageState('ready');
           if (migrated) {
-            // Persist the migration outside the recovery block: a transient
-            // storage failure must not discard user data.
             try {
               await this.persist();
             } catch (err) {
@@ -406,13 +336,11 @@ class SQLiteBridge {
         this.isInitialized = true;
         this.initState = 'ready';
         this.setStorageState('ready');
-        // Without IndexedDB, `persist()` degrades to `inMemoryBytes` without throwing.
         await this.persist();
       }
 
       return this.db!;
     } catch (err) {
-      // Terminal failure state. The app must not mount its views.
       this.db = null;
       this.isInitialized = false;
       this.initState = 'failed';
@@ -429,10 +357,7 @@ class SQLiteBridge {
     }
   }
 
-  /**
-   * Fresh database with the canonical schema, optional demo preset and dependent
-   * indexes. One sequence, so first run and «restablecer demo» cannot drift.
-   */
+  // Secuencia única: primer arranque y «restablecer demo» no pueden divergir.
   private buildFreshDatabase(SQL: SqlJsStatic, withSeed = false, presetId: DemoPresetId = 'full'): Database {
     const db = new SQL.Database();
     db.run('PRAGMA foreign_keys = ON;');
@@ -445,21 +370,14 @@ class SQLiteBridge {
     return db;
   }
 
-  /** Current initialization lifecycle state. */
   public getInitState(): InitState {
     return this.initState;
   }
 
-  /** Detail of the last initialization failure, if any. */
   public getInitFailure(): DbInitFailure | null {
     return this.initFailure;
   }
 
-  /**
-   * Lets a lazy child (KnowledgeGraph) await the in-flight init instead of
-   * assuming the database exists. Safe under StrictMode and concurrent calls
-   * because it returns the same shared promise.
-   */
   public async ensureInitialized(): Promise<Database> {
     if (this.db && this.isInitialized) {
       await this.ensureFresh();
@@ -470,12 +388,6 @@ class SQLiteBridge {
     return db;
   }
 
-  /**
-   * Detect multi-tab staleness and reload from IndexedDB BEFORE the next data
-   * operation. Resolves no conflicts and never overwrites with old data: when
-   * our revision trails the remote one, the IndexedDB version (written by the
-   * other tab) wins by definition.
-   */
   public async ensureFresh(): Promise<void> {
     if (this.remoteRevision <= this.persistedRevision) return;
     if (!this.reloadPromise) {
@@ -492,8 +404,6 @@ class SQLiteBridge {
     let effectiveTargetRevision = target;
     try {
       bytes = await this.loadFromStorage();
-      // Adopt the real shared revision alongside the snapshot: channel messages
-      // are a hint, the persisted record is the source of truth.
       const meta = await this.loadPersistedMeta();
       if (meta && meta.revision > this.persistedRevision) {
         effectiveTargetRevision = meta.revision;
@@ -502,17 +412,13 @@ class SQLiteBridge {
       console.warn('[CrossedArts Storage] No se pudo releer IndexedDB tras otra pestaña:', err);
       return;
     }
-    // Nothing readable: keep the current state. Serving possibly-stale data
-    // beats losing the session over a transient failure.
     if (!bytes || !bytes.length) return;
-    // Bytes ARE present but carry no valid SQLite header: that is corruption
-    // of the peer snapshot, not a transient read failure. Propagate instead
-    // of silently keeping a stale tab that can never reload.
+    // Cabecera inválida con bytes presentes = corrupción del snapshot par, no un fallo
+    // transitorio: propagar en vez de quedarse stale para siempre.
     if (!isValidSqliteBuffer(bytes)) {
       this.setStorageState('stale-other-tab', translateKey(dbLang, 'db.badHeader'));
       throw new Error(translateKey(dbLang, 'db.badHeader'));
     }
-    // Never overwrite with a revision older than the one already held.
     if (effectiveTargetRevision !== target && effectiveTargetRevision <= this.persistedRevision) return;
 
     const options = await this.getSqlJsOptions();
@@ -521,21 +427,14 @@ class SQLiteBridge {
     try {
       reloaded = new SQL.Database(bytes);
       reloaded.run('PRAGMA foreign_keys = ON;');
-      // I6: verify the peer snapshot BEFORE adopting it. `init()` already
-      // does this for the boot snapshot; a reload used to adopt blindly, so
-      // a corrupt or half-migrated peer database silently became this tab's
-      // truth. Any failure here keeps the current in-memory database, keeps
-      // the stale marker (a later Recargar can retry), and PROPAGATES: the
-      // old `console.warn` left the tab on a doubtful database.
+      // Verificar ANTES de adoptar: un reload ciego convertía una base par corrupta o a medio
+      // migrar en la verdad de esta pestaña. El fallo conserva la base actual y propaga.
       const integrity = reloaded.exec('PRAGMA quick_check;');
       if (integrity.length && integrity[0].values.length && integrity[0].values[0][0] !== 'ok') {
         throw new Error(`Integridad SQLite comprometida: ${String(integrity[0].values[0][0])}`);
       }
-      // Una base sin NINGUNA tabla de CrossedArts no es una base antigua a
-      // migrar: `applyMigrationsAndCompleteSchema` crearía el esquema
-      // completo con `SCHEMA_SQL` y la validación posterior ya no podría
-      // distinguirla de una base legítima. Misma regla de marcadores que
-      // `importDatabase()`: al menos una tabla conocida debe existir.
+      // Sin ninguna tabla conocida no es una base antigua: SCHEMA_SQL la crearía entera y la
+      // validación ya no la distinguiría de una legítima. Misma regla que importDatabase().
       const markers = reloaded.exec(`SELECT name FROM sqlite_master WHERE type='table' AND name IN ('learning_resource', 'learning_session', 'note', 'course', 'book', 'lesson')`);
       if (!markers.length || markers[0].values.length === 0) {
         throw new Error('El snapshot de la otra pestaña no contiene las tablas de CrossedArts (learning_resource ausente).');
@@ -556,21 +455,16 @@ class SQLiteBridge {
     this.db = reloaded;
     this.isInitialized = true;
     this.inMemoryBytes = bytes;
+    // Toda mutación que persiste invalida las cachés derivadas, gane o pierda el CAS.
     this.dataRevision += 1;
     this.persistedRevision = effectiveTargetRevision;
     this.remoteRevision = 0;
     this.lastSeenRevision = Math.max(this.lastSeenRevision, this.persistedRevision);
-    // The reload replaces the in-memory state with the winning snapshot: any
-    // edit this tab could not persist is gone, so the flag no longer applies.
     this.hasUnsavedStaleEdit = false;
     this.setStorageState('ready');
     console.info('[CrossedArts Storage] Estado en memoria actualizado tras la escritura de otra pestaña.');
   }
 
-  /**
-   * Synchronous access. Throws a classified, Spanish-language error instead of
-   * the raw English "Database not initialized" that used to reach the UI.
-   */
   public getDatabase(): Database {
     if (this.remoteRevision > this.persistedRevision) {
       throw new DatabaseInitializationError({
@@ -597,24 +491,12 @@ class SQLiteBridge {
     return this.db;
   }
 
-  /**
-   * Narrow recovery access: the in-memory database EVEN WHEN stale, without
-   * throwing. Its only consumer is the stale-backup dump
-   * (`generateStaleBackupJson()`): after losing a CAS write, the losing tab's
-   * edit still lives here until a reload discards it, and the user must be
-   * able to save a copy of it first. Returns `null` when there is no
-   * database at all. Never use for reads or writes: `getDatabase()` (with
-   * its staleness guard) stays the only access for those.
-   */
+  // SOLO para el respaldo stale: la base en memoria AUNQUE esté stale, porque la edición
+  // perdedora vive ahí hasta el reload. Nunca para leer/escribir: eso es getDatabase().
   public getDatabaseForRecovery(): Database | null {
     return this.db;
   }
 
-  /**
-   * Read the persisted coordination metadata (shared revision). Returns revision
-   * 0 when still absent: matches any tab's boot and databases created by older
-   * versions without this record.
-   */
   private async loadPersistedMeta(): Promise<PersistedCoordinatorMeta | null> {
     if (!this.hasIndexedDB()) return null;
     try {
@@ -630,16 +512,6 @@ class SQLiteBridge {
     }
   }
 
-  /**
-   * Write snapshot + metadata in ONE IndexedDB transaction with revision
-   * compare-and-swap.
-   *
-   * Lost-update guard: when the persisted revision is no longer
-   * `expectedRevision`, another tab wrote after this tab loaded its state. The
-   * transaction aborts WITHOUT touching the persisted bytes and throws
-   * `StaleWriteError`: the other tab's snapshot stays intact and the user
-   * reloads before re-applying the change.
-   */
   private async commitPersistedBytes(bytes: Uint8Array): Promise<void> {
     const nextRevision = this.persistedRevision + 1;
     await this.saveToStorageWithCas(bytes, nextRevision);
@@ -648,7 +520,6 @@ class SQLiteBridge {
     this.persistedRevision = nextRevision;
     this.lastSeenRevision = Math.max(this.lastSeenRevision, nextRevision);
     this.remoteRevision = 0;
-    // A committed write means the in-memory state is durable again.
     this.hasUnsavedStaleEdit = false;
     this.setStorageState('persisted');
 
@@ -664,9 +535,9 @@ class SQLiteBridge {
     }
   }
 
+  // CAS: si la revisión persistida ya no es la conocida, abortar SIN tocar los bytes y
+  // lanzar StaleWriteError; el snapshot de la otra pestaña queda intacto.
   private async saveToStorageWithCas(bytes: Uint8Array, nextRevision: number): Promise<boolean> {
-    // Without IndexedDB there is no cross-tab sharing: persisting is safe and
-    // delegates to the plain write (same seam for tests).
     if (!this.hasIndexedDB()) {
       await this.saveToStorage(bytes);
       return true;
@@ -683,7 +554,6 @@ class SQLiteBridge {
         const persistedMeta = (casReq.result as PersistedCoordinatorMeta | undefined) || null;
         const persistedRevision = persistedMeta ? persistedMeta.revision : 0;
         if (persistedRevision !== this.persistedRevision) {
-          // Another tab advanced the shared revision: abort without writing.
           observedPersistedRevision = persistedRevision;
           committed = false;
           try { tx.abort(); } catch { /* already aborted */ }
@@ -702,7 +572,6 @@ class SQLiteBridge {
         if (committed) {
           reject(new Error(translateKey(dbLang, 'db.txnAbort')));
         } else {
-          // CAS conflict: the persisted revision moved under our feet.
           reject(new StaleWriteError(observedPersistedRevision));
         }
       };
@@ -710,21 +579,12 @@ class SQLiteBridge {
     });
   }
 
-  /**
-   * Serializes a snapshot write behind every previously enqueued one.
-   *
-   * The returned promise is the promise of THIS write: callers still know when
-   * their change is durable, they just no longer interleave.
-   */
   public persist(): Promise<void> {
     if (!this.db) return Promise.resolve();
-    // Any mutation that persists invalidates every derived cache, whether or
-    // not the write ultimately wins the CAS.
     this.dataRevision += 1;
     const task = () => this.runPersist();
     const next = this.persistQueue.then(task, task);
-    // The chain itself never stays rejected: one failed write must not poison
-    // every later one.
+    // La cadena nunca queda rechazada: un fallo no debe envenenar los persists siguientes.
     this.persistQueue = next.then(
       () => undefined,
       () => undefined
@@ -737,42 +597,27 @@ class SQLiteBridge {
     return next;
   }
 
-  /**
-   * Persisted CAS revision: the shared source of truth across tabs,
-   * bumped on every successful persist. This is what the adapter
-   * exposes as `getRevision()`; it differs from `getDataRevision()`,
-   * which also advances on failed or non-persisted writes.
-   */
+  // getRevision = revisión CAS persistida (compartida). getDataRevision = revisión local:
+  // avanza también en escrituras fallidas o sin IDB. Las cachés derivadas usan la local.
   public getRevision(): number {
     return this.persistedRevision;
   }
 
-  /**
-   * Monotone revision of this tab's data. Derived caches key on it: when it
-   * changes, previously computed results (corpus hashes, vector lookups) are no
-   * longer trusted.
-   */
   public getDataRevision(): number {
     return this.dataRevision;
   }
 
-  /** Exports and commits the current database snapshot. Never called directly. */
   private async runPersist(): Promise<void> {
     if (!this.db) return;
     this.setStorageState('persisting');
     try {
+      // export() puede resetear los PRAGMA de la conexión.
       const bytes = this.db.export();
-      // `export()` may reset connection PRAGMAs.
       this.db.run('PRAGMA foreign_keys = ON;');
       await this.commitPersistedBytes(bytes);
     } catch (err: any) {
       if (err instanceof StaleWriteError) {
-        // Real multi-tab conflict: mark stale with the REAL revision observed
-        // in the store so `ensureFresh()` reloads the winning snapshot before
-        // the next operation.
         this.remoteRevision = Math.max(this.remoteRevision, err.persistedRevision);
-        // The in-memory edit that just lost is still in `this.db`: flag it so
-        // the UI can offer a backup copy before the next reload discards it.
         this.hasUnsavedStaleEdit = true;
         this.setStorageState('stale-other-tab', err.message);
       } else {
@@ -797,29 +642,15 @@ class SQLiteBridge {
     return filename;
   }
 
-  /**
-   * I5 — guard shared by every whole-database replacement (`resetDemo`,
-   * `resetClean`, `importDatabase`): refuse to destroy the in-memory
-   * database while this tab is known to be behind another tab.
-   *
-   * Two sources, in order: the in-memory BroadcastChannel hint
-   * (`remoteRevision`) and the authoritative persisted revision re-read
-   * from IndexedDB (covers a missed channel message). Either one ahead of
-   * `persistedRevision` throws `StaleWriteError` BEFORE anything is
-   * replaced, leaves the in-memory database intact, and marks the tab
-   * `stale-other-tab` so the point-2 banner offers Recargar. The caller
-   * (or the user, via the banner) reloads the winning snapshot first and
-   * retries the replacement deliberately — the demo/reset/import never
-   * silently overwrites another tab's work.
-   *
-   * The CAS inside `commitPersistedBytes` stays as the atomic backstop for
-   * a peer write landing between this check and the commit.
-   */
+  // Guard de todo reemplazo total (reset/import): si otra pestaña va por delante — pista del
+  // canal o revisión persistida releída, por si se perdió el mensaje — rechazar ANTES de
+  // tocar nada. El CAS de commitPersistedBytes es el respaldo atómico.
   private async assertFreshBeforeReplace(): Promise<void> {
     if (this.remoteRevision > this.persistedRevision) {
       this.setStorageState('stale-other-tab', translateKey(dbLang, 'db.otherTab'));
       throw new StaleWriteError(this.remoteRevision);
     }
+    // El canal es solo una pista; el registro persistido manda.
     const meta = await this.loadPersistedMeta();
     if (meta && meta.revision > this.persistedRevision) {
       this.remoteRevision = Math.max(this.remoteRevision, meta.revision);
@@ -828,29 +659,19 @@ class SQLiteBridge {
     }
   }
 
-  /**
-   * I5 — marks a replacement that lost the CAS write as stale, without
-   * touching the in-memory database. Unlike `runPersist()` there is no
-   * unsaved in-memory edit to preserve here: the CURRENT database is
-   * intact and the LOST thing is the replacement intent, so
-   * `hasUnsavedStaleEdit` stays false.
-   */
+  // Aquí lo perdido es la intención de reemplazo, no una edición: la base actual queda
+  // intacta y hasUnsavedStaleEdit sigue en false.
   private markStaleAfterFailedReplace(err: StaleWriteError): void {
     this.remoteRevision = Math.max(this.remoteRevision, err.persistedRevision);
     this.setStorageState('stale-other-tab', err.message);
   }
 
-  /**
-   * I5 — commits a freshly built replacement database and only then swaps
-   * it in. The previous database is closed AFTER the CAS commit succeeds,
-   * so a `StaleWriteError` (or any other persist failure) leaves the
-   * in-memory state exactly as it was instead of a demo/clean/import the
-   * store never accepted.
-   */
+  // Intercambiar SOLO tras un commit CAS con éxito: un StaleWriteError deja el estado en
+  // memoria exactamente como estaba.
   private async commitReplacement(candidate: Database): Promise<void> {
     try {
+      // export() puede resetear los PRAGMA de la conexión.
       const bytes = candidate.export();
-      // `export()` may reset connection PRAGMAs.
       candidate.run('PRAGMA foreign_keys = ON;');
       await this.commitPersistedBytes(bytes);
     } catch (err) {
@@ -876,8 +697,6 @@ class SQLiteBridge {
     if (!isValidSqliteBuffer(bytes)) {
       throw new Error(translateKey(dbLang, 'db.badFileHeader'));
     }
-    // I5: refuse before doing any work when another tab is known to be
-    // ahead; the import must not even attempt to overwrite its snapshot.
     await this.assertFreshBeforeReplace();
 
     const options = await this.getSqlJsOptions();
@@ -886,12 +705,12 @@ class SQLiteBridge {
     try {
       tempDb = new SQL.Database(bytes);
       tempDb.run('PRAGMA foreign_keys = ON;');
-      // Un archivo con cabecera válida y páginas dañadas se importaría y se
-      // persistiría encima de la base buena: `init()` ya hace esta comprobación.
+      // Cabecera válida con páginas dañadas se importaría encima de la base buena sin este chequeo.
       const integrity = tempDb.exec('PRAGMA quick_check;');
       if (integrity.length && integrity[0].values.length && integrity[0].values[0][0] !== 'ok') {
         throw new Error(`El archivo SQLite está dañado: ${String(integrity[0].values[0][0])}`);
       }
+      // Exigir al menos una tabla conocida (misma regla que en el reload entre pestañas).
       const markers = tempDb.exec(`SELECT name FROM sqlite_master WHERE type='table' AND name IN ('learning_resource', 'learning_session', 'note', 'course', 'book', 'lesson')`);
       if (!markers.length || markers[0].values.length === 0) {
         throw new Error('El archivo SQLite no contiene las tablas de CrossedArts (learning_resource ausente).');
@@ -899,28 +718,18 @@ class SQLiteBridge {
       this.applyMigrationsAndCompleteSchema(tempDb);
       this.validateDatabaseSchema(tempDb);
 
-      // I5: the CAS commit happens BEFORE the swap, and a lost CAS no
-      // longer gets wrapped into a generic Error: the caller (Settings)
-      // must be able to tell a staleness conflict from a corrupt file.
-      // `commitReplacement` closes `tempDb` on failure and keeps `this.db`.
       const candidate = tempDb;
       tempDb = null;
+      // No envolver un StaleWriteError en un Error genérico: el llamante debe distinguir
+      // un conflicto de un archivo corrupto.
       await this.commitReplacement(candidate);
       this.setStorageState('persisted');
     } catch (err: any) {
       if (tempDb) { try { tempDb.close(); } catch {} }
-      // A stale replacement keeps its identity: Settings shows the
-      // conflict and the point-2 banner offers Recargar.
       if (err instanceof StaleWriteError) throw err;
       throw new Error(err?.message || 'No se pudo importar la base de datos SQLite.');
     }
   }
-  /**
-   * Idempotent practice-work workspace migration. Adds `content` (Markdown) and
-   * `checklist` (item JSON) columns to databases from older versions, without
-   * rebuilding the table or touching existing rows. No-op on current databases.
-   * @returns true when the table was migrated and must persist.
-   */
   private migratePracticeWorkspace(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(practice_work)');
     if (!info.length || !info[0].values.length) return false;
@@ -937,16 +746,9 @@ class SQLiteBridge {
     return migrated;
   }
 
-  /**
-   * Idempotent practice-work link migration.
-   *
-   * Databases from older versions declared `resource_id` and `lesson_id` with
-   * `ON DELETE CASCADE`: deleting a lesson or resource destroyed user work.
-   * SQLite cannot alter a foreign key in place, so the table is rebuilt keeping
-   * EVERY row (only when truly needed) and its indexes are recreated.
-   *
-   * @returns true when the table was rebuilt and must persist.
-   */
+  // Las bases viejas declaraban resource_id/lesson_id con ON DELETE CASCADE: borrar un padre
+  // destruía trabajo del usuario. SQLite no altera una FK in situ: se reconstruye la tabla
+  // conservando TODAS las filas.
   private migratePracticeWorkParentCascade(db: Database): boolean {
     const fkInfo = db.exec('PRAGMA foreign_key_list(practice_work)');
     if (!fkInfo.length || !fkInfo[0].values.length) return false;
@@ -966,7 +768,7 @@ class SQLiteBridge {
     ];
     const sharedColumns = targetColumns.filter((column) => existingColumns.has(column));
 
-    // `PRAGMA foreign_keys` cannot change inside a transaction.
+    // PRAGMA foreign_keys no cambia dentro de una transacción.
     db.run('PRAGMA foreign_keys = OFF;');
     try {
       db.run('BEGIN TRANSACTION;');
@@ -990,7 +792,6 @@ class SQLiteBridge {
 
   private applyMigrationsAndCompleteSchema(db: Database): boolean {
     try {
-      // 1. Migrate existing tables before indexing new columns.
       const migratedResource = this.migrateLearningResourceSourcePath(db);
       const migratedSession = this.migrateLearningSession(db);
       const migratedLesson = this.migrateLessonContent(db);
@@ -1001,19 +802,12 @@ class SQLiteBridge {
       const migratedPractice = this.migratePracticeWorkspace(db);
       const migratedPracticeCascade = this.migratePracticeWorkParentCascade(db);
 
-      // 2. Create any missing new base table/index (IF NOT EXISTS).
       db.run(SCHEMA_SQL);
 
-      // 2b. Backfill `ended_at` for legacy completed sessions (F2). Runs even
-      // when `migrateLearningSession` did not rebuild the table: with the
-      // current schema it returns false, but an old database can still hold
-      // completed rows whose `ended_at` was never written. Runs AFTER the
-      // rebuild above (which preserves rows) and after SCHEMA_SQL (which
-      // guarantees the table exists), and BEFORE the caller decides whether
-      // to persist: its return value joins the `migrated` flag.
+      // Backfill F2: tras el rebuild y SCHEMA_SQL, aunque migrateLearningSession no reconstruya
+      // (una base vieja puede guardar completed sin ended_at). Su retorno se suma a migrated.
       const backfilledSessionEndedAt = this.backfillCompletedSessionEndedAt(db);
 
-      // 3. Re-check indexes depending on migrated columns.
       db.run('CREATE INDEX IF NOT EXISTS idx_flashcard_lesson ON flashcard(lesson_id);');
       db.run(KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL);
 
@@ -1030,8 +824,6 @@ class SQLiteBridge {
         backfilledSessionEndedAt
       );
     } finally {
-      // Ninguna migración puede dejar `foreign_keys` apagado: se reasserta
-      // aunque falle a mitad, porque el resto de la sesión depende de ella.
       db.run('PRAGMA foreign_keys = ON;');
     }
   }
@@ -1061,14 +853,8 @@ class SQLiteBridge {
     }
   }
 
-  /**
-   * Idempotent `learning_resource.source_path` migration.
-   *
-   * `validateDatabaseSchema` requires the column, so a database predating it
-   * could never open: the validator was stricter than the migrator. ADD COLUMN
-   * is additive and never touches existing rows.
-   * @returns true when the table was migrated and must persist.
-   */
+  // validateDatabaseSchema exige la columna: sin esta migración una base anterior nunca
+  // podría abrir (el validador era más estricto que el migrador).
   private migrateLearningResourceSourcePath(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(learning_resource)');
     if (!info.length || !info[0].values.length) return false;
@@ -1077,11 +863,6 @@ class SQLiteBridge {
     return true;
   }
 
-  /**
-   * Idempotent `lesson` table migration (Iteration 15). Adds the lesson-content
-   * column (text/Markdown as data) without rebuilding the table or losing data.
-   * @returns true when the table was migrated and must persist.
-   */
   private migrateLessonContent(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(lesson)');
     if (!info.length || !info[0].values.length) return false;
@@ -1091,11 +872,6 @@ class SQLiteBridge {
     return true;
   }
 
-  /**
-   * Idempotent flashcard lesson_id column migration. Allows optionally linking
-   * study cards straight to lessons.
-   * @returns true when the table was migrated and must persist.
-   */
   private migrateFlashcardLessonId(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(flashcard)');
     if (!info.length || !info[0].values.length) return false;
@@ -1109,10 +885,6 @@ class SQLiteBridge {
     return migrated;
   }
 
-  /**
-   * Idempotent Image-Occlusion support migration on flashcard (card_type, extra_data).
-   * @returns true when the table was migrated and must persist.
-   */
   private migrateFlashcardOcclusion(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(flashcard)');
     if (!info.length || !info[0].values.length) return false;
@@ -1129,11 +901,6 @@ class SQLiteBridge {
     return migrated;
   }
 
-  /**
-   * Idempotent note lesson_id column migration. Allows optionally linking notes
-   * straight to lessons.
-   * @returns true when the table was migrated and must persist.
-   */
   private migrateNoteLessonId(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(note)');
     if (!info.length || !info[0].values.length) return false;
@@ -1143,13 +910,6 @@ class SQLiteBridge {
     return true;
   }
 
-  /**
-   * Idempotent graph-connection unique-index migration. Dedupes exact triplets
-   * first (keeping the oldest row by deterministic id), then creates the unique
-   * index. Safe on existing data; imposes no foreign keys (endpoints stay
-   * polymorphic).
-   * @returns true when the index was created or something deduped.
-   */
   private migrateKnowledgeConnectionIndex(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(knowledge_connection)');
     if (!info.length || !info[0].values.length) return false;
@@ -1165,12 +925,11 @@ class SQLiteBridge {
       migrated = true;
     }
 
-    // Unique index already there? Then all three indexes predate this run.
     const existing = db.exec("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_knowledge_connection_triple'");
     if (existing.length && existing[0].values.length) return migrated;
 
-    // Deduplicate exact triplets BEFORE creating the unique index, keeping
-    // deterministically the row with the smallest `id`.
+    // Deduplicar tripletas exactas ANTES del índice único, conservando el id menor.
+    // Sin FK en los extremos: son polimórficos.
     const dupes = db.exec(`
       SELECT source_id, target_id, connection_type, COUNT(*) AS c
       FROM knowledge_connection
@@ -1192,28 +951,15 @@ class SQLiteBridge {
       }
     }
 
-    // Endpoint indexes (speed up pruning) + unique triplet index.
     db.run('CREATE INDEX IF NOT EXISTS idx_knowledge_connection_source ON knowledge_connection(source_id);');
     db.run('CREATE INDEX IF NOT EXISTS idx_knowledge_connection_target ON knowledge_connection(target_id);');
     db.run(KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL);
     return true;
   }
 
-  /**
-   * Idempotent backfill of `ended_at` for completed sessions (F2).
-   *
-   * Sessions completed by older versions never wrote `ended_at`, so the
-   * canonical study predicate (`status = 'completed' AND ended_at IS NOT
-   * NULL`) would silently drop real history. The end stamp is reconstructed
-   * as `started_at + duration_minutes` (see `SESSION_ENDED_AT_BACKFILL_SQL`
-   * in `dao/sessionQueries.ts`): a row whose `started_at` is missing or
-   * unparseable keeps `ended_at` NULL and stays excluded, and `ended_at`
-   * is never invented as "now". Cancelled and active sessions are untouched.
-   * Runs on every open / reload / `.sqlite` import through
-   * `applyMigrationsAndCompleteSchema`, whether or not the table was
-   * rebuilt.
-   * @returns true when at least one row was backfilled and must persist.
-   */
+  // F2: las completed viejas sin ended_at quedarían fuera del predicado canónico de estudio;
+  // se reconstruye como started_at + duration_minutes, nunca como «ahora». Si started_at
+  // falta o no parsea, queda NULL y excluida.
   private backfillCompletedSessionEndedAt(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(learning_session)');
     if (!info.length || !info[0].values.length) return false;
@@ -1223,23 +969,9 @@ class SQLiteBridge {
     return db.getRowsModified() > 0;
   }
 
-  /**
-   * Idempotent `learning_session` table migration.
-   *
-   * Extends the study session with mode, counters, status, and `scope` without
-   * creating a second history system. Rebuilds the table whenever the live
-   * schema is not the current one (incompatible columns, or outdated scope
-   * CHECKs), because SQLite cannot add or drop a CHECK in place.
-   *
-   * `scope` makes the three-scope domain explicit (global / resource / lesson;
-   * see `services/sessionScope.ts`). A declared scope is PRESERVED: only rows
-   * that never had the column, or whose stored value is impossible under the
-   * surviving rules, get one derived from their anchors. An unlinked `resource`
-   * is a legitimate state after `ON DELETE SET NULL`, so it is kept as declared
-   * and reclassified on read. No existing row changes meaning.
-   *
-   * @returns true when the table was migrated and must be persisted.
-   */
+  // Reconstruye si el esquema vivo no es el actual: SQLite no añade ni quita CHECK con ALTER.
+  // El scope declarado se conserva (un resource desvinculado por ON DELETE SET NULL es
+  // legítimo y se reclasifica al leer): nunca se reescribe la historia.
   private migrateLearningSession(db: Database): boolean {
     const info = db.exec('PRAGMA table_info(learning_session)');
     if (!info.length || !info[0].values.length) return false;
@@ -1254,16 +986,10 @@ class SQLiteBridge {
     const hasScope = columns.some(c => c.name === 'scope');
     const resourceNotNull = columns.find(c => c.name === 'resource_id')?.notNull === true;
 
-    // Schema already current: mode + optional resource_id + lesson_id + scope,
-    // plus the two scope CHECKs that remain valid after an unlink.
     if (hasMode && !resourceNotNull && hasLessonId && hasScope && this.hasSessionScopeChecks(db)) {
       return false;
     }
 
-    // Every other upgrade rebuilds the table. SQLite cannot add a CHECK with
-    // ALTER TABLE, so an incremental `ADD COLUMN scope` would leave a migrated
-    // database accepting `scope='lesson'` with no anchors while a fresh one
-    // rejects it. The rebuild is the only path where both converge.
     db.run('PRAGMA foreign_keys = OFF;');
     try {
       this.rebuildLearningSessionTable(db, columns);
@@ -1273,25 +999,13 @@ class SQLiteBridge {
     return true;
   }
 
-  /**
-   * Does the live table carry the CURRENT scope rules?
-   *
-   * SQLite stores the CREATE TABLE text verbatim, so the predicates declared by
-   * `buildLearningSessionTableSql` are findable there. Both the canonical table
-   * and the migrated one are built from that single definition.
-   *
-   * It requires the two surviving predicates and the ABSENCE of the retired
-   * `resource`-anchor CHECK (`scope <> 'resource' OR resource_id IS NOT NULL`):
-   * that one made the `ON DELETE SET NULL` action fail for a resource-scoped
-   * session, so deleting a resource became impossible instead of unlinking it.
-   * A database still carrying it is rebuilt exactly once.
-   */
+  // El DDL se compara normalizando espacios: comparar el texto crudo hacía que cualquier
+  // reformateo marcara la tabla obsoleta y se reconstruyera (y persistiera) en CADA arranque.
+  // Exige los predicados vigentes y la AUSENCIA del CHECK retirado de ancla resource: ese
+  // CHECK se evaluaba en el UPDATE interno del ON DELETE SET NULL y hacía imposible
+  // borrar un recurso en vez de desvincular su historia.
   private hasSessionScopeChecks(db: Database): boolean {
     const rows = db.exec("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'learning_session'");
-    // Formatting must never decide whether the table is rebuilt: comparing the
-    // raw DDL made any reindented builder or migration report "outdated" for
-    // ever, and the table was then rebuilt — and persisted — on EVERY boot. The
-    // text is flattened before matching so only the predicates themselves count.
     const raw = rows.length && rows[0].values.length ? String(rows[0].values[0][0] ?? '') : '';
     const ddl = raw.replace(/\s+/g, ' ');
     return (
@@ -1301,12 +1015,8 @@ class SQLiteBridge {
     );
   }
 
-  /**
-   * Rebuilds `learning_session` with the current definition keeping every row.
-   *
-   * Runs inside a transaction: a failure must not leave the half-migrated table
-   * behind for the rest of the session.
-   */
+  // Dentro de una transacción: un fallo no debe dejar la tabla a medio migrar. La tabla
+  // temporal sale del builder canónico, así que migrada y fresca nunca divergen.
   private rebuildLearningSessionTable(
     db: Database,
     columns: Array<{ name: string; notNull: boolean }>
@@ -1325,12 +1035,6 @@ class SQLiteBridge {
     const durationExpr = legacyExpr('duration_minutes', '0');
     const inactiveExpr = legacyExpr('inactive_seconds', '0');
 
-    // Preserve the declared scope whenever it is representable: a value from
-    // the domain that is not `global` with anchors. An unlinked 'resource'
-    // (resource_id NULL) is exactly the state ON DELETE SET NULL leaves behind,
-    // so it is kept here and reclassified on read by
-    // `resolveEffectiveStudySessionScope`; deriving it at migration time would
-    // rewrite history.
     const derivedScope = `CASE WHEN ${lessonExpr} IS NOT NULL THEN 'lesson' WHEN resource_id IS NOT NULL THEN 'resource' ELSE 'global' END`;
     const scopeExpr = legacyColumns.has('scope')
       ? `CASE
@@ -1343,13 +1047,7 @@ class SQLiteBridge {
 
     db.run('BEGIN TRANSACTION;');
     try {
-      // The temp table comes from the canonical builder, so the migrated
-      // definition can never disagree with what a fresh install creates.
       db.run(buildLearningSessionTableSql('learning_session_migrated'));
-      // Preserve the actually persisted state: when the legacy DB already
-      // recorded mode, counters or status, copy them verbatim (COALESCE only
-      // covers NULL). A cancelled session is never rebuilt as completed; the
-      // historic default applies only to a missing column.
       db.run(`
       INSERT INTO learning_session_migrated
         (id, resource_id, lesson_id, scope, started_at, ended_at, duration_minutes, inactive_seconds, mode, cards_reviewed, questions_answered, correct_answers, status)
@@ -1370,23 +1068,10 @@ class SQLiteBridge {
     if (!this.db) throw new DatabaseInitializationError(this.initFailure || { ...initFailureMessages().unknown, code: 'unknown' });
     const bytes = this.db.export();
     this.databaseSizeBytes = bytes.byteLength;
-    // Re-assert foreign keys after export()'s implicit close/reopen.
     this.db.run('PRAGMA foreign_keys = ON;');
     return bytes;
   }
 
-  /**
-   * I5 — a demo/clean reset is a whole-database replacement: it first
-   * refuses when another tab is known to be ahead
-   * (`assertFreshBeforeReplace`), then builds the replacement WITHOUT
-   * touching the live database, and only swaps it in once the CAS commit
-   * succeeds (`commitReplacement`). Previously the live database was
-   * closed first and the fresh one persisted after, so a `StaleWriteError`
-   * left memory holding an empty demo while IndexedDB kept the other
-   * tab's data. Now a lost race keeps the current database, marks the
-   * tab `stale-other-tab`, and throws `StaleWriteError` for the caller
-   * (Settings shows the error; the point-2 banner offers Recargar).
-   */
   public async resetDemo(presetId: DemoPresetId = 'full'): Promise<void> {
     await this.assertFreshBeforeReplace();
     const options = await this.getSqlJsOptions();
@@ -1411,11 +1096,8 @@ class SQLiteBridge {
     return typeof indexedDB !== 'undefined';
   }
 
-  /**
-   * `navigator.storage` may exist but be undefined/partial (`in` alone is not a
-   * guard): every access is checked before use so a browser without the Storage
-   * Manager reports "no protection" instead of throwing.
-   */
+  // navigator.storage puede existir pero ser parcial: comprobar cada acceso, o un navegador
+  // sin Storage Manager lanzaría en vez de informar «sin protección».
   private storageManager(): StorageManager | null {
     if (typeof navigator === 'undefined') return null;
     const storage = (navigator as Navigator & { storage?: StorageManager }).storage;
@@ -1448,7 +1130,8 @@ class SQLiteBridge {
     }
   }
 
-  /** Reused connection: one `indexedDB.open` for the whole session. */
+  // Si otra pestaña actualiza el esquema y cierra este handle, el siguiente llamante reabre
+  // en vez de reutilizar una conexión muerta. Un open fallido nunca se memoiza.
   private openIDB(): Promise<IDBDatabase> {
     if (this.idbPromise) return this.idbPromise;
 
@@ -1456,18 +1139,14 @@ class SQLiteBridge {
     this.idbPromise = opening;
     opening.then(
       (idb) => {
-        // Another tab upgrading the schema closes this handle; the next caller
-        // must transparently reopen instead of reusing a dead connection.
         try {
           idb.onclose = () => {
             if (this.idbPromise === opening) this.idbPromise = null;
           };
         } catch {
-          /* el motor puede no exponer onclose */
         }
       },
       () => {
-        // A failed open is never memoized: the next call retries.
         if (this.idbPromise === opening) this.idbPromise = null;
       }
     );
@@ -1488,10 +1167,6 @@ class SQLiteBridge {
     });
   }
 
-  /**
-   * Closes the reused IndexedDB connection. Safe to call at any time: the next
-   * operation reopens lazily.
-   */
   public closeStorageConnection(): void {
     const pending = this.idbPromise;
     this.idbPromise = null;
@@ -1501,17 +1176,13 @@ class SQLiteBridge {
         try {
           idb.close();
         } catch {
-          /* ya cerrada */
         }
       })
       .catch(() => {
-        /* nunca llegó a abrirse */
       });
   }
 
   private async saveToStorage(bytes: Uint8Array): Promise<void> {
-    // Plain write without CAS: only for boot migrations and imports, where the
-    // local snapshot is already the working base.
     if (!this.hasIndexedDB()) {
       this.inMemoryBytes = bytes;
       return;

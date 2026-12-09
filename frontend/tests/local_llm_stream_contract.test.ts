@@ -1,7 +1,4 @@
-/**
- * Contrato del runtime de modelo local: una sola API de generación y un solo
- * contrato de streaming (DELTA por callback).
- */
+// Contrato del runtime de modelo local: una sola API de generación y un solo contrato de streaming (DELTA por callback).
 import test from 'node:test';
 import assert from 'node:assert';
 
@@ -21,8 +18,7 @@ test('stream: un backend que acumula se convierte en deltas exactos', () => {
   stream.push('Hola, mundo');
   stream.finish('Hola, mundo');
 
-  // El delTA no puede terminar en espacio mientras el texto acumulado aún puede
-  // crecer: por eso el corte de palabra llega unido a lo que viene después.
+  // El delTA no puede terminar en espacio mientras el texto acumulado aún puede crecer: por eso el corte de palabra llega unido a lo que viene después.
   assert.deepStrictEqual(chunks, ['Hola', ',', ' mundo']);
   assert.strictEqual(chunks.join(''), 'Hola, mundo', 'Concatenar los deltas reproduce la respuesta');
   assert.strictEqual(stream.text, 'Hola, mundo');
@@ -128,17 +124,14 @@ test('runtime: `generate` es el contrato canónico y `generateChat` un alias', a
   assert.strictEqual(typeof localLlmEngine.generateChat, 'function');
   assert.strictEqual(typeof localLlmEngine.generateStream, 'function');
 
-  // Sin motor listo, la API canónica y su alias fallan IGUAL: no hay dos
-  // contratos distintos, solo dos nombres para el mismo.
+  // Sin motor listo, la API canónica y su alias fallan IGUAL: no hay dos contratos distintos, solo dos nombres para el mismo.
   await assert.rejects(() => localLlmEngine.generate([], {} as GenerationOptions), /no está listo/);
   await assert.rejects(
     () => (localLlmEngine.generateChat as NonNullable<typeof localLlmEngine.generateChat>)([], {}),
     /no está listo/
   );
 });
-// =========================================================================
 // Reescrituras del backend: retirada real sin romper el contrato de deltas
-// =========================================================================
 
 test('stream: una reescritura divergente retira lo ya emitido con un reemplazo', () => {
   const deltas: string[] = [];
@@ -146,8 +139,7 @@ test('stream: una reescritura divergente retira lo ya emitido con un reemplazo',
   const stream = new DeltaStream(d => deltas.push(d), undefined, text => replacements.push(text));
 
   stream.push('Hola mundo');
-  // El backend corrige la caja de una palabra ya entregada: el sufijo nuevo NO
-  // puede concatenarse sobre el viejo (antes quedaba «Hola mundoundo!!»).
+  // El backend corrige la caja de una palabra ya entregada: el sufijo nuevo NO puede concatenarse sobre el viejo (antes quedaba «Hola mundoundo!!»).
   stream.push('Hola Mundo!!');
 
   assert.deepStrictEqual(replacements, ['Hola Mundo!!'], 'el consumidor recibe el texto corregido completo');
@@ -202,9 +194,7 @@ test('stream: sin manejador de reemplazo el consumidor de deltas conserva el com
   stream.push('Hola mundo');
   stream.push('Hola Mundo!!');
 
-  // Fallback documentado: nadie puede retirar lo entregado, así que se envía
-  // sólo lo posterior al prefijo común. El valor que devuelve `generate()` es
-  // la respuesta autoritativa.
+  // Fallback documentado: nadie puede retirar lo entregado, así que se envía sólo lo posterior al prefijo común. El valor que devuelve `generate()` es la respuesta autoritativa.
   assert.deepStrictEqual(deltas, ['Hola mundo', 'Mundo!!']);
   assert.strictEqual(stream.text, 'Hola mundoMundo!!', 'la concatenación conserva el fragmento obsoleto');
   stream.finish('Hola Mundo!!');
@@ -223,9 +213,7 @@ test('stream: el reemplazo atraviesa el servicio del tutor hasta el consumidor',
   try {
     aiService.saveSettings({ ...originalSettings, provider: 'local', localAiEnabled: true });
     localAiRuntime.ensureLocalAiReady = async () => ({ stage: 'ready' } as any);
-    // Doble del motor on-device: entrega un delta y después reescribe lo
-    // entregado, que es lo que hace Transformers.js al decodificar el siguiente
-    // token sobre los ids acumulados.
+    // Doble del motor on-device: entrega un delta y después reescribe lo entregado, que es lo que hace Transformers.js al decodificar el siguiente token sobre los ids acumulados.
     localLlmEngine.generate = async (_messages: any, options: any) => {
       const inner = new DeltaStream(options.onChunk, undefined, options.onReplace);
       inner.push('Hola mundo');

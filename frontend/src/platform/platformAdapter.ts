@@ -1,61 +1,24 @@
-/**
- * Canonical platform interface for CrossedArts.
- *
- * The app talks to storage, files and media through this interface only;
- * each platform provides an adapter (`WebAdapter` today, `TauriAdapter`
- * and `CapacitorAdapter` later). No call site detects the platform with
- * `if (isTauri)` or similar: it asks the adapter (`adapter.kind`,
- * `adapter.supportsDirectoryPick()`).
- *
- * This file is the canonical definition (see `docs/tauri-hub.md` §4 for
- * the decisions behind each shape). It must not import `sqliteBridge.ts`:
- * the interface is the seam, the bridge is one implementation detail
- * behind it.
- *
- * Design notes that differ from the first draft in `docs/tauri-hub.md`:
- *
- * - There is no `query(sql, params)` / `execute(sql, params)`. The DAOs
- *   use `db.exec(sql)` (rows), `db.run(sql, params)` (writes),
- *   transactions as `exec('BEGIN'/'COMMIT'/'ROLLBACK')` and
- *   `getRowsModified()`; `prepare()` is never used. So the interface
- *   exposes `getDatabase(): DatabaseHandle`, where `DatabaseHandle`
- *   mirrors exactly that subset. A `TauriAdapter` implements the same
- *   handle with one command per call; transactions stay `exec`, as today.
- * - `getRevision()` is the persisted CAS revision (cross-tab); a second
- *   `getDataRevision()` is the local revision that invalidates derived
- *   caches (corpus hashes, vector lookups). They are different numbers
- *   on purpose: the local one also advances when a write fails or when
- *   the app runs without IndexedDB.
- * - `openDatabase()` is `init()` of the bridge; `getDatabase()` requires
- *   an open database and throws, as today.
- * - `exportDatabase()` stays synchronous, mirroring `db.export()`.
- *   The `TauriAdapter` (step 2) must serve it from its local
- *   representation; if that proves unworkable it is a step-2 decision,
- *   not a reason to make the web path async.
- */
 
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 
-/** Where the app is running. The UI asks the adapter, never the globals. */
+// Contrato canónico de plataforma (decisiones: docs/tauri-hub.md §4). Ningún call site
+// detecta la plataforma: pregunta al adapter (kind, supportsDirectoryPick…). Este archivo
+// NO importa sqliteBridge.ts: la interfaz es la costura, el bridge un detalle tras ella.
+// Sin query/execute genéricos: las DAO usan exec/run/getRowsModified/export sobre
+// getDatabase(); prepare() no se usa en ningún call site. getRevision() es la revisión CAS
+// persistida; getDataRevision() la local, que también avanza en escrituras fallidas o sin
+// IndexedDB: son números distintos a propósito.
 export type PlatformKind = 'web' | 'tauri' | 'capacitor';
 
-/** One cell of a result row. Matches the `sql.js` value domain. */
 export type SqlValue = string | number | Uint8Array | null;
 
-/** One result set of `exec`: column names plus rows of values. */
 export interface SqlResultSet {
   columns: string[];
   values: SqlValue[][];
 }
 
-/**
- * The exact database surface the DAOs use today, nothing more:
- * `exec` for reads (and for BEGIN/COMMIT/ROLLBACK), `run` for writes,
- * `getRowsModified` after a write, `export` for a whole-database snapshot.
- * No `prepare()`: no call site uses it.
- */
 export interface DatabaseHandle {
   exec(sql: string, params?: SqlValue[]): SqlResultSet[];
   run(sql: string, params?: SqlValue[]): void;
@@ -63,15 +26,11 @@ export interface DatabaseHandle {
   export(): Uint8Array;
 }
 
-/** Demo seed presets. Keep in sync with `DemoPresetId` in `db/demoPresets.ts`. */
+// Mantener en sync con DemoPresetId en db/demoPresets.ts.
 export type DemoPresetId = 'full' | 'ai_data' | 'reading';
 
-/**
- * A directory the user picked (or mounted) for media. The handle is
- * opaque: only the adapter that created the ref may interpret it. The
- * `path` variant is for native adapters (Tauri/Capacitor); the web
- * adapter only produces and accepts the `directory-handle` variant.
- */
+// Handle opaco: solo el adapter que lo creó puede interpretarlo. La variante path es de
+// adapters nativos; web solo produce y acepta directory-handle.
 export type DirectoryRef =
   | {
       readonly kind: 'directory-handle';
@@ -80,21 +39,15 @@ export type DirectoryRef =
     }
   | { readonly kind: 'path'; readonly name: string; readonly path: string };
 
-/** One entry listed inside a mounted directory. Paths are `/`-separated and relative to the directory root. */
 export interface FileEntry {
   readonly name: string;
   readonly relativePath: string;
   readonly kind: 'file' | 'directory';
 }
 
-/**
- * What a playable URL points at: a lesson (resolved through the
- * lesson-to-file matching, as today) or a path inside the mounted
- * directory. A URL is never persisted to SQLite, on any platform.
- */
+// Una URL reproducible NUNCA se persiste en SQLite, en ninguna plataforma.
 export type MediaRef = { readonly lessonId: string } | { readonly path: string };
 
-/** Storage lifecycle state, as reported to the UI. */
 export type StorageState =
   | 'loading'
   | 'ready'
@@ -105,12 +58,8 @@ export type StorageState =
   | 'storage-unavailable'
   | 'stale-other-tab';
 
-/**
- * Snapshot of the storage state. `hasUnsavedStaleEdit` is true when an
- * in-memory edit could not be persisted because another tab won the CAS
- * write: the losing edit still lives in memory until a reload discards
- * it, so the user can still save a backup copy of it.
- */
+// hasUnsavedStaleEdit: edición en memoria que perdió el CAS; sigue viva hasta el reload,
+// así que el usuario aún puede guardar una copia de respaldo de ella.
 export interface StorageStatusReport {
   state: StorageState;
   hasIndexedDB: boolean;
@@ -122,23 +71,13 @@ export interface StorageStatusReport {
   hasUnsavedStaleEdit: boolean;
 }
 
-/** Short alias kept for existing call sites. */
 export type StorageReport = StorageStatusReport;
 
-/**
- * Terminal SQLite-init lifecycle. `failed` is a real, observable state:
- * the app must not mount its views against a missing database.
- */
+// failed es un estado real y observable: la app no debe montar vistas sin base de datos.
 export type InitState = 'idle' | 'initializing' | 'ready' | 'failed';
 
-/**
- * Known init-failure classes, with controlled user-facing text.
- * The classes are platform-neutral (a native adapter can report a
- * corrupt file or an unavailable store too); only the underlying cause
- * differs per platform. `openDatabase()` rejects with
- * `DatabaseInitializationError` carrying one of these, so the app never
- * has to guess from a raw message.
- */
+// Clases neutras de plataforma con texto controlado: openDatabase() rechaza con
+// DatabaseInitializationError y la app nunca adivina la clase desde el mensaje crudo.
 export type DbInitFailureCode =
   | 'wasm-unavailable'
   | 'storage-unavailable'
@@ -150,18 +89,11 @@ export type DbInitFailureCode =
 
 export interface DbInitFailure {
   code: DbInitFailureCode;
-  /** User-facing message. Never internal English text. */
   message: string;
-  /** When true, retrying is worthwhile. Never implies data loss. */
   retryable: boolean;
-  /** Technical detail for the developer console only. */
   detail?: string;
 }
 
-/**
- * Init error carrying a controlled user-facing message. Keeps child
- * views from ever showing an inner exception's raw text.
- */
 export class DatabaseInitializationError extends Error {
   public readonly failure: DbInitFailure;
   constructor(failure: DbInitFailure) {
@@ -171,23 +103,14 @@ export class DatabaseInitializationError extends Error {
   }
 }
 
-/** Module-level UI language for the error below (mirrors Settings). */
 let adapterLang: LanguageCode = resolveAppLanguage();
 
-/** Keeps the adapter error message in the UI language. Called by `dbBridge.setDbLanguage`. */
 export function setPlatformAdapterLanguage(lang: LanguageCode): void {
   adapterLang = lang;
 }
 
-/**
- * Stale-write error (concurrency conflict). Thrown by `persist()` and by
- * whole-database replacements (`importDatabase`, `resetDemo`,
- * `resetClean`) when the persisted revision is no longer the one this
- * tab knew. `persistedRevision` is the actually persisted (winning)
- * revision. Lives here, not in the bridge, because every adapter must
- * reject the same way: it is part of the interface contract, not a web
- * implementation detail.
- */
+// Vive aquí, no en el bridge: todo adapter debe rechazar igual; es contrato de la
+// interfaz. persistedRevision = la revisión ganadora realmente persistida.
 export class StaleWriteError extends Error {
   public readonly persistedRevision: number;
   constructor(persistedRevision: number) {
@@ -198,179 +121,65 @@ export class StaleWriteError extends Error {
 }
 
 export interface PlatformAdapter {
-  /** Which platform the app runs on; the UI uses it to show/hide options. */
   readonly kind: PlatformKind;
 
-  // --- Database -------------------------------------------------------
-  /**
-   * Opens the database. Web: SQLite WASM + IndexedDB. Tauri: native
-   * SQLite file. Capacitor: native SQLite via plugin. Shares one init
-   * across concurrent callers; rejects with
-   * `DatabaseInitializationError` when init fails terminally. The app
-   * reads `err.failure` (code, message, retryable) to show the failure
-   * and offer a retry — a failed open is never silent.
-   */
+  // Comparte un único init entre llamantes concurrentes. Un fallo terminal nunca es
+  // silencioso: la app lee err.failure (code, message, retryable) y ofrece reintento.
   openDatabase(): Promise<void>;
-  /**
-   * Terminal init lifecycle (`idle` / `initializing` / `ready` /
-   * `failed`). The app reads it after a rejected `openDatabase()` or
-   * from a lazy view that must not render against a missing database.
-   */
   getInitState(): InitState;
-  /**
-   * The classified init failure, or null when init did not fail. Same
-   * object `openDatabase()` rejects with, for callers that observe the
-   * state instead of catching the rejection.
-   */
   getInitFailure(): DbInitFailure | null;
-  /**
-   * Sets the UI language of the adapter's error messages
-   * (`StaleWriteError`, init failures). The app calls it when the
-   * language changes; the adapter forwards it to its implementation.
-   */
   setLanguage(lang: LanguageCode): void;
-  /**
-   * Synchronous access to the open database handle. Throws (as today)
-   * when the database is not open yet, or when this tab is known to be
-   * behind another tab (`stale-other-tab`): callers must go through
-   * `ensureInitialized()` / `ensureFresh()` first, as they do today.
-   */
+  // Síncrono. Lanza si la base no está abierta o si esta pestaña va detrás de otra
+  // (stale-other-tab): pasar antes por ensureInitialized()/ensureFresh().
   getDatabase(): DatabaseHandle;
-  /**
-   * Awaits the in-flight init when there is one, then reloads from the
-   * peer snapshot when another tab is ahead. Returns the handle.
-   */
   ensureInitialized(): Promise<DatabaseHandle>;
-  /**
-   * Reloads from the peer snapshot BEFORE the next data operation when
-   * another tab persisted a newer revision. Resolves no conflicts and
-   * never overwrites with old data.
-   */
+  // Recarga desde el snapshot par ANTES de la siguiente operación si otro escritor
+  // persistió más nuevo. No resuelve conflictos ni sobrescribe con datos viejos.
   ensureFresh(): Promise<void>;
-  /**
-   * Persists the in-memory database atomically (CAS on web; COMMIT +
-   * fsync on native). Rejects with `StaleWriteError` when another tab
-   * won the write meanwhile.
-   */
+  // Atómico (CAS en web; COMMIT + fsync en nativo). StaleWriteError si otro escritor ganó.
   persist(): Promise<void>;
-  /** Dumps the whole database to `.sqlite` bytes (what export uses). */
   exportDatabase(): Uint8Array;
-  /**
-   * Replaces the whole database from `.sqlite` bytes (what import
-   * uses). Validates the file first and refuses when another tab is
-   * known to be ahead; a lost CAS leaves the current database intact
-   * and rejects with `StaleWriteError`.
-   */
+  // Valida antes y rechaza si otro escritor va por delante; un CAS perdido deja la base
+  // actual intacta.
   importDatabase(bytes: Uint8Array): Promise<void>;
-  /**
-   * Persisted CAS revision: the shared source of truth across tabs (or
-   * clients). Bumped on every successful persist.
-   */
+  // Revisión CAS persistida (compartida). No usar para cachés derivadas: esas van con
+  // getDataRevision(), que avanza en TODO intento de mutación.
   getRevision(): number;
-  /**
-   * Local data revision: bumped on EVERY mutation attempt of this tab,
-   * whether or not the write ultimately wins. Derived caches (corpus
-   * hashes, vector lookups) key on it, never on `getRevision()`.
-   */
   getDataRevision(): number;
-  /**
-   * Fires when an external writer is detected: another tab (or client)
-   * persisted a newer revision, or the peer snapshot was reloaded.
-   * The callback takes no payload: the caller re-reads through
-   * `getStorageReport()` / `ensureFresh()`.
-   */
+  // Sin payload: el llamante relee vía getStorageReport()/ensureFresh().
   onExternalChange(cb: () => void): () => void;
-  /**
-   * Subscribes to storage-state reports (loading / ready / persisting /
-   * stale-other-tab / errors). The listener is called immediately with
-   * the current report. Returns the unsubscribe function.
-   */
+  // El listener recibe el report actual inmediatamente; devuelve la función de baja.
   subscribeStorage(listener: (report: StorageStatusReport) => void): () => void;
-  /** Current storage-state report. */
   getStorageReport(): StorageStatusReport;
-  /** Storage quota estimate (`navigator.storage.estimate` on web), or null when unavailable. */
   getStorageEstimate(): Promise<{ usage?: number; quota?: number } | null>;
-  /** Asks the platform for persistent storage; true when granted. */
   requestPersistentStorage(): Promise<boolean>;
-  /**
-   * Rebuilds the database from a demo preset. A whole-database
-   * replacement: refuses when another tab is ahead and rejects with
-   * `StaleWriteError` on a lost CAS, leaving the current database intact.
-   */
+  // Reemplazo total: mismas reglas que importDatabase (rechazo si otro va por delante;
+  // base intacta si pierde el CAS).
   resetDemo(presetId?: DemoPresetId): Promise<void>;
-  /** Same as `resetDemo` (kept as the named entry point the app uses). */
   loadDemoPreset(presetId?: DemoPresetId): Promise<void>;
-  /** Rebuilds an empty database. Same replacement rules as `resetDemo`. */
   resetClean(): Promise<void>;
-  /**
-   * Downloads (web) or saves (native) the persisted snapshot as a
-   * recovery file. Returns the file name, or null when there is nothing
-   * persisted to recover.
-   */
   exportPersistedRecovery(): Promise<string | null>;
-  /**
-   * Narrow recovery access: the in-memory database EVEN WHEN stale,
-   * without throwing. Its only consumer is the stale-backup dump: after
-   * losing a CAS write, the losing tab's edit still lives here until a
-   * reload discards it. Returns null when there is no database at all.
-   * Never use for reads or writes: `getDatabase()` (with its staleness
-   * guard) stays the only access for those.
-   */
+  // Acceso de recuperación: la base en memoria AUNQUE esté stale y sin lanzar. Solo para
+  // el volcado de respaldo stale; nunca para leer/escribir.
   getDatabaseForRecovery(): DatabaseHandle | null;
 
-  // --- Files ------------------------------------------------------------
-  /** Can the platform let the user pick a media directory? (Web: only Chromium.) */
   supportsDirectoryPick(): boolean;
-  /**
-   * Opens the platform directory picker. Returns null when the user
-   * cancels (never throws for a cancel). Throws when the platform
-   * cannot pick a directory at all.
-   */
+  // null = el usuario canceló (nunca lanza por cancelar); lanza si la plataforma no puede elegir.
   pickDirectory(): Promise<DirectoryRef | null>;
-  /** Lists the entries of a picked directory, recursively. */
   listDirectory(dir: DirectoryRef): Promise<FileEntry[]>;
-  /**
-   * Reads one listed entry as bytes, resolved inside the currently
-   * mounted directory. Throws a clear error when no directory is
-   * mounted or the entry is gone; never returns invented bytes.
-   */
+  // Lanza un error claro si no hay directorio montado o la entrada ya no existe; nunca
+  // devuelve bytes inventados.
   readFile(entry: FileEntry): Promise<Uint8Array>;
-  /**
-   * Saves a file where the user chooses (save dialog on web, with a
-   * plain download as fallback). A cancelled dialog ends silently.
-   */
   writeFile(name: string, bytes: Uint8Array): Promise<void>;
 
-  // --- Media ------------------------------------------------------------
-  /**
-   * Playable URL for a local file (today: temporary `blob:`; Tauri:
-   * `asset://`; Capacitor: `capacitor://`). Never persisted to SQLite.
-   * Throws a clear error when the lesson has no linked file or the
-   * path is not inside the mounted directory; never returns a dead URL.
-   */
+  // Lanza un error claro si la lección no tiene archivo enlazado o la ruta sale del
+  // directorio montado; nunca devuelve una URL muerta.
   mediaUrl(ref: MediaRef): Promise<string>;
-  /**
-   * Releases a URL previously issued by `mediaUrl`. Unknown URLs (not
-   * issued by this adapter) are ignored, never revoked blindly.
-   */
+  // Las URL desconocidas se ignoran: nunca revocar a ciegas una URL de otro dueño.
   revokeMediaUrl(url: string): void;
-  /**
-   * Releases every URL this adapter issued (lesson and path URLs).
-   * Used when a view that played local media exits, so no `blob:` URL
-   * outlives the view that needed it.
-   */
   revokeAllMediaUrls(): void;
-  /**
-   * Name of the currently mounted media directory, or null when no
-   * folder is mounted. The UI shows it as the active-folder badge; it
-   * is display state, never persisted.
-   */
+  // Solo estado de visualización (badge de carpeta activa); nunca persistido.
   getMountedDirectoryName(): string | null;
 
-  // --- Desktop hub only ---------------------------------------------------
-  /**
-   * Only Tauri: LAN URL and pairing code so a phone can connect to the
-   * hub. Returns null on web and Capacitor.
-   */
   getHubLanUrl(): Promise<{ url: string; pairingCode: string } | null>;
 }

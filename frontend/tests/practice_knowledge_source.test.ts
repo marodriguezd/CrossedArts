@@ -7,11 +7,7 @@ import { retrieveLocalContext, deduplicateAndDiversify } from '../src/lib/localR
 import { buildRagContext } from '../src/lib/localRag/contextBuilder.ts';
 import { aiService } from '../src/ai/aiService.ts';
 
-/**
- * Iteración 34 — El trabajo práctico como fuente de conocimiento de primera
- * clase, más la semántica honesta de los candidatos y la reutilización del
- * contexto recuperado.
- */
+// Iteración 34 — El trabajo práctico como fuente de conocimiento de primera clase, más la semántica honesta de los candidatos y la reutilización del contexto recuperado.
 
 async function seedCourseWithPractice(suffix: string) {
   await dbBridge.init();

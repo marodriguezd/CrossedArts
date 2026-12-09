@@ -69,10 +69,7 @@ test('minor F3: minutos medidos siguen derivando el progreso (120 de 300 = 40 %)
 });
 
 test('minor F3: sin entrada en el mapa se mantiene el 0 % histórico (llamantes sin consulta DAO)', () => {
-  // Contrato heredado que goals.test.ts fija: un llamante que construye el
-  // contexto sin consultar el DAO ve 0. El hook siempre escribe una entrada
-  // por meta de tiempo (número o null), así que en producción la ausencia
-  // nunca representa un fallo del DAO.
+  // Contrato heredado que goals.test.ts fija: un llamante que construye el contexto sin consultar el DAO ve 0. El hook siempre escribe una entrada por meta de tiempo (número o null), así que en producción la ausencia
   const progress = computeGoalProgress(
     goal({ id: 'g1', kind: 'study_time', target_value: 100 }),
     context()
@@ -159,8 +156,7 @@ function Probe({ goals, refreshSignal }: { goals: LearningGoal[]; refreshSignal?
 }
 
 test('minor F3: antes de la primera medida la meta de tiempo es no medible, no 0 %', () => {
-  // renderToStaticMarkup no ejecuta efectos, así que esto fija exactamente el
-  // estado inicial del hook: null (desconocido) hasta que el DAO responda.
+  // renderToStaticMarkup no ejecuta efectos, así que esto fija exactamente el estado inicial del hook: null (desconocido) hasta que el DAO responda.
   const html = renderToStaticMarkup(
     createElement(Probe, {
       goals: [goal({ id: 'g1', kind: 'study_time', target_value: 300 })]

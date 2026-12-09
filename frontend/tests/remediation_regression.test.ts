@@ -2,18 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// ===========================================================================
 // REMEDIACIÓN — Regresiones para las incidencias A, C, I y J.
-//
-// A. Aislamiento del modelo de caché de embeddings: la identidad lógica de una
-//    entrada es (chunkId, modelId, pipelineVersion); dos modelos nunca se pisan.
-//    Los tests de IndexedDB usan fake-indexeddb, que soporta keyPath compuesto,
-//    índices y transacciones de versión igual que el navegador.
-// C. computeSha256ContentHash es SHA-256 REAL (vectores oficiales FIPS 180-4).
-// I. Cobertura semántica: el contenido largo se trocea en fragmentos acotados,
-//    deterministas y ordenados, en lugar de truncarse a un snippet.
-// J. Semántica de ámbito RAG: frontera dura para recuperación acotada.
-// ===========================================================================
 
 import 'fake-indexeddb/auto';
 import {
@@ -112,14 +101,12 @@ test('A.3 La recuperación por modelo devuelve EXACTAMENTE ese modelo y pipeline
 });
 
 test('A.4 Migración legacy: registros del almacén antiguo se conservan con clave compuesta', async () => {
-  // Simular una base v1 (keyPath chunkId, sin índice de pipeline) con datos
-  // previos, y verificar que la apertura v3 los migra sin perderlos.
+  // Simular una base v1 (keyPath chunkId, sin índice de pipeline) con datos previos, y verificar que la apertura v3 los migra sin perderlos.
   const { indexedDB } = globalThis as any;
   const LEGACY = 'vector_cache';
   const DB = 'CrossedArts_Embeddings';
 
   // Los tests anteriores ya crearon la base en v3: partir de una base limpia.
-  // Cerrar la conexión memoizada evita bloquear deleteDatabase (VersionError).
   embeddingCache.close();
   await new Promise<void>((resolve) => {
     const del = indexedDB.deleteDatabase(DB);
@@ -183,9 +170,7 @@ test('A.4 Migración legacy: registros del almacén antiguo se conservan con cla
 });
 
 test('A.4b la conexión memoizada se libera cuando otra pestaña pide la base', async () => {
-  // Una base de vectores borrada o versionada desde OTRA pestaña queda
-  // «blocked» mientras alguna conexión siga abierta: la nuestra nunca cedía, así
-  // que la petición ajena no terminaba nunca y su caché quedaba en cola.
+  // Una base de vectores borrada o versionada desde OTRA pestaña queda «blocked» mientras alguna conexión siga abierta: la nuestra nunca cedía, así que la petición ajena no terminaba nunca y su caché quedaba en cola.
   const { indexedDB } = globalThis as any;
   const DB = 'CrossedArts_Embeddings';
 
@@ -211,9 +196,7 @@ test('A.4b la conexión memoizada se libera cuando otra pestaña pide la base', 
 
   assert.equal(outcome, 'success', 'la petición de otra pestaña no puede quedar bloqueada por nuestra conexión');
 
-  // Y la caché se recompone sola: el handle se olvida, la base se recrea vacía y
-  // las escrituras vuelven a funcionar. La copia en memoria sigue sirviendo, que
-  // es lo que promete el LRU (la memoria es caché, no fuente de verdad).
+  // Y la caché se recompone sola: el handle se olvida, la base se recrea vacía y las escrituras vuelven a funcionar. La copia en memoria sigue sirviendo, que es lo que promete el LRU (la memoria es caché, no fuente de verdad).
   assert.deepEqual(
     (await embeddingCache.getAllEntriesForModel(MODEL_A)).map(e => e.chunkId),
     [],
@@ -259,9 +242,7 @@ test('A.6 clearCache elimina TODO (ambos modelos y versiones)', async () => {
   assert.equal(await embeddingCache.getEntry('cc-2', MODEL_B), null);
 });
 
-// ===========================================================================
 // C — SHA-256 REAL
-// ===========================================================================
 
 test('C.1 SHA-256 produce los vectores oficiales FIPS 180-4', async () => {
   // Vectores de prueba oficiales NIST (FIPS 180-4 / NIST CSRC examples).
@@ -295,9 +276,7 @@ test('C.3 Entradas distintas producen digests distintos (colisión no fabricada)
   assert.notEqual(h1, computeContentHash(h1), 'El FNV-1a de 8 hex NO se presenta como SHA-256');
 });
 
-// ===========================================================================
 // I — COBERTURA SEMÁNTICA DE CONTENIDO LARGO
-// ===========================================================================
 
 const LONG_SENTENCE = 'La fotosíntesis transforma la energía luminosa en energía química almacenada en enlaces de glucosa. ';
 const longBody = Array.from({ length: 30 }, (_, i) => `Párrafo ${i + 1}. ${LONG_SENTENCE}${LONG_SENTENCE}${LONG_SENTENCE}`).join('\n\n');
@@ -333,8 +312,7 @@ test('I.3 IDs y orden deterministas; contenido cambiado invalida solo su fragmen
   assert.ok(chunks1[0].chunkId === 'note_nX', 'Primer fragmento conserva el ID base');
   assert.ok(chunks1.slice(1).every((c, i) => c.chunkId === `note_nX_p${i + 2}`), 'Partes siguientes usan sufijo _pN determinista');
 
-  // Añadir texto al final invalida el ÚLTIMO fragmento (el troceado es
-  // secuencial y determinista: las partes anteriores no cambian).
+  // Añadir texto al final invalida el ÚLTIMO fragmento (el troceado es secuencial y determinista: las partes anteriores no cambian).
   const edited = await createSemanticChunksFromResourcesAsync({ courses: [], books: [], notes: [{ ...note, content: longBody + ' Anexo final distinto.' }], flashcards: [], concepts: [] });
   const lastOriginal = chunks1[chunks1.length - 1];
   const lastEdited = edited[edited.length - 1];
@@ -343,9 +321,7 @@ test('I.3 IDs y orden deterministas; contenido cambiado invalida solo su fragmen
 });
 
 test('I.5 Párrafos cercanos al límite no degeneran en decenas de fragmentos mínimos', () => {
-  // Párrafos de 589 caracteres: el corte aceptaba el salto de línea sobre el
-  // que arrancaba el solape, así que cada vuelta avanzaba UN carácter y emitía
-  // un fragmento de 11-80 caracteres. Este texto rendía 211 fragmentos.
+  // Párrafos de 589 caracteres: el corte aceptaba el salto de línea sobre el que arrancaba el solape, así que cada vuelta avanzaba UN carácter y emitía un fragmento de 11-80 caracteres. Este texto rendía 211 fragmentos.
   const paragraph = 'a'.repeat(589);
   const text = [paragraph, paragraph, paragraph, paragraph].join('\n');
   const parts = splitIntoBoundedParts(text);
@@ -384,9 +360,7 @@ test('I.4 Lecciones largas se trocean; los otros recursos siguen generando 1 fra
   }
 });
 
-// ===========================================================================
 // J — SEMÁNTICA DE ÁMBITO RAG
-// ===========================================================================
 
 test('J.1 La recuperación acotada a lección NO devuelve material ajeno', async () => {
   await dbBridge.init();
@@ -423,8 +397,7 @@ test('J.1 La recuperación acotada a lección NO devuelve material ajeno', async
 });
 
 test('J.2 Ambos caminos (léxico y semántico) comparten la frontera de ámbito', () => {
-  // El ámbito se resuelve UNA vez y se aplica al conjunto fusionado (que ya
-  // contiene candidatos léxicos Y semánticos), no por separado.
+  // El ámbito se resuelve UNA vez y se aplica al conjunto fusionado (que ya contiene candidatos léxicos Y semánticos), no por separado.
   const source = readFileSync(new URL('../src/lib/localRag/retrieval.ts', import.meta.url), 'utf8');
   assert.ok(source.includes('resolveScopeIds'), 'El ámbito se resuelve de forma centralizada');
   assert.ok(source.includes('filtered = filtered.filter'), 'La frontera dura filtra el conjunto fusionado');

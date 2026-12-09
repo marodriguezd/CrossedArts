@@ -1,10 +1,5 @@
-/**
- * Supported UI languages: the five most widely spoken European languages
- * (English, Spanish, German, French, Italian) plus Simplified Chinese.
- *
- * English is the canonical base catalogue and the deterministic fallback.
- * `auto` (the default) follows the OS/browser language.
- */
+/** Supported UI languages (en, es, de, fr, it, zh-Hans). English is the canonical base
+ * catalogue and deterministic fallback; `auto` follows the OS/browser language. */
 export type LanguageCode = 'en' | 'es' | 'de' | 'fr' | 'it' | 'zh';
 
 export const AUTO_LANGUAGE = 'auto' as const;
@@ -39,12 +34,8 @@ export function isSupportedCode(code: string | null | undefined): code is Langua
   );
 }
 
-/**
- * Maps a raw browser/OS locale to a supported app language.
- * Regional variants fall back to their base language; Traditional Chinese
- * script variants (TW/HK/MO/Hant) fall back to English rather than
- * receiving Simplified text; anything unknown resolves to English.
- */
+/** Maps a browser/OS locale to a supported language: regional variants fall back to their base;
+ * Traditional Chinese (TW/HK/MO/Hant) falls back to English rather than Simplified text. */
 export function systemDefaultCode(
   language?: string | null,
   script?: string | null,
@@ -69,7 +60,6 @@ export function systemDefaultCode(
   }
 }
 
-/** Splits a BCP 47 tag like "es-ES" into language/script/region parts. */
 export function splitLocaleTag(tag: string): {
   language: string;
   script?: string;
@@ -86,11 +76,8 @@ export function splitLocaleTag(tag: string): {
   return { language, script, region };
 }
 
-/**
- * Resolves a persisted language value: blank/`auto` (first run) is detected
- * from the browser locale, a supported code is kept as-is, and any unknown
- * value deterministically falls back to English.
- */
+/** Resolves a persisted value: blank/`auto` detects from the browser locale; unknown values
+ * deterministically fall back to English. */
 export function resolveStoredLanguage(
   stored: string | null | undefined,
   browserTag?: string | null,

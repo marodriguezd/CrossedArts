@@ -167,12 +167,7 @@ def test_cosine_similarity_edge_cases():
 # Escalado
 
 def test_search_scales_with_thousands_of_embeddings(db):
-    """
-    1500 embeddings deben poder buscarse en un tiempo acotado.
-
-    El límite no verifica hardware: detecta regresiones que materialicen todas
-    las filas y recalculen la consulta sin acotar (comportamiento O(n·k) sano).
-    """
+    """1500 embeddings deben poder buscarse en un tiempo acotado."""
     db.add_all([
         EmbeddingRecord(
             entity_id=uuid.uuid4(),

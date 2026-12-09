@@ -1,13 +1,4 @@
-/**
- * Selección de modelo local consciente de la tarea: UNA sola política.
- *
- * Garantías:
- *  - la tarea ORDENA preferencia entre modelos ya elegibles; nunca introduce un
- *    modelo que el dispositivo no soporta;
- *  - con información de capacidad incierta se conserva el criterio conservador
- *    (el viable más pequeño);
- *  - la selección es determinista: mismas capacidades + misma tarea -> mismo modelo.
- */
+// Selección de modelo local consciente de la tarea: UNA sola política.
 import test from 'node:test';
 import assert from 'node:assert';
 

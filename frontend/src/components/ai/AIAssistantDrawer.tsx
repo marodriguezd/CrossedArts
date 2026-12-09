@@ -17,13 +17,9 @@ interface MessageItem extends AIChatMessage {
   sources?: string[];
   isLocalOnDevice?: boolean;
   retrievalMode?: 'hybrid' | 'lexical' | 'semantic';
-  /** Structured citations of the final answer (absent in streaming/greetings). */
   citations?: RagSourceCitation[];
-  /** Concrete model that produced the final answer. */
   modelUsed?: string;
-  /** Provider that produced the final answer. */
   provider?: AIProvider;
-  /** False when context rests only on weak metadata matches. */
   hasSubstantiveContext?: boolean;
 }
 
@@ -31,17 +27,12 @@ interface AIAssistantDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   activeContext: string;
-  /** Active resource: deterministically prioritizes its related RAG context. */
   activeResourceId?: string;
-  /** Active lesson: extends the deterministic retrieval scope to the lesson. */
   activeLessonId?: string;
-  /** Opens a citation source in its origin view (deterministic navigation). */
   onOpenCitation?: (citation: RagSourceCitation) => void;
-  /** Navigates straight to Settings to enable WebGPU or switch models. */
   onOpenSettings?: () => void;
 }
 
-/** Type labels for citation provenance routes. */
 function citationTypeLabel(type: RagSourceCitation['sourceType'], lang: LanguageCode): string {
   return translateKey(lang, `ai.citation.${type}`);
 }
@@ -54,11 +45,8 @@ const PROVIDER_LABELS: Record<AIProvider, string> = {
   openai: 'OpenAI'
 };
 
-/**
- * Tutoring drawer. Keeps the active context, the RAG sources retrieved from
- * SQLite, and the REAL provider visible: it never implies that a
- * remote-provider interaction happens on the device.
- */
+/** Tutoring drawer: keeps active context, RAG sources and the REAL provider visible;
+ * never implies a remote-provider interaction happens on the device. */
 export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   isOpen,
   onClose,
@@ -80,20 +68,14 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  /** Spanish notice shown when the model context forced dropping old turns. */
   const [contextNotice, setContextNotice] = useState<string | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<LocalAiStatus>(localAiRuntime.getStatus());
   const [consentDismissed, setConsentDismissed] = useState(false);
   const [currentSettings, setCurrentSettings] = useState<AISettings>(aiService.getSettings());
   const [gpuReport, setGpuReport] = useState<WebGPUCapabilityReport | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  /**
-   * Cancellation token of the in-flight answer.
-   *
-   * Closing the drawer (or pressing Detener) aborts REAL work: the local engine
-   * stops producing tokens and the CPU worker is discarded, instead of finishing
-   * a generation nobody is going to read.
-   */
+  /** Cancellation token of the in-flight answer: closing the drawer (or Detener) aborts
+   * REAL work — the local engine stops and the CPU worker is discarded. */
   const abortRef = useRef<AbortController | null>(null);
 
   const cancelGeneration = useCallback(() => {
@@ -103,25 +85,20 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
   useEffect(() => () => cancelGeneration(), [cancelGeneration]);
 
-  /** Single exit point: aborting first guarantees no orphan generations. */
   const handleClose = useCallback(() => {
     cancelGeneration();
     onClose();
   }, [cancelGeneration, onClose]);
 
-  // Sync settings in real time when the user switches provider
   useEffect(() => aiService.subscribeSettings(setCurrentSettings), []);
 
-  // Capability diagnostics when the drawer opens
   useEffect(() => {
     if (!isOpen) return;
     void detectWebGPUCapability().then(setGpuReport);
   }, [isOpen]);
 
-  // Overlay registration is tied to open/close ONLY. Re-registering on every
-  // render would push the drawer back on top of the stack, so an Escape meant
-  // for a page dialog above it (or a streaming token) would close the
-  // conversation instead.
+  // Overlay registration tied to open/close ONLY: re-registering on every render would push
+  // the drawer back on top, so an Escape meant for a dialog above it would close this instead.
   useEffect(() => {
     if (!isOpen) return;
     pushOverlay('ai-drawer');
@@ -140,9 +117,8 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, handleClose]);
 
-  // The first-download consent dialog is an overlay on top of the drawer.
-  // Registering it as 'confirm-dialog' coordinates with overlayStack and z-[60]
-  // so Escape dismisses consent first without closing the conversation underneath.
+  // The first-download consent dialog registers as 'confirm-dialog' (z-[60]) so Escape
+  // dismisses consent first without closing the conversation underneath.
   const isConsentModalOpen =
     isOpen &&
     currentSettings.provider === 'local' &&
@@ -164,8 +140,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     };
   }, [isConsentModalOpen]);
 
-  // Local AI preparation is automatic: it reflects in the UI without the user
-  // managing models, WebGPU, or indexes.
   useEffect(() => localAiRuntime.subscribe(setRuntimeStatus), []);
 
   useEffect(() => {
@@ -173,7 +147,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     if (currentSettings.provider !== 'local') return;
     void localAiRuntime.prepareForTutor('local');
     // Only when opening the drawer / switching provider: never downloads on app start.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, currentSettings.provider]);
 
   if (!isOpen) return null;
@@ -187,8 +160,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     isLocalProvider && ['preparing', 'downloading', 'compiling'].includes(runtimeStatus.stage);
   const needsConsent = isLocalProvider && runtimeStatus.stage === 'consent-required';
   const localUnavailable = isLocalProvider && runtimeStatus.stage === 'unsupported';
-  // The user action shares the in-flight preparation and continues when it ends.
-  // Only the first-download decision blocks sending.
   const sendBlocked = needsConsent;
 
 
@@ -202,9 +173,8 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     setInput('');
     setLoading(true);
 
-    // CONTEXT BUDGET: the local window is 2k-4k tokens. Sending the whole
-    // conversation silently overflowed it; the oldest turns are dropped here
-    // and the UI says so. Remote providers keep the full history.
+    // CONTEXT BUDGET: the local window is 2k-4k tokens; the whole conversation silently
+    // overflowed it, so the oldest turns are dropped here and the UI says so.
     let outgoing = newHistory.map(m => ({ role: m.role, content: m.content }));
     if (isLocalProvider) {
       const fitted = trimChatHistory(
@@ -225,8 +195,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
       const response: AssistantResponse = await aiService.askTutor(
         outgoing,
         activeContext,
-        // STREAMING CONTRACT: each callback delivers a DELTA (new text only),
-        // never the accumulated text. Hence the CONCATENATION.
+        // STREAMING CONTRACT: each callback delivers a DELTA (new text only), hence concatenation.
         (tokenChunk) => {
           streamingText += tokenChunk;
           setMessages([
@@ -241,9 +210,8 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         retrievalScope,
         {
           signal: controller.signal,
-          // REPLACEMENT EVENT: the on-device backend rewrote text already
-          // streamed, so what has been accumulated is discarded instead of
-          // rendering stale characters next to the corrected ones.
+          // REPLACEMENT EVENT: the on-device backend rewrote already-streamed text, so the
+          // accumulated text is discarded instead of rendering stale characters.
           onReplace: (replacement) => {
             streamingText = replacement;
             setMessages([
@@ -330,7 +298,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
               )}
             </div>
             <p className="truncate text-meta">Contexto: {activeContext || 'General'}</p>
-            {/* Honest privacy boundary of the active provider */}
             <p className="mt-0.5 flex items-center gap-1 text-micro">
               <AlertCircle size={10} aria-hidden="true" />
               {isOnDevice
@@ -352,7 +319,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </button>
       </div>
 
-      {/* WebGPU / fallback diagnostic notice */}
       {currentSettings.provider === 'local' && gpuReport && gpuReport.state !== 'supported' && (
         <div
           data-testid="ai-drawer-webgpu-notice"
@@ -374,7 +340,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </div>
       )}
 
-      {/* Message threads */}
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {messages.map((m, idx) => (
           <div
@@ -395,10 +360,9 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                     : 'rounded-tl-none border border-line bg-canvas text-ink'
                 )}
               >
-                {/* The assistant renders safe Markdown; the user keeps plain text. */}
+                {/* Assistant renders safe Markdown; the user keeps plain text. */}
                 <MessageBody role={m.role} content={m.content} />
 
-                {/* RAG sources retrieved from SQLite, with navigable provenance */}
                 {m.citations !== undefined && (
                   <div className="mt-2.5 border-t border-line pt-2 text-micro">
                     <span className="mb-1 flex items-center justify-between gap-1 font-semibold">
@@ -474,7 +438,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                     )}
                   </div>
                 )}
-                {/* Compatibility: legacy answers with titles only. */}
                 {m.citations === undefined && m.sources && m.sources.length > 0 && (
                   <div className="mt-2.5 border-t border-line pt-2 text-micro">
                     <span className="mb-1 flex items-center justify-between gap-1 font-semibold">
@@ -520,7 +483,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         )}
       </div>
 
-      {/* Automatic local AI preparation state: product states, no jargon */}
       {isLocalProvider && (preparingLocal || localUnavailable) && (
         <div className="border-t border-line bg-canvas px-4 py-2" role="status" aria-live="polite">
           <div className="flex items-center gap-2 text-meta text-accent">
@@ -543,7 +505,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </div>
       )}
 
-      {/* One-time first-download consent: direct, actionable dialog. */}
       {needsConsent && !consentDismissed && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/20 px-4 backdrop-blur-[2px]"
@@ -602,7 +563,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </div>
       )}
 
-      {/* After postponing, a compact path remains to enable AI without repeating the modal. */}
       {needsConsent && consentDismissed && (
         <div className="border-t border-line bg-accent-soft/40 px-4 py-2.5" role="status" aria-live="polite">
           <div className="flex items-center gap-2">
@@ -624,7 +584,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </div>
       )}
 
-      {/* Quick action: explain this resource */}
       {activeContext && activeContext !== 'General' && activeContext !== 'dashboard' && activeContext !== 'settings' && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-3 pb-2 pt-2">
           <button
@@ -673,7 +632,6 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </div>
       )}
 
-      {/* Chat input */}
       <form onSubmit={handleSend} className="flex gap-2 border-t border-line bg-raised p-3">
         <label htmlFor="ai-chat-input" className="sr-only">
           Pregunta sobre tus cursos, libros o notas

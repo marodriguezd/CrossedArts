@@ -8,13 +8,7 @@ import {
   neutralizeContextDelimiters
 } from '../src/lib/localRag/contextBuilder.ts';
 
-/**
- * P2.5 — deuda de estándares.
- *
- * Cubre lo verificable sin navegador: neutralización de delimitadores en el
- * contexto RAG, tokens semánticos en la UI de oclusión, iconos PWA reales y el
- * texto honesto sobre dónde se guardan los modelos locales.
- */
+// P2.5 — deuda de estándares.
 
 const DOC = {
   id: 'l1',
@@ -98,8 +92,7 @@ test('P2.5: la variante `dark:` de Tailwind resuelve con data-theme, no con una 
     'darkMode debe resolver con el atributo que escribe useTheme'
   );
 
-  // Nadie añade la clase `.dark`: si el config volviera a `class`, la variante
-  // `dark:` quedaría muerta sin que ningún test lo notara.
+  // Nadie añade la clase `.dark`: si el config volviera a `class`, la variante `dark:` quedaría muerta sin que ningún test lo notara.
   const theme = readFileSync(new URL('../src/hooks/useTheme.ts', import.meta.url), 'utf-8');
   assert.ok(theme.includes('dataset.theme'), 'useTheme escribe data-theme');
   assert.ok(!/classList\.(?:add|toggle)\(['"]dark['"]\)/.test(theme), 'useTheme no pone la clase .dark');
@@ -111,8 +104,7 @@ test('P2.5: la paleta heredada `brand` no vuelve al tema', () => {
 });
 
 test('P2.5: Ajustes no afirma que los modelos vivan en IndexedDB', () => {
-  // El copy vive en el diccionario (settings.llm.cacheBody), no en el
-  // componente: se comprueba el texto resuelto que ve el usuario.
+  // El copy vive en el diccionario (settings.llm.cacheBody), no en el componente: se comprueba el texto resuelto que ve el usuario.
   const cacheBody = translateKey('es', 'settings.llm.cacheBody');
   assert.ok(
     cacheBody.includes('Cache Storage'),

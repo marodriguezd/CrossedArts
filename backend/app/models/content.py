@@ -71,10 +71,7 @@ class TranscriptSegment(Base):
 
 
 class ContentIndex(Base):
-    """
-    Legacy search table indexing text blocks (pages, transcripts, ...) for
-    full-text queries.
-    """
+    """Legacy search table indexing text blocks (pages, transcripts, ...) for full-text queries."""
     __tablename__ = "content_index"
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
@@ -93,8 +90,6 @@ class ContentIndex(Base):
 class EmbeddingRecord(Base):
     __tablename__ = "embedding_record"
 
-    # Composite lookup index owned by a1b2c3d4e5f6 (orphan cleanup queries both
-    # columns together). Declared here too so create_all matches the migrations.
     __table_args__ = (
         Index("ix_embedding_record_entity", "entity_type", "entity_id"),
     )

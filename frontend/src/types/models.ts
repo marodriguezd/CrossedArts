@@ -55,13 +55,10 @@ export interface Lesson {
   is_completed: boolean;
 }
 
-/** Deterministic lesson progress state. */
 export type LessonProgressState = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
 
-/**
- * Lesson workspace: aggregates content, notes, resources, concepts, and
- * progress by reusing the existing relational model (no parallel stores).
- */
+/** Lesson workspace: aggregates content, notes, resources, concepts and progress
+ * reusing the existing relational model (no parallel stores). */
 export interface LessonWorkspace {
   lesson: Lesson;
   module: { id: string; title: string; course_id: string } | null;
@@ -70,32 +67,22 @@ export interface LessonWorkspace {
   resources: RelatedKnowledgeItem[];
   concepts: RelatedKnowledgeItem[];
   relatedBooks: RelatedKnowledgeItem[];
-  /** SM-2 card count for the lesson's course (review context). */
   flashcardCount: number;
-  /** Study cards for this specific lesson. */
   flashcards?: Flashcard[];
   progress: LessonProgressState;
 }
 
 export type StudySessionMode = 'flashcards' | 'practice' | 'mixed';
-/** Canonical study-session scope. Re-exported from the domain layer. */
 export type { StudySessionScope } from '../services/sessionScope.ts';
 export type StudySessionStatus = 'active' | 'completed' | 'cancelled';
 
-/**
- * Unified study session. Reuses the relational `learning_session` table
- * instead of introducing a second learning-history system.
- */
+/** Unified study session: reuses the `learning_session` table, not a second history system. */
 export interface LearningSession {
   id: string;
   resource_id?: string;
   lesson_id?: string;
-  /**
-   * Canonical explicit session scope: `lesson`, `resource`, or `global`
-   * (cross-cutting review without anchors). Persisted in SQLite and derived
-   * from anchors on write; never inferred from missing data.
-   * See `services/sessionScope.ts`.
-   */
+  /** Canonical session scope (`lesson`|`resource`|`global`), persisted and derived
+   * from anchors on write; never inferred from missing data. See services/sessionScope.ts. */
   scope: StudySessionScope;
   started_at: string;
   ended_at?: string;
@@ -110,7 +97,6 @@ export interface LearningSession {
   lesson_title?: string;
 }
 
-/** Aggregate summary of activity recorded during the current day. */
 export interface TodayStudySummary {
   items_reviewed: number;
   flashcards_reviewed: number;
@@ -129,18 +115,11 @@ export interface Note {
   updated_at: string;
 }
 
-/**
- * Practice work: an artifact the learner PRODUCES (exercise, project, essay,
- * drawing, code) linked to a resource, lesson, or concept.
- *
- * Deliberately domain-agnostic: it covers solving math exercises, writing an
- * essay, or shipping a project alike. Stored in the relational `practice_work`
- * table, never in parallel stores.
- */
+/** Practice work: an artifact the learner PRODUCES (exercise, essay, project, code),
+ * domain-agnostic, stored in the `practice_work` table. */
 export type PracticeWorkKind = 'exercise' | 'project' | 'essay' | 'drawing' | 'code' | 'other';
 export type PracticeWorkStatus = 'PLANNED' | 'IN_PROGRESS' | 'DONE';
 
-/** Checklist item in a practice-work workspace. */
 export interface PracticeChecklistItem {
   id: string;
   text: string;
@@ -159,7 +138,6 @@ export interface PracticeWork {
   /** Reference to a local artifact (never a `blob:` URL or persisted handle). */
   artifact_url?: string;
   notes?: string;
-  /** Self-rating 0..5 (same scale as SM-2), optional. */
   self_rating?: number;
   completed_at?: string;
   created_at?: string;
@@ -213,10 +191,6 @@ export interface Flashcard {
   last_reviewed?: string;
 }
 
-/**
- * Node categories for real knowledge or learning structure. `practice` is
- * learner-produced practice work: not study content, but evidence of learning.
- */
 export type GraphNodeType =
   | 'concept'
   | 'course'
@@ -227,7 +201,6 @@ export type GraphNodeType =
   | 'practice'
   | 'resource';
 
-/** Explicit validated relation types (stored as canonical text). */
 export type GraphRelationType =
   | 'contains'
   | 'references'
@@ -238,15 +211,9 @@ export type GraphRelationType =
   | 'builds_on'
   | 'about';
 
-/**
- * Refined metadata shown in the graph detail panel.
- *
- * Instead of a flat bag of mixed fields, the shape is declared PER NODE TYPE
- * (`GraphNodeMetaByKind`) and composed afterwards. Each field has a clear
- * owner, and adding a node type requires declaring its shape.
- */
+/** Graph metadata declared PER NODE TYPE (`GraphNodeMetaByKind`), not a flat bag:
+ * each field has a clear owner and a new node type must declare its shape. */
 
-/** Fields shared by more than one node type. */
 export interface GraphNodeMetaCommon {
   category?: string;
   status?: string;
@@ -287,7 +254,6 @@ export interface NoteNodeMeta extends GraphNodeMetaCommon {
   tags?: string;
 }
 
-/** `practice`-specific metadata (learner-produced evidence). */
 export interface PracticeNodeMeta extends GraphNodeMetaCommon {
   resource_id?: string;
   lesson_id?: string;
@@ -295,18 +261,11 @@ export interface PracticeNodeMeta extends GraphNodeMetaCommon {
   practice_kind?: string;
 }
 
-/** `resource`-specific metadata (imported document). */
 export type ResourceNodeMeta = GraphNodeMetaCommon;
 
 export type ConceptNodeMeta = GraphNodeMetaCommon;
 
-/**
- * Node-type to `meta`-shape map.
- *
- * This is the type-level coverage guarantee: adding a new `GraphNodeType`
- * without declaring its shape here fails compilation. Use it when the node
- * type is KNOWN at the use site.
- */
+/** Type-level coverage guarantee: a new `GraphNodeType` without a shape here fails compilation. */
 export interface GraphNodeMetaByKind {
   concept: ConceptNodeMeta;
   course: CourseNodeMeta;
@@ -318,18 +277,9 @@ export interface GraphNodeMetaByKind {
   resource: ResourceNodeMeta;
 }
 
-/**
- * Read view of `ConceptNode.meta`.
- *
- * It intersects every per-type shape (all fields optional) because a consumer
- * receives `meta` with a dynamic `node_type` and must read ANY type's field:
- * `resolveGraphNodeDestination` reads `course_id`, `resource_id`, and
- * `lesson_id` without knowing the type upfront. The per-type shape
- * (`GraphNodeMetaByKind`) is for callers that do know the type.
- *
- * No runtime behavior change: exactly the same optional fields as before,
- * only grouped and documented.
- */
+/** Read view of `ConceptNode.meta`: intersects every per-type shape (all optional) because
+ * consumers receive a dynamic `node_type` and must read ANY type's fields. Callers that
+ * know the type use `GraphNodeMetaByKind` instead. */
 export type GraphNodeMeta = GraphNodeMetaCommon &
   CourseNodeMeta &
   BookNodeMeta &
@@ -354,7 +304,6 @@ export interface ConceptEdge {
   target_id: string;
   connection_type: string;
   weight: number;
-  /** True for structural edges derived from foreign keys (not editable). */
   derived?: boolean;
 }
 
@@ -366,7 +315,6 @@ export interface KnowledgeConnection {
   weight: number;
 }
 
-/** Deterministic local search result (no embeddings). */
 export interface SearchResult {
   id: string;
   /** Entity type. `goal` is not a graph node: it has its own view. */
@@ -377,17 +325,14 @@ export interface SearchResult {
   lessonId?: string;
 }
 
-/** Imported learning resource not linked to anything yet. */
 export interface UnorganizedResource {
   resource: LearningResource;
   noteCount: number;
   connectionCount: number;
 }
 
-/** Node type openable from a resource detail. */
 export type ResourceKind = 'course' | 'book' | 'resource' | 'concept' | 'lesson' | 'note' | 'module';
 
-/** Neighbor-node summary shown in the "Related" section. */
 export interface RelatedKnowledgeItem {
   id: string;
   title: string;
@@ -398,7 +343,6 @@ export interface RelatedKnowledgeItem {
   derived: boolean;
 }
 
-/** Text content extracted from an imported document (data, never HTML). */
 export interface ResourceFragment {
   id: string;
   title: string;
@@ -407,10 +351,7 @@ export interface ResourceFragment {
   created_at?: string;
 }
 
-/**
- * Unified detail view for books, imported resources, and concepts. Reuses the
- * existing relational model; introduces no second system.
- */
+/** Unified detail view for books, resources and concepts; reuses the relational model. */
 export interface ResourceDetail {
   resource: LearningResource;
   kind: ResourceKind;
@@ -425,10 +366,7 @@ export interface ResourceDetail {
   related: RelatedKnowledgeItem[];
 }
 
-/**
- * Deterministic navigation target from a search hit or graph node. Reuses the
- * state-based navigation model without introducing a router.
- */
+/** Deterministic navigation target; reuses state-based navigation (no router). */
 export type ResourceDestination =
   | { tab: 'course'; resourceId: string; lessonId?: string }
   | { tab: 'note'; noteId: string }
@@ -439,7 +377,6 @@ export type ResourceDestination =
 
 export type TimeRangeFilter = '7d' | '30d' | '90d' | 'all';
 
-/** Daily activity point for deterministic charts without external libraries. */
 export interface DailyActivityPoint {
   date: string;       // YYYY-MM-DD local
   label: string;      // e.g. 'Mon 04', '04 Oct'
@@ -447,13 +384,8 @@ export interface DailyActivityPoint {
   reviews: number;    // Reviewed items (cards + questions)
 }
 
-/**
- * Learning goal: personal planning linked to real data.
- *
- * PROGRESS is never persisted: it derives on every read from the linked
- * resource (course/book), recorded practice work, or study sessions. The table
- * stores only user-defined intent: purpose, target, date, and status.
- */
+/** Learning goal. PROGRESS is never persisted: it derives on every read from the linked
+ * resource, practice work or sessions; the table stores only user intent. */
 export type GoalKind = 'course' | 'book' | 'practice' | 'study_time' | 'custom';
 export type GoalStatus = 'active' | 'completed';
 
@@ -461,13 +393,9 @@ export interface LearningGoal {
   id: string;
   title: string;
   description?: string;
-  /** Goal kind: determines how progress is measured. */
   kind: GoalKind;
-  /** Linked resource (course or book). Optional for practice/study/custom. */
   resource_id?: string;
-  /** Numeric target value (study minutes, practice-piece count). */
   target_value?: number;
-  /** Optional target date (YYYY-MM-DD or ISO). */
   target_date?: string;
   status: GoalStatus;
   completed_at?: string;

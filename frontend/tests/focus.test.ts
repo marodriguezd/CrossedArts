@@ -76,7 +76,6 @@ test('focus: sin datos accionables el plan queda vacío (estado vacío honesto)'
   const plan = buildFocusPlan(input());
   assert.deepStrictEqual(plan, []);
   // The empty state is UI copy, so it lives in the catalogue the view renders.
-  // The old `FOCUS_EMPTY_MESSAGE` constant duplicated it and no caller used it.
   const emptyTitle = translateKey('es', 'focus.emptyTitle');
   const emptyHint = translateKey('es', 'focus.emptyHint');
   assert.ok(emptyTitle.length > 0, 'Debe existir un título de estado vacío');

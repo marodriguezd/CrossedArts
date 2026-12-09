@@ -46,14 +46,11 @@ interface DashboardProps {
   kpis: KPIMetrics | null;
   courses: Course[];
   books: Book[];
-  /** Imported resources (documents) that are neither courses nor books. */
   resources?: LearningResource[];
-  /** Learner-produced practice work. */
   practiceWork?: PracticeWork[];
   recentSessions: LearningSession[];
   onSelectCourse: (id: string) => void;
   onOpenLesson?: (lessonId: string) => void;
-  /** Opens any resource (book, imported document, concept) in its detail view. */
   onOpenResource?: (resourceId: string) => void;
   onNavigate: (tab: string) => void;
   onOpenDemoSelector?: () => void;
@@ -67,11 +64,8 @@ interface ContinueTarget {
   savedSeconds?: number | null;
 }
 
-/**
- * Dashboard as the academic command center: study continuation, today's real
- * activity, in-progress courses, recent activity, and shortcuts. Every number
- * comes from real CrossedArts data (no invented metrics or synthetic charts).
- */
+/** Dashboard: study continuation, today's real activity, in-progress courses and shortcuts.
+ * Every number comes from real CrossedArts data (no invented metrics). */
 export const Dashboard: React.FC<DashboardProps> = ({
   kpis,
   courses,
@@ -89,7 +83,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const today = kpis?.today;
   const [continueTarget, setContinueTarget] = useState<ContinueTarget | null>(null);
 
-  // Deterministic continuation: first incomplete course + next real lesson with playback memory.
   useEffect(() => {
     let cancelled = false;
     const target = courses.find((c) => (c.completed_lessons || 0) < (c.total_lessons || 0)) || courses[0];
@@ -144,26 +137,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const coursePct = (c: Course) =>
     c.total_lessons ? Math.round(((c.completed_lessons || 0) / c.total_lessons) * 100) : 0;
 
-  // Books and documents are not courses: they must open in their detail view.
-  // When the page receives no `onOpenResource` (embedded use), it degrades to
-  // course selection instead of failing silently.
+  // Books/documents open in their detail view; without onOpenResource (embedded use) the
+  // page degrades to course selection instead of failing silently.
   const openResourceOrCourse = (id: string) => {
     if (onOpenResource) onOpenResource(id);
     else onSelectCourse(id);
   };
 
-  // Unified domain-agnostic visual gallery: `buildGalleryItems` normalizes
-  // courses, books, imported resources, and practice work to ONE shape (see
-  // services/galleryItems.ts).
   const practiceById = new Map(practiceWork.map((work) => [work.id, work]));
 
-  /** Opens an artifact at its real destination from the normalized id. */
   const openArtifact = (kind: ArtifactKind, id: string) => {
     const rawId = id.slice(ARTIFACT_ID_PREFIX[kind].length);
     if (kind === 'course') return onSelectCourse(rawId);
     if (kind === 'practice') {
-      // Practice work opens in its origin context (resource, lesson, or
-      // concept): it is evidence tied to something the user is studying.
+      // Practice work opens in its origin context: it is evidence tied to what is being studied.
       const work = practiceById.get(rawId);
       const contextId = work?.resource_id || work?.lesson_id || work?.concept_id;
       if (contextId) return openResourceOrCourse(contextId);
@@ -182,13 +169,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const practiceSummary = summarizePracticeWork(practiceWork);
   const hasVisibleArtifact = continueEntries.length + resourceEntries.length + practiceEntries.length > 0;
   const hasOnlyCompleted = !hasVisibleArtifact && sections.completed.length > 0;
-  // The gallery also counts as populated when only completed items exist:
-  // the empty state must say so, not pretend nothing is there.
   const hasAnyArtifact = hasVisibleArtifact || hasOnlyCompleted;
 
-  // The mountain uses ONLY measured progress (course lessons and book pages).
-  // Mixing coarse state indicators with real percents would make the indicator
-  // lie about progress.
+  // The mountain uses ONLY measured progress (course lessons, book pages): mixing coarse state
+  // indicators with real percents would make the indicator lie.
   const mountainSources = [...sections.continueLearning, ...sections.completed]
     .filter((item) => item.progressSource !== 'status')
     .map((item) => ({ percent: item.progress }));
@@ -345,8 +329,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           )}
 
           {practiceEntries.length > 0 && (
-            /* No "see all" link: practice work has no list of its own; each card
-               opens its origin context (resource, lesson, or concept). */
+            /* No "see all" link: practice work has no list of its own; each card opens its origin. */
             <ResourceGallery
               items={practiceEntries}
               title={t('dashboard.practiceTitle')}
@@ -449,7 +432,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        {/* Semantic CSS vertical bar visualization */}
         <div className="mt-6">
           {(() => {
             const values = activityPoints.map((p) => (chartMetric === 'minutes' ? p.minutes : p.reviews));
@@ -596,7 +578,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           lessonTitle: session.lesson_title
                         }, effective)}
                       </p>
-                      {/* The lesson scope only shows when it truly exists. */}
                       {session.lesson_id && (
                         <div className="flex items-center gap-2">
                           <p className="type-meta truncate text-accent">

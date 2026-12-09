@@ -9,10 +9,7 @@ import {
 import { LocalEmbeddingEngine } from '../src/lib/localEmbeddings/engine.ts';
 import { embeddingCache } from '../src/lib/localEmbeddings/cache.ts';
 
-/**
- * P1.5 — El modelo de embeddings no queda residente para siempre y nunca se
- * libera en mitad de una indexación.
- */
+// P1.5 — El modelo de embeddings no queda residente para siempre y nunca se libera en mitad de una indexación.
 
 function makeTimers() {
   let nextId = 1;

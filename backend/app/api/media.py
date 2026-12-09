@@ -39,10 +39,7 @@ def stream_media(
     media_id: uuid.UUID,
     db: Session = Depends(get_db)
 ):
-    """
-    Stream the local video file with range-request support (HTTP Range
-    Requests): required for fast seeking/rewind in browsers.
-    """
+    """Stream the local video file with range-request support (HTTP Range Requests): required for fast seeking/rewind in browsers."""
     asset = db.get(MediaAsset, media_id)
     if not asset:
         raise get_http_exception("MEDIA_NOT_FOUND", f"El archivo de medios con ID {media_id} no existe.")
@@ -83,7 +80,6 @@ def update_media_progress(
     if not asset:
         raise get_http_exception("MEDIA_NOT_FOUND", f"El archivo de medios con ID {media_id} no existe.")
 
-    # Find or create the progress row.
     stmt = select(MediaProgress).where(MediaProgress.media_asset_id == media_id)
     progress = db.scalars(stmt).first()
 

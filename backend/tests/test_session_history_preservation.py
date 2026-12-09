@@ -166,12 +166,7 @@ def test_session_response_exposes_declared_and_effective_scope(
 def test_unlinked_session_response_reports_declared_scope_and_effective_scope(
     client: TestClient, db: Session
 ):
-    """After the anchor disappears the two values must DIVERGE.
-
-    The declared scope is what the user did; the effective scope is what the
-    anchors still support. A copy of one into the other would present a lesson
-    that can no longer be opened as if it were still reachable.
-    """
+    """After the anchor disappears the two values must DIVERGE."""
     from backend.app.schemas.session import LearningSessionResponse
 
     course, _ = _course_with_lesson(db)

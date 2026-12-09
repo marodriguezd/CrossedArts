@@ -17,11 +17,7 @@ const FRONTEND_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC_SW = path.join(FRONTEND_ROOT, 'public', 'sw.js');
 const DIST_ROOT = path.join(FRONTEND_ROOT, 'dist');
 
-/**
- * The injected precache list only exists after `npm run build` (CI runs tests
- * before the build). The service-worker source contract above runs always; the
- * emitted artifact is checked wherever a build is actually present.
- */
+// The injected precache list only exists after `npm run build` (CI runs tests before the build). The service-worker source contract above runs always; the emitted artifact is checked wherever a build is actually present.
 const BUILT_SW_AVAILABLE = existsSync(path.join(DIST_ROOT, 'sw.js'));
 const BUILD_SKIP_REASON =
   BUILT_SW_AVAILABLE === false ? 'requiere un build previo (`npm run build`)' : false;

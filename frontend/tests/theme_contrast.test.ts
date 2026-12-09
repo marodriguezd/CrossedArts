@@ -2,20 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-/**
- * 30.x — Contraste real del tema (WCAG 2.1).
- *
- * Este test NO comprueba que "usamos tokens semánticos": recalcula el contraste
- * WCAG efectivo leyendo los valores RGB de `src/index.css` para el tema claro y
- * el oscuro. Es la verificación de accesibilidad que sí se puede ejecutar sin
- * navegador, y protege la regresión más habitual de un sistema de tokens: que
- * un valor se retoque a ojo y el metadato de 12px quede por debajo del umbral.
- *
- * Umbrales:
- *  - Texto normal (12–15px): 4.5:1
- *  - Texto principal: 7:1 (AAA, holgura para texto sobre superficies elevadas)
- *  - Indicadores no textuales (foco): 3:1
- */
+// navegador, y protege la regresión más habitual de un sistema de tokens: que un valor se retoque a ojo y el metadato de 12px quede por debajo del umbral.
 
 type RGB = readonly [number, number, number];
 

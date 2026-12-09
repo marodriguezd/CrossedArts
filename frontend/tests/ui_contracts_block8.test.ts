@@ -1,18 +1,4 @@
-/**
- * Bloque 8 — contratos de la UI (ARIA real, capas de overlay y hora local).
- *
- * Numeración propia del bloque (37.x) para no chocar con 36.x, que cubre las
- * primitivas de progreso y el shell.
- *
- * Lo que estos tests SÍ prueban y lo que no:
- *  - `renderToStaticMarkup` (react-dom/server) da salida renderizada real, así
- *    que 37.1 verifica el DOM resultante, no el código fuente.
- *  - El proyecto no tiene DOM (jsdom no está instalado y no se añade por un
- *    test), así que la resolución de referencias ARIA y la de capas se
- *    comprueban sobre la ESTRUCTURA de las fuentes: qué id declara un fichero y
- *    a qué referencia apunta. Es una comprobación de resolución, no un
- *    `includes('aria-controls="x"')` sobre una cadena concreta.
- */
+// Bloque 8 — contratos de la UI (ARIA real, capas de overlay y hora local).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
@@ -75,11 +61,7 @@ const ARIA_REF_RE = /aria-(?:controls|labelledby|describedby|activedescendant|ow
 const ARIA_IDENT_RE = /aria-(?:controls|labelledby|describedby|activedescendant|owns)=\{[A-Za-z_$]/g;
 const ID_STATIC_RE = /id=\{?["'`]([^"'`}]+)["'`]?\}?/g;
 
-/**
- * Quita comentarios antes de analizar: un docblock que EXPLICA `aria-labelledby`
- * no es una referencia real, y contarla produciría un fallo fantasma (y silenciar
- * el análisis una excusa para esconder referencias reales dentro de código).
- */
+// Quita comentarios antes de analizar: un docblock que EXPLICA `aria-labelledby` no es una referencia real, y contarla produciría un fallo fantasma (y silenciar el análisis una excusa para esconder referencias reales dentro de código).
 function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 }

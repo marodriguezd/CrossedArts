@@ -6,13 +6,7 @@ import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
 import { parseImageOcclusionData } from '../src/services/imageOcclusion.ts';
 
-/**
- * P1.1 — Una tarjeta de oclusión guarda la imagen UNA sola vez.
- *
- * Antes, el editor escribía el data URL en `media_asset` y además lo copiaba en
- * `flashcard.extra_data.imageUrl`: cada imagen pesaba el doble en SQLite y en
- * cada respaldo JSON.
- */
+// P1.1 — Una tarjeta de oclusión guarda la imagen UNA sola vez.
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AARAAB/8v/9wAAAABJRU5ErkJggg==';
 

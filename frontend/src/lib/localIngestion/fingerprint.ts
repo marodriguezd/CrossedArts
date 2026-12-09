@@ -1,15 +1,5 @@
 /**
- * SHA-256 fingerprinting utilities for local files and binary data.
- *
- * Cryptographic strategy:
- *   - Uses the native Web Cryptography API (`crypto.subtle.digest('SHA-256')`)
- *     when available in the browser or Node environment.
- *   - In environments without WebCrypto, or degraded contexts, uses a pure
- *     TypeScript SHA-256 implementation (FIPS 180-4), guaranteeing exactly the
- *     same 256-bit digest (64 hex characters) with no heavy external
- *     dependencies and without compromising offline support.
- *   - Explicitly separates any non-cryptographic algorithm (FNV-1a) so it can
- *     never be mistaken for a cryptographic hash.
+ * SHA-256 fingerprinting utilities for local files and binary data. Uses the native Web Cryptography API (`crypto.subtle.digest('SHA-256')`) when available in the browser or Node, and the pure FIPS 180-4 implementation otherwise: both paths yield the identical digest.
  */
 
 const SHA256_K = new Uint32Array([
@@ -27,10 +17,6 @@ function rotr(x: number, n: number): number {
   return (x >>> n) | (x << (32 - n));
 }
 
-/**
- * Pure SHA-256 implementation (FIPS 180-4) over Uint8Array byte arrays.
- * Deterministic and dependency-free: produces the official standard 64-hexchar digest.
- */
 export function sha256BinaryPure(data: Uint8Array): string {
   const bitLen = data.length * 8;
   const withPadding = new Uint8Array((((data.length + 8) >> 6) + 1) << 6);
@@ -76,8 +62,7 @@ export function sha256BinaryPure(data: Uint8Array): string {
 }
 
 /**
- * Non-cryptographic FNV-1a hash for fast compatibility uses.
- * It is NOT a SHA-256 digest and must never be used as cryptographic integrity proof.
+ * Non-cryptographic FNV-1a hash for fast compatibility uses. It is NOT a SHA-256 digest and must never be used as cryptographic integrity proof.
  */
 export function computeNonCryptographicFallbackHash(bytes: Uint8Array): string {
   let hash1 = 0x811c9dc5;
@@ -94,10 +79,6 @@ export function computeNonCryptographicFallbackHash(bytes: Uint8Array): string {
   return (p1 + p2).repeat(4).slice(0, 64);
 }
 
-/**
- * Computes the SHA-256 fingerprint of a binary buffer or byte array.
- * Guarantees FIPS 180-4 cryptographic match through WebCrypto or the pure fallback.
- */
 export async function computeBinarySha256(data: ArrayBuffer | Uint8Array): Promise<string> {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
 
@@ -115,7 +96,6 @@ export async function computeBinarySha256(data: ArrayBuffer | Uint8Array): Promi
   return sha256BinaryPure(bytes);
 }
 
-/** Minimal shape shared by a `File` and an in-memory ingestion source. */
 export interface ReadableSource {
   arrayBuffer: () => Promise<ArrayBuffer>;
   bufferedBytes?: ArrayBuffer;
@@ -123,11 +103,7 @@ export interface ReadableSource {
 }
 
 /**
- * Reads a source's bytes at most once.
- *
- * The service, the duplicate check and the parser all need the same bytes;
- * re-reading a 100 MB PDF for each step was pure waste. The buffer is memoized
- * on the source object, which may be a `File` (extensible) or a wrapper.
+ * Reads a source's bytes at most once. The service, the duplicate check and the parser all need the same bytes; re-reading a 100 MB PDF for each step was pure waste. The buffer is memoized on the source object.
  */
 export async function readSourceBytes(source: ReadableSource): Promise<ArrayBuffer> {
   if (source.bufferedBytes) return source.bufferedBytes;
@@ -140,17 +116,12 @@ export async function readSourceBytes(source: ReadableSource): Promise<ArrayBuff
   return buffer;
 }
 
-/**
- * Resolves a source's SHA-256 at most once: a fingerprint computed by the caller
- * is reused instead of hashing the same bytes twice.
- */
 export async function resolveSourceFingerprint(source: ReadableSource): Promise<string> {
   if (typeof source.cachedFingerprint === 'string' && source.cachedFingerprint) return source.cachedFingerprint;
   const hash = await computeBinarySha256(await readSourceBytes(source));
   try {
     source.cachedFingerprint = hash;
   } catch {
-    /* frozen source: the hash is still returned */
   }
   return hash;
 }

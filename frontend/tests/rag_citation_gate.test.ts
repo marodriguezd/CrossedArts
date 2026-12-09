@@ -1,11 +1,4 @@
-/**
- * Regresión del contrato de proveniencia del contexto RAG.
- *
- * Invariante: `citations` y `sourceTitles` describen EXACTAMENTE el contexto
- * visible para el modelo. Una fuente que no cabe en el límite total de
- * caracteres nunca puede aparecer en la salida, aunque la recuperación la
- * haya producido.
- */
+// Regresión del contrato de proveniencia del contexto RAG.
 import test from 'node:test';
 import assert from 'node:assert';
 
@@ -131,8 +124,7 @@ test('cita/contexto: si ninguna fuente cabe, no hay contexto ni citas', () => {
     doc({ id: 'g1', sourceType: 'book', title: 'Gigante', snippet: giant, substantive: true })
   ]);
 
-  // El snippet se trunca por fuente, así que al menos una sección entra; lo que
-  // nunca puede ocurrir es una cita sin sección.
+  // El snippet se trunca por fuente, así que al menos una sección entra; lo que nunca puede ocurrir es una cita sin sección.
   assert.strictEqual(built.citations.length, 1);
   assert.ok(built.formattedContextText.includes('<<<DATOS_FUENTE_1 '));
 });

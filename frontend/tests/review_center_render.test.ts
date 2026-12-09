@@ -1,40 +1,4 @@
-/**
- * Punto 12 (menores), bloque TESTS DE RENDER — ReviewCenter.
- *
- * LÍMITE ESTRUCTURAL (verificado, no supuesto): `ReviewCenter.tsx` es un
- * `.tsx` y el runner (`node --test --experimental-strip-types`) no puede
- * importarlo: `import '../src/pages/ReviewCenter.tsx'` aborta el fichero con
- * `TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".tsx"`.
- * Lo mismo les pasa a sus subcomponentes (`RatingBar`, `ReviewConfigPanel`,
- * `ReviewSummary`, `PracticeQuestion`: todos `.tsx`). El test 12.9.1 fija
- * este límite como tripwire: si el runner gana soporte JSX, ese test falla
- * y estos tests pueden subir a `renderToStaticMarkup` real del componente.
- *
- * Lo que este fichero SÍ cubre, sin forzar lo inverificable:
- *  - el único render estático real alcanzable en el árbol de ReviewCenter:
- *    `ProgressBar` (`.ts`, `ui/primitives.ts`), la barra que el centro
- *    muestra durante una sesión activa, con su etiqueta resuelta del
- *    diccionario;
- *  - la lógica pura que gobierna el render: el plan mixto round-robin del
- *    punto 12 tal como `prepareItems` lo convierte en lista (`zip` plan +
- *    tarjetas + preguntas), el filtro de origen que alimenta el contador
- *    de pendientes, y el resumen de sesión;
- *  - el contrato de render de los botones 0–5 y del guard de doble
- *    calificación (punto 6): qué claves resuelven, que `ReviewCenter`
- *    pasa `disabled={isGrading}` y que `RatingBar` lo aplica a cada botón;
- *  - que toda clave `t('…')` que ReviewCenter usa existe, no vacía, en los
- *    seis idiomas (el banner/estado traducido no puede mostrar un literal
- *    fuera de diccionario por una clave ausente).
- *
- * Lo que queda SIN cubrir y por qué (no se fuerza):
- *  - el HTML renderizado de `ReviewCenter`/`RatingBar`/`ReviewConfigPanel`:
- *    imposible sin JSX en el runner (ver 12.9.1);
- *  - `isDue` (vencimiento de tarjetas): función privada duplicada en
- *    `ReviewCenter.tsx` y `ReviewConfigPanel.tsx`, no exportada;
- *  - interacción y efectos (`useEffect` de carga DAO, atajos de teclado,
- *    `prepareItems` asíncrono, `handleGrade`): `renderToStaticMarkup` no
- *    ejecuta efectos y no hay jsdom en el repo.
- */
+// Punto 12 (menores), bloque TESTS DE RENDER — ReviewCenter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
@@ -68,9 +32,7 @@ const reviewCenterSource = readFileSync(new URL('../src/pages/ReviewCenter.tsx',
 const ratingBarSource = readFileSync(new URL('../src/components/review/RatingBar.tsx', import.meta.url), 'utf8');
 const configPanelSource = readFileSync(new URL('../src/components/review/ReviewConfigPanel.tsx', import.meta.url), 'utf8');
 
-/** Claves `t('…')` literales que un fichero usa, extraídas de su fuente. El
- * lookbehind evita falsos positivos como `handleSelect('light')`, que
- * contiene la subcadena `t('light')` sin ser una llamada a `t`. */
+// Claves `t('…')` literales que un fichero usa, extraídas de su fuente. El lookbehind evita falsos positivos como `handleSelect('light')`, que contiene la subcadena `t('light')` sin ser una llamada a `t`.
 function literalKeys(source: string): string[] {
   return [...source.matchAll(/(?<![A-Za-z0-9_$])t\('([^']+)'/g)].map(m => m[1]);
 }
@@ -80,8 +42,7 @@ function literalKeys(source: string): string[] {
 /* -------------------------------------------------------------------------- */
 
 test('12.9.1 ReviewCenter.tsx no se puede importar en el runner (tripwire .tsx)', async () => {
-  // Especificador construido en runtime para que el tipado no intente
-  // resolver el módulo: lo que se comprueba es el comportamiento del runner.
+  // Especificador construido en runtime para que el tipado no intente resolver el módulo: lo que se comprueba es el comportamiento del runner.
   const spec = `../src/pages/ReviewCenter${'.tsx'}`;
   await assert.rejects(
     import(spec),
@@ -97,8 +58,7 @@ test('12.9.1 ReviewCenter.tsx no se puede importar en el runner (tripwire .tsx)'
 /* -------------------------------------------------------------------------- */
 
 test('12.9.2 La barra de progreso de la sesión se renderiza con su etiqueta del diccionario', () => {
-  // ReviewCenter la monta como <ProgressBar value={itemIndex + 1}
-  // max={items.length} label={t('review.sessionProgress')} />.
+  // ReviewCenter la monta como <ProgressBar value={itemIndex + 1} max={items.length} label={t('review.sessionProgress')} />.
   const label = (es as Record<string, string>)['review.sessionProgress'];
   assert.ok(label && label.trim().length > 0, 'la clave review.sessionProgress debe existir');
   const html = renderToStaticMarkup(
@@ -119,11 +79,7 @@ type PreparedItem =
   | { kind: 'flashcard'; card: { id: string } }
   | { kind: 'practice'; question: { id: string } };
 
-/**
- * Réplica exacta del bucle de `ReviewCenter.prepareItems`: recorre el plan
- * y consume un cursor por kind. Si el plan fuera por bloques, la lista
- * preparada también lo sería; si el plan intercala, la lista intercala.
- */
+// Réplica exacta del bucle de `ReviewCenter.prepareItems`: recorre el plan y consume un cursor por kind. Si el plan fuera por bloques, la lista preparada también lo sería; si el plan intercala, la lista intercala.
 function zipPlan(
   dueCards: Array<{ id: string }>,
   questions: Array<{ id: string }>
@@ -173,8 +129,7 @@ test('12.9.3 La lista preparada del modo mixto intercala tarjetas y preguntas (z
 });
 
 test('12.9.4 El plan mixto nunca emite bloques mientras queden ítems de ambos kinds', () => {
-  // Propiedad, no casos sueltos: mientras ambos kinds tengan resto, el plan
-  // alterna estrictamente. Es lo que el usuario ve como "intercalado".
+  // Propiedad, no casos sueltos: mientras ambos kinds tengan resto, el plan alterna estrictamente. Es lo que el usuario ve como "intercalado".
   for (const [cards, questions] of [[1, 5], [5, 1], [4, 7], [7, 4], [3, 3]] as Array<[number, number]>) {
     const plan: StudyItemKind[] = buildMixedStudyPlan(cards, questions);
     let remainingCards = cards;
@@ -242,8 +197,7 @@ test('12.9.5 El filtro de origen alimenta el contador de pendientes por kind de 
 /* -------------------------------------------------------------------------- */
 
 test('12.9.6 Los seis botones de calificación 0–5 resuelven etiqueta y pista del diccionario', () => {
-  // RatingBar itera GRADE_OPTIONS (0..5) y cada botón anuncia
-  // t('review.gradeAria', { label: t(labelKey), hint: t(hintKey) }).
+  // RatingBar itera GRADE_OPTIONS (0..5) y cada botón anuncia t('review.gradeAria', { label: t(labelKey), hint: t(hintKey) }).
   assert.ok(
     /GRADE_OPTIONS[\s\S]*?grade: 0[\s\S]*?grade: 5/.test(ratingBarSource),
     'RatingBar debe definir las notas 0 a 5'
@@ -271,10 +225,7 @@ test('12.9.6 Los seis botones de calificación 0–5 resuelven etiqueta y pista 
 });
 
 test('12.9.7 Durante la calificación en vuelo los botones 0–5 quedan deshabilitados', () => {
-  // El render estático no puede pulsar un botón (no hay jsdom ni efectos),
-  // pero el cableado que lo deshabilita es comprobable en la fuente y es
-  // exactamente lo que el render recibiría: ReviewCenter pasa el estado y
-  // RatingBar lo aplica al atributo disabled de cada botón de nota.
+  // El render estático no puede pulsar un botón (no hay jsdom ni efectos), pero el cableado que lo deshabilita es comprobable en la fuente y es exactamente lo que el render recibiría: ReviewCenter pasa el estado y
   assert.ok(
     /<RatingBar[\s\S]*?disabled=\{isGrading\}/.test(reviewCenterSource),
     'ReviewCenter debe pasar disabled={isGrading} a RatingBar'
@@ -347,8 +298,7 @@ test('12.9.9 Cada clave que ReviewCenter usa existe en los seis idiomas', () => 
     keys.add(`review.grade.${grade}.hint`);
   }
   assert.ok(keys.size >= 20, `se esperaban al menos 20 claves, hay ${keys.size}`);
-  // Se recogen TODOS los fallos antes de afirmar, para que el informe
-  // nombre cada clave ausente en vez de solo la primera.
+  // Se recogen TODOS los fallos antes de afirmar, para que el informe nombre cada clave ausente en vez de solo la primera.
   const missing: string[] = [];
   const blankOrEcho: string[] = [];
   for (const key of keys) {
@@ -367,7 +317,6 @@ test('12.9.9 Cada clave que ReviewCenter usa existe en los seis idiomas', () => 
 
 test('12.9.10 El resumen de sesión cuenta tarjetas y preguntas sin mezclarlas', () => {
   // ReviewCenter alimenta ReviewSummary con summarizeStudySession(summary).
-  // Las notas SM-2 nunca cuentan como aciertos/fallos: solo las preguntas.
   assert.deepEqual(
     summarizeStudySession({ cards_reviewed: 4, questions_answered: 3, correct_answers: 2, duration_minutes: 12 }),
     { itemsReviewed: 7, flashcards: 4, questions: 3, correct: 2, incorrect: 1, durationMinutes: 12 }

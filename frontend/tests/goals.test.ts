@@ -89,8 +89,7 @@ test('goals: validación de borradores', () => {
     false
   );
 
-  // Regla 6: una URL temporal de un fichero local nunca llega a SQLite (§5 de
-  // `AGENTS.md`); la descripción se persiste tal cual en `learning_goal`.
+  // Regla 6: una URL temporal de un fichero local nunca llega a SQLite (§5 de `AGENTS.md`); la descripción se persiste tal cual en `learning_goal`.
   const temporaryUrl = validateGoalDraft({
     title: 'Meta',
     kind: 'custom',
