@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS idx_practice_work_resource ON practice_work(resource_
 CREATE INDEX IF NOT EXISTS idx_practice_work_lesson ON practice_work(lesson_id);
 CREATE INDEX IF NOT EXISTS idx_practice_work_status ON practice_work(status);`;
 
-export const PERFORMANCE_INDEXES_SQL = `
+const PERFORMANCE_INDEXES_SQL = `
 CREATE INDEX IF NOT EXISTS idx_learning_resource_type_status ON learning_resource(type, status);
 CREATE INDEX IF NOT EXISTS idx_learning_resource_created ON learning_resource(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_module_course_order ON module(course_id, order_index);

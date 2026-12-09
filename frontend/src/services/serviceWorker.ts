@@ -6,7 +6,7 @@
  * after the person confirms. Dependencies are injected for testability.
  */
 
-export const SHELL_CACHE_PREFIX = 'crossedarts-shell-';
+const SHELL_CACHE_PREFIX = 'crossedarts-shell-';
 
 export type ServiceWorkerUpdateStatus =
   | 'unsupported'

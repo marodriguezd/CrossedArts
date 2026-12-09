@@ -9,7 +9,7 @@ import { graphDao } from './graph.ts';
 
 // Único sitio que aplica una nota a una tarjeta; lo usan el repaso simple y el compuesto
 // (una sola escritura para tarjeta + contador de sesión). Devuelve null si no existe.
-export function applySm2Review(
+function applySm2Review(
   db: DatabaseHandle,
   id: string,
   grade: number

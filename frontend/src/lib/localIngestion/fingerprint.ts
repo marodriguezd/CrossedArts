@@ -126,8 +126,3 @@ export async function resolveSourceFingerprint(source: ReadableSource): Promise<
   return hash;
 }
 
-export async function computeFileFingerprint(
-  file: File | { name: string; size: number; arrayBuffer: () => Promise<ArrayBuffer> }
-): Promise<string> {
-  return resolveSourceFingerprint(file);
-}

@@ -167,7 +167,7 @@ export class DeltaStream {
 /**
  * Strips chat-template end markers (`<|im_end|>`, `<|endoftext|>`) WITHOUT trimming outer whitespace: the normalization applied to each snapshot during streaming.
  */
-export function stripTemplateMarkers(text: string): string {
+function stripTemplateMarkers(text: string): string {
   if (typeof text !== 'string') return '';
   return text
     .replace(/<\|im_end\|>[\s\S]*$/, '')
