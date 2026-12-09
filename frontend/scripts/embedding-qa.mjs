@@ -1,25 +1,16 @@
 /**
- * Smoke test OPT-IN de embeddings reales en navegador (Playwright + Chromium).
+ * Smoke test OPT-IN de embeddings reales en navegador (Playwright).
  *
- * A diferencia de `visual-qa.mjs` (que no descarga nada), este script recorre el
- * camino completo de producción: descarga el modelo ONNX del Hub, carga el
- * pipeline con `wasm.proxy`, genera un vector por fragmento desde la UI real
- * (Ajustes → «Reindexar contenido») y verifica que los vectores quedan en
- * `CrossedArts_Embeddings` con la dimensión efectiva (MRL) y norma L2 unitaria.
+ * Recorre el camino completo: descarga el modelo ONNX del Hub, carga
+ * el pipeline con `wasm.proxy`, indexa desde la UI real (Ajustes →
+ * «Reindexar contenido») y verifica los vectores en
+ * `CrossedArts_Embeddings` (dimensión MRL, norma L2 unitaria).
+ * Coste: ~280 MB y varios minutos de CPU WASM de un hilo; por eso no
+ * forma parte de CI ni de `npm test`.
  *
- * Coste: ~280 MB de descarga y varias minutos de CPU (el modelo se ejecuta en
- * WASM, un solo hilo donde no hay `SharedArrayBuffer`). Por eso NO forma parte
- * de CI ni de `npm test`: se ejecuta a mano.
- *
- * Uso:
- *   npm run build                 # el script sirve `dist/`, no compila
- *   npm run qa:embeddings         # levanta su propio `vite preview` en un puerto libre
- *
- * Variables:
- *   QA_EMBEDDING_TIMEOUT_MS   tiempo máximo para descargar + indexar (por defecto 30 min)
- *   QA_BASE                   reutiliza un servidor ya levantado en vez de spawnear otro
- *
- * Códigos de salida: 0 correcto · 1 fallo de verificación · 2 precondición ausente.
+ * Uso: `npm run build` y luego `npm run qa:embeddings`.
+ * Variables: `QA_EMBEDDING_TIMEOUT_MS` (def. 30 min), `QA_BASE`
+ * (reutiliza un servidor). Salida: 0 ok · 1 verificación · 2 precondición.
  */
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -30,9 +21,8 @@ const EXIT_VERIFICATION = 1;
 const EXIT_PRECONDITION = 2;
 const INDEX_TIMEOUT_MS = Number(process.env.QA_EMBEDDING_TIMEOUT_MS || 30 * 60 * 1000);
 /**
- * Presupuesto de bloqueo del hilo principal. Con `wasm.proxy` el forward pass
- * ocurre en el worker de ONNX Runtime; un pass de 300M parámetros ejecutado en
- * el hilo de la página bloquearía segundos.
+ * Presupuesto de bloqueo del hilo principal: con `wasm.proxy` el forward
+ * pass ocurre en el worker; en la página bloquearía segundos.
  */
 const MAX_MAIN_THREAD_BLOCK_MS = 1500;
 /** Latido del hilo principal: periodo y umbral de “se quedó parado”. */
@@ -44,12 +34,10 @@ const EMBEDDINGS_STORE = 'vector_cache_v3';
 /**
  * Consulta de recuperación y fragmento que DEBE quedar primero.
  *
- * La paráfrasis evita a propósito las palabras del corpus («atención», «foco»,
- * «tareas», «distracciones»): si sale la tarjeta correcta es porque el vector
- * de la consulta la puso ahí, no el emparejamiento léxico. Y es la respuesta
- * correcta de verdad: en la biblioteca de demostración, el único fragmento que
- * explica perder el hilo al cambiar de tarea es la tarjeta del «Drenaje de
- * Atención» (seedDemo `f2`, ligada a Deep Work).
+ * La paráfrasis evita a propósito las palabras del corpus («atención»,
+ * «foco», «tareas», «distracciones»): si sale la tarjeta correcta es
+ * por el vector, no por emparejamiento léxico. El fragmento correcto es
+ * la tarjeta del «Drenaje de Atención» (seedDemo `f2`, Deep Work).
  */
 const RETRIEVAL_QUERY = '¿Cómo puedo enfocarme en una sola tarea durante horas sin perder el hilo?';
 const RETRIEVAL_EXPECTED_SOURCE = 'drenaje de atención';
@@ -87,7 +75,6 @@ async function waitForServer(url, timeoutMs = 20000) {
   return false;
 }
 
-/** Texto de la sección de índice semántico (progreso, error y recuento en caché). */
 const SECTION_TEXT = () => {
   const heading = Array.from(document.querySelectorAll('h4')).find(node =>
     node.textContent?.includes('Índice semántico local')
@@ -156,11 +143,9 @@ async function inspectEmbeddingCache(page, expectedModelId) {
 }
 
 /**
- * Lanza una pregunta al tutor y devuelve el modo de recuperación y las citas
- * que la UI muestra, en orden.
- *
- * Se lee la UI real (la lista de «Fuentes recuperadas» del cajón) y no el
- * objeto de recuperación: lo que se verifica es la cita que una persona ve.
+ * Pregunta al tutor y devuelve modo y citas que muestra la UI, en orden.
+ * Se lee la UI real y no el objeto de recuperación: se verifica la
+ * cita que una persona ve.
  */
 async function askTutorAndReadCitations(page, query) {
   await page.getByRole('button', { name: 'Tutor IA' }).first().click();
@@ -288,8 +273,7 @@ async function main() {
   await indexButton.click();
   await page.evaluate(() => { window.__phase = 'load'; });
 
-  // Fase de carga (descarga del modelo) vs fase de indexación: se reportan por
-  // separado porque tienen costes de naturaleza distinta.
+  // Carga e indexación se reportan por separado: costes distintos.
   let completed = null;
   let lastProgress = '';
   let errorText = '';
@@ -386,7 +370,6 @@ async function main() {
       }
     }
 
-    // Persistencia real: recargar y comprobar que la caché sigue ahí.
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Ajustes' }).waitFor({ timeout: 20000 });
     const cachedBadge = await page.evaluate(() => {

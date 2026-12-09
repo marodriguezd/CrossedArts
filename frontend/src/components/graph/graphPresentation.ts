@@ -3,28 +3,16 @@ import type { Options } from 'vis-network/esnext';
 import type { GraphNodeType } from '../../types/models.ts';
 import { ENTITY_ICONS } from '../ui/EntityIcon.tsx';
 
-/**
- * Knowledge-graph presentation: palette, tokens, and vis-network options.
- *
- * Pure extraction (no React state) from the KnowledgeGraph.tsx module so canvas
- * appearance can be tested without mounting the component and without
- * duplicating the palette: colors are READ from the real index.css tokens.
- */
 
 export type ThemeMode = 'light' | 'dark';
 
-/**
- * vis-network draws on <canvas> and CANNOT consume CSS variables, so it needs
- * concrete colors. To keep the canvas from ever drifting out of sync with the
- * theme, values are READ from the real `index.css` tokens at runtime instead of
- * duplicating the palette in code: a single source of truth.
- */
+/** vis-network draws on <canvas> and CANNOT consume CSS variables, so colors are READ
+ * from the real index.css tokens at runtime: a single source of truth, never duplicated. */
 export interface GraphTokens {
   ink: string;
   faint: string;
   accent: string;
   accentSoft: string;
-  /** Muted tone for derived edges (foreign-key relations). */
   derived: string;
 }
 
@@ -33,11 +21,7 @@ const FALLBACK_TOKENS: Record<ThemeMode, GraphTokens> = {
   dark: { ink: '#E7E2D9', faint: '#A29B91', accent: '#A794CE', accentSoft: '#322C42', derived: '#57544E' }
 };
 
-/**
- * Blends a color toward white/black by ratio to derive node borders from their
- * fill. Avoids inventing new tones: borders come from each type's own accent
- * token.
- */
+/** Blends a color toward white/black to derive node borders from their own fill. */
 export function shade(hex: string, amount: number): string {
   const m = hex.trim().replace('#', '');
   const full = m.length === 3 ? m.split('').map(c => c + c).join('') : m;
@@ -52,10 +36,7 @@ export function shade(hex: string, amount: number): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
-/**
- * Translucent node fill: the accent color softened over the canvas. Expressed
- * in `rgba` because vis-network composites the node over the background.
- */
+/** Translucent node fill in rgba, because vis-network composites the node over the background. */
 export function translucent(hex: string, alpha: number): string {
   const m = hex.trim().replace('#', '');
   const full = m.length === 3 ? m.split('').map(c => c + c).join('') : m;
@@ -64,7 +45,7 @@ export function translucent(hex: string, alpha: number): string {
   return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
 }
 
-/** Reads an RGB token (`R G B`) from `index.css` and returns it as `#rrggbb`. */
+/** Reads an RGB token (`R G B`) from index.css and returns it as `#rrggbb`. */
 export function readToken(varName: string, fallback: string): string {
   if (typeof window === 'undefined' || typeof document === 'undefined') return fallback;
   const raw = window
@@ -92,25 +73,19 @@ export function resolveGraphTokens(theme: ThemeMode): GraphTokens {
   };
 }
 
-/**
- * Accent per node type. All types share the product's single plum family so the
- * map reads as one palette rather than new colors; the translucent background
- * keeps the canvas always legible.
- */
+/** Accent per node type: all types share the product's single plum family. */
 export const NODE_ACCENT_VAR: Record<GraphNodeType, string> = {
   course: '--c-accent',
   module: '--c-accent',
   concept: '--c-accent',
   book: '--c-info',
   lesson: '--c-info',
-  // Notes and practice work share the "user-produced content" tone: they are
-  // what the learner writes/creates, not material read.
+  // Notes and practice work share the "user-produced content" tone.
   note: '--c-success',
   practice: '--c-success',
   resource: '--c-warning'
 };
 
-/** Node fill and border, derived from its type's accent token. */
 export function nodeColors(type: GraphNodeType, theme: ThemeMode): { background: string; border: string } {
   const base = readToken(NODE_ACCENT_VAR[type], FALLBACK_TOKENS[theme].accent);
   const isDark = theme === 'dark';

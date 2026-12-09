@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { ConceptNode, ConceptEdge, GraphNodeType, GraphRelationType } from '../types/models.ts';
 import { isTopOverlay, pushOverlay, removeOverlay } from '../services/overlayStack.ts';
-// The `esnext` builds of vis-network/vis-data are used on purpose: the `peer`
-// builds bundle a core-js `Set` whose internal `Symbol.iterator` is missing,
-// breaking vis-network's transpiled private fields (`[...this.#selection]`) and
-// leaving the graph blank. The `esnext` build uses native private fields and
-// pulls in no polyfills.
+// vis-network/vis-data `esnext` builds ON PURPOSE: the `peer` builds bundle a core-js
+// `Set` missing `Symbol.iterator`, breaking transpiled private fields
+// (`[...this.#selection]`) and leaving the graph blank; `esnext` uses native fields.
 import { Network, type Node, type Edge, type Options } from 'vis-network/esnext';
 import { DataSet } from 'vis-data/esnext';
 import {
@@ -94,12 +92,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   const networkRef = useRef<Network | null>(null);
   const nodesDsRef = useRef<DataSet<Node> | null>(null);
   const edgesDsRef = useRef<DataSet<Edge> | null>(null);
-  // Previous vis items, for the incremental DataSet diff (no full rebuild).
-  // Typed with a guaranteed `id`: the page always sets it when mapping.
   const prevVisNodesRef = useRef<Array<Node & { id: string }>>([]);
   const prevVisEdgesRef = useRef<Array<Edge & { id: string }>>([]);
-  // Node the analytics panel asked to focus, applied once it is actually
-  // mounted in the DataSet (deterministic; replaces the old setTimeout).
+  // Node the analytics panel asked to focus, applied once actually mounted in the
+  // DataSet (deterministic; replaces the old setTimeout).
   const pendingFocusRef = useRef<string | null>(null);
   const themeRef = useRef<ThemeMode>('light');
 
@@ -121,15 +117,12 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [nodeSearchQuery, setNodeSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  // Relations hidden by the user (empty = all visible).
   const [hiddenRelations, setHiddenRelations] = useState<Set<string>>(new Set());
-  // Neighborhood focus: 0 = full graph, 1/2 = hops around the node.
   const [focusDepth, setFocusDepth] = useState(0);
   const [theme, setTheme] = useState<ThemeMode>(() =>
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   );
 
-  // The vis-network canvas does not read CSS variables: it rebuilds on theme change.
   useEffect(() => {
     const observer = new MutationObserver(() => {
       setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
@@ -142,19 +135,16 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
     setIsLoading(true);
     setLoadError(null);
     try {
-      // The graph is a lazy view: opening it may coincide with an in-flight
-      // SQLite initialization (or an already recorded failure).
-      // `ensureInitialized()` awaits the shared promise instead of assuming the
-      // database exists, and reloads if another tab wrote later. This removes the
-      // race that previously ended in "Database not initialized".
+      // Lazy view: opening may coincide with in-flight SQLite init (or a recorded
+      // failure). ensureInitialized() awaits the shared promise instead of assuming
+      // the DB exists — removes the race that ended in "Database not initialized".
       await platformAdapter.ensureInitialized();
       const data = await dao.getKnowledgeGraph();
-      // Tolerantly prunes orphan connections (does not block the view).
       await dao.pruneDanglingConnections();
       setGraphData(data);
     } catch (err: any) {
-      // Only known failure classes show, with their controlled Spanish message.
-      // Raw text from an internal exception is never rendered (Rule 5).
+      // Only known failure classes show, with their controlled message: raw internal
+      // exception text is never rendered.
       const failure: DbInitFailure | undefined = err?.failure;
       setLoadError(
         failure?.message ||
@@ -175,8 +165,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
     return map;
   }, [graphData.nodes]);
 
-  // Relation types actually present: the filter bar only offers what exists,
-  // instead of a fixed list that may end up empty.
   const relationTypes = useMemo(() => availableRelationTypes(graphData.edges), [graphData.edges]);
 
   const activeRelations = useMemo<Set<string> | null>(() => {
@@ -197,46 +185,32 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
     [graphData, activeTypes, activeRelations, focusDepth, selectedNodeId]
   );
 
-  // Render cap (audit point 12, graph block 2): at most
-  // DEFAULT_GRAPH_RENDER_LIMIT nodes reach the canvas, best-connected
-  // first. Analytics, connectivity and the detail panel keep using the
-  // FULL graph; only the drawing is capped, and the legend says so.
+  // Render cap: at most DEFAULT_GRAPH_RENDER_LIMIT nodes reach the canvas, best-connected
+  // first. Analytics/connectivity/detail keep using the FULL graph; only drawing is capped.
   const renderedGraph = useMemo(
     () => capGraphForRendering(visibleGraph.nodes, visibleGraph.edges),
     [visibleGraph]
   );
 
-  // Connectivity over the COMPLETE graph (not the filtered one): an exploration
-  // hint ("how many nodes remain unlinked") that does not change while filtering.
   const connectivity = useMemo(
     () => computeConnectivityStats(graphData.nodes, graphData.edges),
     [graphData]
   );
 
-  // Separates "no relation at all" from "isolated only in this view": filtering
-  // by type can hide a node's edges and make it look disconnected.
   const isolation = useMemo(
     () => explainIsolation(graphData.nodes, graphData.edges, visibleGraph.nodes, visibleGraph.edges),
     [graphData, visibleGraph]
   );
 
-  // Structural analytics over the COMPLETE graph (real topological properties;
-  // never inferences about the person).
   const analytics = useMemo(
     () => computeGraphAnalytics(graphData.nodes, graphData.edges),
     [graphData]
   );
   const insights = useMemo(() => buildGraphInsights(analytics, effective), [analytics, effective]);
 
-  /**
-   * Centers an analytics node. Analytics is computed over the complete graph, so
-   * filters reset first to ensure the node exists on the canvas; the selection
-   * reapplies after the next render. The focus itself is NOT timed: the
-   * pending node is stored in a ref and the network effect focuses it once
-   * the DataSet actually contains it (deterministic; no setTimeout race
-   * with the render). If the render cap hides the node, the focus is
-   * skipped and the detail panel still shows the selection.
-   */
+  /** Centers an analytics node: filters reset first (analytics uses the complete graph),
+   * and the focus is NOT timed — the pending node sits in a ref and is focused once the
+   * DataSet contains it. If the render cap hides it, focus is skipped, panel still shows. */
   const handleStatsNodeClick = (nodeId: string) => {
     setActiveTypes(new Set(FILTER_ORDER));
     setHiddenRelations(new Set());
@@ -245,11 +219,9 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
     pendingFocusRef.current = nodeId;
   };
 
-  // Builds/updates the vis-network graph without re-initializing it on filter.
   useEffect(() => {
     if (!containerRef.current) return;
 
-    // Theme change: the previous graph uses the prior theme's colors.
     if (networkRef.current && themeRef.current !== theme) {
       networkRef.current.destroy();
       networkRef.current = null;
@@ -300,8 +272,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       font: { color: t.faint }
     }));
 
-    // Adaptive physics (audit point 12, graph block 2): small graphs
-    // stabilize in fewer iterations than the old fixed 150.
     const options = buildNetworkOptions(theme);
     options.physics = {
       ...(options.physics ?? {}),
@@ -327,10 +297,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         try { network.setOptions({ physics: { enabled: false } }); } catch { /* noop */ }
       });
     } else {
-      // Incremental DataSet update (audit point 12, graph block 2): add /
-      // update / remove only what changed, instead of clear() + add(all).
-      // Surviving nodes keep their positions and no full re-stabilization
-      // is forced on every filter change.
+      // Incremental DataSet update: add/update/remove only what changed instead of
+      // clear()+add(all); surviving nodes keep positions, no forced re-stabilization.
       const nodeDiff = diffDataSetItems(prevVisNodesRef.current, visNodes);
       const edgeDiff = diffDataSetItems(prevVisEdgesRef.current, visEdges);
       if (nodeDiff.removedIds.length > 0) nodesDsRef.current!.remove(nodeDiff.removedIds);
@@ -344,10 +312,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       try { networkRef.current.setOptions(options); } catch { /* noop */ }
     }
 
-    // Deterministic focus for a pending analytics click: only when the
-    // network exists and the node is actually in the DataSet. The request
-    // is consumed either way, so a node hidden by the render cap does not
-    // focus spuriously on a later render.
+    // Deterministic focus for a pending analytics click, consumed either way so a node
+    // hidden by the render cap does not focus spuriously on a later render.
     const pending = pendingFocusRef.current;
     if (pending && networkRef.current && nodesDsRef.current) {
       pendingFocusRef.current = null;
@@ -356,7 +322,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           networkRef.current.selectNodes([pending]);
           networkRef.current.focus(pending, { scale: 1.1, animation: false });
         } catch {
-          /* The node is not mounted yet: the state selection is already set. */
         }
       }
     }
@@ -683,16 +648,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           ) : (
             <div ref={containerRef} className="h-full w-full" />
           )}
-          {/*
-            Leyenda de relaciones (accesible y discreta).
-
-            Responsive: en pantallas estrechas se ancla a AMBOS lados para envolver
-            en menos líneas en vez de crecer en alto sobre el lienzo, y el padding
-            se reduce. Los metadatos (conectividad y aislamiento) bajan a `text-micro`
-            porque son información secundaria y semánticamente compactable; la
-            indicación de interacción principal se mantiene en `text-meta`. Nada se
-            oculta: toda la información sigue presente en cualquier tamaño.
-          */}
+          {/* Legend: on narrow screens it anchors to BOTH sides to wrap in fewer lines
+              instead of growing over the canvas. Nothing is hidden at any size. */}
           <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-start gap-2 rounded-lg border border-line bg-raised/95 px-2.5 py-1.5 text-meta text-muted backdrop-blur-sm sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-[26rem] sm:px-3 sm:py-2">
             <Info size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
             <div className="min-w-0">
@@ -717,7 +674,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           </div>
         </div>
 
-        {/* Accessible detail panel */}
         <div className="max-h-[420px] space-y-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card sm:max-h-[500px] lg:max-h-[560px]" aria-live="polite">
           {selectedNode ? (
             <>
@@ -731,7 +687,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 </div>
               </div>
 
-              {/* Neighborhood focus: isolates the node and its N hops. */}
               <div
                 className="flex flex-wrap items-center gap-1.5"
                 role="group"
@@ -752,7 +707,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 <p className="text-body leading-relaxed text-muted">{selectedNode.description}</p>
               )}
 
-              {/* Readable metadata (no raw internals) */}
               <dl className="grid grid-cols-2 gap-2 break-words text-meta">
                 {selectedNode.meta?.category && (<><dt className="text-faint">{tr('graph.metaCat')}</dt><dd className="text-ink">{selectedNode.meta.category}</dd></>)}
                 {selectedNode.meta?.status && (<><dt className="text-faint">{tr('graph.metaStatus')}</dt><dd className="text-ink">{selectedNode.meta.status}</dd></>)}
@@ -937,7 +891,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               )}
             </div>
 
-            {/* Recent activity (only with real dates) */}
             <div>
               <h3 className="type-micro text-muted">{tr('graph.recentK')}</h3>
               {!analytics.hasDateInfo ? (
@@ -969,7 +922,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         </section>
       )}
 
-      {/* Accessible confirmation to delete relations (destructive action) */}
       <ConfirmDialog
         isOpen={!!pendingDeleteEdge}
         title={describeDestructiveAction('delete-connection', pendingDeleteEdge?.label || '', effective).title}
@@ -983,7 +935,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         }}
       />
 
-      {/* Accessible confirmation to delete a concept (destructive action) */}
       <ConfirmDialog
         isOpen={!!pendingDeleteConcept}
         title={describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).title}

@@ -43,11 +43,7 @@ def test_loopback_client_addresses_need_no_token(client_host):
 
 @pytest.mark.parametrize("client_host", REMOTE_CLIENTS)
 def test_non_loopback_client_addresses_always_need_a_token(client_host):
-    """Regresión: el guard decidía con `settings.host`, no con el cliente.
-
-    Con `uvicorn backend.app.main:app --host 0.0.0.0` la configuración seguía en
-    127.0.0.1, así que `/api/*` se servía sin token a cualquier cliente remoto.
-    """
+    """Regresión: el guard decidía con `settings.host`, no con el cliente."""
     assert ns.is_loopback_client(client_host) is False
     assert ns.network_auth_required(client_host, "127.0.0.1", False) is True
 
@@ -172,12 +168,7 @@ def test_network_token_scope_is_the_api_only(path, requires_token):
 
 
 def test_static_shell_and_docs_are_reachable_without_a_token(network_mode):
-    """El shell y Swagger no llevan datos de usuario: en red siguen públicos.
-
-    Antes el guard los cerraba con 401 y un navegador de otra máquina no podía
-    abrir la app servida desde `dist/` (ni usar `/docs`), porque una navegación
-    no puede adjuntar `Authorization`.
-    """
+    """El shell y Swagger no llevan datos de usuario: en red siguen públicos."""
     client = TestClient(app)
     for path in ("/", "/docs", "/openapi.json"):
         response = client.get(path)
@@ -198,13 +189,7 @@ def test_cors_middleware_wraps_the_guard():
 
 
 def test_guard_rejections_carry_cors_headers(network_mode):
-    """401/403/429 deben pasar por CORSMiddleware.
-
-    Antes el guard era el middleware más externo, así que sus `JSONResponse`
-    salían sin `Access-Control-Allow-Origin`: el navegador veía un error CORS
-    opaco en vez del 401 real y la UI no podía distinguir "falta el token" de
-    una caída de red.
-    """
+    """401/403/429 deben pasar por CORSMiddleware."""
     import backend.app.main as main_module
 
     client = TestClient(app)
@@ -258,12 +243,7 @@ def test_loopback_requests_need_no_token(client: TestClient):
 
 
 def test_remote_client_is_challenged_even_with_local_configuration(monkeypatch):
-    """Regresión del bypass: servidor arrancado fuera de `__main__`.
-
-    La configuración por defecto (host de loopback, sin `ALLOW_NETWORK_ACCESS`)
-    es la que ve el guard cuando alguien lanza `uvicorn … --host 0.0.0.0`: aun
-    así, un cliente que no es loopback no puede leer `/api/*` sin token.
-    """
+    """Regresión del bypass: servidor arrancado fuera de `__main__`."""
     monkeypatch.setattr(settings, "host", "127.0.0.1")
     monkeypatch.setattr(settings, "allow_network_access", False)
     monkeypatch.setattr(settings, "api_token", "")

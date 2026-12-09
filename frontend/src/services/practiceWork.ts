@@ -1,11 +1,6 @@
-/**
- * Practice work: labels, validation, and summary. Pure domain-agnostic logic
- * (no React, no SQLite) for node:test coverage. The UI and DAO only consume it.
- */
 import type { PracticeChecklistItem, PracticeWork, PracticeWorkKind, PracticeWorkStatus } from '../types/models.ts';
 import { computeContentHash } from '../lib/localEmbeddings/chunking.ts';
 
-/** Localized artifact-kind labels. Defaults to Spanish. */
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 export const PRACTICE_WORK_KIND_LABELS: Record<PracticeWorkKind, string> = {
@@ -17,7 +12,6 @@ export const PRACTICE_WORK_KIND_LABELS: Record<PracticeWorkKind, string> = {
   other: translateKey('es', 'practice.kind.other')
 };
 
-/** Stable order for populating selectors (never object-key order). */
 export const PRACTICE_WORK_KINDS: PracticeWorkKind[] = [
   'exercise',
   'project',
@@ -38,7 +32,6 @@ export const PRACTICE_WORK_STATUS_LABELS: Record<
 
 export const PRACTICE_WORK_STATUSES: PracticeWorkStatus[] = ['PLANNED', 'IN_PROGRESS', 'DONE'];
 
-/** Deterministic status cycle for the advance button. */
 export function nextPracticeWorkStatus(status: PracticeWorkStatus): PracticeWorkStatus {
   if (status === 'PLANNED') return 'IN_PROGRESS';
   if (status === 'IN_PROGRESS') return 'DONE';
@@ -51,30 +44,20 @@ export interface PracticeWorkDraft {
   status?: PracticeWorkStatus;
   description?: string;
   notes?: string;
-  /** Artifact-to-learning linkage. */
   resource_id?: string | null;
   lesson_id?: string | null;
   concept_id?: string | null;
   self_rating?: number | null;
-  /** Markdown work content (workspace). */
   content?: string | null;
-  /** Workspace checklist. */
   checklist?: PracticeChecklistItem[] | null;
 }
 
 export interface PracticeWorkValidation {
   ok: boolean;
-  /** Actionable localized message; present only when `ok` is false. */
   error?: string;
 }
 
-/**
- * Validates a draft before writing to SQLite. Rules: 1. Title is required
- * (the only thing users see in lists). 2. Work must LINK to learning: at
- * least one resource, lesson, or concept. Orphan artifacts cannot be explored
- * or reviewed. 3. Self-ratings, when present, run 0-5 (same scale as SM-2).
- * 4. `blob:` URLs are never accepted as persisted artifacts.
- */
+/** Validation: 1. Title required (the only thing users see in lists). 2. Work must LINK to learning (resource, lesson or concept): orphan artifacts cannot be explored or reviewed. 3. Self-ratings run 0-5 (SM-2 scale). 4. `blob:` URLs are never accepted as persisted artifacts. */
 export function validatePracticeWorkDraft(
   draft: PracticeWorkDraft,
   lang: LanguageCode = 'es'
@@ -100,7 +83,6 @@ export function validatePracticeWorkDraft(
     return { ok: false, error: translateKey(lang, 'practice.errBlob') };
   }
 
-  // Workspace: the checklist must stay usable.
   if (draft.checklist !== undefined && draft.checklist !== null) {
     if (!Array.isArray(draft.checklist)) {
       return { ok: false, error: translateKey(lang, 'practice.errChecklistFormat') };
@@ -125,28 +107,14 @@ export function validatePracticeWorkDraft(
   return { ok: true };
 }
 
-/** Max checklist items per practice-work entry. */
 export const MAX_CHECKLIST_ITEMS = 100;
 
-/**
- * DETERMINISTIC id for a checklist item without an explicit id. It used to
- * synthesize with `Math.random()`, so two reads of the same persisted text
- * produced different ids: item identity was unstable, React re-rendered, and
- * any id-based dedup was useless.
- *
- * The id derives from CONTENT and POSITION (global index in the original
- * array), so parsing the same input twice yields exactly the same logical items.
- */
+/** DETERMINISTIC checklist id, derived from CONTENT and POSITION. It used to synthesize with `Math.random()`, so two reads of the same persisted text produced different ids: identity was unstable, React re-rendered, and id-based dedup was useless. */
 export function deterministicChecklistItemId(text: string, index: number): string {
   return `chk_${index}_${computeContentHash(text)}`;
 }
 
-/**
- * Deterministic id for a NEW UI-added item. No clock or randomness: derived
- * from position and text, disambiguated with an incremental suffix only when
- * the id already exists (repeated text). Two users typing the same list get
- * the same ids, and reparsing the persisted list keeps them.
- */
+/** Id for a NEW UI-added item: no clock or randomness — derived from position and text, disambiguated with an incremental suffix only when the id already exists. */
 export function nextChecklistItemId(existing: readonly PracticeChecklistItem[], text: string): string {
   const taken = new Set(existing.map(item => item.id));
   const index = existing.length;
@@ -158,12 +126,7 @@ export function nextChecklistItemId(existing: readonly PracticeChecklistItem[], 
   return `${base}_${suffix}`;
 }
 
-/**
- * Parses the persisted checklist (text JSON) into typed items. Returns `null`
- * for unusable values: the row is neither dropped nor given an invented list;
- * it counts as "no list". Deterministic: parsing the same input twice yields
- * the same logical items (same text, state, and id).
- */
+/** Returns `null` for unusable persisted values: the row is neither dropped nor given an invented list; it counts as "no list". Deterministic: parsing the same input twice yields the same logical items. */
 export function parsePracticeChecklist(raw: unknown): PracticeChecklistItem[] | null {
   if (raw === null || raw === undefined || raw === '') return null;
   let parsed: unknown = raw;
@@ -197,7 +160,6 @@ export function parsePracticeChecklist(raw: unknown): PracticeChecklistItem[] | 
   return items;
 }
 
-/** Serializes the list for its TEXT column. Empty or null list -> NULL. */
 export function serializePracticeChecklist(items: PracticeChecklistItem[] | null | undefined): string | null {
   if (!items || items.length === 0) return null;
   return JSON.stringify(items);
@@ -209,7 +171,6 @@ export interface ChecklistSummary {
   percent: number;
 }
 
-/** Checklist progress. No items -> 0% (never NaN). */
 export function summarizeChecklist(items: PracticeChecklistItem[] | null | undefined): ChecklistSummary {
   const list = items ?? [];
   const done = list.filter(item => item.done).length;
@@ -228,7 +189,6 @@ export interface PracticeWorkSummary {
   completionPercent: number;
 }
 
-/** Per-status summary. Never divides by zero or invents progress. */
 export function summarizePracticeWork(items: readonly PracticeWork[]): PracticeWorkSummary {
   const done = items.filter((item) => item.status === 'DONE').length;
   const inProgress = items.filter((item) => item.status === 'IN_PROGRESS').length;
@@ -242,7 +202,6 @@ export function summarizePracticeWork(items: readonly PracticeWork[]): PracticeW
   };
 }
 
-/** Readable kind label, with safe fallback for unknown values. */
 export function practiceWorkKindLabel(kind?: string, lang: LanguageCode = 'es'): string {
   if (kind && kind in PRACTICE_WORK_KIND_LABELS) {
     return translateKey(lang, `practice.kind.${kind}`);
@@ -250,7 +209,6 @@ export function practiceWorkKindLabel(kind?: string, lang: LanguageCode = 'es'):
   return translateKey(lang, 'practice.kind.other');
 }
 
-/** Readable status label, with safe fallback for unknown values. */
 export function practiceWorkStatusLabel(status?: string, lang: LanguageCode = 'es'): string {
   if (status && status in PRACTICE_WORK_STATUS_LABELS) {
     return translateKey(lang, `practice.status.${status}`);

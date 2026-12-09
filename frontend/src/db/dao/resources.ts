@@ -1,6 +1,3 @@
-/**
- * Resources: learning resources, books, document ingestion, media assets, unorganized assets.
- */
 import { platformAdapter } from '../../platform/index.ts';
 import type {
   Book,
@@ -43,13 +40,8 @@ export const resourceDao = {
     if (!res.length || !res[0].values.length) return null;
     return mapBookRow(res[0].values[0]);
   },
-  /**
-   * What deleting this resource removes and what survives it, for the confirm
-   * dialog. Same asymmetry as courses: flashcards anchored to the resource
-   * are destroyed (`ON DELETE CASCADE` with their SM-2 progress), notes and
-   * practice work survive unlinked (`ON DELETE SET NULL`), and the explicit
-   * graph connections touching it are pruned.
-   */
+  // Misma asimetría que en cursos: flashcards destruidas (CASCADE, con su SM-2), notas y
+  // práctica sobreviven desvinculadas (SET NULL) y las conexiones del grafo se podan.
   async getResourceDeletionImpact(id: string): Promise<{ flashcards: number; notes: number; practiceWork: number; connections: number }> {
     const db = platformAdapter.getDatabase();
     const count = (sql: string, params: unknown[] = [id]): number => {
@@ -63,23 +55,13 @@ export const resourceDao = {
       connections: count('SELECT COUNT(*) FROM knowledge_connection WHERE source_id = ? OR target_id = ?', [id, id])
     };
   },
-  /**
-   * Deletes any non-course learning resource (book, imported document,
-   * standalone resource) together with its `book` row and its flashcards.
-   * Notes and practice work survive unlinked; graph connections touching it
-   * are pruned. Courses keep their own entry point (`courseDao.deleteCourse`)
-   * with its course-specific warning.
-   */
   async deleteResource(id: string): Promise<void> {
     const db = platformAdapter.getDatabase();
     db.run('DELETE FROM learning_resource WHERE id = ?', [id]);
     await graphDao.pruneDanglingConnections();
     await platformAdapter.persist();
   },
-  /**
-   * Deletes a book. Refuses anything that is not a book: deleting through
-   * the generic path would silently remove a course or document instead.
-   */
+  // Rechaza lo que no sea un libro: la vía genérica borraría en silencio un curso o un documento.
   async deleteBook(id: string): Promise<{ success: boolean; error?: string }> {
     const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT type FROM learning_resource WHERE id = ?', [id]);
@@ -161,6 +143,8 @@ export const resourceDao = {
       notesCount
     };
   },
+  // Al cambiar el conteo de páginas se recomputa TODO el estado de lectura con la misma
+  // calculadora pura que usa updateBookProgress.
   async updateBookProgress(id: string, currentPage: number, totalPages: number): Promise<{ success: boolean; error?: string }> {
     const calc = calculateBookProgress(currentPage, totalPages);
     if (!calc.valid) {
@@ -198,8 +182,6 @@ export const resourceDao = {
       [fields.author ?? null, fields.isbn ?? null, fields.pageCount ?? null, id]
     );
 
-    // On page-count change the WHOLE reading state is recomputed with the same
-    // pure calculator `updateBookProgress` uses.
     if (fields.pageCount !== undefined) {
       const row = db.exec('SELECT current_page FROM book WHERE id = ?', [id]);
       if (row.length && row[0].values.length) {
@@ -348,11 +330,12 @@ export const resourceDao = {
       notes,
       flashcards,
       concepts: graph.nodes,
-      // Practice work belongs to the indexable corpus: same path as every other
-      // source, no second indexing abstraction.
       practiceWork
     };
   },
+  // G1: recurso, fila book y notas en UNA transacción; antes, un fallo a mitad dejaba el
+  // import parcial en memoria y el siguiente persist() lo consolidaba. El foreign_key_check
+  // corre antes de COMMIT como red de seguridad.
   async importDocument(params: {
     title: string;
     author?: string;
@@ -375,16 +358,12 @@ export const resourceDao = {
     const sourcePath = `local://${params.fileName}#sha256=${params.fingerprint}`;
     const destination = params.destination || { type: params.importAsBook ? 'book' : 'standalone' };
 
-    // Resolve target resource_id and lesson_id for created notes (reads only).
-    // Whether the document gets its own learning_resource is decided here;
-    // the writes happen inside the transaction below.
     let linkedResourceId: string | null = null;
     let linkedLessonId: string | null = null;
     let createStandaloneResource = false;
 
     if (destination.type === 'lesson' && destination.targetId) {
       linkedLessonId = destination.targetId;
-      // Look up the lesson's resource_id.
       const lesRow = db.exec(`
         SELECT m.course_id FROM lesson l
         JOIN module m ON l.module_id = m.id
@@ -398,15 +377,10 @@ export const resourceDao = {
     } else if (destination.type === 'book' && destination.targetId) {
       linkedResourceId = destination.targetId;
     } else {
-      // Standalone or new book: always register as the canonical learning_resource.
       linkedResourceId = resourceId;
       createStandaloneResource = true;
     }
 
-    // G1: the resource, book row and notes are ONE transaction. A failure
-    // halfway used to leave the partial import in memory and the next
-    // persist() consolidated it; now the transaction rolls back and nothing
-    // is written.
     db.run('BEGIN TRANSACTION;');
     try {
       if (createStandaloneResource) {
@@ -465,8 +439,6 @@ export const resourceDao = {
         );
       }
 
-      // Belt and braces: a dangling note anchor can never slip into a
-      // committed import.
       const fk = db.exec('PRAGMA foreign_key_check;');
       if (fk.length && fk[0].values.length > 0) {
         throw new Error(translateKey(daoLang(), 'dao.err.unsafeRef'));

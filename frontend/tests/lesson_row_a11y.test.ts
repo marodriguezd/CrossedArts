@@ -2,19 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// ===========================================================================
 // REMEDIACIÓN D — Controles interactivos válidos en la lista de lecciones.
-//
-// La fila de lección era un <button> que contenía OTRO <button> (completar)
-// y varios <span role="button"> (mover/eliminar). Anidar controles interactivos
-// es HTML inválido: rompe foco, teclado y la semántica para lectores de
-// pantalla. El contrato correcto:
-//
-//   - contenedor de fila NO interactivo (div);
-//   - botón real e independiente para SELECCIONAR (el título);
-//   - botones reales e independientes para completar / mover / eliminar;
-//   - nombres accesibles específicos por lección.
-// ===========================================================================
 
 const source = readFileSync(new URL('../src/pages/CourseDetail.tsx', import.meta.url), 'utf8');
 
@@ -53,14 +41,12 @@ test('D.3 Nombres accesibles por lección en los cuatro controles', () => {
 test('D.4 La selección es un botón con handler dedicado (sin supresión de eventos)', () => {
   assert.match(lessonsBlock, /onClick=\{\(\) => handleSelectLesson\(les\.id\)\}/, 'El título delega en handleSelectLesson');
   // El antiguo patrón de supresión para diferenciar clicks ya no es necesario:
-  // sin anidamiento no hay dobles disparos que evitar.
   const completionButton = lessonsBlock.slice(lessonsBlock.indexOf('aria-pressed'), lessonsBlock.indexOf('aria-pressed') + 900);
   assert.ok(!completionButton.includes('stopPropagation'), 'El toggle de completado no necesita stopPropagation');
 });
 
 test('D.5 El resto de controles del módulo no introducen anidamiento nuevo', () => {
   // Los botones de módulo (completar módulo, eliminar módulo) ya eran top-level;
-  // verificar que siguen siéndolo y no vivieron dentro de la fila de lección.
   const moduleButtonsBlock = source.slice(0, source.indexOf("mod.lessons?.map((les) => {"));
   const lastModuleDelete = moduleButtonsBlock.lastIndexOf('<button');
   assert.ok(lastModuleDelete > 0, 'Los botones de módulo siguen presentes');

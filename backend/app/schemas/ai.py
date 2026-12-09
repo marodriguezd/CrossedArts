@@ -1,7 +1,4 @@
-"""
-Pydantic models for AI responses.
-Used with LangChain's structured output for type-safe LLM responses.
-"""
+"""Pydantic models for AI responses."""
 import uuid
 from pydantic import BaseModel, Field
 from typing import List, Literal, Optional

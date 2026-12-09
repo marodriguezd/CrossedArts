@@ -35,9 +35,6 @@ export function vectorNorm(v: number[]): number {
   return Math.sqrt(sumSq);
 }
 
-/**
- * L2-normalizes a vector. Throws on non-finite values or a zero norm.
- */
 export function l2NormalizeVector(v: number[], expectedDimensions?: number): number[] {
   if (!v || v.length === 0) {
     throw new Error('Vector inválido: no puede estar vacío');
@@ -58,11 +55,8 @@ export function l2NormalizeVector(v: number[], expectedDimensions?: number): num
 }
 
 /**
- * Norms memoized per vector OBJECT.
- *
- * Cached entry vectors are stable objects reused across queries, so their norm
- * is computed once instead of on every comparison. A `WeakMap` never keeps a
- * vector alive on its own.
+ * Norms memoized per vector object: cached entry vectors are stable objects reused across queries, so the norm is computed once.
+ * A `WeakMap` never keeps a vector alive on its own.
  */
 const VECTOR_NORMS = new WeakMap<object, number>();
 
@@ -74,11 +68,6 @@ function memoizedNorm(v: number[]): number {
   return norm;
 }
 
-/**
- * Cosine similarity. Inputs need not be pre-normalized (norms are computed
- * internally, memoized per vector object); zero-length or zero-norm inputs
- * score 0.
- */
 export function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length !== b.length || a.length === 0) return 0;
   let dotProduct = 0;
@@ -99,11 +88,8 @@ function stripKnownEmbeddingPrefix(text: string): string {
 }
 
 /**
- * Thrown when an in-flight operation lost the load session that owned it
- * (`unload()` or a newer `loadModel()` completed first).
- *
- * Kept distinct from a real failure: the engine's current state — possibly a
- * healthy newer load of the same model — must NOT be flagged as 'error'.
+ * Thrown when an in-flight operation lost its load session (`unload()` or a newer `loadModel()` won).
+ * Kept distinct from a real failure: the current state — possibly a healthy newer load — must not be reported as an error.
  */
 export class EmbeddingCancelledError extends Error {
   constructor(message = 'Operación de embeddings cancelada: la sesión de carga cambió.') {
@@ -112,7 +98,6 @@ export class EmbeddingCancelledError extends Error {
   }
 }
 
-/** Normalized request to the embeddings engine (model, dtype, device). */
 export interface EmbeddingPipelineRequest {
   modelId: string;
   dtype: NonNullable<EmbeddingModelDefinition['preferredDtype']>;
@@ -121,28 +106,17 @@ export interface EmbeddingPipelineRequest {
 }
 
 /**
- * Transformers.js pipeline factory.
- *
- * Single engine injection point: the default implementation lazily imports
- * `@huggingface/transformers` and configures its local env; tests (and any
- * offline env) can swap the real model download for a deterministic double
- * without touching backend, prefix, or dimension selection logic.
+ * Transformers.js pipeline factory: the single injection point. The default lazily imports `@huggingface/transformers`; tests can swap the real download for a fake.
  */
 export type EmbeddingPipelineFactory = (request: EmbeddingPipelineRequest) => Promise<any>;
 
 const defaultEmbeddingPipelineFactory: EmbeddingPipelineFactory = async ({ modelId, dtype, device, onProgress }) => {
   const { pipeline, env } = await import('@huggingface/transformers');
 
-  // Local env setup: models resolve against the Hub and cache in the browser
-  // (first download, then offline).
   env.allowLocalModels = false;
   env.useBrowserCache = true;
-  // The ONNX runtime itself is served from this same origin (never a CDN), and
-  // thread usage is bounded by what the page can actually provide.
-  //
-  // `proxy` moves the CPU forward pass into ONNX Runtime's own worker: the main
-  // thread keeps painting while a library is indexed. Only for `wasm` (the
-  // proxy refuses non-CPU tensors) and only where a document exists.
+  // ONNX Runtime is served from this same origin (never a CDN).
+  // `proxy` moves the CPU forward pass into ORT's own worker so the main thread keeps painting; only for `wasm` (the proxy refuses non-CPU tensors) and only where a document exists.
   configureOnnxRuntimeWasm(env, {
     baseUri: typeof document !== 'undefined' ? document.baseURI : undefined,
     proxy: device === 'wasm'
@@ -156,14 +130,7 @@ const defaultEmbeddingPipelineFactory: EmbeddingPipelineFactory = async ({ model
 };
 
 /**
- * Resolves which device a model must load on.
- *
- * Rules, in order:
- *  1. When the registry declares `preferredBackend`, it wins whenever the env
- *     supports it (EmbeddingGemma declares `wasm` and loads on wasm even when
- *     the browser offers WebGPU).
- *  2. Without a declared preference, use the capability-detected backend.
- *  3. When `webgpu` is requested but unsupported, degrade to `wasm`.
+ * Device a model must load on. Rules, in order: a registry `preferredBackend` wins whenever the env supports it; otherwise the detected capability decides.
  */
 function resolveEmbeddingDevice(
   modelDef: EmbeddingModelDefinition,
@@ -184,16 +151,13 @@ export class LocalEmbeddingEngine {
   private listeners: Set<(status: EmbeddingEngineStatus, progress: EmbeddingProgress) => void> = new Set();
   private loadPromise: Promise<void> | null = null;
   /**
-   * Load-session id. Bumped on every `loadModel()` and `unload()`. Each async
-   * continuation checks its session is still current before touching state, so
-   * a stale load can never overwrite a newer one or revive an unloaded instance.
+   * Load-session id, bumped on every `loadModel()`/`unload()`. Async continuations check their session is still current before touching state, so a stale load can never overwrite a newer one or revive an unloaded instance.
    */
   private loadSessionId: number = 0;
   private currentJobId: number = 0;
   private dirtyPending: boolean = false;
   /**
-   * Last pipeline factory used by `loadModel`, kept so an inference-time WebGPU
-   * failure can rebuild the pipeline on CPU without re-running detection.
+   * Last pipeline factory used by `loadModel`: an inference-time WebGPU failure rebuilds the pipeline on CPU with it, without re-running detection.
    */
   private lastPipelineFactory: EmbeddingPipelineFactory | null = null;
 
@@ -256,23 +220,7 @@ export class LocalEmbeddingEngine {
   }
 
   /**
-   * Lazily loads the embeddings model via Transformers.js.
-   *
-   * `options` is the injection point for deterministic envs (tests): it can
-   * replace capability detection and/or the pipeline factory without
-   * downloading the model. Production omits it and uses defaults.
-   *
-   * MEMORY (2c-5): at most ONE pipeline is resident. The previously loaded
-   * instance is disposed BEFORE the replacement is created, and the
-   * WebGPU->CPU retry disposes the failed attempt first, so a swap never holds
-   * two ~300 MB models at once — the exact moment the browser is also
-   * downloading and compiling the new one. The cost is declared: a FAILED swap
-   * leaves no model loaded (`status = 'error'`, `currentModelId = null`) instead
-   * of an older pipeline that no longer matches the selection. Loading in two
-   * phases to keep the old one would require accepting that peak (or reloading
-   * the old model from scratch), and the engine already reports "no model"
-   * honestly, so the cached vectors of the old model are never served under the
-   * new identity.
+   * `options` is the injection point for deterministic envs (tests): it can replace capability detection and/or the pipeline factory without downloading the model.
    */
   public async loadModel(
     modelId: string = DEFAULT_EMBEDDING_MODEL_ID,
@@ -302,9 +250,7 @@ export class LocalEmbeddingEngine {
         caps = await (options?.detectCapabilities ?? detectEmbeddingCapabilities)();
       } catch (err: any) {
         if (sessionId !== this.loadSessionId) return;
-        // Every terminal state stays reachable even when detection itself fails:
-        // without this the engine was left at 'checking' forever, announcing a
-        // model that would never load.
+        // Detection itself can fail: every terminal state must stay reachable, or the engine sits at 'checking' forever, announcing a model that will never load.
         this.status = 'error';
         this.lastError = err?.message || 'Error detectando las capacidades de ejecución.';
         this.currentModelId = null;
@@ -313,10 +259,7 @@ export class LocalEmbeddingEngine {
       }
       if (sessionId !== this.loadSessionId) return; // session superseded during detection
 
-      // `currentModelId` is what `getLoadedModelId()` reports and what the
-      // vector cache and the embedding backups key on, so it is cleared on every
-      // path that ends WITHOUT a usable pipeline. Reporting the requested id
-      // there sent readers looking for vectors of a model that owns none.
+      // `currentModelId` is what the vector cache and the embedding backups key on, so it is cleared on every path that ends WITHOUT a usable pipeline: reporting the requested id would send readers looking for vectors of a model that owns none.
       if (caps.state !== 'supported') {
         this.status = 'unsupported';
         this.lastError = 'Entorno sin soporte para ejecución de embeddings.';
@@ -334,15 +277,11 @@ export class LocalEmbeddingEngine {
         throw new Error(this.lastError);
       }
 
-      // Effective backend: honors the registry preference and only degrades
-      // when the env lacks support. Fixed BEFORE creating the pipeline and
-      // exposed via getBackend() for UI and tests to assert.
       const device = resolveEmbeddingDevice(modelDef, caps);
       const dtype = modelDef.preferredDtype ?? 'q8';
       const createPipeline = options?.createPipeline ?? defaultEmbeddingPipelineFactory;
       this.lastPipelineFactory = createPipeline;
-      // Stale-session callbacks are fully ignored: they cannot overwrite the
-      // progress or state of a newer load.
+      // Stale-session callbacks are ignored: they cannot overwrite a newer load's progress or state.
       const onProgress = (item: any) => {
         if (sessionId !== this.loadSessionId) return;
         if (item.status === 'progress' && item.progress !== undefined) {
@@ -391,8 +330,6 @@ export class LocalEmbeddingEngine {
         throw err;
       }
 
-      // Session superseded while the model downloaded: the freshly created
-      // instance is disposed and NEVER published as active.
       if (sessionId !== this.loadSessionId) {
         await this.disposePipeline(pipe);
         return;
@@ -408,7 +345,6 @@ export class LocalEmbeddingEngine {
     try {
       await this.loadPromise;
     } finally {
-      // Only the current session clears the shared pointer.
       if (sessionId === this.loadSessionId) {
         this.loadPromise = null;
       }
@@ -416,10 +352,7 @@ export class LocalEmbeddingEngine {
   }
 
   /**
-   * Safely disposes a pipeline: never throws and accepts `null`.
-   *
-   * The only routine used to tear down instances (model replacement, stale
-   * session, `unload()`), so native-instance lifecycle lives in one place.
+   * Disposes a pipeline: never throws, accepts `null`. The only teardown routine, so native-instance lifecycle lives in one place.
    */
   private async disposePipeline(pipe: any): Promise<void> {
     if (!pipe || typeof pipe.dispose !== 'function') return;
@@ -431,14 +364,10 @@ export class LocalEmbeddingEngine {
   }
 
   /**
-   * Runs one forward pass, degrading WebGPU -> CPU/WASM ONCE when the device
-   * itself fails (shader validation, lost device, GPU memory).
+   * One forward pass, degrading WebGPU -> CPU/WASM ONCE when the device itself fails (shader validation, lost device, GPU memory).
    *
-   * Creating the pipeline successfully does not guarantee it can run: drivers
-   * routinely reject the compute shader only at the first dispatch. Without this
-   * retry the embedding engine stayed unusable until the person changed models
-   * by hand. The backend reported by `getBackend()` always reflects what really
-   * ran.
+   * Creating the pipeline successfully does not guarantee it can run. A second
+   * failure is a real error and propagates.
    */
   private async runPipeline(input: string, modelId: string): Promise<any> {
     // The pipeline belongs to the load session that created it: an `unload()`
@@ -469,10 +398,7 @@ export class LocalEmbeddingEngine {
         onProgress: () => undefined
       });
 
-      // A fallback that resolves after the session changed is an ORPHAN: it
-      // belongs to a model the cache no longer targets, so publishing it would
-      // make every later vector come from the wrong pipeline while being stored
-      // under the new model's identity.
+      // A fallback resolving after the session changed is an ORPHAN: publishing it would make later vectors come from the wrong pipeline while stored under the new model's identity.
       if (sessionId !== this.loadSessionId) {
         await this.disposePipeline(cpuPipeline);
         throw new EmbeddingCancelledError();
@@ -482,20 +408,12 @@ export class LocalEmbeddingEngine {
       this.backend = 'wasm';
       this.notify();
 
-      // A second failure is a real error, not a device quirk: propagate it.
       return await cpuPipeline(input, { pooling: 'mean', normalize: false });
     }
   }
 
   /**
-   * Embeds text with the ACTIVE model.
-   *
-   * - Applies the model prefix (`queryPrefix`/`documentPrefix` from the
-   *   registry: for EmbeddingGemma, "task: search result | query: " /
-   *   "title: none | text: ").
-   * - Runs unnormalized 'mean' pooling, validates native output (768d for
-   *   EmbeddingGemma), truncates to the model's EFFECTIVE dimension
-   *   (`outputDimension`, 256d via MRL), then L2-normalizes.
+   * Embeds text with the ACTIVE model, applying the registry model prefix (`queryPrefix`/`documentPrefix`) and unnormalized 'mean' pooling.
    */
   public async embedText(text: string, isQuery: boolean = true): Promise<number[]> {
     const modelId = this.currentModelId ?? DEFAULT_EMBEDDING_MODEL_ID;
@@ -503,12 +421,7 @@ export class LocalEmbeddingEngine {
   }
 
   /**
-   * Embeds with one CONCRETE model identity.
-   *
-   * Fails when the active model is no longer that one, so the returned vector
-   * always matches the identity the caller will cache it under. Indexing thus
-   * binds to the model, not to mutable state that may change across an `await`
-   * (e.g. when another `loadModel` supersedes it).
+   * Embeds with one CONCRETE model identity: fails when the active model is no longer that one, so the returned vector always matches the identity the caller will cache it under.
    */
   private async embedTextForModel(modelId: string, text: string, isQuery: boolean): Promise<number[]> {
     if (this.status !== 'ready' || !this.pipelineInstance) {
@@ -542,17 +455,13 @@ export class LocalEmbeddingEngine {
       const truncatedVector = rawVector.slice(0, outputDimension);
       const vector = l2NormalizeVector(truncatedVector, outputDimension);
 
-      // When a `loadModel`/`unload` switched models mid-compute, that operation
-      // owns the state: this path neither reverts to 'ready' nor flags 'error'
-      // on an identity that is no longer active.
+      // A model switch mid-compute owns the state: this path neither reverts to 'ready' nor flags 'error' on an identity no longer active.
       if (this.currentModelId === modelId) {
         this.status = 'ready';
         this.notify();
       }
       return vector;
     } catch (err: any) {
-      // A cancelled operation belongs to a load session that no longer exists:
-      // the engine's current state (possibly a healthy newer load) stays intact.
       if (err instanceof EmbeddingCancelledError) throw err;
       if (this.currentModelId === modelId) {
         this.status = 'error';
@@ -564,10 +473,7 @@ export class LocalEmbeddingEngine {
   }
 
   /**
-   * Proactively purges vectors from non-active models/pipelines.
-   *
-   * Runs while preparing the semantic index: switching embedding models
-   * invalidates prior entries. Never throws so a failed purge cannot block indexing.
+   * Purges vectors from non-active models/pipelines while preparing the semantic index: switching embedding models invalidates prior entries. Never throws, so a failed purge cannot block indexing.
    */
   public async pruneStaleCache(activeModelId?: string): Promise<number> {
     const modelId = activeModelId || this.currentModelId || DEFAULT_EMBEDDING_MODEL_ID;
@@ -594,7 +500,6 @@ export class LocalEmbeddingEngine {
     const jobId = ++this.currentJobId;
     let newlyIndexed = 0;
 
-    /** A job stays current only when nothing cancelled it AND the active model is unchanged. */
     const assertJobCurrent = () => {
       if (this.currentJobId !== jobId || this.currentModelId !== modelId) {
         throw new Error('Indexación cancelada o reemplazada por una nueva solicitud.');
@@ -656,13 +561,7 @@ export class LocalEmbeddingEngine {
   }
 
   /**
-   * Frees the vectors of material that no longer exists (deleted note, lesson
-   * or resource).
-   *
-   * ONE reconcile point instead of a hook on every delete path: the live
-   * fragment set is exactly what this pass indexed, and a delete path added
-   * later cannot forget to free its vectors. Runs at indexing time, never on
-   * the query path.
+   * Frees the vectors of material that no longer exists. ONE reconcile point instead of a hook on every delete path: the live fragment set is exactly what this pass indexed.
    */
   public async pruneChunksNotInCorpus(
     chunks: SemanticChunk[],
@@ -680,12 +579,7 @@ export class LocalEmbeddingEngine {
     }
   }
 
-  /**
-   * Unloads the model and releases resources.
-   */
   public async unload(): Promise<void> {
-    // Invalidates any in-flight load: its continuations become no-ops and any
-    // instance it might create is disposed as orphaned.
     this.loadSessionId++;
     this.loadPromise = null;
 

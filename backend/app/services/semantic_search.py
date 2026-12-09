@@ -1,17 +1,4 @@
-"""
-Semantic Search Service.
-
-Similarity search over all indexed content.
-
-Scalability: similarity math lives in `SQLiteVectorStore`, which filters by
-model/entity in SQL, walks records in batches, and keeps only top-k in memory.
-The existing small-library semantics stay put (0.25 threshold, score ordering,
-configurable scanned-record cap).
-
-Related resource types: `get_related_resources` returns each resource's REAL
-domain type (course/book/...), resolved with batch queries instead of assuming
-"course" everywhere.
-"""
+"""Semantic Search Service. Similarity math lives in `SQLiteVectorStore` (SQL filtering, batched walk, top-k in memory); related resources report their REAL domain type."""
 import uuid
 from typing import Dict, List, Optional, Tuple
 
@@ -40,7 +27,6 @@ class SemanticSearchService:
     #: Looser threshold for related notes.
     RELATED_NOTES_THRESHOLD = 0.10
 
-    # Internal helpers.
 
     @staticmethod
     def _build_store(db: Session) -> SQLiteVectorStore:
@@ -69,13 +55,7 @@ class SemanticSearchService:
 
     @staticmethod
     def _resolve_resource_ids(db: Session, entity_ids: List[str]) -> Dict[str, object]:
-        """
-        entity_id -> resource_id map, resolved in BATCH (no N+1).
-
-        Covers all three indexed families: notes (direct resource_id), document
-        content (via MediaAsset), and transcript segments (via Transcript ->
-        MediaAsset).
-        """
+        """entity_id -> resource_id map, resolved in BATCH (no N+1)."""
         result: Dict[str, object] = {}
         if not entity_ids:
             return result
@@ -117,12 +97,7 @@ class SemanticSearchService:
 
     @staticmethod
     def _resolve_resource_types(db: Session, resource_ids) -> Dict[object, Tuple[str, str]]:
-        """
-        resource_id -> (title, real domain type) map.
-
-        Batch query over the concrete tables (Course, Book) to return the REAL
-        type, not a generic label.
-        """
+        """resource_id -> (title, real domain type) map."""
         info: Dict[object, Tuple[str, str]] = {}
         ids = [rid for rid in resource_ids if rid is not None]
         if not ids:
@@ -135,7 +110,6 @@ class SemanticSearchService:
             info[book_id] = (title, "book")
         return info
 
-    # Public API.
 
     @classmethod
     def search(
@@ -167,8 +141,6 @@ class SemanticSearchService:
                 return []
 
         store = cls._build_store(db)
-        # Se piden limit+offset resultados: el offset se aplica sobre el ranking
-        # global y el top-k se mantiene acotado en memoria.
         hits: List[SimilarityHit] = store.search(
             query_vector,
             model=current_model,
@@ -183,7 +155,6 @@ class SemanticSearchService:
         if not hits:
             return []
 
-        # Carga en lote de entidades completas (una consulta por tipo).
         entity_map = {}
         note_ids = [h.entity_id for h in hits if h.entity_type == "note"]
         transcript_ids = [h.entity_id for h in hits if h.entity_type == "transcript_segment"]
@@ -199,11 +170,9 @@ class SemanticSearchService:
             contents = db.query(ContentIndex).filter(ContentIndex.id.in_(content_ids)).all()
             entity_map.update({str(c.id): c for c in contents})
 
-        # Resource IDs de las entidades encontradas resueltos en lote.
         entity_to_resource = cls._resolve_resource_ids(db, list(entity_map.keys()))
         resource_map = cls._resolve_resource_types(db, set(entity_to_resource.values()))
 
-        # Resultados enriquecidos con fragmento y metadatos.
         enriched = []
         for hit in hits:
             entity = entity_map.get(hit.entity_id)
@@ -239,7 +208,6 @@ class SemanticSearchService:
                 "resource_id": rid,
                 "resource_title": res_info[0] if res_info else "",
                 "resource_type": res_info[1] if res_info else "",
-                # Backward-compatibility keys.
                 "match_type": hit.entity_type,
                 "match_reason": title,
             })
@@ -255,7 +223,6 @@ class SemanticSearchService:
 
         current_model = EmbeddingService.get_model_name()
 
-        # Resource fingerprint: mean of its embeddings (max 30, as before).
         resource_embeddings = (
             db.query(EmbeddingRecord)
             .filter(
@@ -284,8 +251,6 @@ class SemanticSearchService:
             for i in range(len(all_vectors[0]))
         ]
 
-        # Over-fetch candidates per target resource so per-resource dedup keeps
-        # useful results.
         store = cls._build_store(db)
         hits = store.search(
             fingerprint,
@@ -295,7 +260,6 @@ class SemanticSearchService:
             exclude_entity_ids=all_entity_ids,
         )
 
-        # Batch resolution: entity -> resource -> real type (no N+1).
         entity_to_resource = cls._resolve_resource_ids(db, [h.entity_id for h in hits])
         ordered_resource_ids = []
         best_score_by_resource: Dict[object, float] = {}

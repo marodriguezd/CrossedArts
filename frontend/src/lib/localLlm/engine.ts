@@ -32,19 +32,12 @@ export interface ModelLoadingProgress {
 export type ProgressCallback = (progress: ModelLoadingProgress) => void;
 
 /**
- * The environment has no WebGPU at all.
- *
- * It is NOT a runtime failure of the model: there is nothing to degrade from,
- * and the UI already offers the CPU model. The type keeps the automatic
- * fallback from masking an informative capability error.
+ * The environment has no WebGPU at all: NOT a runtime failure of the model. There is nothing to degrade from, and the type keeps the automatic fallback from masking an informative capability error.
  */
 export class WebGpuUnavailableError extends Error {}
 
 /**
- * Test seam for the WebGPU engine factory.
- *
- * Production delegates to `@mlc-ai/web-llm`; tests replace it to exercise the
- * fallback policy deterministically (a real engine needs a GPU).
+ * Test seam for the WebGPU engine factory: production delegates to `@mlc-ai/web-llm`; tests replace it to exercise the fallback policy deterministically (a real engine needs a GPU).
  */
 export const localLlmInternals = {
   async createWebGpuEngine(modelId: string, initProgressCallback: (report: any) => void): Promise<any> {
@@ -52,7 +45,6 @@ export const localLlmInternals = {
     return webllm.CreateMLCEngine(modelId, { initProgressCallback });
   },
   detectCapability: detectWebGPUCapability,
-  /** Transformers.js text-generation pipeline on CPU (used without a Worker). */
   async createWasmPipeline(modelId: string, progressCallback: (item: any) => void): Promise<any> {
     const { pipeline, env } = await import('@huggingface/transformers');
     env.allowLocalModels = false;
@@ -78,13 +70,10 @@ class LocalLlmEngine {
   private currentProgress: ModelLoadingProgress = { progress: 0, text: '' };
   private listeners: Set<(status: EngineStatus, progress: ModelLoadingProgress) => void> = new Set();
   
-  // Concurrency and stale-request control
   private activeLoadPromise: Promise<void> | null = null;
   private loadSessionId: number = 0;
-  /** Explains an AUTOMATIC backend/model downgrade to the UI (null when none). */
   private fallbackNotice: string | null = null;
 
-  /** Message describing the last automatic fallback, if any. */
   public getFallbackNotice(): string | null {
     return this.fallbackNotice;
   }
@@ -128,11 +117,7 @@ class LocalLlmEngine {
   }
 
   /**
-   * Loads a model, degrading to the CPU/WASM model when WebGPU fails for GPU
-   * reasons (shader rejection, lost device, out of memory).
-   *
-   * Only a WebGPU-specific failure triggers the retry: a network or storage
-   * error must surface as-is instead of being masked by a different model.
+   * Loads a model, degrading to the CPU/WASM model when WebGPU fails for GPU reasons (shader rejection, lost device, out of memory). Only a WebGPU-specific failure triggers the retry: a network or storage error must surface as-is.
    */
   public async loadModel(modelId: string = DEFAULT_LOCAL_MODEL_ID, onProgress?: ProgressCallback): Promise<void> {
     try {
@@ -171,8 +156,8 @@ class LocalLlmEngine {
   }
 
   /**
-   * Lazily loads the WebLLM engine with the given model. When already loaded
-   * with that model it reuses the existing instance. It prevents duplicated
+   * Lazily loads the engine with the given model. When already loaded with
+   * that model it reuses the existing instance; it prevents duplicated
    * concurrent downloads and handles stale requests.
    */
   private async loadModelOnce(modelId: string, onProgress?: ProgressCallback): Promise<void> {
@@ -185,7 +170,6 @@ class LocalLlmEngine {
       return this.activeLoadPromise;
     }
 
-    // Bump the session id to invalidate any earlier async callback
     const sessionId = ++this.loadSessionId;
     this.currentModelId = modelId;
 
@@ -206,7 +190,6 @@ class LocalLlmEngine {
         throw new Error(this.lastError);
       }
 
-      // Hardware validation against the backend the model requires
       if (modelDef.runtimeBackend === 'webgpu' && gpuCap.state !== 'supported') {
         this.status = 'unsupported';
         this.lastError = gpuCap.reason || 'WebGPU no está disponible en este dispositivo.';
@@ -214,7 +197,6 @@ class LocalLlmEngine {
         throw new WebGpuUnavailableError(this.lastError);
       }
 
-      // With a different prior model or an existing instance, unload it cleanly first
       if (this.engineInstance) {
         await this.disposeInstance();
         if (sessionId !== this.loadSessionId) return;
@@ -241,7 +223,6 @@ class LocalLlmEngine {
             if (sessionId !== this.loadSessionId) return;
             this.engineInstance = { backend: 'wasm-worker' };
           } else {
-            // Main-thread CPU fallback (no Worker available).
             const instance = await localLlmInternals.createWasmPipeline(modelId, (item) => {
               if (sessionId !== this.loadSessionId) return;
               if (item.status === 'progress' && item.progress !== undefined) {
@@ -299,12 +280,10 @@ class LocalLlmEngine {
             try {
               onProgress(this.currentProgress);
             } catch {
-              // Ignore progress-callback errors
             }
           }
         };
 
-        // Dynamic import for code-splitting (inside the injectable factory).
         const instance = await localLlmInternals.createWebGpuEngine(modelId, initProgressCallback);
 
         if (sessionId !== this.loadSessionId) {
@@ -347,22 +326,8 @@ class LocalLlmEngine {
   }
 
   /**
-   * Generates text with the local model conservatively.
-   *
-   * CANONICAL API of the `LocalModelRuntime` contract. It accepts both the
-   * canonical options (`maxTokens`) and the historic alias (`max_tokens`,
-   * `stream`).
-   *
-   * STREAMING CONTRACT: `onChunk` ALWAYS receives deltas. Backends that
-   * produce accumulated text (WASM, main thread, or worker) go through
-   * `DeltaStream`, which computes the delta before invoking the callback and
-   * avoids emitting the final answer twice.
-   *
-   * `options.onReplace` is forwarded to that same emitter: Transformers.js
-   * decodes each token against the accumulated ids, so a snapshot can rewrite
-   * text already sent (a multi-byte character completing, a marker vanishing).
-   * The WebGPU path emits native deltas that never rewrite and therefore never
-   * needs it.
+   * CANONICAL API of the `LocalModelRuntime` contract; accepts the canonical options (`maxTokens`) and the historic aliases (`max_tokens`, `stream`).
+   * STREAMING: `onChunk` always receives deltas. Backends producing accumulated text go through `DeltaStream`, which avoids emitting the final answer twice and forwards rewrites as replacements via `options.onReplace`. The WebGPU path emits native deltas that never rewrite.
    */
   public async generate(
     messages: ChatMessage[],
@@ -377,7 +342,6 @@ class LocalLlmEngine {
     this.status = 'generating';
     this.notify();
 
-    // Conservative pedagogical parameters
     const temperature = options?.temperature ?? 0.2;
     const requestedMaxTokens = options?.maxTokens ?? options?.max_tokens ?? 800;
     const max_tokens = Math.min(requestedMaxTokens, 1024);
@@ -412,9 +376,6 @@ class LocalLlmEngine {
 
         const { TextStreamer } = await import('@huggingface/transformers');
         let accumulatedText = '';
-        // Same contract as in the worker: the streamer delivers deltas, they are
-        // accumulated (which is where a rewritten tail can appear), and
-        // `DeltaStream` decides what is really emitted to the consumer.
         const deltaStream = onChunk ? new DeltaStream(onChunk, undefined, options?.onReplace) : null;
 
         const streamer = new TextStreamer(this.engineInstance.tokenizer, {
@@ -467,7 +428,6 @@ class LocalLlmEngine {
             stream: true
           });
 
-          // WebGPU already emits DELTAS: they are forwarded as-is, unprocessed.
           let fullText = '';
           for await (const chunk of stream) {
             if (options?.signal?.aborted) throw abortError();
@@ -499,13 +459,7 @@ class LocalLlmEngine {
       }
     } catch (err: any) {
       // A user cancellation is not a failure: the engine stays ready.
-      //
-      // The abort SIGNAL is authoritative, not the error's name: WebLLM's
-      // `interruptGenerate()` rejects the running stream with whatever error
-      // the backend produces ("interrupted", a GPU callback failure, …), so
-      // checking only `isAbortError` reported "Detener" as a tutor error and
-      // left `lastError` set. The canonical AbortError is re-thrown so every
-      // upper layer classifies it the same way.
+      // The abort SIGNAL is authoritative, not the error's name: `interruptGenerate()` rejects with whatever error the backend produces, so checking only `isAbortError` reported «Detener» as a tutor error and left `lastError` set. The canonical AbortError is re-thrown so every upper layer classifies it the same way.
       if (isAbortError(err) || options?.signal?.aborted) {
         this.status = 'ready';
         this.lastError = null;
@@ -523,7 +477,6 @@ class LocalLlmEngine {
         this.engineInstance = null;
         this.currentModelId = null;
       } else {
-        // On a standard generation error, return to 'ready' to allow retries without a full reload
         this.status = 'ready';
       }
       this.notify();
@@ -533,9 +486,7 @@ class LocalLlmEngine {
 
 
   /**
-   * Compatibility alias: `generateChat` delegates to `generate`. It is not a
-   * second contract; it exists only so external callers using the historic name
-   * keep working.
+   * Compatibility alias: `generateChat` delegates to `generate`. Not a second contract; it exists only so historic callers keep working.
    */
   public async generateChat(
     messages: ChatMessage[],
@@ -545,13 +496,7 @@ class LocalLlmEngine {
   }
 
   /**
-   * Delta iterator with the same contract as `onChunk`: each element is the new
-   * text, never the accumulated text.
-   *
-   * An iterator CANNOT retract: once an element is yielded the consumer has it.
-   * A backend rewrite therefore has no representation here, and any
-   * `onReplace` in `options` is deliberately not forwarded (see the assignment
-   * below); the value `generate()` returns stays the authoritative answer.
+   * Delta iterator with the same contract as `onChunk`. An iterator CANNOT retract a yielded element, so a backend rewrite has no representation here and `onReplace` is deliberately not forwarded; the value `generate()` returns stays the authoritative answer.
    */
   public async *generateStream(
     messages: ChatMessage[],
@@ -616,9 +561,6 @@ class LocalLlmEngine {
     }
   }
 
-  /**
-   * Unloads the model and cleanly releases memory/GPU resources.
-   */
   public async unload(): Promise<void> {
     this.loadSessionId++; // Cancel active loads
     this.activeLoadPromise = null;

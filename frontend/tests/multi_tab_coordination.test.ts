@@ -2,22 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-/**
- * Coordinación multi-pestaña: lógica pura y determinista del protocolo.
- *
- * El objetivo NO es resolver conflictos (eso exigiría un CRDT y está
- * explícitamente fuera de alcance). Es un mecanismo local y determinista:
- *
- *   - quien escribe incrementa una revisión monótona y la difunde por
- *     `BroadcastChannel`;
- *   - quien recibe una revisión SUPERIOR a la suya sabe que su estado en memoria
- *     puede estar obsoleto y lo marca;
- *   - antes de la siguiente operación de datos recarga desde IndexedDB.
- *
- * No se pierde ni se pisa nada: la versión de IndexedDB es la que ganó la última
- * escritura, así que siempre es la vencedora. Y como la recarga no vuelve a persistir,
- * no puede entrar en bucle.
- */
+// Coordinación multi-pestaña: lógica pura y determinista del protocolo.
 
 /** Estado de coordinación aislado, equivalente al que lleva SQLiteBridge. */
 class CoordinationState {
@@ -50,8 +35,7 @@ class CoordinationState {
   /** Simula la recarga desde IndexedDB antes de la siguiente lectura. */
   async ensureFresh(bytesAreReadable: boolean): Promise<boolean> {
     if (!this.isStale()) return false;
-    // Sin bytes legibles se conserva el estado actual: es preferible servir datos
-    // antiguos que perder la sesión por un fallo transitorio de lectura.
+    // Sin bytes legibles se conserva el estado actual: es preferible servir datos antiguos que perder la sesión por un fallo transitorio de lectura.
     if (!bytesAreReadable) return false;
     const target = this.remoteRevision;
     this.persistedRevision = target;
@@ -77,8 +61,7 @@ test('18.1 A peer write marks our in-memory state as stale until we reload', asy
 test('18.2 Our own messages are ignored (no reload loop)', async () => {
   const tab = new CoordinationState('tab-a');
 
-  // El bridge envía un mensaje por cada persist() propio; si lo tratáramos como
-  // remoto entraríamos en un bucle infinito de recarga.
+  // El bridge envía un mensaje por cada persist() propio; si lo tratáramos como remoto entraríamos en un bucle infinito de recarga.
   tab.receive({ type: 'DATABASE_MUTATED_ANOTHER_TAB', revision: 9, origin: 'tab-a' });
   assert.ok(!tab.isStale(), 'Un mensaje propio no puede marcar el estado como obsoleto');
   assert.equal(await tab.ensureFresh(true), false, 'No se recarga por un mensaje propio');
@@ -128,9 +111,7 @@ test('18.6 Non-mutation messages are ignored entirely', () => {
 });
 
 test('18.7 Reloading never re-broadcasts (guarantees no reload loop end-to-end)', async () => {
-  // El bridge real solo difunde mensajes dentro de `persist()`. La recarga por
-  // `reloadFromPeerRevision()` no llama a `persist()`, por lo que no genera un
-  // nuevo mensaje que dispare otra recarga.
+  // El bridge real solo difunde mensajes dentro de `persist()`. La recarga por `reloadFromPeerRevision()` no llama a `persist()`, por lo que no genera un nuevo mensaje que dispare otra recarga.
   const source = readFileSync(new URL('../src/db/sqliteBridge.ts', import.meta.url), 'utf8');
 
   const reloadFn = source.slice(source.indexOf('private async reloadFromPeerRevision'));

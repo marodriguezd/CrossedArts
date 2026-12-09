@@ -1,19 +1,4 @@
-/**
- * Tests for the HubAdapter against a fake `fetch` that plays the Rust hub
- * server of the contract (`docs/tauri-hub.md` §1):
- * `GET /api/status`, `POST /api/pair`, `GET /api/database`,
- * `POST /api/database` with `X-Hub-Base-Revision` (409 on mismatch),
- * `GET /api/revision`.
- *
- * What this pins down: open/persist round-trips whole-database bytes
- * with the server, a 409 becomes `StaleWriteError` carrying the server
- * revision, and a missing/invalid token fails open with the
- * `hub-pairing` code until `pairHub()` stores a token.
- *
- * What it does NOT prove: the real axum server (the Rust agent owns
- * it; `cargo test` covers it). If the real endpoints ever drift from
- * the contract, this fake goes stale with them.
- */
+// with the server, a 409 becomes `StaleWriteError` carrying the server revision, and a missing/invalid token fails open with the `hub-pairing` code until `pairHub()` stores a token.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -195,8 +180,7 @@ test('hub adapter: a moved server revision rejects persist with StaleWriteError'
   const h = await createHarness(SQL, true);
   await h.adapter.openDatabase();
 
-  // Another client writes first: the server moves to revision 1 while
-  // this adapter still believes its base is 0.
+  // Another client writes first: the server moves to revision 1 while this adapter still believes its base is 0.
   const other = await h.fetchFn('http://192.168.1.10:18731/api/database', {
     method: 'POST',
     headers: {

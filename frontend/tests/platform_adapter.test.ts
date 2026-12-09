@@ -1,15 +1,4 @@
-/**
- * Contract tests for the platform adapter (step 1 of the data
- * abstraction, routing phase): every data access the app performs goes
- * through `platformAdapter`, so the adapter itself must honour the
- * contract the bridge used to provide — handle CRUD, CAS persist,
- * whole-database export/import, monotone revisions, external-change
- * notification, and the "media URLs are never persisted" rule.
- *
- * Runs in Node like the rest of the suite (`fake-indexeddb` stands in
- * for IndexedDB; there is no browser, so directory pick is unsupported
- * and every `mediaUrl()` resolves against no mounted folder).
- */
+// contract the bridge used to provide — handle CRUD, CAS persist, whole-database export/import, monotone revisions, external-change notification, and the "media URLs are never persisted" rule.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -83,13 +72,11 @@ test('adapter contract: mediaUrl never persists a URL in SQLite', async () => {
   assert.ok(lessons.length && lessons[0].values.length > 0, 'demo preset has a lesson');
   const lessonId = String(lessons[0].values[0][0]);
 
-  // No folder is mounted in Node, so resolving a lesson URL must reject
-  // instead of returning a dead URL.
+  // No folder is mounted in Node, so resolving a lesson URL must reject instead of returning a dead URL.
   await assert.rejects(platformAdapter.mediaUrl({ lessonId }));
   await assert.rejects(platformAdapter.mediaUrl({ path: '01-intro.mp4' }));
 
   // And the rejected attempts must not have left a `blob:` URL anywhere:
-  // no table may hold one, in any text cell.
   for (const table of getDatabaseTables()) {
     const res = db.exec(`SELECT * FROM ${table}`);
     if (!res.length) continue;
@@ -124,8 +111,7 @@ test('adapter contract: supportsDirectoryPick is false and the hub URL is null i
 
 test('adapter contract: a lost CAS persist rejects with StaleWriteError and fires onExternalChange', async () => {
   await platformAdapter.openDatabase();
-  // Clean slate for the CAS duel: whatever the earlier tests persisted
-  // is the shared revision both tabs start from.
+  // Clean slate for the CAS duel: whatever the earlier tests persisted is the shared revision both tabs start from.
   await platformAdapter.persist();
   const sharedRevision = platformAdapter.getRevision();
 

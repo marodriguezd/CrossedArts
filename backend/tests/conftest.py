@@ -64,14 +64,7 @@ def db_fixture(db_engine) -> Session:
 
 @pytest.fixture(autouse=True)
 def isolated_background_sessions(monkeypatch, db_engine):
-    """
-    Redirect `SessionLocal` to the test engine.
-
-    Endpoints and scanners open their own sessions for background work (a
-    function-local `from backend.app.core.database import SessionLocal`). Without
-    this patch those sessions would use the app's real engine and tests would
-    write to the user's database.
-    """
+    """Redirect `SessionLocal` to the test engine. Background work opens its own sessions via a function-local import; unpatched, they would write to the user's real database."""
     import backend.app.core.database as database_module
 
     test_session_factory = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
@@ -81,11 +74,7 @@ def isolated_background_sessions(monkeypatch, db_engine):
 
 @pytest.fixture(autouse=True)
 def skip_startup_migration_validation(monkeypatch):
-    """
-    Keep any app boot during tests away from the real database. Alembic
-    validation has its own dedicated coverage on temp engines
-    (tests/test_migration_validation.py).
-    """
+    """Keep any app boot during tests away from the real database."""
     monkeypatch.setenv("SKIP_MIGRATION_VALIDATION", "1")
     yield
 
@@ -127,10 +116,7 @@ def sample_book_fixture(db: Session):
 
 @pytest.fixture(name="client")
 def client_fixture(db: Session):
-    """
-    Shared TestClient fixture that overrides FastAPI's get_db dependency
-    with the in-memory test session.
-    """
+    """Shared TestClient fixture that overrides FastAPI's get_db dependency with the in-memory test session."""
     from fastapi.testclient import TestClient
     from backend.app.main import app
     from backend.app.core.database import get_db

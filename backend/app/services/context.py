@@ -5,11 +5,7 @@ from backend.app.services.semantic_search import SemanticSearchService
 class ContextRetrievalService:
     @staticmethod
     def get_context_for_resource(db: Session, resource_id: uuid.UUID, query: str, limit: int = 5) -> str:
-        """
-        Retrieve and format relevant indexed chunks (pages, transcripts, notes)
-        for a specific learning resource, as grounding for the LLM.
-        """
-        # Semantic search filtered by resource at the DB level.
+        """Retrieve and format relevant indexed chunks (pages, transcripts, notes) for a specific learning resource, as grounding for the LLM."""
         resource_matches = SemanticSearchService.search(db, query=query, limit=limit, resource_id=resource_id)
 
         if not resource_matches:

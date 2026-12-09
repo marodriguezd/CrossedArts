@@ -5,15 +5,11 @@ import { dbBridge, DatabaseInitializationError, StaleWriteError, isValidSqliteBu
 import { dao, setDaoLanguage } from '../src/db/dao.ts';
 import { resolveEffectiveStudySessionScope } from '../src/services/sessionScope.ts';
 
-// These tests assert Spanish copy: pin the data layer explicitly instead of
-// inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
+// These tests assert Spanish copy: pin the data layer explicitly instead of inheriting the OS locale (Spanish dev machines vs C-locale CI runners).
 setDbLanguage('es');
 setDaoLanguage('es');
 
-// ---------------------------------------------------------------------------
-// Suite de tests para el ciclo de vida, migraciones y recuperación de la base
-// de datos local SQLite en IndexedDB / WebAssembly.
-// ---------------------------------------------------------------------------
+// Suite de tests para el ciclo de vida, migraciones y recuperación de la base de datos local SQLite en IndexedDB / WebAssembly.
 
 test('31.1 Fresh database creation initializes all 13 tables and seed data', async () => {
   const fresh = new (dbBridge.constructor as any)();
@@ -73,10 +69,6 @@ test('31.2 Persist -> reload -> reopen cycle preserves data without corruption',
 
 test('31.3 ROOT CAUSE REGRESSION: Legacy database with flashcard table lacking lesson_id migrates cleanly without corrupt-storage error', async () => {
   // Construir una base de datos con el esquema de una versión anterior donde:
-  // - `flashcard` NO tiene la columna `lesson_id`
-  // - `note` NO tiene la columna `lesson_id`
-  // - `lesson` NO tiene la columna `content`
-  // - `practice_work` y `learning_goal` no existían aún
   const SQL = await initSqlJs();
   const legacyDb = new SQL.Database();
   legacyDb.run(`
@@ -527,10 +519,7 @@ test('31.12 REGRESIÓN: un fallo de lectura con IndexedDB presente es terminal y
 });
 
 test('31.13 REGRESIÓN: una sesión legacy con scope incoherente se normaliza en vez de abortar la migración', async () => {
-  // Esquema anterior: sin `lesson_id` ni `mode`, pero con `scope`. Una fila
-  // 'resource' sin recurso es el estado que deja ON DELETE SET NULL; el CHECK
-  // que lo prohibía ya no existe, así que la migración conserva el ámbito
-  // declarado y lo reclasifica al leer.
+  // Esquema anterior: sin `lesson_id` ni `mode`, pero con `scope`. Una fila 'resource' sin recurso es el estado que deja ON DELETE SET NULL; el CHECK que lo prohibía ya no existe, así que la migración conserva el ámbito
   const SQL = await initSqlJs();
   const legacy = new SQL.Database();
   legacy.run(`
@@ -666,11 +655,7 @@ test('31.11 Stale write error in persist preserves remote snapshot and sets stal
 });
 
 test('31.16 REGRESIÓN: una base migrada impone los mismos CHECK de ámbito que una fresca', async () => {
-  // SQLite no puede añadir ni quitar un CHECK con ALTER TABLE. Una migración
-  // incremental (`ADD COLUMN scope`) dejaba una base migrada aceptando ámbitos
-  // que la fresca rechaza; sólo el rebuild completo converge. El CHECK que
-  // exigía recurso para `scope='resource'` se retira en ambas: impedía el
-  // desvinculado de `ON DELETE SET NULL`.
+  // SQLite no puede añadir ni quitar un CHECK con ALTER TABLE. Una migración incremental (`ADD COLUMN scope`) dejaba una base migrada aceptando ámbitos que la fresca rechaza; sólo el rebuild completo converge. El CHECK que
   const SQL = await initSqlJs();
   const legacy = new SQL.Database();
   legacy.run(`
@@ -725,8 +710,6 @@ test('31.16 REGRESIÓN: una base migrada impone los mismos CHECK de ámbito que 
     'un ámbito global con ancla se rechaza también en una base migrada'
   );
   // El estado desvinculado es legítimo: es el que produce ON DELETE SET NULL.
-  // La coherencia del ámbito se valida al ESCRIBIR (DAO/servicio) y se
-  // re-clasifica al leer, no se prohíbe en la base.
   db.run("INSERT INTO learning_session (id, resource_id, scope) VALUES ('unlinked', NULL, 'resource')");
   const unlinked = db.exec("SELECT scope FROM learning_session WHERE id = 'unlinked'");
   assert.deepEqual(unlinked[0].values[0], ['resource']);
@@ -761,12 +744,7 @@ test('31.17 REGRESIÓN: borrar un recurso desvincula su sesión en lugar de fall
 });
 
 test('31.18 REGRESIÓN: una base con el CHECK de ancla retirado converge con una fresca y se reconstruye una sola vez', async () => {
-  // La versión publicada anterior llevaba TRES CHECKs, incluido
-  // `scope <> 'resource' OR resource_id IS NOT NULL`. Esa base es la que de
-  // verdad tienen los usuarios existentes, y es la única que dispara la rama
-  // nueva del detector: si no se reconstruye, borrar un recurso sigue fallando
-  // con `CHECK constraint failed`; si el detector se equivoca, se reconstruye
-  // en cada arranque. Las dos cosas se afirman aquí.
+  // La versión publicada anterior llevaba TRES CHECKs, incluido `scope <> 'resource' OR resource_id IS NOT NULL`. Esa base es la que de verdad tienen los usuarios existentes, y es la única que dispara la rama
   const SQL = await initSqlJs();
   const legacy = new SQL.Database();
   legacy.run(`
@@ -831,10 +809,7 @@ test('31.18 REGRESIÓN: una base con el CHECK de ancla retirado converge con una
     'la fila histórica se conserva entera y mantiene su ámbito declarado'
   );
 
-  // SQLite guarda el texto tal cual y `ALTER TABLE ... RENAME` reescribe el
-  // nombre entrecomillado y se come el `IF NOT EXISTS`: ni las comillas ni esa
-  // cláusula son parte del contrato, así que se normalizan. Lo que sí se
-  // compara es cada columna, cada CHECK y cada acción de clave foránea.
+  // SQLite guarda el texto tal cual y `ALTER TABLE ... RENAME` reescribe el nombre entrecomillado y se come el `IF NOT EXISTS`: ni las comillas ni esa cláusula son parte del contrato, así que se normalizan. Lo que sí se
   const ddlOf = (sqliteDb: any) => {
     const res = sqliteDb.exec("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'learning_session'");
     return String(res[0].values[0][0] ?? '')
@@ -857,9 +832,7 @@ test('31.18 REGRESIÓN: una base con el CHECK de ancla retirado converge con una
     'una base migrada debe imponer exactamente el mismo esquema que una fresca'
   );
 
-  // Reabrir los bytes persistidos no puede volver a reconstruir la tabla: el
-  // detector compara el DDL, y un rebuild por arranque escribiría la base en
-  // cada inicio.
+  // Reabrir los bytes persistidos no puede volver a reconstruir la tabla: el detector compara el DDL, y un rebuild por arranque escribiría la base en cada inicio.
   const persisted = bridge.exportDatabase();
   const reopened = new (dbBridge.constructor as any)();
   reopened.loadFromStorage = async () => persisted;

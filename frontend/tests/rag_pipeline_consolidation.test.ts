@@ -1,8 +1,4 @@
-/**
- * Consolidación del pipeline RAG:
- *  - diversificación por IDENTIFICADOR BASE de fuente (no por fragmento);
- *  - una única implementación de fusión y de resolución de ámbito.
- */
+// Consolidación del pipeline RAG:
 import test from 'node:test';
 import assert from 'node:assert';
 
@@ -231,9 +227,7 @@ test('fusión: paridad de RANKING con fuseResults(rrf) cuando el RRF domina', ()
   const convenience = fuseResults(lexical, semantic, { strategy: 'rrf' });
   const maxRrf = computeRrfScore(0, 0);
 
-  // `fuseRankedCandidates` devuelve los candidatos en orden de clave (estable);
-  // el ranking final lo aplica el llamante con su desempate por id. La paridad
-  // que importa es el ORDEN POR PUNTUACIÓN.
+  // el ranking final lo aplica el llamante con su desempate por id. La paridad que importa es el ORDEN POR PUNTUACIÓN.
   const byScore = (a: { score: number; id: string }, b: { score: number; id: string }) =>
     b.score - a.score || a.id.localeCompare(b.id);
 
@@ -265,9 +259,7 @@ test('modo de recuperación: describe las fuentes devueltas, no los canales inte
     'hybrid',
     'una fuente léxica y otra semántica son una respuesta híbrida'
   );
-  // El caso que mentía: el canal semántico existió, pero ninguna de sus
-  // candidatas sobrevivió al ámbito o al umbral, así que la insignia no puede
-  // decir «híbrido» junto a citas puramente léxicas.
+  // El caso que mentía: el canal semántico existió, pero ninguna de sus candidatas sobrevivió al ámbito o al umbral, así que la insignia no puede decir «híbrido» junto a citas puramente léxicas.
   assert.strictEqual(
     describeRetrievalMode([{ retrievalMode: 'lexical' }, { retrievalMode: 'lexical' }]),
     'lexical'

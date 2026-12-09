@@ -31,6 +31,7 @@ import {
   type PaletteNavigation,
 } from '../src/services/commandPalette.ts';
 import type { Book, Course, Note } from '../src/types/models.ts';
+import { makeCatalogInput } from './helpers/paletteFixtures.ts';
 
 function readSource(relativePath: string): string {
   return readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -41,11 +42,7 @@ function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 }
 
-/**
- * Detecta colores literales de paleta (Regla 5). Exige el número de tono para no
- * confundirse con utilidades que contienen esos mismos letras, como
- * `translate-y-` o `-translate-x-1/2`.
- */
+// Detecta colores literales de paleta (Regla 5). Exige el número de tono para no confundirse con utilidades que contienen esos mismos letras, como `translate-y-` o `-translate-x-1/2`.
 function findLiteralPaletteColors(code: string): string[] {
   return [...code.matchAll(/\b(slate|purple|indigo|gray|zinc|neutral|stone|amber|emerald|sky|rose)-(?:[0-9]{2,3})\b/g)].map(
     match => match[0]
@@ -136,25 +133,7 @@ const CONCEPTS: ConceptIndexRow[] = [
   { conceptId: 'cp2', conceptName: 'Ciclo de vida de un componente' }
 ];
 
-function makeCatalogInput(overrides: Partial<PaletteCatalogInput> = {}): PaletteCatalogInput {
-  return {
-    courses: [],
-    books: [],
-    notes: [],
-    lessons: [],
-    concepts: [],
-    resources: [],
-    practiceWork: [],
-    pendingReviews: 0,
-    continueTarget: null,
-    isDarkTheme: false,
-    ...overrides
-  };
-}
-
-// ---------------------------------------------------------------------------
 // A. Normalización y ranking
-// ---------------------------------------------------------------------------
 
 test('19.1 normalizePaletteQuery folds case, accents and repeated whitespace', () => {
   assert.equal(normalizePaletteQuery('Introducción'), 'introduccion');
@@ -200,9 +179,7 @@ test('19.4 A title match always outranks a subtitle or keyword-only match', () =
   assert.ok(scorePaletteItem(inSubtitle, 'repaso')! > scorePaletteItem(inKeyword, 'repaso')!);
 });
 
-// ---------------------------------------------------------------------------
 // B. Catálogo
-// ---------------------------------------------------------------------------
 
 test('19.5 buildPaletteCatalog always exposes navigation and utility actions', () => {
   const ids = buildPaletteCatalog(makeCatalogInput()).map(item => item.id);
@@ -308,9 +285,7 @@ test('19.11 buildPaletteCatalog is deterministic: same input, same ids in the sa
   assert.deepEqual(first, buildPaletteCatalog({ ...input, courses: [...input.courses].reverse() }).map(i => i.id));
 });
 
-// ---------------------------------------------------------------------------
 // C. Filtrado y agrupación
-// ---------------------------------------------------------------------------
 
 test('19.12 An empty query shows actions first, so the palette opens useful', () => {
   const items = buildPaletteCatalog(
@@ -383,9 +358,7 @@ test('19.17 groupPaletteItems orders groups deterministically and drops empty on
   assert.ok(!groups.some(g => g.group === 'libro'), 'Los grupos vacíos se omiten');
 });
 
-// ---------------------------------------------------------------------------
 // D. Selección por teclado
-// ---------------------------------------------------------------------------
 
 test('19.18 movePaletteSelection wraps in both directions', () => {
   assert.equal(movePaletteSelection(0, 1, 3), 1);
@@ -402,9 +375,7 @@ test('19.19 movePaletteSelection tolerates an empty list and an invalid index', 
   assert.equal(movePaletteSelection(99, 1, 4), 0, 'Un índice fuera de rango se recoloca');
 });
 
-// ---------------------------------------------------------------------------
 // E. Atajo global
-// ---------------------------------------------------------------------------
 
 test('19.20 isPaletteHotkey accepts Ctrl+K and Cmd+K only', () => {
   const key = (over: Partial<Parameters<typeof isPaletteHotkey>[0]> = {}) =>
@@ -422,9 +393,7 @@ test('19.20 isPaletteHotkey accepts Ctrl+K and Cmd+K only', () => {
   assert.ok(!isPaletteHotkey({} as never), 'Un evento sin forma válida no rompe la app');
 });
 
-// ---------------------------------------------------------------------------
 // F. Navegación
-// ---------------------------------------------------------------------------
 
 function spyNavigation(): PaletteNavigation & { calls: string[] } {
   const calls: string[] = [];
@@ -462,9 +431,7 @@ test('19.23 An empty course id never navigates to a falsy course', () => {
   assert.deepEqual(nav.calls, ['course:']);
 });
 
-// ---------------------------------------------------------------------------
 // G. Integración con el DAO
-// ---------------------------------------------------------------------------
 
 test('19.24 getConceptIndex returns every concept in one deterministic pass', async () => {
   await dbBridge.init();
@@ -544,9 +511,7 @@ test('19.26 A palette built from real seed data resolves to real destinations', 
   assert.ok(results.length > 0, 'La paleta debe encontrar contenido real');
 });
 
-// ---------------------------------------------------------------------------
 // H. Auditorías de fuente (contrato de accesibilidad e integración)
-// ---------------------------------------------------------------------------
 
 test('19.28 CommandPalette overrides the toolbar search with the semantic palette trigger', () => {
   const src = readSource('../src/components/layout/Shell.tsx');
@@ -593,9 +558,7 @@ test('19.30 App mounts the palette, registers the hotkey and wires every action'
 });
 
 test('19.31 The media and study shortcuts ignore modified keys (regression)', () => {
-  // Defecto real: ambos handlers comparaban teclas sin verificar modificadores,
-  // de modo que Ctrl+K / Cmd+K pausaba el vídeo o calificaba la tarjeta a la vez
-  // que abría la paleta. Cmd+L saltaba -10 s y Cmd+M silenciaba.
+  // Defecto real: ambos handlers comparaban teclas sin verificar modificadores, de modo que Ctrl+K / Cmd+K pausaba el vídeo o calificaba la tarjeta a la vez que abría la paleta. Cmd+L saltaba -10 s y Cmd+M silenciaba.
   for (const file of [
     '../src/components/lesson/LessonWorkspace.tsx',
     '../src/pages/ReviewCenter.tsx'
@@ -613,9 +576,7 @@ test('19.32 useTheme exposes one shared source of truth for every consumer', () 
   assert.ok(src.includes('listeners'), 'Debe notificar a todos los suscriptores');
   assert.ok(src.includes('export function setThemeMode'), 'El cambio de tema debe ser accesible desde fuera');
 
-  // Tres vistas leen el tema: los dos `ThemeToggle` (cabecera y Ajustes) y la
-  // paleta. Con estado local en cada `useTheme`, la etiqueta de la paleta se
-  // quedaría desfasada en cuanto el usuario alternara el tema desde la cabecera.
+  // Tres vistas leen el tema: los dos `ThemeToggle` (cabecera y Ajustes) y la paleta. Con estado local en cada `useTheme`, la etiqueta de la paleta se quedaría desfasada en cuanto el usuario alternara el tema desde la cabecera.
   assert.ok(
     readSource('../src/components/common/ThemeToggle.tsx').includes('useTheme'),
     'ThemeToggle debe leer el estado compartido'
@@ -661,17 +622,14 @@ test('19.34 The palette is pure logic plus one view: no database access outside 
   assert.ok(!component.includes('dao.'), 'El componente no debe consultar el DAO directamente');
   assert.ok(!component.includes('fetch('), 'El componente no debe realizar peticiones de red');
 });
-// ---------------------------------------------------------------------------
 // I. Normalización con mapa de origen (el desfase NFD)
-// ---------------------------------------------------------------------------
 
 test('19.35 normalizeWithMap keeps a valid origin index for every normalized character', () => {
   const identity = normalizeWithMap('React');
   assert.equal(identity.normalized, 'react');
   assert.deepEqual(identity.origin, [0, 1, 2, 3, 4]);
 
-  // NFD descompone "ó" en dos caracteres: 13 en vez de 12. El mapa es lo que
-  // impide que el resaltado termine partido por la mitad.
+  // NFD descompone "ó" en dos caracteres: 13 en vez de 12. El mapa es lo que impide que el resaltado termine partido por la mitad.
   const accented = normalizeWithMap('Introducción');
   assert.equal(accented.normalized, 'introduccion');
   assert.equal(accented.normalized.length, accented.origin.length);
@@ -690,8 +648,7 @@ test('19.35 normalizeWithMap keeps a valid origin index for every normalized cha
 });
 
 test('19.36 normalizePaletteQuery delegates to normalizeWithMap so both sides agree', () => {
-  // Si la aguja y el pajar usaran transformaciones distintas, los rangos
-  // quedarían desplazados sin que nada lo delatara.
+  // Si la aguja y el pajar usaran transformaciones distintas, los rangos quedarían desplazados sin que nada lo delatara.
   for (const text of ['Introducción', '  doble  espacio  ', 'Añadir, quitar', 'ñandú', '']) {
     assert.equal(normalizePaletteQuery(text), normalizeWithMap(text).normalized);
   }
@@ -744,8 +701,7 @@ test('19.38 matchRangesInText finds every occurrence and never leaves the text b
 });
 
 test('19.39 segmentForHighlight reconstructs the original text EXACTLY (property)', () => {
-  // Esta es la property que atrapa cualquier desfase de offsets: si los segmentos
-  // se concatenaran distinto del original, el resaltado estaría partiendo palabras.
+  // Esta es la property que atrapa cualquier desfase de offsets: si los segmentos se concatenaran distinto del original, el resaltado estaría partiendo palabras.
   const textos = ['Introducción al protocolo', '  doble  espacio  aquí ', 'Añadir, quitar: sí/no', 'ñandú ñoño', 'React   vs   Vue', ''];
   let comprobaciones = 0;
 
@@ -809,9 +765,7 @@ test('19.41 bodySnippet shows the fragment that matched and crops honestly', () 
   assert.equal(bodySnippet('texto', ''), '');
 });
 
-// ---------------------------------------------------------------------------
 // J. Búsqueda por contenido y difusa
-// ---------------------------------------------------------------------------
 
 test('19.42 scorePaletteItem finds text in the BODY, ranked below every direct match', () => {
   const porCuerpo = makeItem({
@@ -830,18 +784,15 @@ test('19.42 scorePaletteItem finds text in the BODY, ranked below every direct m
 });
 
 test('19.43 Fuzzy matching refuses short queries so it cannot flood the list', () => {
-  // 'mXaXbXc' no contiene 'ab' ni 'mab' como subcadena: es el caso donde solo
-  // puede actuar la difusa, así que la guarda se comprueba sin interferencias.
+  // 'mXaXbXc' no contiene 'ab' ni 'mab' como subcadena: es el caso donde solo puede actuar la difusa, así que la guarda se comprueba sin interferencias.
   const item = makeItem({ id: 'nota:1', title: 'mXaXbXc' });
   assert.equal(scorePaletteItem(item, 'ab'), null, 'Precondición: sin subcadena ni alias');
   assert.equal(scorePaletteItem(item, 'zzz'), null, 'Una secuencia ausente no se inventa');
 
-  // La difusa NO se activa por debajo de 3 caracteres: cualquier bigrama casaría
-  // con media biblioteca y llenaría la lista de basura.
+  // La difusa NO se activa por debajo de 3 caracteres: cualquier bigrama casaría con media biblioteca y llenaría la lista de basura.
   assert.equal(PALETTE_FUZZY_MIN_LENGTH, 3);
   assert.equal(scorePaletteItem(item, 'ab'), null, 'Dos caracteres no activan la difusa');
-  // Con un solo carácter la guarda no es observable: si la letra está en el título
-  // ya es una subcadena, que puntúa mucho por encima. La constante es la garantía.
+  // Con un solo carácter la guarda no es observable: si la letra está en el título ya es una subcadena, que puntúa mucho por encima. La constante es la garantía.
   assert.ok(PALETTE_FUZZY_MIN_LENGTH > 2);
 
   // A partir de 3 caracteres entra, y siempre por debajo de cualquier directa.
@@ -858,8 +809,7 @@ test('19.43 Fuzzy matching refuses short queries so it cannot flood the list', (
 });
 
 test('19.44 Fuzzy matching scores by density, not just by possibility', () => {
-  // Ninguno contiene 'abc' como subcadena, y los tres reparten los caracteres en
-  // tramos de longitud distinta para que la densidad sea lo único que cambie.
+  // Ninguno contiene 'abc' como subcadena, y los tres reparten los caracteres en tramos de longitud distinta para que la densidad sea lo único que cambie.
   const muyDenso = makeItem({ id: 'a', title: 'mXab' });                     // span 4 -> 0.75
   const denso = makeItem({ id: 'b', title: 'mXaXb' });                       // span 5 -> 0.60
   const disperso = makeItem({ id: 'c', title: 'mXXXXaXXXXb' });              // span 10 -> 0.30
@@ -876,8 +826,7 @@ test('19.44 Fuzzy matching scores by density, not just by possibility', () => {
 });
 
 test('19.45 wordStart now beats substring even when the first occurrence is mid-word', () => {
-  // Defecto corregido: con `indexOf` a secas, la primera ocurrencia decidía y
-  // "miReact react" se clasificaba como `substring` (400) en vez de `wordStart`.
+  // Defecto corregido: con `indexOf` a secas, la primera ocurrencia decidía y "miReact react" se clasificaba como `substring` (400) en vez de `wordStart`.
   const item = makeItem({ id: 'nota:1', title: 'miReact React' });
   assert.equal(scorePaletteItem(item, 'react'), PALETTE_SCORE.wordStart);
 
@@ -886,8 +835,7 @@ test('19.45 wordStart now beats substring even when the first occurrence is mid-
 });
 
 test('19.46 A note is found by what was WRITTEN in it, not only by its title (regression)', () => {
-  // Regresión real: `dao.searchKnowledge` buscaba en `note.content`; la paleta
-  // solo miraba títulos, así que era PEOR que la búsqueda anterior del header.
+  // Regresión real: `dao.searchKnowledge` buscaba en `note.content`; la paleta solo miraba títulos, así que era PEOR que la búsqueda anterior del header.
   const items = buildPaletteCatalog(
     makeCatalogInput({
       notes: [
@@ -928,8 +876,7 @@ test('19.47 matchPaletteItems explains WHY each result appears', () => {
         makeNote({
           id: 'n1',
           title: 'Notas del taller',
-          // La coincidencia va MÁS ALLÁ del resumen de 80 caracteres: si no, casaría
-          // por el subtítulo y nunca se ejercitaría el nivel `body`.
+          // La coincidencia va MÁS ALLÁ del resumen de 80 caracteres: si no, casaría por el subtítulo y nunca se ejercitaría el nivel `body`.
           content: `Hablamos de spaced repetition durante toda la sesión. ${'detalle irrelevante '.repeat(6)}Ahí vimos SuperMemo-2.`
         })
       ],
@@ -1018,15 +965,12 @@ test('19.50 Highlighting is rendered as text, never as HTML (XSS)', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
 // K. Auditorías de fuente de los seis defectos corregidos
-// ---------------------------------------------------------------------------
 
 test('19.52 The toolbar trigger keeps its visible text as the accessible name', () => {
   const src = stripComments(readSource('../src/components/layout/Shell.tsx'));
 
-  // Defecto 2 (WCAG 2.5.3): un aria-label que no contiene el texto visible rompe
-  // el control por voz. El nombre accesible debe ser "Buscar o ir a…".
+  // Defecto 2 (WCAG 2.5.3): un aria-label que no contiene el texto visible rompe el control por voz. El nombre accesible debe ser "Buscar o ir a…".
   assert.ok(src.includes("t('shell.searchPlaceholder')"), 'El disparador usa la clave de idioma shell.searchPlaceholder');
   assert.equal(es['shell.searchPlaceholder'], 'Buscar o ir a…', 'El texto visible debe seguir siendo el rótulo');
   assert.ok(
@@ -1040,8 +984,7 @@ test('19.53 The mobile drawer closes whenever the palette opens', () => {
   const shell = stripComments(readSource('../src/components/layout/Shell.tsx'));
   const app = stripComments(readSource('../src/App.tsx'));
 
-  // Defecto 3: el clic cerraba el cajón móvil pero el atajo no, así que con Ctrl+K
-  // en un móvil quedaban los dos overlays vivos con dos manejadores de Escape.
+  // Defecto 3: el clic cerraba el cajón móvil pero el atajo no, así que con Ctrl+K en un móvil quedaban los dos overlays vivos con dos manejadores de Escape.
   assert.ok(shell.includes('paletteOpen: boolean'), 'El Shell debe conocer el estado de la paleta');
   assert.ok(
     /if \(paletteOpen\) setIsMobileNavOpen\(false\)/.test(shell),
@@ -1053,8 +996,7 @@ test('19.53 The mobile drawer closes whenever the palette opens', () => {
 test('19.54 The hotkey is inert while the app is still initialising', () => {
   const app = stripComments(readSource('../src/App.tsx'));
 
-  // Defecto 4: el listener se montaba antes de los guardas de carga, así que
-  // pulsar Ctrl+K durante el arranque dejaba la paleta abierta al terminar.
+  // Defecto 4: el listener se montaba antes de los guardas de carga, así que pulsar Ctrl+K durante el arranque dejaba la paleta abierta al terminar.
   assert.ok(
     /useCommandPaletteHotkey\(loading \|\| initError \? \(\) => undefined : togglePalette\)/.test(app),
     'El atajo debe ser inerte durante loading e initError'
@@ -1062,18 +1004,14 @@ test('19.54 The hotkey is inert while the app is still initialising', () => {
 });
 
 test('19.55 La lógica pura de la paleta sigue sin depender de React ni del DOM', () => {
-  // La garantía de "nunca inyectar HTML" ya no se comprueba leyendo el archivo: se
-  // verifica sobre el HTML realmente renderizado en `command_palette_render.test.ts`.
-  // Aquí queda la garantía estructural: el módulo de ranking no sabe del navegador.
+  // La garantía de "nunca inyectar HTML" ya no se comprueba leyendo el archivo: se verifica sobre el HTML realmente renderizado en `command_palette_render.test.ts`.
   const pure = stripComments(readSource('../src/services/commandPalette.ts'));
   assert.ok(!pure.includes('dangerouslySetInnerHTML'));
   assert.ok(!pure.includes('document.'), 'El módulo puro no debe leer el DOM');
   assert.ok(!pure.includes('React'), 'El módulo puro no debe depender de React');
 });
 
-// ---------------------------------------------------------------------------
 // L. Recursos importados: el punto de entrada global llega a todo el contenido
-// ---------------------------------------------------------------------------
 
 test('19.56 Un recurso importado aparece en la paleta y es navegable', () => {
   const items = buildPaletteCatalog(makeCatalogInput({ resources: RECURSOS }));
@@ -1094,13 +1032,10 @@ test('19.56 Un recurso importado aparece en la paleta y es navegable', () => {
 });
 
 test('19.57 El cuerpo de un recurso importado es buscable', () => {
-  // Sin indexar la descripción, el usuario que busca por lo que escribió en el
-  // documento no lo encontraría: solo por el título.
+  // Sin indexar la descripción, el usuario que busca por lo que escribió en el documento no lo encontraría: solo por el título.
   const items = buildPaletteCatalog(makeCatalogInput({ resources: RECURSOS }));
 
-  // Ojo: 'supermemo' NO sirve para esto, porque es keyword de la acción de repaso
-  // (151) y esa acción gana legítimamente al nivel `body` (120). Para demostrar que
-  // el cuerpo se indexa hay que buscar algo que solo exista en la descripción.
+  // Ojo: 'supermemo' NO sirve para esto, porque es keyword de la acción de repaso (151) y esa acción gana legítimamente al nivel `body` (120). Para demostrar que el cuerpo se indexa hay que buscar algo que solo exista en la descripción.
   const match = matchPaletteItems(items, 'retención')[0];
 
   assert.equal(match.item.id, 'recurso:r1-srs', 'Debe encontrar por el contenido');
@@ -1135,8 +1070,7 @@ test('19.59 Un libro se encuentra por su sinopsis, no solo por su título', () =
 });
 
 test('19.60 El indice de recursos excluye cursos y libros, sin duplicar', () => {
-  // `getCourses()` y `getBooks()` ya los traen: incluirlos otra vez en la paleta
-  // mostraría el mismo documento dos veces con dos iconos distintos.
+  // `getCourses()` y `getBooks()` ya los traen: incluirlos otra vez en la paleta mostraría el mismo documento dos veces con dos iconos distintos.
   const items = buildPaletteCatalog(
     makeCatalogInput({
       resources: RECURSOS,
@@ -1153,8 +1087,7 @@ test('19.61 Los recursos importados tienen su propio grupo, ordenado con los dem
     makeCatalogInput({ resources: RECURSOS, concepts: CONCEPTS, lessons: LESSONS })
   );
 
-  // Lo que ve el usuario es el catálogo AGRUPADO, y ese es el orden que fija
-  // `GROUP_ORDER`: el array crudo va en orden de inserción, que es otro asunto.
+  // Lo que ve el usuario es el catálogo AGRUPADO, y ese es el orden que fija `GROUP_ORDER`: el array crudo va en orden de inserción, que es otro asunto.
   const grupos = groupPaletteItems(matchPaletteItems(items, '')).map(g => g.group);
   assert.deepEqual(
     grupos,

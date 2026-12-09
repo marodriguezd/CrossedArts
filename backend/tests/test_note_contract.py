@@ -128,13 +128,7 @@ def test_derive_note_title_skips_blank_lines_and_never_returns_empty():
 
 
 def test_the_model_itself_derives_the_title_on_write(db: Session):
-    """The rule holds for every construction path, not only `NoteService`.
-
-    `Note` carries `default="Nota"`, so a caller building the row directly used
-    to persist the placeholder while the same note through the service got its
-    first line. The model now derives it on insert/update, the way the session
-    model already derives its scope.
-    """
+    """The rule holds for every construction path, not only `NoteService`."""
     import uuid
 
     from backend.app.models.activity import Note

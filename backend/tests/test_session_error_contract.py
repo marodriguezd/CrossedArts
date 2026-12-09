@@ -107,9 +107,7 @@ def test_missing_session_on_end_is_a_session_404(client: TestClient):
 
 
 def test_incoherent_declared_scope_is_its_own_code(db: Session):
-    """The request schema rejects the same thing as a 422; at the service level
-    the failure also carries its own code instead of pretending an anchor is
-    missing."""
+    """The request schema rejects the same thing as a 422; at the service level the failure also carries its own code instead of pretending an anchor is missing."""
     book = Book(id=uuid.uuid4(), title="Libro con ámbito", reading_percentage=0.0)
     db.add(book)
     db.commit()

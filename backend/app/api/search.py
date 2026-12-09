@@ -16,12 +16,7 @@ def search(
     offset: int = Query(0, ge=0, description="Ranking results to skip"),
     db: Session = Depends(get_db)
 ):
-    """
-    Global search across metadata, notes, video transcripts, and extracted
-    library-document content. Pagination (`limit`/`offset`) applies at the
-    database level: each source fetches at most `limit + offset` rows, so one
-    page never requires loading every match into memory.
-    """
+    """Global search across metadata, notes, video transcripts, and extracted library-document content."""
     return SearchService.search(
         db, query=q, resource_type=resource_type, limit=limit, offset=offset
     )

@@ -120,8 +120,7 @@ test('2.7 dao.getActiveStreak calculates real streak based on calendar days with
     let streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 0, 'Streak with no sessions must be 0');
 
-    // 2. Caso: Una sesión hoy (completada, con ended_at: el predicado
-    // canónico de estudio exige ambas cosas).
+    // 2. Caso: Una sesión hoy (completada, con ended_at: el predicado canónico de estudio exige ambas cosas).
     db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s1', 'c1-react', 'resource', datetime('now'), datetime('now', '+30 minutes'), 30, 'completed')");
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 1, 'Streak with one session today must be 1');
@@ -142,24 +141,13 @@ test('2.7 dao.getActiveStreak calculates real streak based on calendar days with
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 3, 'Gap in study dates stops streak increment');
 
-    // 6. Caso: Sin sesión HOY (día local), pero con sesión ayer y anteayer (racha de 2)
-    //
-    // El borrado usa el DÍA LOCAL, igual que la racha. Antes esta prueba borraba
-    // por `date('now')` (UTC) mientras la racha se computaba por día UTC, de modo
-    // que solo coincidía por casualidad: al caer la ejecución entre las 22:00 y
-    // las 24:00 UTC, la sesión "de hoy" ya tenía fecha local del día siguiente y
-    // la prueba medía una racha de 3 en lugar de 2. Ahora la prueba expresa su
-    // intención en los mismos términos que la implementación y es determinista
-    // en cualquier franja horaria.
+    // 6. Caso: Sin sesión HOY (día local), pero con sesión ayer y anteayer (racha de 2) El borrado usa el DÍA LOCAL, igual que la racha. Antes esta prueba borraba por `date('now')` (UTC) mientras la racha se computaba por día UTC, de modo
     const { day: localToday, utcOffsetModifier } = resolveLocalDay();
     db.run('DELETE FROM learning_session WHERE date(started_at, ?) = ?', [utcOffsetModifier, localToday]);
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 2, 'Streak counts backwards from yesterday if no session has been recorded yet today');
 
     // 7. Caso: una sesión sin minutos no convierte el día en día de estudio.
-    //    La regla vive en `getActiveStreak` (`duration_minutes > 0`): la fila
-    //    es completada y con `ended_at` a propósito, para que el test aísle
-    //    la regla de los minutos y no el predicado de estudio.
     db.run("INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, status) VALUES ('test-s0', 'c1-react', 'resource', datetime('now'), datetime('now'), 0, 'completed')");
     streak = await dao.getActiveStreak();
     assert.strictEqual(streak, 2, 'A zero-minute session must not count as a study day');
@@ -506,9 +494,7 @@ test('2.18 dao.updateBookDetails keeps page, percentage and status coherent when
   let updated = (await dao.getBooks()).find(b => b.id === book.id);
   assert.strictEqual(updated?.status, 'IN_PROGRESS');
 
-  // 1. REGRESIÓN: reducir el total por debajo de la página actual. Antes solo
-  //    se recalculaba el porcentaje: la página seguía por encima del total y el
-  //    estado quedaba IN_PROGRESS con pct = 100.
+  // 1. REGRESIÓN: reducir el total por debajo de la página actual. Antes solo se recalculaba el porcentaje: la página seguía por encima del total y el estado quedaba IN_PROGRESS con pct = 100.
   const smaller = Math.max(1, Math.floor(startPage / 2));
   const shrink = await dao.updateBookDetails(book.id, { pageCount: smaller });
   assert.strictEqual(shrink.success, true);
@@ -548,9 +534,7 @@ test('2.23 dao.getCourseById carga la jerarquía en un número acotado de consul
     assert.ok(course, 'El curso React debe existir');
     assert.ok(course.modules && course.modules.length > 1, 'la jerarquía debe venir completa');
     assert.ok(course.modules!.some(m => m.lessons.length > 0), 'con sus lecciones');
-    // 1 (curso) + 2 (módulos y lecciones agrupados). Antes: una consulta por
-    // módulo, el N+1 que el estándar del test 2.17 ya vedaba para el camino
-    // masivo.
+    // 1 (curso) + 2 (módulos y lecciones agrupados). Antes: una consulta por módulo, el N+1 que el estándar del test 2.17 ya vedaba para el camino masivo.
     assert.strictEqual(queryCount, 3, 'Debe realizar exactamente 3 consultas sin importar el número de módulos');
   } finally {
     db.exec = origExec;
@@ -561,8 +545,7 @@ test('2.19 dao.searchKnowledge encuentra títulos con tildes en las seis tablas'
   await dbBridge.init();
   const db = dbBridge.getDatabase();
 
-  // Semilla con vocal acentuada en MAYÚSCULA: lo que `lower()` de SQLite no
-  // pliega y por lo tanto no encontraba nunca.
+  // Semilla con vocal acentuada en MAYÚSCULA: lo que `lower()` de SQLite no pliega y por lo tanto no encontraba nunca.
   const created = await dao.createCourse({ title: 'Ética aplicada de la memoria' });
   assert.ok(created.success && created.id, 'el curso de prueba debe crearse');
   await dao.addNote({ title: 'Ética de las notas', content: 'Contenido con tilde: ÉTICA.' });
@@ -626,9 +609,7 @@ test('2.20 dao.createModule y dao.addNote responden en el idioma activo', async 
     assert.strictEqual(missing.success, false);
     assert.strictEqual(missing.error, 'Der angegebene Kurs existiert nicht.');
 
-    // El titular se deriva del contenido (AGENTS.md §3b), así que el texto
-    // neutro del diccionario sólo aparece cuando no hay nada que derivar: es
-    // justo el caso que este test necesita para comprobar el idioma activo.
+    // El titular se deriva del contenido (AGENTS.md §3b), así que el texto neutro del diccionario sólo aparece cuando no hay nada que derivar: es justo el caso que este test necesita para comprobar el idioma activo.
     await dao.addNote({ content: '   \n  ' });
     const created = (await dao.getNotes()).find(n => n.title === 'Neue Notiz');
     assert.ok(created, 'el título por defecto debe redactarse en el idioma activo');
@@ -670,8 +651,7 @@ test('2.22 dao lee la misma nota de la misma manera por todos los caminos', asyn
     assert.ok(byId, 'la nota debe encontrarse por id');
     assert.deepStrictEqual(byId, listed, 'getNotes() y getNoteById() deben devolver el mismo objeto para la misma fila');
 
-    // La divergencia real: un camino devolvía `null` y el otro `undefined`
-    // para los opcionales, mientras el tipo declara `resource_id?: string`.
+    // La divergencia real: un camino devolvía `null` y el otro `undefined` para los opcionales, mientras el tipo declara `resource_id?: string`.
     assert.strictEqual(listed.resource_id, undefined, 'un opcional ausente es undefined, no null');
     assert.strictEqual(listed.lesson_id, undefined);
     assert.strictEqual(typeof listed.created_at, 'string', 'los textos llegan coercionados');
@@ -685,9 +665,7 @@ test('2.24 dao lee un curso y un libro legados igual por todos los caminos', asy
   await dbBridge.init();
   const db = dbBridge.getDatabase();
 
-  // Fila heredada: la app actual siempre escribe `category` y `status`, pero
-  // una base antigua los dejó NULL. Los dos caminos de lectura deben coincidir
-  // y resolver el NULL al default declarado por el esquema.
+  // Fila heredada: la app actual siempre escribe `category` y `status`, pero una base antigua los dejó NULL. Los dos caminos de lectura deben coincidir y resolver el NULL al default declarado por el esquema.
   db.run("INSERT INTO learning_resource (id, title, type) VALUES ('legacy-map-course', 'Curso Legado Mapeo', 'course')");
   db.run('INSERT INTO course (id) VALUES (?)', ['legacy-map-course']);
   db.run("INSERT INTO learning_resource (id, title, type) VALUES ('legacy-map-book', 'Libro Legado Mapeo', 'book')");
@@ -703,8 +681,7 @@ test('2.24 dao lee un curso y un libro legados igual por todos los caminos', asy
     const { modules, ...courseFields } = byId;
     assert.deepStrictEqual(listed, courseFields, 'getCourses() y getCourseById() leen la misma fila igual');
 
-    // Un NULL heredado significa el default del esquema: la UI hace
-    // `course.category.toLowerCase()` y un null la tumbaría.
+    // Un NULL heredado significa el default del esquema: la UI hace `course.category.toLowerCase()` y un null la tumbaría.
     assert.strictEqual(listed.category, 'General');
     assert.strictEqual(listed.status, 'NOT_STARTED');
     assert.strictEqual(listed.difficulty, 'BEGINNER');
@@ -769,8 +746,7 @@ test('2.26 dao lee un fragmento igual desde la nota y desde el detalle del recur
     const fragment = detail.fragments.find(f => f.id === note.id);
     assert.ok(fragment, 'la nota aparece como fragmento del recurso');
 
-    // Los dos caminos leen la MISMA fila de `note`: antes uno colapsaba la
-    // cadena vacía a undefined y el otro la conservaba.
+    // Los dos caminos leen la MISMA fila de `note`: antes uno colapsaba la cadena vacía a undefined y el otro la conservaba.
     assert.deepStrictEqual(fragment, {
       id: note.id,
       title: note.title,
@@ -786,10 +762,7 @@ test('2.26 dao lee un fragmento igual desde la nota y desde el detalle del recur
 });
 
 test('2.27 dao deriva el titular de la nota del contenido, igual que la API', async () => {
-  // Contrato compartido (AGENTS.md §3b): una nota creada sólo con contenido se
-  // titula con su primera línea no vacía. Antes el navegador guardaba el
-  // marcador de posición mientras la API derivaba el titular, así que la MISMA
-  // nota tenía dos nombres según por dónde se hubiera creado.
+  // Contrato compartido (AGENTS.md §3b): una nota creada sólo con contenido se titula con su primera línea no vacía. Antes el navegador guardaba el marcador de posición mientras la API derivaba el titular, así que la MISMA
   await dbBridge.init();
 
   await dao.addNote({ content: '  Primera línea real\n\nResto del texto.' });
@@ -798,16 +771,14 @@ test('2.27 dao deriva el titular de la nota del contenido, igual que la API', as
     assert.ok(note, 'la nota debe existir');
     assert.strictEqual(note.title, 'Primera línea real', 'el titular sale de la primera línea no vacía');
 
-    // Y un título en blanco en el PATCH no deja la nota sin titular: se deriva
-    // del contenido nuevo, que es el que el llamador acaba de escribir.
+    // Y un título en blanco en el PATCH no deja la nota sin titular: se deriva del contenido nuevo, que es el que el llamador acaba de escribir.
     await dao.updateNote(note.id, { title: '   ', content: 'Otra primera línea\nresto' });
     let reread = await dao.getNoteById(note.id);
     assert.ok(reread);
     assert.strictEqual(reread.title, 'Otra primera línea');
     assert.strictEqual(reread.content, 'Otra primera línea\nresto');
 
-    // Sin contenido con el que derivar, el titular almacenado no se toca: es
-    // lo mismo que la API responde con 422 en vez de guardar `title = ''`.
+    // Sin contenido con el que derivar, el titular almacenado no se toca: es lo mismo que la API responde con 422 en vez de guardar `title = ''`.
     await dao.updateNote(note.id, { title: '  ' });
     reread = await dao.getNoteById(note.id);
     assert.ok(reread);

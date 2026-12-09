@@ -27,13 +27,9 @@ interface ShellProps {
   currentTab: string;
   onNavigate: (tab: string) => void;
   onOpenAI: () => void;
-  /** Opens the global command palette (Ctrl+K / Cmd+K). */
   onOpenCommandPalette: () => void;
-  /**
-   * Palette state. The Shell does not mount it, but needs it: opening the
-   * palette must close the mobile nav drawer, because the two overlays would
-   * overlap and two Escape handlers would run at once.
-   */
+  /** Palette state: opening the palette must close the mobile nav drawer, or the two
+   * overlays overlap and two Escape handlers run at once. */
   paletteOpen: boolean;
   children: React.ReactNode;
 }
@@ -56,11 +52,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'settings', labelKey: 'nav.settings', icon: Settings },
 ];
 
-/**
- * Shared visual language of the app: identity, primary navigation, command
- * palette trigger, backup, AI, and theme switch, with persistent hierarchy. No
- * router: navigation stays state-driven (`currentTab` / `onNavigate`).
- */
 export const Shell: React.FC<ShellProps> = ({
   currentTab,
   onNavigate,
@@ -79,24 +70,18 @@ export const Shell: React.FC<ShellProps> = ({
   const isAppleLike =
     typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 
-  // Opening the palette closes the mobile drawer, whether by shortcut or click.
-  // Previously only the click closed it, and with Ctrl+K the two overlays
-  // stayed alive on mobile.
   useEffect(() => {
     if (paletteOpen) setIsMobileNavOpen(false);
   }, [paletteOpen]);
 
-  // The mobile drawer is a modal dialog: it traps focus, closes on Escape, and
-  // RETURNS focus to the trigger on close. Without the trap, Tab escaped to the
-  // background content (which sits behind `aria-modal`).
+  // The mobile drawer is a modal dialog: it traps focus and closes on Escape; without the
+  // trap, Tab escaped to the background content behind aria-modal.
   useEffect(() => {
     if (!isMobileNavOpen || typeof document === 'undefined') return;
     const node = mobileNavRef.current;
     if (!node) return;
-    // The drawer's close button carries `autoFocus`, so React already focused
-    // it during commit BEFORE this effect: `document.activeElement` would point
-    // at the drawer itself and, on close, focus would fall to <body>. Focus
-    // returns must ALWAYS go to the trigger that opened the drawer.
+    // The drawer's close button carries autoFocus, so document.activeElement would point at
+    // the drawer itself and focus would fall to <body> on close: return it to the trigger.
     const previouslyFocused = mobileNavTriggerRef.current ?? (document.activeElement as HTMLElement | null);
 
     const focusableItems = (): HTMLElement[] =>
@@ -162,7 +147,6 @@ export const Shell: React.FC<ShellProps> = ({
                 : 'text-muted hover:text-ink hover:bg-accent-soft/50'
             )}
           >
-            {/* Active indicator: shape + position, not color alone. */}
             <span
               aria-hidden="true"
               className={cn(
@@ -216,14 +200,6 @@ export const Shell: React.FC<ShellProps> = ({
     </button>
   );
 
-  /**
-   * Command palette trigger.
-   *
-   * Replaces the old top-bar search box: the shortcut is the main path and the
-   * shortcut label shows on the pill itself so the feature is discoverable
-   * without docs. Apple displays ⌘K and the rest Ctrl+K, which is what the user
-   * can actually press.
-   */
   const paletteTrigger = (
     <button
       type="button"
@@ -242,7 +218,6 @@ export const Shell: React.FC<ShellProps> = ({
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      {/* Skip to main content (keyboard accessibility) */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[80] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-meta focus:font-medium focus:text-ink focus:shadow-pop"
@@ -250,7 +225,6 @@ export const Shell: React.FC<ShellProps> = ({
         {t('shell.skipLink')}
       </a>
 
-      {/* Fixed sidebar (desktop) */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
         <div className="px-4 py-5">{brandButton}</div>
         <div className="flex-1 overflow-y-auto px-3 pb-4">{navList('side')}</div>
@@ -262,7 +236,6 @@ export const Shell: React.FC<ShellProps> = ({
         </div>
       </aside>
 
-      {/* Navigation drawer (mobile / tablet) */}
       {isMobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
@@ -301,7 +274,6 @@ export const Shell: React.FC<ShellProps> = ({
         </div>
       )}
 
-      {/* Content column */}
       <div className="flex min-h-screen flex-col lg:pl-60">
         <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-sm">
           <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">

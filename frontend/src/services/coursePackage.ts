@@ -1,24 +1,16 @@
 /**
- * Course packages (teacher -> learner).
- *
- * A package is a JSON file carrying the learning MATERIAL of one resource:
- * the resource, its structure (modules and lessons with content), its proposed
- * practice work, and — when applicable — the course or book data. It does NOT
- * include personal data (notes, sessions, repetitions, progress): the package
- * travels from teacher to learner, never the other way round.
- *
- * Safety rules:
- *  - Importing is ADDITIVE and IDEMPOTENT: it never deletes or overwrites rows.
- *  - A package with an unknown format or version is rejected before any write.
- *
- * The logic lives here, outside React and SQLite, so it can be tested separately.
+ * Course packages (teacher -> learner): a JSON file with the MATERIAL of
+ * one resource (structure, lessons, proposed practice work, course/book
+ * data). It does NOT include personal data (notes, sessions, repetitions,
+ * progress): a package travels teacher -> learner, never the other way.
+ * Importing is ADDITIVE and IDEMPOTENT (never deletes or overwrites), and
+ * an unknown format/version is rejected before any write.
  */
 
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 
 export const COURSE_PACKAGE_FORMAT = 'crossedarts.course-package';
-/** Format version this build can write and read. */
 export const COURSE_PACKAGE_VERSION = 1;
 
 export interface CoursePackageResource {
@@ -88,7 +80,6 @@ export interface CoursePackageValidation {
   package?: CoursePackage;
 }
 
-/** Builds the package envelope from data already read out of SQLite. */
 export function buildCoursePackage(input: {
   resource: CoursePackageResource;
   course?: CoursePackageCourse | null;
@@ -119,10 +110,7 @@ function hasValidId(value: unknown): boolean {
   return isPlainObject(value) && typeof value.id === 'string' && value.id.length > 0;
 }
 
-/**
- * Validates a package before any write. As with backup restore, EVERYTHING is
- * checked first: importing only starts when the package is intact.
- */
+/** EVERYTHING is checked first (as with backup restore): importing only starts when the package is intact. */
 export function validateCoursePackage(data: unknown, lang: LanguageCode = 'es'): CoursePackageValidation {
   if (!isPlainObject(data)) {
     return { valid: false, error: translateKey(lang, 'pkg.badFormat') };
@@ -330,16 +318,10 @@ export function validateCoursePackage(data: unknown, lang: LanguageCode = 'es'):
 }
 
 export interface CoursePackageImportPlan {
-  /** Ids that already exist and are therefore skipped (idempotent import). */
   existing: string[];
-  /** Ids that will be created. */
   toCreate: string[];
 }
 
-/**
- * Decides, without writing anything, what will be created and what is skipped.
- * Importing is idempotent: importing the same package twice duplicates nothing.
- */
 export function planCoursePackageImport(
   pkg: CoursePackage,
   existingIds: ReadonlySet<string>
@@ -360,14 +342,7 @@ export function planCoursePackageImport(
   return { existing, toCreate };
 }
 
-/**
- * Deterministic fingerprint of the content an element is compared against.
- *
- * Pure, stable function: the same data always produces the same fingerprint,
- * regardless of browser or key order. 32-bit FNV-1a is used because comparison
- * only happens within a single import (it is neither a security hash nor a
- * persistent identifier).
- */
+/** 32-bit FNV-1a fingerprint: comparison only happens within a single import, so it needs to be stable and deterministic — it is neither a security hash nor a persistent identifier. */
 export function contentSignature(parts: ReadonlyArray<string | number | null | undefined>): string {
   const joined = parts
     .map((part) => (part === null || part === undefined ? '' : String(part).replace(/\s+/g, ' ').trim()))
@@ -385,25 +360,18 @@ export type CoursePackageConflictKind = 'resource' | 'module' | 'lesson' | 'prac
 export interface CoursePackageConflict {
   id: string;
   kind: CoursePackageConflictKind;
-  /** Readable label of the conflicting element. */
   label: string;
 }
 
-/** Canonical signature of a package's resource. */
 export function resourceSignature(resource: CoursePackageResource): string {
   return contentSignature([resource.title, resource.description, resource.category, resource.type]);
 }
 
-/** Canonical signature of a package module. */
 export function moduleSignature(module: CoursePackageModule): string {
   return contentSignature([module.title, module.order_index]);
 }
 
-/**
- * Canonical signature of a lesson. Material traveling teacher->learner does NOT
- * include `is_completed`: progress belongs to the learner and is not part of the
- * package.
- */
+/** `is_completed` is NOT part of a lesson's signature: progress belongs to the learner and is not package material. */
 export function lessonSignature(lesson: CoursePackageLesson): string {
   return contentSignature([
     lesson.title,
@@ -415,25 +383,12 @@ export function lessonSignature(lesson: CoursePackageLesson): string {
   ]);
 }
 
-/**
- * Canonical signature of the PROPOSED practice work. `status` is deliberately
- * excluded: a work's status is the learner's personal progress, not teaching
- * material, so a work already completed locally must not be reported as a
- * conflict.
- */
+/** `status` is deliberately excluded from a practice work's signature: it is the learner's personal progress, not teaching material, so a locally completed work must not be reported as a conflict. */
 export function practiceWorkSignature(work: CoursePackagePracticeWork): string {
   return contentSignature([work.title, work.description, work.lesson_id, work.kind, work.notes]);
 }
 
-/**
- * Detects package elements whose ID already exists locally but whose CONTENT
- * differs from the package's.
- *
- * Resolution rule: importing is ADDITIVE and LOCAL content ALWAYS wins. Learner
- * work is never overwritten with imported material. The function does not decide
- * what to do with the conflict: it only makes it visible, so the outcome is
- * deterministic and explainable rather than silent.
- */
+/** Resolution rule: importing is ADDITIVE and LOCAL content ALWAYS wins; learner work is never overwritten. This only makes conflicts visible — it does not decide what to do with them. */
 export function detectCoursePackageConflicts(
   pkg: CoursePackage,
   localSignatures: ReadonlyMap<string, string>
@@ -466,7 +421,6 @@ export function detectCoursePackageConflicts(
   return conflicts;
 }
 
-/** Readable summary for the UI after importing. */
 export function describeImportResult(created: number, skipped: number, lang: LanguageCode = 'es'): string {
   if (created === 0 && skipped === 0) return translateKey(lang, 'pkg.empty');
   if (created === 0) {
@@ -480,10 +434,6 @@ export function describeImportResult(created: number, skipped: number, lang: Lan
   return skipped > 0 ? `${base}${translateKey(lang, 'pkg.skipped', { n: skipped })}` : base;
 }
 
-/**
- * Completes the import summary with the detected conflicts. Kept separate from
- * `describeImportResult` so its already-tested contract stays intact.
- */
 export function describeConflicts(conflicts: readonly CoursePackageConflict[], lang: LanguageCode = 'es'): string {
   if (conflicts.length === 0) return '';
   const label = conflicts.length === 1

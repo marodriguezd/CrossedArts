@@ -1,16 +1,8 @@
-"""Structural validation of LLM-generated study material.
-
-The frontend already validates structure AND grounding of local-model answers
-(studyGeneration/validators.ts). The backend used to `json.loads()` and swap
-failure for fabricated generic material presented as a successful generation.
-This module centralizes backend validation so malformed or empty material is
-NEVER persisted or returned as valid.
-"""
+"""Structural validation of LLM-generated study material."""
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.app.core.errors import DomainError
 
-# Sane size limits: neither empty batches nor absurd volumes.
 MAX_QUESTIONS = 20
 MAX_FLASHCARDS = 30
 MAX_OPTIONS = 6
@@ -48,14 +40,7 @@ def validate_quiz_questions(
     min_questions: int = 1,
     max_questions: int = MAX_QUESTIONS,
 ) -> List[Dict[str, Any]]:
-    """
-    Validate a quiz-question batch's structure.
-
-    Requires: a list of `min_questions..max_questions` items; each an object with
-    a non-empty prompt, an allowed type ('multiple_choice'|'short_answer'), and
-    a present answer; multiple-choice needs 2..MAX_OPTIONS unique non-empty
-    options including the answer.
-    """
+    """Validate a quiz-question batch's structure."""
     if payload is None:
         raise StudyMaterialValidationError("La respuesta del modelo está vacía.")
 
@@ -123,13 +108,7 @@ def validate_flashcards(
     min_cards: int = 1,
     max_cards: int = MAX_FLASHCARDS,
 ) -> List[Dict[str, str]]:
-    """
-    Validate a flashcard batch's structure.
-
-    Requires: a list of `min_cards..max_cards` items, each with non-empty
-    length-bounded front (front/question) and back (back/answer). Rejects exact
-    front duplicates.
-    """
+    """Validate a flashcard batch's structure."""
     if payload is None:
         raise StudyMaterialValidationError("La respuesta del modelo está vacía.")
 

@@ -19,10 +19,7 @@ export interface GeminiRequestBody {
   contents: GeminiContentTurn[];
 }
 
-/**
- * Primary Gemini REST endpoint (`generativelanguage.googleapis.com`),
- * supporting both Google AI Studio (`AIza*`) and Gemini API keys (`AQ.*`).
- */
+/** Primary Gemini REST endpoint; supports Google AI Studio (`AIza*`) and Gemini API keys (`AQ.*`). */
 export function resolveGeminiEndpoint(_apiKey: string, model: string): string {
   const safeModel = encodeURIComponent((model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL);
   return `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent`;
@@ -34,10 +31,7 @@ export function resolveVertexExpressEndpoint(model: string): string {
   return `https://aiplatform.googleapis.com/v1/publishers/google/models/${safeModel}:generateContent`;
 }
 
-/**
- * Formats conversation history + RAG context into Gemini's strict alternating
- * `user` / `model` `contents` plus merged `systemInstruction`.
- */
+/** Formats history + RAG context into Gemini's strict alternating `user`/`model` `contents` plus merged `systemInstruction`. */
 export function buildGeminiRequestBody(
   messages: AIChatMessage[],
   combinedContext: string

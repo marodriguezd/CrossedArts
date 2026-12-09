@@ -13,19 +13,7 @@ class DashboardSummaryResponse(BaseModel):
     total_study_time_minutes: int
 
 class RecentActivityItem(BaseModel):
-    """One entry of the unified recent-activity feed.
-
-    The identifiers are honest: `resource_id` is a REAL `learning_resource.id`
-    or `None`, never the id of the activity itself used as a surrogate (which
-    made a consumer unable to tell a resource from a session). `title` is the
-    entry's own headline, so an anchorless session or a standalone note does not
-    need to borrow a fake `resource_title`/`resource_type`.
-
-    `scope` is the session's EFFECTIVE scope (`resolve_effective_session_scope`:
-    the declared scope re-derived from the anchors actually present). It is
-    `None` for notes, which are not sessions; their anchors travel in
-    `resource_id`/`lesson_id`.
-    """
+    """One entry of the unified recent-activity feed. Identifiers are honest: `resource_id` is a real resource id or `None`, never the activity's own id; `scope` is the session's EFFECTIVE scope and `None` for notes."""
     id: uuid.UUID
     #: Closed domain: this feed only reports sessions and notes.
     activity_type: Literal["session", "note"]

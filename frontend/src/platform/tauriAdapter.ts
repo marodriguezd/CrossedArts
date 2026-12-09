@@ -1,64 +1,3 @@
-/**
- * Desktop implementation of `PlatformAdapter` (Tauri v2).
- *
- * How it works, and where it deliberately departs from the shared
- * contract (`docs/tauri-hub.md` §4, point 1) — read this before
- * changing the sync strategy:
- *
- * The contract sketches the `DatabaseHandle` (`exec` / `run`, both
- * SYNCHRONOUS) backed by one `invoke` per call (`db_exec` / `db_run`).
- * That cannot work: Tauri v2 `invoke` is async-only, there is no
- * synchronous IPC from the webview, and the DAOs call `db.exec()` /
- * `db.run()` synchronously with the result used on the next line. So
- * this adapter keeps a live sql.js mirror in the webview — exactly the
- * same object the web bridge hands out, so every DAO works unchanged —
- * and synchronizes the WHOLE file with Rust at the boundaries where the
- * interface is already async:
- *
- * - `openDatabase()`: `db_init` (creates the native file, applies the
- *   schema when fresh) + `db_export` (loads the mirror).
- * - `persist()`: `db_import` with the mirror bytes (validates the
- *   header, backs the file up, replaces it atomically, bumps the
- *   persisted revision by 1). The contract's `db_export` +
- *   `db_bump_revision` pair assumes the file is already current because
- *   writes went through rusqlite; under the mirror design the file is
- *   only current after the import, so `db_import` is the persist
- *   primitive. Observable result is the same: file synced, revision +1.
- * - `importDatabase()` / `resetDemo()` / `loadDemoPreset()` /
- *   `resetClean()`: `db_import` / `db_reset`, then the mirror is
- *   reloaded from `db_export`.
- *
- * Consequences, stated plainly so the Rust side can rely on them:
- *
- * - The Rust commands `db_exec` / `db_run` exist (the hub server and
- *   diagnostics may use them) but this adapter never calls them for the
- *   handle. If a future `DatabaseHandle` ever becomes async, the
- *   per-call design can come back; until then the mirror is the design.
- * - `export()` / `exportDatabase()` are live `db.export()` calls on the
- *   mirror (synchronous, always current). There is no stale-bytes cache
- *   to serve from: the contract's export cache exists to paper over the
- *   async `db_export`, which this design never needs.
- * - `getDataRevision()` mirrors the bridge: it advances on every
- *   `persist()` attempt and on every whole-database replacement /
- *   reload, not on every raw handle write (the handle is a bare sql.js
- *   object, as on the web).
- * - No CAS multi-tab here: one desktop instance owns the file. A
- *   `persist()` never rejects with `StaleWriteError`.
- * - `ensureFresh()` is a no-op (the file is the truth) and
- *   `onExternalChange` only fires when the hub server reports a change
- *   through the `hub-database-changed` Tauri event, which reloads the
- *   mirror from `db_export`.
- *
- * Files and media resolve against the directory picked with
- * `pickDirectory()` (a native path, never a browser handle). Lesson
- * media uses the same tiered name matching as the web
- * (`localMediaService.matchFilesToLessons` rules, replicated over
- * `FileEntry` names because that matcher is typed over browser file
- * handles): exact path, exact name, normalized stem from `media_url`,
- * normalized stem from the lesson title. An ambiguous tier never
- * guesses. `asset://` URLs are not revoked: `revokeMediaUrl` only
- * forgets the URL from the issued set.
- */
 
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsStatic } from 'sql.js';
@@ -89,6 +28,8 @@ import {
   type StorageState,
   type StorageStatusReport
 } from './platformAdapter.ts';
+import { MirrorAdapterBase } from './mirrorAdapterBase.ts';
+import { base64ToBytes, bytesToBase64, classifyInitError, initFailureMessages, isSafeRelativePath, joinMountedPath } from './adapterShared.ts';
 import {
   convertFileSrcTauri,
   invokeTauri,
@@ -98,17 +39,15 @@ import {
   type TauriListenFn
 } from './tauriInvoke.ts';
 
-/** Full DDL the native file is created with (schema + dependent indexes). */
 const TAURI_SCHEMA_SQL = [
   SCHEMA_SQL,
   KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL,
   'CREATE INDEX IF NOT EXISTS idx_flashcard_lesson ON flashcard(lesson_id);'
 ].join('\n');
 
-/** Event the Rust hub server emits after a phone client replaces the database. */
+// Evento que emite el servidor hub de Rust tras reemplazar la base un cliente teléfono.
 const HUB_DATABASE_CHANGED_EVENT = 'hub-database-changed';
 
-/** One row of the `lesson` table, as far as media matching needs it. */
 interface LessonMediaRow {
   id: string;
   title: string;
@@ -117,83 +56,6 @@ interface LessonMediaRow {
 
 let adapterLang: LanguageCode = resolveAppLanguage();
 
-function initFailureMessages(): Record<DbInitFailureCode, { message: string; retryable: boolean }> {
-  const tr = (key: string): string => translateKey(adapterLang, key);
-  return {
-    'wasm-unavailable': { message: tr('db.wasmFail'), retryable: true },
-    'storage-unavailable': { message: tr('db.storageBlocked'), retryable: true },
-    'corrupt-storage': { message: tr('db.unsafeOpen'), retryable: false },
-    'schema-invalid': { message: tr('db.badSchema'), retryable: false },
-    'stale-other-tab': { message: tr('db.tabUpdated'), retryable: true },
-    'hub-pairing': { message: tr('db.initFail'), retryable: true },
-    unknown: { message: tr('db.initFail'), retryable: true }
-  };
-}
-
-/** Same keyword rules as `classifyInitError` in the web bridge. */
-function classifyInitError(err: unknown): DbInitFailure {
-  const detail = err instanceof Error ? err.message : String(err);
-  const lower = detail.toLowerCase();
-  let code: DbInitFailureCode = 'unknown';
-  if (lower.includes('wasm') || lower.includes('fetch') || lower.includes('network') || lower.includes('locatefile')) {
-    code = 'wasm-unavailable';
-  } else if (lower.includes('indexeddb') || lower.includes('idb') || lower.includes('transaction blocked')) {
-    code = 'storage-unavailable';
-  } else if (
-    lower.includes('schema') ||
-    lower.includes('no such column') ||
-    lower.includes('no such table') ||
-    lower.includes('syntax error') ||
-    lower.includes('table ')
-  ) {
-    code = 'schema-invalid';
-  } else if (
-    lower.includes('sqlite') ||
-    lower.includes('corrupt') ||
-    lower.includes('malformed') ||
-    lower.includes('not a database') ||
-    lower.includes('integrity') ||
-    lower.includes('quick_check')
-  ) {
-    code = 'corrupt-storage';
-  }
-  return { ...initFailureMessages()[code], code, detail };
-}
-
-/** Base64 encode without blowing the stack on multi-megabyte databases. */
-function bytesToBase64(bytes: Uint8Array): string {
-  const chunk = 0x8000;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-/** Base64 decode to fresh bytes. */
-function base64ToBytes(dataB64: string): Uint8Array {
-  const binary = atob(dataB64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-/** `a/b/c.mp4` joined onto a mounted directory, never escaping it. */
-function joinMountedPath(mountedPath: string, relativePath: string): string {
-  const base = mountedPath.replace(/\/+$/, '');
-  const rel = relativePath.replace(/^\/+/, '');
-  return `${base}/${rel}`;
-}
-
-/** Rejects `..` segments (and empty paths) before any native call sees them. */
-function isSafeRelativePath(relativePath: string): boolean {
-  const segments = relativePath.split('/').filter((s) => s.length > 0 && s !== '.');
-  return segments.length > 0 && !segments.some((s) => s === '..');
-}
-
-/** Recovery file name, e.g. `recovery-2026-12-09T20-31-00.sqlite`. */
 function recoveryFileName(now: Date): string {
   return `recovery-${now.toISOString().replace(/[:.]/g, '-')}.sqlite`;
 }
@@ -204,50 +66,42 @@ export interface TauriAdapterOptions {
   listen?: TauriListenFn;
 }
 
-export class TauriAdapter implements PlatformAdapter {
+// Adapter Tauri v2. Desviación deliberada del contrato (docs/tauri-hub.md §4.1): invoke es
+// async-only y las DAO llaman exec/run en síncrono, así que se mantiene un espejo sql.js
+// vivo en el webview (el mismo objeto que entrega el bridge web) y el archivo entero se
+// sincroniza con Rust en las fronteras ya async: openDatabase = db_init + db_export;
+// persist = db_import (valida cabecera, respalda, reemplaza atómico, revisión +1). Por eso
+// db_exec/db_run existen en Rust pero este adapter nunca los llama para el handle, y
+// export() es db.export() en vivo sobre el espejo, sin caché de bytes stale. Sin CAS
+// multi-pestaña: una sola instancia posee el archivo y persist nunca da StaleWriteError.
+// ensureFresh es no-op; los cambios del hub llegan por el evento hub-database-changed y
+// recargan el espejo. El matching de media replica las reglas de localMediaService sobre
+// nombres FileEntry (ese matcher está tipado sobre handles de navegador): ruta exacta,
+// nombre exacto, stem normalizado de media_url, stem del título; un nivel ambiguo nunca
+// adivina. Las URL asset:// no se revocan: revoke solo las olvida del conjunto emitido.
+export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
   readonly kind = 'tauri' as const;
 
   private readonly invokeFn: TauriInvokeFn;
   private readonly convertFileSrcFn: TauriConvertFileSrcFn;
   private readonly listenFn: TauriListenFn;
 
-  private db: Database | null = null;
-  private initPromise: Promise<void> | null = null;
-  private initState: InitState = 'idle';
-  private initFailure: DbInitFailure | null = null;
-  private storageState: StorageState = 'loading';
-  private lastError: string | null = null;
-  private lastPersistedAt: number | null = null;
   private persistedRevision = 0;
-  private dataRevision = 0;
-  private databaseSizeBytes = 0;
   private dbPath: string | null = null;
   private mountedDirectory: { name: string; path: string } | null = null;
   private issuedMediaUrls = new Set<string>();
-  private storageListeners = new Set<(report: StorageStatusReport) => void>();
-  private externalChangeListeners = new Set<() => void>();
   private hubListenerInstalled = false;
   private hubUnlisten: (() => void) | null = null;
 
   constructor(options: TauriAdapterOptions = {}) {
+    super();
     this.invokeFn = options.invoke ?? invokeTauri;
     this.convertFileSrcFn = options.convertFileSrc ?? convertFileSrcTauri;
     this.listenFn = options.listen ?? listenTauri;
   }
 
-  // --- Database ---------------------------------------------------------
 
-  public async openDatabase(): Promise<void> {
-    if (this.db) return;
-    if (!this.initPromise) {
-      this.initPromise = this.runOpen().finally(() => {
-        this.initPromise = null;
-      });
-    }
-    return this.initPromise;
-  }
-
-  private async runOpen(): Promise<void> {
+  protected async runOpen(): Promise<void> {
     this.initState = 'initializing';
     this.initFailure = null;
     this.setStorageState('loading');
@@ -278,7 +132,7 @@ export class TauriAdapter implements PlatformAdapter {
       this.db = null;
       this.initState = 'failed';
       this.initFailure =
-        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err);
+        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err, adapterLang);
       this.setStorageState(
         this.initFailure.code === 'corrupt-storage' ? 'corrupt-storage' : 'storage-unavailable',
         this.initFailure.detail || this.initFailure.message
@@ -289,11 +143,8 @@ export class TauriAdapter implements PlatformAdapter {
     }
   }
 
-  /**
-   * Opens the sql.js mirror from exported bytes. A zero-length export
-   * (defensive only: `db_init` applies the schema when fresh) falls back
-   * to a fresh local database built from the same DDL.
-   */
+  // Un export de longitud cero (defensivo: db_init ya aplica el esquema en fresco) cae a
+  // una base local nueva construida con el mismo DDL.
   private openMirror(SQL: SqlJsStatic, bytes: Uint8Array): Database {
     if (bytes.byteLength > 0 && isValidSqliteBuffer(bytes)) {
       const mirror = new SQL.Database(bytes);
@@ -306,57 +157,19 @@ export class TauriAdapter implements PlatformAdapter {
     return mirror;
   }
 
-  private async loadSqlJs(): Promise<SqlJsStatic> {
-    if (typeof window === 'undefined') return initSqlJs();
-    return initSqlJs({
-      locateFile: (file: string) =>
-        resolveSqliteWasmUrl(deployedSqliteWasmFilename(file), document.baseURI)
-    });
-  }
-
-  public getInitState(): InitState {
-    return this.initState;
-  }
-
-  public getInitFailure(): DbInitFailure | null {
-    return this.initFailure;
-  }
-
   public setLanguage(lang: LanguageCode): void {
     adapterLang = lang;
+    this.lang = lang;
     setPlatformAdapterLanguage(lang);
   }
 
-  public getDatabase(): DatabaseHandle {
-    if (!this.db) {
-      if (this.initState === 'failed' || this.initFailure) {
-        throw new DatabaseInitializationError(
-          this.initFailure || { ...initFailureMessages().unknown, code: 'unknown' }
-        );
-      }
-      throw new DatabaseInitializationError({
-        ...initFailureMessages()['storage-unavailable'],
-        code: 'storage-unavailable',
-        detail: translateKey(adapterLang, 'db.earlyAccess')
-      });
-    }
-    return this.db;
-  }
-
-  public async ensureInitialized(): Promise<DatabaseHandle> {
-    await this.openDatabase();
-    return this.getDatabase();
-  }
-
+  // No-op por diseño: el archivo nativo es la verdad y esta instancia lo posee.
   public async ensureFresh(): Promise<void> {
-    // No-op by design: the native file is the truth and this instance
-    // owns it; hub changes arrive through the `hub-database-changed`
-    // event and reload the mirror there.
   }
 
   public async persist(): Promise<void> {
     if (!this.db) return;
-    // Every persist attempt invalidates derived caches, win or lose.
+    // Todo intento de persist invalida las cachés derivadas, gane o pierda.
     this.dataRevision += 1;
     this.setStorageState('persisting');
     try {
@@ -376,14 +189,6 @@ export class TauriAdapter implements PlatformAdapter {
       );
       throw err;
     }
-  }
-
-  public exportDatabase(): Uint8Array {
-    const db = this.getDatabase();
-    const bytes = db.export();
-    this.databaseSizeBytes = bytes.byteLength;
-    db.run('PRAGMA foreign_keys = ON;');
-    return bytes;
   }
 
   public async importDatabase(bytes: Uint8Array): Promise<void> {
@@ -416,47 +221,6 @@ export class TauriAdapter implements PlatformAdapter {
 
   public getRevision(): number {
     return this.persistedRevision;
-  }
-
-  public getDataRevision(): number {
-    return this.dataRevision;
-  }
-
-  public onExternalChange(cb: () => void): () => void {
-    this.externalChangeListeners.add(cb);
-    return () => {
-      this.externalChangeListeners.delete(cb);
-    };
-  }
-
-  public subscribeStorage(listener: (report: StorageStatusReport) => void): () => void {
-    this.storageListeners.add(listener);
-    listener(this.getStorageReport());
-    return () => {
-      this.storageListeners.delete(listener);
-    };
-  }
-
-  public getStorageReport(): StorageStatusReport {
-    return {
-      state: this.storageState,
-      hasIndexedDB: false,
-      isPersistentGranted: true,
-      lastPersistedTimestamp: this.lastPersistedAt,
-      lastError: this.lastError,
-      approximateStorageBytes: this.databaseSizeBytes,
-      databaseSizeBytes: this.databaseSizeBytes,
-      hasUnsavedStaleEdit: false
-    };
-  }
-
-  public async getStorageEstimate(): Promise<{ usage?: number; quota?: number } | null> {
-    return { usage: this.databaseSizeBytes, quota: undefined };
-  }
-
-  public async requestPersistentStorage(): Promise<boolean> {
-    // The native file is persistent by construction.
-    return true;
   }
 
   public async resetDemo(presetId: DemoPresetId = 'full'): Promise<void> {
@@ -499,7 +263,6 @@ export class TauriAdapter implements PlatformAdapter {
       name,
       data_b64: bytesToBase64(bytes)
     }) as { path: string | null };
-    // A null path means the user cancelled the save dialog: silent, as on web.
     if (!result.path) return null;
     return name;
   }
@@ -508,7 +271,6 @@ export class TauriAdapter implements PlatformAdapter {
     return this.db;
   }
 
-  // --- Files --------------------------------------------------------------
 
   public supportsDirectoryPick(): boolean {
     return true;
@@ -553,7 +315,6 @@ export class TauriAdapter implements PlatformAdapter {
     await this.invokeFn('fs_write_file', { name, data_b64: bytesToBase64(bytes) });
   }
 
-  // --- Media --------------------------------------------------------------
 
   public async mediaUrl(ref: MediaRef): Promise<string> {
     if (!this.mountedDirectory) {
@@ -592,8 +353,6 @@ export class TauriAdapter implements PlatformAdapter {
   }
 
   public revokeMediaUrl(url: string): void {
-    // `asset://` URLs are not revocable; forgetting the URL is the whole
-    // operation. Unknown URLs are ignored, never revoked blindly.
     this.issuedMediaUrls.delete(url);
   }
 
@@ -605,7 +364,6 @@ export class TauriAdapter implements PlatformAdapter {
     return this.mountedDirectory ? this.mountedDirectory.name : null;
   }
 
-  // --- Desktop hub only -----------------------------------------------------
 
   public async getHubLanUrl(): Promise<{ url: string; pairingCode: string } | null> {
     const info = await this.invokeFn('hub_info') as {
@@ -616,23 +374,6 @@ export class TauriAdapter implements PlatformAdapter {
     return { url: info.url, pairingCode: info.pairing_code };
   }
 
-  // --- Internals ------------------------------------------------------------
-
-  private setStorageState(state: StorageState, error: string | null = null): void {
-    this.storageState = state;
-    this.lastError = error;
-    if (state === 'persisted') {
-      this.lastPersistedAt = Date.now();
-    }
-    const report = this.getStorageReport();
-    for (const listener of this.storageListeners) {
-      try {
-        listener(report);
-      } catch (err) {
-        console.error('Error in storage state listener:', err);
-      }
-    }
-  }
 
   private async installHubListener(): Promise<void> {
     if (this.hubListenerInstalled) return;
@@ -642,14 +383,10 @@ export class TauriAdapter implements PlatformAdapter {
         void this.reloadFromHubChange();
       });
     } catch {
-      // The event channel is best-effort: without it the desktop instance
-      // simply does not auto-reload after a phone write (a restart or a
-      // manual reload still picks the file up).
       this.hubListenerInstalled = false;
     }
   }
 
-  /** Reloads the mirror after the hub server replaced the native file. */
   private async reloadFromHubChange(): Promise<void> {
     if (!this.db) return;
     try {
@@ -667,19 +404,12 @@ export class TauriAdapter implements PlatformAdapter {
       this.databaseSizeBytes = exported.size_bytes;
       this.dataRevision += 1;
       this.setStorageState('ready');
-      for (const cb of this.externalChangeListeners) {
-        try {
-          cb();
-        } catch (err) {
-          console.error('Error in external-change listener:', err);
-        }
-      }
+      this.emitExternalChange();
     } catch (err) {
       console.error('Failed to reload the database after a hub change:', err);
     }
   }
 
-  /** Media files inside the mounted directory, via one `fs_list_directory`. */
   private async listMountedFiles(): Promise<FileEntry[]> {
     if (!this.mountedDirectory) return [];
     const entries = await this.invokeFn('fs_list_directory', {
@@ -688,7 +418,6 @@ export class TauriAdapter implements PlatformAdapter {
     return entries.filter((entry) => entry.kind === 'file' && isSupportedMedia(entry.name));
   }
 
-  /** The lesson's `media_url` / title, or null when the lesson is unknown. */
   private findLessonMedia(lessonId: string): LessonMediaRow | null {
     if (!this.db) return null;
     const res = this.db.exec('SELECT id, title, media_url FROM lesson WHERE id = ?', [lessonId]);
@@ -702,5 +431,4 @@ export class TauriAdapter implements PlatformAdapter {
   }
 }
 
-/** The adapter the app uses on desktop. */
 export const tauriAdapter = new TauriAdapter();

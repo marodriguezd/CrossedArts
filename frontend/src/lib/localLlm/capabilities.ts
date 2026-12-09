@@ -1,9 +1,5 @@
 /**
- * Detects a failure that is SPECIFIC to the WebGPU execution path.
- *
- * Used to decide automatic degradation to CPU/WASM. Shader/validation errors,
- * lost devices and GPU memory pressure all qualify; a network, storage or
- * programming error does not, and must never be masked by a fallback.
+ * Detects a failure that is SPECIFIC to the WebGPU execution path. Used to decide automatic degradation to CPU/WASM. Shader/validation errors, lost devices and GPU memory pressure all qualify; a network, storage or programming error does not.
  */
 export function isWebGpuFatalError(error: unknown): boolean {
   const raw = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
@@ -36,21 +32,15 @@ export interface WebGPUCapabilityReport {
   adapterInfo?: string;
   reason?: string;
   /**
-   * Features EXPLICITLY reported by the adapter. `undefined` means unknown:
-   * model selection will not assume support. Diagnostics only.
+   * Features EXPLICITLY reported by the adapter. `undefined` means unknown: model selection will not assume support. Diagnostics only.
    */
   supportedFeatures?: string[];
   /**
-   * Conservative tier hint derived from generous adapter limits. NOT a VRAM
-   * measurement: browsers never expose it.
+   * Conservative tier hint derived from generous adapter limits. NOT a VRAM measurement: browsers never expose it.
    */
   deviceTier?: 'high' | 'unknown';
 }
 
-/**
- * Deterministically detects whether the browser and hardware support WebGPU.
- * In GPU-less environments (or Node.js) it cleanly reports 'unsupported'.
- */
 export async function detectWebGPUCapability(): Promise<WebGPUCapabilityReport> {
   const hasWasm = typeof WebAssembly !== 'undefined';
 
@@ -98,11 +88,9 @@ export async function detectWebGPUCapability(): Promise<WebGPUCapabilityReport> 
           adapterInfo = `${info.vendor || ''} ${info.architecture || ''} ${info.device || ''}`.trim();
         }
       } catch {
-        // Ignore failure while reading adapter details
       }
     }
 
-    // Explicitly supported features (when the adapter exposes them).
     let supportedFeatures: string[] | undefined;
     try {
       const features = (adapter as any).features;
@@ -110,11 +98,8 @@ export async function detectWebGPUCapability(): Promise<WebGPUCapabilityReport> 
         supportedFeatures = Array.from(features as Set<string>);
       }
     } catch {
-      /* Unreadable features: treated as unknown. */
     }
 
-    // Conservative tier hint: only with generous explicit limits. Not exact
-    // VRAM; hence the default is 'unknown'.
     let deviceTier: 'high' | 'unknown' = 'unknown';
     try {
       const limits = (adapter as any).limits;
@@ -129,7 +114,6 @@ export async function detectWebGPUCapability(): Promise<WebGPUCapabilityReport> 
         deviceTier = 'high';
       }
     } catch {
-      /* Unreadable limits: the conservative profile is kept. */
     }
 
     return {

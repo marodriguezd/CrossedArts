@@ -4,11 +4,7 @@ import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
 import { SCHEMA_SQL } from '../src/db/schema.ts';
 
-/**
- * Iteración 35 — El trabajo práctico es evidencia del estudiante: borrar su
- * recurso o lección NO debe destruirlo. Los vínculos usan ON DELETE SET NULL y
- * las bases antiguas (con CASCADE) se reconstruyen conservando sus filas.
- */
+// Iteración 35 — El trabajo práctico es evidencia del estudiante: borrar su recurso o lección NO debe destruirlo. Los vínculos usan ON DELETE SET NULL y las bases antiguas (con CASCADE) se reconstruyen conservando sus filas.
 
 test('35.1 el DDL canónico del trabajo práctico usa SET NULL, nunca CASCADE', () => {
   const practiceDdl = SCHEMA_SQL.slice(

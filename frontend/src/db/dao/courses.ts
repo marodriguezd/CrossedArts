@@ -1,6 +1,3 @@
-/**
- * Courses: courses, modules, lessons, course packages export/import, workspace queries.
- */
 import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
 import type {
   Course,
@@ -35,14 +32,9 @@ import { flashcardDao } from './flashcards.ts';
 import { practiceWorkDao } from './practiceWork.ts';
 import { graphDao } from './graph.ts';
 
-/**
- * Recomputes the denormalized course totals after a lesson or module change.
- *
- * Deliberately NOT part of the `courseDao` or `dao` façade: it writes without
- * persisting, and invariant §2 says every modification persists. Every internal
- * caller persists right after, so the recalculation travels with the operation
- * that caused it.
- */
+// NO forma parte de la fachada a propósito: escribe sin persistir (la invariante exige
+// persistir toda modificación) y cada llamante interno persiste justo después, así que
+// el recálculo viaja con la operación que lo causó.
 async function recalculateCourseTotals(courseId: string): Promise<void> {
   const db = platformAdapter.getDatabase();
   const res = db.exec(`
@@ -57,10 +49,6 @@ async function recalculateCourseTotals(courseId: string): Promise<void> {
   );
 }
 
-/**
- * Attaches modules and lessons to the given courses with exactly TWO queries,
- * whatever the number of courses.
- */
 function attachCourseHierarchy(
   db: DatabaseHandle,
   courses: Course[]
@@ -167,7 +155,6 @@ export const courseDao = {
       'UPDATE lesson SET is_completed = ? WHERE id = ?',
       [completed ? 1 : 0, lessonId]
     );
-    // Keep the course denormalized totals in sync
     const courseRes = db.exec('SELECT m.course_id FROM lesson l JOIN module m ON l.module_id = m.id WHERE l.id = ?', [lessonId]);
     if (courseRes.length && courseRes[0].values.length) {
       await recalculateCourseTotals(String(courseRes[0].values[0][0]));
@@ -326,7 +313,6 @@ export const courseDao = {
     const reordered = [...ordered];
     [reordered[index], reordered[swapIndex]] = [reordered[swapIndex], reordered[index]];
 
-    // Renumber to 1..N, guaranteeing no duplicate positions.
     for (let i = 0; i < reordered.length; i++) {
       db.run('UPDATE lesson SET order_index = ? WHERE id = ?', [i + 1, reordered[i].id]);
     }
@@ -366,6 +352,10 @@ export const courseDao = {
     const last = lessons[lessons.length - 1];
     return { lesson: last.lesson, moduleTitle: last.moduleTitle, allCompleted: true };
   },
+  // Las notas del workspace son estrictamente de ESTA lección: reutilizar
+  // getNotesForResource(courseId, lessonId) mezclaría notas de lecciones hermanas que
+  // comparten resource_id. «Actividad» = contenido propio, notas, tarjetas o relaciones
+  // explícitas del usuario; la mera pertenencia estructural no inventa porcentaje.
   async getLessonWorkspace(lessonId: string): Promise<LessonWorkspace | null> {
     const lesson = await courseDao.getLessonById(lessonId);
     if (!lesson) return null;
@@ -387,9 +377,6 @@ export const courseDao = {
       flashcardCount = fcRes.length ? Number(fcRes[0].values[0][0]) || 0 : 0;
     }
 
-    // Workspace notes must belong strictly to THIS lesson. Reusing
-    // `getNotesForResource(courseId, lessonId)` would mix in notes from sibling
-    // lessons sharing the `resource_id`.
     const notes = await noteDao.getNotesForLesson(lessonId);
     const flashcards = await flashcardDao.getFlashcardsForLesson(lessonId);
     const related = await graphDao.getRelatedKnowledge(lessonId);
@@ -398,9 +385,6 @@ export const courseDao = {
     const concepts = related.filter(r => r.type === 'concept');
     const relatedBooks = related.filter(r => r.type === 'book');
 
-    // "Activity" means own content, notes, cards, or user-created explicit
-    // relations. Mere structural membership (sitting in a module/course) counts
-    // as no progress, so no meaningless percentage is invented.
     const hasOwnContent = Boolean(lesson.content && lesson.content.trim().length > 0);
     const hasExplicitRelation = related.some(r => !r.derived);
     const hasActivity = hasOwnContent || notes.length > 0 || flashcards.length > 0 || hasExplicitRelation;
@@ -441,16 +425,9 @@ export const courseDao = {
     await graphDao.pruneDanglingConnections();
     await platformAdapter.persist();
   },
-  /**
-   * What deleting this course removes and what survives it, so the confirm
-   * dialog can warn with exact numbers instead of a generic "this cannot be
-   * undone".
-   *
-   * Removed with the course: its modules, its lessons, and every flashcard
-   * anchored to it (`flashcard.resource_id … ON DELETE CASCADE`, with all
-   * SM-2 progress). Surviving, unlinked: notes and practice work anchored
-   * to it (both anchors are `ON DELETE SET NULL`).
-   */
+  // Lo que se va: módulos, lecciones y flashcards ancladas (CASCADE, con su progreso SM-2).
+  // Lo que sobrevive desvinculado: notas y práctica (SET NULL). Para que el diálogo de
+  // confirmación avise con números exactos.
   async getCourseDeletionImpact(id: string): Promise<{ modules: number; lessons: number; flashcards: number; notes: number; practiceWork: number }> {
     const db = platformAdapter.getDatabase();
     const count = (sql: string, params: unknown[] = [id]): number => {
@@ -465,14 +442,9 @@ export const courseDao = {
       practiceWork: count('SELECT COUNT(*) FROM practice_work WHERE resource_id = ?')
     };
   },
-  /**
-   * Deletes the course AND its flashcards. Deliberately kept as CASCADE,
-   * not SET NULL: the audit's fix for this is an explicit warning with the
-   * card count (see `getCourseDeletionImpact` + `describeDestructiveAction`),
-   * not silent orphaning — orphaned SM-2 cards without a course would keep
-   * surfacing in review queues with no context to study them from. The
-   * caller must show that warning before calling this.
-   */
+  // CASCADE deliberado, no SET NULL: tarjetas SM-2 huérfanas sin curso seguirían saliendo
+  // en repasos sin contexto. La corrección es el aviso previo con el conteo
+  // (getCourseDeletionImpact), no huérfanar en silencio. El llamante DEBE mostrarlo antes.
   async deleteCourse(id: string): Promise<void> {
     const db = platformAdapter.getDatabase();
     db.run('DELETE FROM learning_resource WHERE id = ?', [id]);
@@ -577,12 +549,14 @@ export const courseDao = {
 
     return buildCoursePackage({ resource, course, book, modules, lessons, practiceWork });
   },
+  // Validar antes de CUALQUIER escritura: la DAO debe ser segura también para llamantes
+  // directos, no solo vía UI. Todo el import va en UNA transacción (G1): antes, un fallo a
+  // mitad dejaba el import parcial en memoria y el siguiente persist() lo consolidaba. El
+  // foreign_key_check corre antes de COMMIT aunque los chequeos previos deberían haber
+  // cogido toda referencia colgante.
   async importCoursePackage(
     pkg: CoursePackage
   ): Promise<{ created: number; skipped: number; conflicts: CoursePackageConflict[] }> {
-    // Validate before ANY write: the UI validates too, but the DAO must be
-    // safe for direct callers as well. A malformed package fails here, with
-    // a readable error, instead of halfway through the inserts.
     const validation = validateCoursePackage(pkg, daoLang());
     if (!validation.valid) {
       throw new Error(validation.error ?? translateKey(daoLang(), 'pkg.badFormat'));
@@ -612,16 +586,11 @@ export const courseDao = {
           for (const r of found[0].values) existing.add(String(r[0]));
         }
       } catch {
-        // Missing table on an old database: schema migration will create it.
       }
     }
 
     const plan = planCoursePackageImport(pkg, existing);
 
-    // Conflicts: locally existing IDs with DIFFERENT content. Import is additive
-    // and local content always wins, so a conflict changes nothing written; it is
-    // only reported to keep the result deterministic and visible (never a silent
-    // loss).
     const localSignatures = new Map<string, string>();
     const readSignatures = (sql: string, build: (row: any[]) => string) => {
       const res = db.exec(sql, allIds);
@@ -653,11 +622,6 @@ export const courseDao = {
     );
     const conflicts = detectCoursePackageConflicts(pkg, localSignatures);
 
-    // Pre-write check only the database can answer: a module hangs off
-    // `course(id)`, so modules can only be created when the course row will
-    // exist — either imported with this package or already local. Failing
-    // here writes nothing; failing at the module INSERT would only be caught
-    // by the transaction below.
     const modulesToCreate = (pkg.modules || []).filter((m) => !existing.has(m.id));
     if (modulesToCreate.length > 0) {
       let courseWillExist = pkg.course != null && !existing.has(pkg.resource.id);
@@ -670,9 +634,6 @@ export const courseDao = {
       }
     }
 
-    // G1: every write runs inside ONE transaction. A failure halfway used to
-    // leave the partial import in memory and the next persist() consolidated
-    // it; now the transaction rolls back and nothing is written.
     db.run('BEGIN TRANSACTION;');
     try {
       if (!existing.has(pkg.resource.id)) {
@@ -749,9 +710,6 @@ export const courseDao = {
         );
       }
 
-      // Belt and braces: the pre-write checks above should have caught every
-      // dangling reference, but the check runs before COMMIT either way, so a
-      // foreign-key violation can never slip into a committed import.
       const fk = db.exec('PRAGMA foreign_key_check;');
       if (fk.length && fk[0].values.length > 0) {
         throw new Error(translateKey(daoLang(), 'dao.err.unsafeRef'));

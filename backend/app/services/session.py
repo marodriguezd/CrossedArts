@@ -54,16 +54,7 @@ class SessionService:
         mode: str = "flashcards",
         scope: Optional[str] = None
     ) -> LearningSession:
-        """
-        Create and initialize a new study session.
-
-        Domain contract (mirrors the frontend SQLite WASM, single rule in
-        `resolve_session_scope`): the session is scoped to a LESSON, a RESOURCE,
-        or is GLOBAL (anchorless cross-library review). Scope derives from
-        anchors and may be declared explicitly to remove ambiguity; an incoherent
-        declared scope is a domain error. References are verified so no ghost
-        sessions point at nonexistent IDs.
-        """
+        """Create and initialize a new study session. Scope (lesson/resource/global) derives from the anchors via `resolve_session_scope`; an incoherent declared scope is a domain error and anchors are verified."""
         derived_scope = resolve_session_scope(resource_id, lesson_id)
 
         if scope is not None and scope != derived_scope:
@@ -107,12 +98,7 @@ class SessionService:
 
     @staticmethod
     def update_session_heartbeat(db: Session, session_id: uuid.UUID) -> LearningSession:
-        """
-        Record a heartbeat, updating elapsed duration dynamically while skipping
-        idle time when the system was suspended. A post-finalization heartbeat
-        neither reopens nor rewrites the session: a finalized session's end mark
-        is immutable.
-        """
+        """Record a heartbeat, updating elapsed duration while skipping idle/suspended time. A post-finalization heartbeat neither reopens nor rewrites the session."""
         session = db.get(LearningSession, session_id)
         if not session:
             raise SessionNotFoundError(f"Sesión con ID {session_id} no encontrada.")
@@ -123,8 +109,6 @@ class SessionService:
         now = utc_now_naive()
         if session.ended_at:
             delta_last_active = now - session.ended_at
-            # Past 300 s (5 min) since the last heartbeat, assume the machine was
-            # suspended/idle and discount that time.
             if delta_last_active.total_seconds() >= 300:
                 inactive_time = delta_last_active - timedelta(seconds=10)
                 session.inactive_seconds += int(inactive_time.total_seconds())
@@ -141,21 +125,12 @@ class SessionService:
 
     @staticmethod
     def end_session(db: Session, session_id: uuid.UUID) -> LearningSession:
-        """
-        Finalize a study session, storing the end timestamp and net duration.
-
-        IDEMPOTENT: ending an already-ended session changes neither its end mark
-        nor its duration, and never re-applies the goal update. Retrying
-        `POST /end` (network timeout, double click, client retry) is safe and
-        returns exactly the same result.
-        """
+        """Finalize a study session, storing the end timestamp and net duration. IDEMPOTENT: re-ending changes neither the end mark nor the duration and never re-applies the goal update."""
         session = db.get(LearningSession, session_id)
         if not session:
             raise SessionNotFoundError(f"Sesión con ID {session_id} no encontrada.")
 
         if session.finalized:
-            # Already finalized: return the persisted result without recomputing
-            # duration or firing goal side effects again.
             return session
 
         session.ended_at = utc_now_naive()
@@ -167,7 +142,6 @@ class SessionService:
         db.add(session)
         db.flush()
 
-        # Fire the goal update.
         from backend.app.services.workflow import WorkflowService
         WorkflowService.trigger_goal_update_from_activity(
             db,
@@ -206,7 +180,6 @@ class SessionService:
         """
         Return study minutes aggregated by date (YYYY-MM-DD).
         """
-        # On SQLite, func.date extracts the date from the started_at DateTime.
         stmt = (
             select(
                 func.date(LearningSession.started_at).label("study_date"),
@@ -216,7 +189,6 @@ class SessionService:
             .order_by("study_date")
         )
         results = db.execute(stmt).all()
-        # Convertir a objetos datetime.date para retornar una interfaz limpia
         study_dates = []
         for row in results:
             if row[0] is None:

@@ -1,14 +1,6 @@
 import { zipSync, strToU8, zlibSync } from 'fflate';
 
-/**
- * Fixtures reales para los tests de ingestión.
- *
- * Los tests anteriores usaban "PDFs" que no eran PDFs de verdad (sin xref,
- * sin tabla de objetos), de modo que sólo el scraper a mano los aceptaba. Aquí
- * se construyen documentos sintácticamente válidos —con tabla xref, streams
- * comprimidos con FlateDecode, codificaciones y EPUB ZIP reales— para ejercitar
- * el parser del mismo modo que lo haría un archivo del usuario.
- */
+// Fixtures reales para los tests de ingestión.
 
 export interface MockFile {
   name: string;
@@ -48,10 +40,7 @@ export interface BuildPdfOptions {
   imageOnly?: boolean;
 }
 
-/**
- * Construye un PDF 1.4 mínimo pero sintácticamente correcto, con tabla xref
- * válida. Cada elemento de `pages` es el texto de una página.
- */
+// Construye un PDF 1.4 mínimo pero sintácticamente correcto, con tabla xref válida. Cada elemento de `pages` es el texto de una página.
 export function buildPdf(pages: string[], options: BuildPdfOptions = {}): Uint8Array {
   const { compress = false, encrypt = false, encoding = 'Standard', hexStrings = false } = options;
   const objects: string[] = [];
@@ -105,8 +94,7 @@ export function buildPdf(pages: string[], options: BuildPdfOptions = {}): Uint8A
     encryptRef = ` /Encrypt ${objects.length} 0 R`;
   }
 
-  // El basurero previo desplaza todas las posiciones absolutas del archivo, así
-  // que se genera primero para que la tabla xref siga siendo correcta.
+  // El basurero previo desplaza todas las posiciones absolutas del archivo, así que se genera primero para que la tabla xref siga siendo correcta.
   const prefix = options.leadingGarbage ? '% basura de preambulo\n'.repeat(5) : '';
 
   let output = `${prefix}%PDF-1.4\n`;
@@ -144,9 +132,7 @@ export interface BuildEpubOptions {
   extraEntries?: Record<string, Uint8Array>;
 }
 
-/**
- * Construye un EPUB (contenedor ZIP OCF) real y comprimido.
- */
+// Construye un EPUB (contenedor ZIP OCF) real y comprimido.
 export function buildEpub(options: BuildEpubOptions = {}): Uint8Array {
   const opfDir = options.opfDir ?? 'OEBPS';
   const opfPath = options.opfPath ?? `${opfDir}/content.opf`;
@@ -189,8 +175,7 @@ export function buildEpub(options: BuildEpubOptions = {}): Uint8Array {
 </package>`);
 
   for (const chapter of chapters) {
-    // El href del manifest puede venir percent-encoded; la entrada ZIP real usa
-    // el nombre ya decodificado (es lo que hace un EPUB de verdad).
+    // El href del manifest puede venir percent-encoded; la entrada ZIP real usa el nombre ya decodificado (es lo que hace un EPUB de verdad).
     const resolved = resolveForFixture(opfDir, decodeHref(chapter.href));
     files[resolved] = strToU8(chapter.html);
   }

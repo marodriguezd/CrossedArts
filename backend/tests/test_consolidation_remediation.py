@@ -368,11 +368,7 @@ def test_dashboard_recent_activity_only_lists_finalized_sessions(db: Session, cl
 
 
 def test_dashboard_recent_activity_lists_a_standalone_note(db: Session, client: TestClient):
-    """A note with no resource (resource_id NULL) is valid state, not a 500.
-
-    Its OWN title is the headline: no placeholder resource, no invented
-    `resource_type`, no borrowed `resource_title`.
-    """
+    """A note with no resource (resource_id NULL) is valid state, not a 500."""
     standalone = NoteService.create_note(db, None, "Idea suelta")
 
     response = client.get("/api/v1/dashboard/recent-activity")

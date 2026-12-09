@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { makeCatalogInput as catalogInput } from './helpers/paletteFixtures.ts';
 
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
@@ -14,23 +15,6 @@ import {
 
 const readSource = (relative: string): string =>
   readFileSync(new URL(relative, import.meta.url), 'utf8');
-
-/** Catálogo mínimo válido, con el trabajo práctico vacío salvo que se indique. */
-function catalogInput(overrides: Partial<PaletteCatalogInput> = {}): PaletteCatalogInput {
-  return {
-    courses: [],
-    books: [],
-    notes: [],
-    lessons: [],
-    concepts: [],
-    resources: [],
-    practiceWork: [],
-    pendingReviews: 0,
-    continueTarget: null,
-    isDarkTheme: false,
-    ...overrides
-  };
-}
 
 /* -------------------------------------------------------------------------- */
 /* 35.x — Estado deshabilitado de los controles sólidos                        */
@@ -100,8 +84,7 @@ test('35.2 no solid accent control keeps the old faint disabled opacity', () => 
 test('35.3 the graph legend stays compact on narrow viewports without losing information', () => {
   const source = readSource('../src/pages/KnowledgeGraph.tsx');
 
-  // Se ancla a ambos lados en móvil y se limita en escritorio: envuelve en menos
-  // líneas en vez de crecer en alto sobre el lienzo.
+  // Se ancla a ambos lados en móvil y se limita en escritorio: envuelve en menos líneas en vez de crecer en alto sobre el lienzo.
   assert.ok(source.includes('absolute bottom-3 left-3 right-3'), 'Debe anclarse a ambos lados en móvil');
   assert.ok(source.includes('sm:max-w-[26rem]'), 'Debe limitar su ancho en escritorio');
 
@@ -139,9 +122,7 @@ test('35.4 metadata shapes are declared per node kind and cover every kind', () 
     'El mapa por tipo debe incluir el trabajo práctico'
   );
 
-  // Ancla en tiempo de ejecución: la lista de tipos con etiqueta debe coincidir
-  // con los tipos que `GraphNodeMetaByKind` declara (si se añade un tipo al
-  // grafo sin su forma de metadatos, TypeScript ya falla).
+  // Ancla en tiempo de ejecución: la lista de tipos con etiqueta debe coincidir con los tipos que `GraphNodeMetaByKind` declara (si se añade un tipo al grafo sin su forma de metadatos, TypeScript ya falla).
   assert.deepEqual(Object.keys(GRAPH_NODE_LABELS).sort(), [
     'book',
     'concept',
@@ -200,8 +181,7 @@ test('35.6 the palette finds practice work by title, description and kind', () =
   const items = buildPaletteCatalog(catalogInput({ practiceWork: PRACTICA }));
   const catalog = { items };
 
-  // El ranking vive en la paleta; basta comprobar que el elemento existe y que
-  // su cuerpo indexable incluye la descripción (mismo mecanismo que las notas).
+  // El ranking vive en la paleta; basta comprobar que el elemento existe y que su cuerpo indexable incluye la descripción (mismo mecanismo que las notas).
   const withContext = items.find((item) => item.id === 'practica:pw1');
   assert.ok(withContext!.body && withContext!.body.includes('hook'), 'La descripción debe ser buscable');
   assert.ok(withContext!.keywords?.includes('Código'), 'El tipo en español debe ser buscable');

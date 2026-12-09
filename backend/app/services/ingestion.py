@@ -28,7 +28,6 @@ class IngestionError(DomainError):
     http_status = 400
 
 
-# Extensiones soportadas por tipo
 MEDIA_EXTENSIONS = {
     "video": [".mp4", ".webm", ".mov", ".mkv", ".avi"],
     "pdf": [".pdf"],
@@ -100,7 +99,7 @@ class IngestionService:
                     if mtype in media_files:
                         media_files[mtype].append(item.name)
 
-        # Recursively scan subdirectories for media (max 3 levels, DoS guard).
+        # Máx. 3 niveles de recursión: guarda DoS.
         def scan_recursive(dir_path: Path, current_depth: int):
             nonlocal total_files
             if current_depth > 3:
@@ -149,7 +148,6 @@ class IngestionService:
         if not source.exists() or not source.is_dir():
             raise ValueError(f"El directorio '{request.source_path}' no existe o no es un directorio válido.")
 
-        # Verificar que no exista ya un recurso con este source_path
         stmt = select(LearningResource).where(LearningResource.source_path == str(source.resolve()))
         existing = self.db.scalars(stmt).first()
         if existing:
@@ -180,7 +178,6 @@ class IngestionService:
                                 manager.extract_and_index(aid, commit=True)
                             except Exception as e:
                                 logger.error("Error en extracción en segundo plano para asset %s: %s", aid, e)
-                        # Reindexar embeddings
                         EmbeddingService.index_all_unindexed(db_local)
                     except Exception as e:
                         logger.error("Error inesperado en extracción en segundo plano: %s", e)
@@ -207,8 +204,7 @@ class IngestionService:
         dest_file = dest_dir / source_file.name
         source_resolved = source_file.resolve()
 
-        # Preserve identical basenames from different source folders without
-        # silently pointing two lessons at the first physical file.
+        # Basenames idénticos de carpetas distintas no deben apuntar dos lecciones al primer fichero.
         if os.path.lexists(dest_file):
             try:
                 existing_resolved = Path(os.path.realpath(dest_file))
@@ -233,7 +229,6 @@ class IngestionService:
 
     def _import_course(self, request: ImportResourceRequest, source: Path, background_tasks: Optional[Any] = None) -> ImportResultResponse:
         """Import a course with modules and lessons from the folder structure."""
-        # Parsear dificultad
         diff_str = request.difficulty.upper()
         difficulty = CourseDifficulty[diff_str] if diff_str in CourseDifficulty.__members__ else CourseDifficulty.BEGINNER
 
@@ -256,11 +251,9 @@ class IngestionService:
         warnings: List[str] = []
         all_exts = _get_all_extensions()
 
-        # Directorio destino para almacenamiento (si aplica symlink/copy)
         storage_base = settings.media_dir / str(course.id)
 
         if request.structure_strategy == StructureStrategy.AUTO_HIERARCHICAL:
-            # Treat subdirectories as modules.
             subdirs = sorted([d for d in source.iterdir() if d.is_dir() and not d.name.startswith('.')])
 
             if subdirs:
@@ -275,7 +268,6 @@ class IngestionService:
                     self.db.flush()
                     modules_created += 1
 
-                    # Buscar archivos multimedia en este subdirectorio de forma recursiva
                     media_files = sorted([
                         f for f in subdir.rglob("*")
                         if f.is_file() and f.suffix.lower() in all_exts
@@ -312,10 +304,8 @@ class IngestionService:
                         self.db.flush()
                         assets_created += 1
 
-                        # Queue automatic metadata extraction + indexing.
                         self._register_asset_for_extraction(asset.id, background_tasks)
 
-                # Also handle loose files at the source root.
                 root_media = sorted([
                     f for f in source.iterdir()
                     if f.is_file() and f.suffix.lower() in all_exts
@@ -362,15 +352,12 @@ class IngestionService:
                         self.db.flush()
                         assets_created += 1
 
-                        # Queue automatic metadata extraction + indexing.
                         self._register_asset_for_extraction(asset.id, background_tasks)
             else:
-                # No hay subdirectorios, tratar como flat
                 modules_created, lessons_created, assets_created, warnings = self._create_flat_module(
                     course, source, request.storage_strategy, storage_base, all_exts, warnings, background_tasks
                 )
         else:
-            # Explicit FLAT strategy.
             modules_created, lessons_created, assets_created, warnings = self._create_flat_module(
                 course, source, request.storage_strategy, storage_base, all_exts, warnings, background_tasks
             )
@@ -406,7 +393,6 @@ class IngestionService:
         self.db.flush()
         modules_created = 1
 
-        # Recopilar TODOS los archivos multimedia recursivamente
         media_files = []
         for root_dir, _, files in os.walk(source):
             for f in sorted(files):
@@ -447,7 +433,6 @@ class IngestionService:
             self.db.flush()
             assets_created += 1
 
-            # Queue automatic metadata extraction + indexing.
             self._register_asset_for_extraction(asset.id, background_tasks)
 
         if not media_files:
@@ -476,14 +461,12 @@ class IngestionService:
         storage_base = settings.media_dir / str(book.id)
         book_exts = set(MEDIA_EXTENSIONS["pdf"] + MEDIA_EXTENSIONS["epub"])
 
-        # Find book files in the folder (root level first).
         book_files = sorted([
             f for f in source.iterdir()
             if f.is_file() and f.suffix.lower() in book_exts
         ])
 
         if not book_files:
-            # Fall back to a recursive search when the root is empty.
             for root_dir, _, files in os.walk(source):
                 for f in sorted(files):
                     fp = Path(root_dir) / f
@@ -509,7 +492,6 @@ class IngestionService:
             self.db.flush()
             assets_created += 1
 
-            # Queue automatic metadata extraction + indexing.
             self._register_asset_for_extraction(asset.id, background_tasks)
 
         if not book_files:

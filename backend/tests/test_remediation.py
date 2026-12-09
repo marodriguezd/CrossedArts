@@ -73,13 +73,7 @@ def test_model_allows_resource_and_lesson_scoped_session(db: Session):
 
 
 def test_global_scoped_session_is_a_first_class_scope(db: Session):
-    """UPDATED CONTRACT: the GLOBAL session is an explicit scope.
-
-    Anchorless sessions used to be rejected because the backend demanded a scope
-    anchor, while the SQLite WASM frontend treats cross-cutting review (started
-    with no resource or lesson selected) as a legitimate session. There is now
-    one three-scope rule: `lesson`, `resource`, and `global`.
-    """
+    """UPDATED CONTRACT: the GLOBAL session is an explicit scope."""
     session = SessionService.start_session(db)
     assert session.resource_id is None
     assert session.lesson_id is None
@@ -190,12 +184,7 @@ def test_api_start_global_session_returns_201(client: TestClient):
 
 
 def test_scope_check_constraints_are_declared_on_model():
-    """Model scope CHECKs (hence of the recreated database).
-
-    `ck_learning_session_scope` NO longer demands an anchor: the global scope
-    exists. What the database guarantees is the value domain plus that a global
-    scope never carries anchors (a rule no write path can violate).
-    """
+    """Model scope CHECKs (hence of the recreated database)."""
     from backend.app.models.activity import LearningSession as LS
     checks = {
         c.name: str(c.sqltext)

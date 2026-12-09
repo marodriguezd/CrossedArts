@@ -9,14 +9,8 @@ import {
 import type { Book, Course, LearningGoal, PracticeWork } from '../types/models.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 
-/**
- * Reads the study minutes of each study-time goal, one query per goal.
- *
- * A failed query never invents a measure and never wipes the other goals:
- * that goal resolves to `null` (unknown), the rest keep their real minutes.
- * The caller (`computeGoalProgress`) renders `null` as unmeasurable, the
- * state GoalsView already shows instead of a percent.
- */
+/** Study minutes per study-time goal, one query per goal. A failed query never invents a
+ * measure nor wipes the others: that goal resolves to null (unknown). */
 export async function fetchStudyMinutesByGoal(
   goals: readonly LearningGoal[]
 ): Promise<Map<string, number | null>> {
@@ -34,24 +28,10 @@ export async function fetchStudyMinutesByGoal(
   return new Map(pairs);
 }
 
-/**
- * Derives each goal's progress in memory.
- *
- * Only the TIME goal needs a query (minutes logged since its creation, from
- * completed sessions with `ended_at` — the canonical point-3 criterion);
- * the rest of the progress is computed purely from data the app already
- * holds. The result is memoized to avoid recomputing on every render.
- *
- * Two honesty rules:
- * - Before the first measure lands (and while a refetch is in flight) every
- *   study-time goal holds `null`, not 0: the first paint must not show a
- *   0 % the DAO never reported.
- * - `refreshSignal` re-runs the query. It is fed by the global refresh
- *   (`useAppData.refreshData`, via `App`): finishing a study session calls
- *   `onRefresh`, so the goal progress updates without waiting for a manual
- *   global refresh. The goal identity (`studyGoalKey`) alone could not do
- *   this — studying changes no goal row.
- */
+/** Derives each goal's progress in memory; only TIME goals query (minutes since creation,
+ * from completed sessions with ended_at). Honesty rules: before the first measure lands a
+ * study-time goal holds null, not 0; refreshSignal (fed by the global refresh) re-runs the
+ * query, because finishing a session changes no goal row by itself. */
 export function useGoalProgress(
   goals: readonly LearningGoal[],
   courses: readonly Course[],
@@ -64,7 +44,6 @@ export function useGoalProgress(
     () => new Map(goals.filter(goal => goal.kind === 'study_time').map(goal => [goal.id, null] as const))
   );
 
-  // Identity of the query-backed goals: when it changes, the effect refetches.
   const studyGoalKey = useMemo(
     () => goals.filter(goal => goal.kind === 'study_time').map(goal => `${goal.id}:${goal.created_at ?? ''}`).join('|'),
     [goals]
