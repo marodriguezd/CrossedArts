@@ -52,14 +52,14 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
     <div className="space-y-4" aria-labelledby="settings-ai">
       <SectionHeading
         id="settings-ai"
-        title="Tutor IA y proveedores"
-        description="Elige el motor de inferencia. La privacidad depende del proveedor seleccionado."
+        title={t('settings.llm.title')}
+        description={t('settings.llm.desc')}
       />
 
       <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
         <div>
           <label className={LABEL_CLS} htmlFor="ai-provider">
-            Proveedor de inferencia activo
+            {t('settings.llm.providerLabel')}
           </label>
           <select
             id="ai-provider"
@@ -68,12 +68,10 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
             className={`${INPUT_CLS} min-h-[44px]`}
           >
             <option value="gemini">{t('settings.providerGeminiOption')}</option>
-            <option value="demo">Modo demostración / heurístico (sin conexión)</option>
-            <option value="local">
-              IA local en navegador (WebGPU / CPU WASM, 100% en el dispositivo)
-            </option>
-            <option value="ollama">Ollama local (http://localhost:11434)</option>
-            <option value="openai">OpenAI API (GPT-4o / GPT-4o-mini)</option>
+            <option value="demo">{t('settings.llm.providerDemo')}</option>
+            <option value="local">{t('settings.llm.providerLocal')}</option>
+            <option value="ollama">{t('settings.llm.providerOllama')}</option>
+            <option value="openai">{t('settings.llm.providerOpenai')}</option>
           </select>
           <p className="type-meta mt-1.5">
             {aiConfig.provider === 'gemini' && t('settings.providerGeminiNote')}
@@ -155,11 +153,9 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                 className="mt-0.5"
               />
               <span>
-                Recordar la clave en este navegador.
+                {t('settings.llm.rememberKey')}
                 <span className="block text-micro text-warning">
-                  El almacenamiento del navegador no es seguro para secretos: cualquier
-                  extensión o script que se ejecute en el origen puede leerla. Actívalo
-                  solo si aceptas ese riesgo.
+                  {t('settings.llm.rememberKeyWarning')}
                 </span>
               </span>
             </label>
@@ -170,7 +166,9 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
           <div className="space-y-3 rounded-lg border border-accent/30 bg-accent-soft/40 p-4">
             <div className="rounded-lg border border-line bg-surface p-3" role="status" aria-live="polite">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-meta font-semibold text-ink">IA local</span>
+                <span className="text-meta font-semibold text-ink">
+                  {t('settings.llm.localTitle')}
+                </span>
                 <Badge
                   tone={
                     runtimeStatus.stage === 'ready'
@@ -204,8 +202,8 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                     className="min-h-[44px]"
                   >
                     {runtimeStatus.stage === 'consent-required'
-                      ? 'Activar IA local'
-                      : 'Preparar IA local'}
+                      ? t('settings.llm.activateLocal')
+                      : t('settings.llm.prepareLocal')}
                   </Button>
                 </div>
               )}
@@ -222,7 +220,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
 
             <div className="space-y-2">
               <label className={LABEL_CLS} htmlFor="local-model">
-                Modelo de lenguaje seleccionado
+                {t('settings.llm.modelLabel')}
               </label>
               <select
                 id="local-model"
@@ -235,18 +233,18 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
               >
                 <optgroup label={t('settings.multilingualGroup')}>
                   <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">
-                    Llama 3.2 1B Instruct (Recomendado ES/Multilingüe · ~880 MB)
+                    {t('settings.llm.modelLlama1b')}
                   </option>
                   <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">
-                    Llama 3.2 3B Instruct (Alta precisión ES · ~2.1 GB)
+                    {t('settings.llm.modelLlama3b')}
                   </option>
                   <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">
-                    Qwen 2.5 1.5B Instruct (Razonamiento / Código · ~1.1 GB)
+                    {t('settings.llm.modelQwen')}
                   </option>
                 </optgroup>
-                <optgroup label="Modelos compactos (EN / baja memoria)">
+                <optgroup label={t('settings.llm.compactGroup')}>
                   <option value="SmolLM2-360M-Instruct-q4f16_1-MLC">
-                    SmolLM2 360M (Ultrasónico · ~380 MB)
+                    {t('settings.llm.modelSmol')}
                   </option>
                 </optgroup>
               </select>
@@ -260,7 +258,8 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                     })}
                   </p>
                   <p className="text-micro text-muted">
-                    <strong className="text-ink">Descarga y persistencia en caché:</strong> Una vez descargados los pesos del modelo, el navegador los guarda en su caché HTTP (Cache Storage) para operar 100% sin conexión. Los vectores semánticos residen de forma separada en IndexedDB.
+                    <strong className="text-ink">{t('settings.llm.cacheTitle')}</strong>{' '}
+                    {t('settings.llm.cacheBody')}
                   </p>
                 </div>
               </div>
@@ -268,20 +267,22 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2 text-meta">
               <span className="text-muted">
-                Estado del motor:{' '}
+                {t('settings.llm.engineStatus')}{' '}
                 <strong className="text-ink">
                   {engineStatus === 'ready'
-                    ? `Cargado (${loadedModel || 'desconocido'})`
+                    ? t('settings.llm.engineLoaded', {
+                        model: loadedModel || t('settings.llm.engineUnknownModel')
+                      })
                     : engineStatus === 'loading'
-                      ? 'Cargando pesos en memoria…'
+                      ? t('settings.llm.engineLoading')
                       : engineStatus === 'error'
-                        ? 'Error al inicializar el modelo local'
-                        : 'No cargado en memoria RAM'}
+                        ? t('settings.llm.engineError')
+                        : t('settings.llm.engineNotLoaded')}
                 </strong>
               </span>
               {engineStatus === 'ready' && (
                 <Button size="sm" variant="quiet" onClick={() => void onReleaseMemory()} className="min-h-[44px]">
-                  <Trash2 size={13} aria-hidden="true" /> Liberar memoria
+                  <Trash2 size={13} aria-hidden="true" /> {t('settings.releaseMemory')}
                 </Button>
               )}
             </div>
@@ -291,19 +292,18 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                 <div className="flex items-start gap-2">
                   <AlertTriangle size={15} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
                   <div>
-                    <strong className="block text-ink">Fallo al inicializar el modelo local</strong>
+                    <strong className="block text-ink">{t('settings.llm.initFailTitle')}</strong>
                     <p className="mt-0.5 text-muted">
-                      El navegador no pudo compilar los shaders de WebGPU o el modelo seleccionado
-                      excede la memoria disponible.
+                      {t('settings.llm.initFailBody')}
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button size="sm" variant="outline" onClick={onTryLlama} className="min-h-[44px]">
-                    Probar con Llama 3.2 1B (WebGPU)
+                    {t('settings.llm.tryLlama')}
                   </Button>
                   <Button size="sm" variant="outline" onClick={onSwitchToWasm} className="min-h-[44px]">
-                    <Cpu size={13} aria-hidden="true" /> Cambiar a CPU / WASM
+                    <Cpu size={13} aria-hidden="true" /> {t('settings.llm.switchToWasm')}
                   </Button>
                 </div>
               </div>
@@ -315,7 +315,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className={LABEL_CLS} htmlFor="ollama-url">
-                URL de Ollama
+                {t('settings.llm.ollamaUrl')}
               </label>
               <input
                 id="ollama-url"
@@ -330,7 +330,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
             </div>
             <div>
               <label className={LABEL_CLS} htmlFor="ollama-model">
-                Modelo de Ollama
+                {t('settings.llm.ollamaModel')}
               </label>
               <input
                 id="ollama-model"
@@ -350,7 +350,7 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
           <div className="space-y-3">
             <div>
               <label className={LABEL_CLS} htmlFor="openai-key">
-                Clave de API de OpenAI
+                {t('settings.llm.openaiKeyLabel')}
               </label>
               <input
                 id="openai-key"
@@ -379,11 +379,9 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
                 className="mt-0.5"
               />
               <span>
-                Recordar la clave en este navegador.
+                {t('settings.llm.rememberKey')}
                 <span className="block text-micro text-warning">
-                  El almacenamiento del navegador no es seguro para secretos: cualquier
-                  extensión o script que se ejecute en el origen puede leerla. Actívalo
-                  solo si aceptas ese riesgo.
+                  {t('settings.llm.rememberKeyWarning')}
                 </span>
               </span>
             </label>
