@@ -158,12 +158,20 @@ export interface MergePreview {
   totalOrphans: number;
   totalUpdated: number;
   totalCopies: number;
+  /**
+   * Tables that a 'replace' restore would EMPTY because the backup does not
+   * carry them, restricted to tables that currently hold rows (audit I2:
+   * replace is total, so the preview must name what it will delete before
+   * the user confirms). Empty for the additive modes.
+   */
+  replaceClearsTables: string[];
 }
 
 export function toMergePreview(
   plan: MergePlan,
   fileName: string,
-  mode: MergeImportMode = plan.mode
+  mode: MergeImportMode = plan.mode,
+  replaceClearsTables: string[] = []
 ): MergePreview {
   return {
     fileName,
@@ -186,7 +194,8 @@ export function toMergePreview(
     totalConflicts: plan.totalConflicts,
     totalOrphans: plan.totalOrphans,
     totalUpdated: plan.totalUpdated,
-    totalCopies: plan.totalCopies
+    totalCopies: plan.totalCopies,
+    replaceClearsTables
   };
 }
 
