@@ -3,18 +3,6 @@ import type { AIChatMessage, AssistantResponse } from '../types.ts';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
-export function readEnvGeminiApiKey(): string {
-  try {
-    return String(import.meta.env.VITE_GEMINI_API_KEY || '').trim();
-  } catch {
-    return '';
-  }
-}
-
-export function hasBuiltInGeminiDemoKey(): boolean {
-  return readEnvGeminiApiKey().length > 0;
-}
-
 export interface GeminiContentPart {
   text: string;
 }
@@ -117,7 +105,13 @@ export class GeminiProviderStrategy implements AIProviderStrategy {
     const { messages, combinedContext, settings, ragContext, hasSubstantiveContext, retrievalMode, onChunk } = req;
     const model = (settings.geminiModel || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL;
     const proxyUrl = (settings.geminiProxyUrl || '').trim();
-    const effectiveApiKey = (settings.apiKey || '').trim() || readEnvGeminiApiKey();
+    // Sin clave integrada: el build de despliegue ya no inyecta ninguna clave
+    // de Gemini (antes `VITE_GEMINI_API_KEY` quedaba incrustada en el bundle
+    // público, extraíble y con cuota compartida). El único camino integrado
+    // es el proxy serverless; la llamada directa solo existe con una clave
+    // que el usuario escribe en Ajustes, que vive solo en memoria salvo
+    // opt-in explícito (ver `aiService.saveSettings`).
+    const effectiveApiKey = (settings.apiKey || '').trim();
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return {

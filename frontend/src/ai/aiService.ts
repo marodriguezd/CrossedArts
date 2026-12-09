@@ -6,9 +6,7 @@ import type { RetrievalScope, RetrievedDocument } from '../lib/localRag/retrieva
 import { buildRagContext, type RagSourceCitation } from '../lib/localRag/contextBuilder.ts';
 import { localAiRuntime } from '../services/localAiRuntime.ts';
 import { validateAntiHallucination } from '../lib/localLlm/validators.ts';
-import { hasBuiltInGeminiDemoKey } from './providers/geminiProvider.ts';
 
-export { hasBuiltInGeminiDemoKey };
 export type AIProvider = 'gemini' | 'demo' | 'local' | 'ollama' | 'openai';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';

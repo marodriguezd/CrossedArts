@@ -6,7 +6,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { hasBuiltInGeminiDemoKey, type AISettings } from '../../ai/aiService.ts';
+import { type AISettings } from '../../ai/aiService.ts';
 import type { LocalAiStatus } from '../../services/localAiRuntime.ts';
 import type { WebGPUCapabilityReport } from '../../lib/localLlm/capabilities.ts';
 import { WebGpuDiagnosticGuide } from '../ai/WebGpuDiagnosticGuide.tsx';
@@ -84,11 +84,6 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
 
         {aiConfig.provider === 'gemini' && (
           <div className="space-y-3 rounded-lg border border-line bg-canvas p-4">
-            {hasBuiltInGeminiDemoKey() && !aiConfig.geminiProxyUrl?.trim() && !aiConfig.apiKey && (
-              <div className="rounded-lg border border-success/30 bg-success-soft/30 px-3 py-2 text-meta text-ink">
-                {t('settings.geminiDemoActive')}
-              </div>
-            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className={LABEL_CLS} htmlFor="gemini-model">

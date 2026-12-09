@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aiService, DEFAULT_GEMINI_MODEL, hasBuiltInGeminiDemoKey } from '../src/ai/aiService.ts';
+import { aiService, DEFAULT_GEMINI_MODEL } from '../src/ai/aiService.ts';
+import * as geminiProviderModule from '../src/ai/providers/geminiProvider.ts';
 import {
   GeminiProviderStrategy,
   resolveGeminiEndpoint,
@@ -30,7 +31,12 @@ test('GEM-1: default settings use gemini and gemini-3.5-flash-lite with empty se
   assert.equal(settings.provider, 'gemini');
   assert.equal(settings.geminiModel, 'gemini-3.5-flash-lite');
   assert.equal(settings.apiKey, '');
-  assert.equal(hasBuiltInGeminiDemoKey(), false);
+  // No hay clave demo integrada: el proveedor ya no expone ningún lector de
+  // clave desde el entorno del build (antes `VITE_GEMINI_API_KEY` quedaba
+  // incrustada en el bundle público). Si alguien lo reintroduce, este test
+  // lo caza por el nombre de la exportación.
+  assert.equal('readEnvGeminiApiKey' in geminiProviderModule, false);
+  assert.equal('hasBuiltInGeminiDemoKey' in geminiProviderModule, false);
 });
 
 test('GEM-2: resolveGeminiEndpoint uses v1beta primary for AQ.* and AIza* and provides Vertex Express fallback URL', () => {
@@ -291,6 +297,39 @@ test('GEM-6: unconfigured and offline guards execute zero fetch requests', async
         delete (globalThis as any).navigator;
       }
     }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('GEM-8: without proxy and without a user-entered key there is no direct call at all', async () => {
+  // Regresión de la clave demo embebida: antes, sin proxy, el proveedor
+  // llamaba directo a Google con la clave del build (`VITE_GEMINI_API_KEY`).
+  // Ahora no existe ninguna fuente de clave integrada, así que sin proxy y
+  // sin clave escrita por el usuario no puede haber ninguna llamada directa.
+  const strategy = new GeminiProviderStrategy();
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    throw new Error('Must not fetch');
+  };
+
+  try {
+    const res = await strategy.execute(
+      makeReq({
+        settings: {
+          ...aiService.getSettings(),
+          provider: 'gemini',
+          geminiProxyUrl: '',
+          geminiModel: 'gemini-3.5-flash-lite',
+          apiKey: ''
+        }
+      })
+    );
+    assert.equal(fetchCount, 0);
+    assert.equal(res.providerUsed, 'gemini');
+    assert.ok(res.answer.includes('proxy') || res.answer.includes('clave'));
   } finally {
     globalThis.fetch = originalFetch;
   }
