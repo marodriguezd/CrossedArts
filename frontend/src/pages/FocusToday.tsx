@@ -39,6 +39,8 @@ interface FocusTodayProps {
   practiceWork: PracticeWork[];
   goals: LearningGoal[];
   recentSessions: LearningSession[];
+  /** Global-refresh counter: a new value refetches the goal minutes. */
+  refreshSignal?: unknown;
   /** Navigates to a top-level tab (review, library, goals). */
   onNavigate: (tab: string) => void;
   /** Opens an entity destination by reusing the existing navigation. */
@@ -80,12 +82,13 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
   practiceWork,
   goals,
   recentSessions,
+  refreshSignal,
   onNavigate,
   onOpenDestination
 }) => {
   const { t, effective } = useLanguage();
   const { day: localDay } = resolveLocalDay();
-  const progressByGoal = useGoalProgress(goals, courses, books, practiceWork, effective);
+  const progressByGoal = useGoalProgress(goals, courses, books, practiceWork, effective, refreshSignal);
 
   interface ContinueTarget {
     courseId: string;

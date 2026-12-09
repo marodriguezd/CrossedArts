@@ -19,13 +19,35 @@ export function getStoredTheme(): ThemeMode {
 }
 
 /**
- * Applies the theme to the root element. The `index.css` tokens live under
- * `[data-theme="dark"]`, so the dark theme is defined explicitly (not as an
- * inversion of the light one).
+ * `theme-color` (meta) por tema: el color de lienzo de cada tema, espejo en
+ * hexadecimal de `--c-canvas` en `index.css` (claro `246 247 249`, oscuro
+ * `18 20 24`).
+ *
+ * El script inline de `index.html` aplica el tema antes del primer pintado y
+ * también toca este meta, pero con los valores antiguos (`#F3EEE3` crema y
+ * `#1A1918`); estos son los valores canónicos de los tokens. `index.html` no
+ * se toca desde aquí: el hook resincroniza el meta al montar (ver `useTheme`),
+ * así que el valor antiguo solo vive hasta el primer render de React.
+ */
+export const THEME_COLORS: Record<ThemeMode, string> = {
+  light: '#F6F7F9',
+  dark: '#121418',
+};
+
+/**
+ * Applies the theme to the root element and syncs the `<meta
+ * name="theme-color">` with the active theme's canvas color, so the browser
+ * chrome (barra de direcciones, etc.) matches the page background. The meta
+ * is the same one the inline `index.html` script touches at load, with the
+ * same per-mode criterion; nothing is duplicated elsewhere. Safe when the
+ * meta is missing or there is no `document` (test environment): it simply
+ * does nothing in that case.
  */
 export function applyTheme(mode: ThemeMode): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = mode;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_COLORS[mode]);
 }
 
 export function persistTheme(mode: ThemeMode): void {
@@ -77,7 +99,11 @@ export function useTheme(): [ThemeMode, () => void] {
   useEffect(() => {
     const listener = (mode: ThemeMode) => setTheme(mode);
     listeners.add(listener);
-    // Re-syncs in case the theme changed between render and effect.
+    // Re-syncs in case the theme changed between render and effect, and
+    // re-applies the meta theme-color: the inline `index.html` script sets
+    // it at load with the stale cream/charcoal values, so React corrects it
+    // to the token canvas color on first mount.
+    applyTheme(readMode());
     setTheme(readMode());
     return () => {
       listeners.delete(listener);

@@ -92,15 +92,22 @@ export { generateDailyActivitySeries } from './analytics.ts';
 export type StudyItemKind = 'flashcard' | 'practice';
 
 /**
- * Deterministic plan for mixed study mode: due SM-2 cards first, then
- * generated practice questions. No adaptivity or dynamic weighting.
+ * Deterministic plan for mixed study mode: due SM-2 cards and generated
+ * practice questions are interleaved round-robin (one card, one question,
+ * …) instead of running all cards first and then all questions, so the
+ * session alternates between recall and practice. Totals and the internal
+ * order of each kind are preserved; when one kind runs out, the other
+ * continues alone. No adaptivity or dynamic weighting.
  */
 export function buildMixedStudyPlan(flashcardCount: number, questionCount: number): StudyItemKind[] {
   const plan: StudyItemKind[] = [];
   const cards = Number.isFinite(flashcardCount) ? Math.max(0, Math.floor(flashcardCount)) : 0;
   const questions = Number.isFinite(questionCount) ? Math.max(0, Math.floor(questionCount)) : 0;
-  for (let i = 0; i < cards; i++) plan.push('flashcard');
-  for (let i = 0; i < questions; i++) plan.push('practice');
+  const rounds = Math.max(cards, questions);
+  for (let i = 0; i < rounds; i++) {
+    if (i < cards) plan.push('flashcard');
+    if (i < questions) plan.push('practice');
+  }
   return plan;
 }
 

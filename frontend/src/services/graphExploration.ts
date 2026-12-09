@@ -369,9 +369,144 @@ export function computeGraphAnalytics(
 }
 
 /**
- * ACTIONABLE honest sentences about structural analytics. Each is a verifiable
- * graph fact; none turns connections into importance.
+ * Large-graph rendering (audit point 12, graph block 2).
+ *
+ * The page used to hand the whole filtered graph to vis-network: a full
+ * `DataSet` rebuild on every change, physics stabilized over a fixed 150
+ * iterations whatever the size, and no cap on rendered nodes. The three
+ * helpers below keep the fix bounded and pure (no React, no vis-network),
+ * so they are covered by node:test and the component stays presentational.
  */
+
+/**
+ * Default cap on rendered nodes. Above this the canvas, the physics
+ * stabilization and the per-node DOM bookkeeping make interaction sluggish
+ * on ordinary hardware, while the analytics panel still reports the FULL
+ * graph (the cap only limits what is drawn). The number is a rendering
+ * budget, not a data limit: nothing is deleted, and filtering or focusing
+ * on a node brings the hidden part back into view.
+ */
+export const DEFAULT_GRAPH_RENDER_LIMIT = 300;
+
+/** Result of capping a graph for rendering. */
+export interface CappedGraph {
+  nodes: ConceptNode[];
+  edges: ConceptEdge[];
+  /** Nodes in the input graph (before the cap). */
+  totalNodes: number;
+  /** Nodes actually handed to the renderer. */
+  renderedNodes: number;
+  /** True when the cap dropped at least one node. */
+  capped: boolean;
+  /** Nodes hidden by the cap (`totalNodes - renderedNodes`). */
+  hiddenNodeCount: number;
+}
+
+/**
+ * Caps a graph for rendering, keeping the best-connected nodes first.
+ *
+ * Selection is by degree (descending, ties broken by id so the choice is
+ * deterministic), because a high-degree node anchors the visible structure
+ * while an arbitrary first-N slice could hide the whole connected core.
+ * The KEPT nodes are returned in their original input order, and every edge
+ * touching a hidden node is dropped with it (vis-network cannot draw an
+ * edge to a node that is not in the DataSet).
+ */
+export function capGraphForRendering(
+  nodes: readonly ConceptNode[],
+  edges: readonly ConceptEdge[],
+  limit: number = DEFAULT_GRAPH_RENDER_LIMIT
+): CappedGraph {
+  const totalNodes = nodes.length;
+  const safeLimit = Math.max(0, Math.floor(limit));
+  if (totalNodes <= safeLimit) {
+    return {
+      nodes: [...nodes],
+      edges: [...edges],
+      totalNodes,
+      renderedNodes: totalNodes,
+      capped: false,
+      hiddenNodeCount: 0
+    };
+  }
+  const degree = computeDegrees(nodes, edges);
+  const ranked = [...nodes].sort(
+    (a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || a.id.localeCompare(b.id)
+  );
+  const kept = new Set(ranked.slice(0, safeLimit).map((node) => node.id));
+  return {
+    nodes: nodes.filter((node) => kept.has(node.id)),
+    edges: edges.filter((edge) => kept.has(edge.source_id) && kept.has(edge.target_id)),
+    totalNodes,
+    renderedNodes: kept.size,
+    capped: true,
+    hiddenNodeCount: totalNodes - kept.size
+  };
+}
+
+/**
+ * Adaptive physics stabilization iterations for a graph of `nodeCount`
+ * nodes. The old value was a fixed 150 for every size; a 5-node graph does
+ * not need 150 iterations to settle, and the cost is proportional to the
+ * node count. Small graphs settle in 50, medium ones in 100, and only
+ * large graphs keep the historic 150 (never more: the render cap bounds
+ * the input, so iterations stay bounded too).
+ */
+export function physicsIterationsFor(nodeCount: number): number {
+  if (nodeCount <= 25) return 50;
+  if (nodeCount <= 100) return 100;
+  return 150;
+}
+
+/** Minimal diff between two snapshots of DataSet items, by id. */
+export interface DataSetDiff<T> {
+  /** Items whose id is new: `DataSet.add`. */
+  added: T[];
+  /** Items whose id existed but whose content changed: `DataSet.update`. */
+  updated: T[];
+  /** Ids that disappeared: `DataSet.remove`. */
+  removedIds: Array<string | number>;
+}
+
+/**
+ * Diffs two snapshots of `{ id, ... }` items so the page can update the
+ * vis-network DataSet incrementally (`add` / `update` / `remove`) instead
+ * of `clear()` + `add(all)`. The rebuild discarded every node position on
+ * each change and forced a full re-stabilization; an incremental update
+ * keeps positions of surviving nodes and only lays out what is new.
+ *
+ * Content comparison is by `JSON.stringify`: the caller builds both
+ * snapshots with the same mapper (same key order), so equal content means
+ * equal text. Ids are compared as strings, so `'1'` and `1` are the same
+ * node.
+ */
+export function diffDataSetItems<T extends { id: string | number }>(
+  prev: readonly T[],
+  next: readonly T[]
+): DataSetDiff<T> {
+  const prevById = new Map<string, { item: T; json: string }>();
+  for (const item of prev) {
+    prevById.set(String(item.id), { item, json: JSON.stringify(item) });
+  }
+  const nextById = new Map<string, { item: T; json: string }>();
+  for (const item of next) {
+    nextById.set(String(item.id), { item, json: JSON.stringify(item) });
+  }
+
+  const added: T[] = [];
+  const updated: T[] = [];
+  for (const [key, entry] of nextById) {
+    const old = prevById.get(key);
+    if (!old) added.push(entry.item);
+    else if (old.json !== entry.json) updated.push(entry.item);
+  }
+  const removedIds: Array<string | number> = [];
+  for (const [key, entry] of prevById) {
+    if (!nextById.has(key)) removedIds.push(entry.item.id);
+  }
+  return { added, updated, removedIds };
+}
+
 export function buildGraphInsights(analytics: GraphAnalytics, lang: LanguageCode = 'es'): string[] {
   if (analytics.totalNodes === 0) {
     return [translateKey(lang, 'graph.insight.empty')];

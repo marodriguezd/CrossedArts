@@ -23,6 +23,13 @@ export interface AppDataState {
   recentSessions: LearningSession[];
   /** Learning goals (personal planning derived from real data). */
   goals: LearningGoal[];
+  /**
+   * Monotonic counter of successful global refreshes. Views that derive
+   * query-backed data outside `refreshData` (goal progress minutes) use it
+   * as a refetch signal: a study session ends with `onRefresh`, so the
+   * progress updates without a manual refresh.
+   */
+  dataVersion: number;
   selectedCourse: Course | null;
   refreshData: () => Promise<void>;
   selectCourse: (id: string | null) => Promise<void>;
@@ -42,6 +49,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
   const [practiceWork, setPracticeWork] = useState<PracticeWork[]>([]);
   const [recentSessions, setRecentSessions] = useState<LearningSession[]>([]);
   const [goals, setGoals] = useState<LearningGoal[]>([]);
+  const [dataVersion, setDataVersion] = useState(0);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
   const refreshData = useCallback(async () => {
@@ -71,6 +79,9 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
       setResources(r);
       setPracticeWork(pw);
       setGoals(g);
+      // Only a successful refresh advances the version: consumers refetch
+      // their query-backed derivations (goal minutes) exactly on real data.
+      setDataVersion(v => v + 1);
 
       if (selectedCourseId) {
         const fullCourse = await dao.getCourseById(selectedCourseId);
@@ -153,6 +164,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     practiceWork,
     recentSessions,
     goals,
+    dataVersion,
     selectedCourse,
     refreshData,
     selectCourse

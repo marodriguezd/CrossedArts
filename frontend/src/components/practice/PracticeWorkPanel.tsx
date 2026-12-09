@@ -16,6 +16,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { dao } from '../../db/dao.ts';
+import { PracticeWorkValidationError } from '../../db/dao/practiceWork.ts';
 import { graphNodeLabel } from '../../services/domainLogic.ts';
 import type { PracticeChecklistItem, PracticeWork, PracticeWorkKind, GraphNodeType } from '../../types/models.ts';
 import {
@@ -189,7 +190,9 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
       onChanged?.();
     } catch (err) {
       console.warn('Failed to save practice work:', err);
-      setFormError(t('practice.errSave'));
+      setFormError(
+        err instanceof PracticeWorkValidationError ? err.message : t('practice.errSave')
+      );
     }
   };
 
@@ -235,8 +238,12 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
       });
       await load();
       onChanged?.();
-    } catch {
-      setWsError('No se pudo guardar en tu base local.');
+    } catch (err) {
+      setWsError(
+        err instanceof PracticeWorkValidationError
+          ? err.message
+          : 'No se pudo guardar en tu base local.'
+      );
     }
   };
 
@@ -250,8 +257,10 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
         current.map(item => (item.id === openItem.id ? { ...item, checklist: next } : item))
       );
       onChanged?.();
-    } catch {
-      setWsError(t('practice.errChecklist'));
+    } catch (err) {
+      setWsError(
+        err instanceof PracticeWorkValidationError ? err.message : t('practice.errChecklist')
+      );
     }
   };
 
