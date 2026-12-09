@@ -330,9 +330,12 @@ export const resourceDao = {
     const sourcePath = `local://${params.fileName}#sha256=${params.fingerprint}`;
     const destination = params.destination || { type: params.importAsBook ? 'book' : 'standalone' };
 
-    // Resolve target resource_id and lesson_id for created notes
+    // Resolve target resource_id and lesson_id for created notes (reads only).
+    // Whether the document gets its own learning_resource is decided here;
+    // the writes happen inside the transaction below.
     let linkedResourceId: string | null = null;
     let linkedLessonId: string | null = null;
+    let createStandaloneResource = false;
 
     if (destination.type === 'lesson' && destination.targetId) {
       linkedLessonId = destination.targetId;
@@ -352,59 +355,81 @@ export const resourceDao = {
     } else {
       // Standalone or new book: always register as the canonical learning_resource.
       linkedResourceId = resourceId;
-      const resourceType = params.importAsBook ? 'book' : 'learning_resource';
+      createStandaloneResource = true;
+    }
 
-      db.run(
-        `INSERT INTO learning_resource (id, title, description, category, status, source_path, type)
-         VALUES (?, ?, ?, ?, 'NOT_STARTED', ?, ?)`,
-        [
-          resourceId,
-          params.title,
-          `Documento importado localmente: ${params.fileName} (${params.fileType.toUpperCase()})`,
-          category,
-          sourcePath,
-          resourceType
-        ]
-      );
+    // G1: the resource, book row and notes are ONE transaction. A failure
+    // halfway used to leave the partial import in memory and the next
+    // persist() consolidated it; now the transaction rolls back and nothing
+    // is written.
+    db.run('BEGIN TRANSACTION;');
+    try {
+      if (createStandaloneResource) {
+        const resourceType = params.importAsBook ? 'book' : 'learning_resource';
 
-      if (params.importAsBook) {
-        const pageCount = params.pageCount || params.sections.length || 1;
         db.run(
-          `INSERT INTO book (id, author, page_count, current_page, reading_percentage)
-           VALUES (?, ?, ?, 0, 0.0)`,
+          `INSERT INTO learning_resource (id, title, description, category, status, source_path, type)
+           VALUES (?, ?, ?, ?, 'NOT_STARTED', ?, ?)`,
           [
             resourceId,
-            params.author || 'Autor local',
-            pageCount
+            params.title,
+            `Documento importado localmente: ${params.fileName} (${params.fileType.toUpperCase()})`,
+            category,
+            sourcePath,
+            resourceType
+          ]
+        );
+
+        if (params.importAsBook) {
+          const pageCount = params.pageCount || params.sections.length || 1;
+          db.run(
+            `INSERT INTO book (id, author, page_count, current_page, reading_percentage)
+             VALUES (?, ?, ?, 0, 0.0)`,
+            [
+              resourceId,
+              params.author || 'Autor local',
+              pageCount
+            ]
+          );
+        }
+      }
+
+      for (let i = 0; i < params.sections.length; i++) {
+        const sec = params.sections[i];
+        const noteId = `note-${resourceId}-${i + 1}`;
+        const candidateTitle = (
+          sec.title ||
+          (sec.chapter ? `${params.title} · ${sec.chapter}` : `${params.title} (pág. ${sec.page || i + 1})`)
+        )?.trim();
+        const noteTitle =
+          candidateTitle?.slice(0, TITLE_MAX_LENGTH) ||
+          deriveNoteTitle(sec.content, translateKey(daoLang(), 'dao.note.defaultTitle'));
+        const tags = `documento,${params.fileType},sha256:${params.fingerprint}${sec.page ? `,pág:${sec.page}` : ''}${destination.type !== 'standalone' ? `,asociado:${destination.type}` : ''}`;
+
+        db.run(
+          `INSERT INTO note (id, resource_id, lesson_id, title, content, tags)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            noteId,
+            linkedResourceId,
+            linkedLessonId,
+            noteTitle,
+            sec.content,
+            tags
           ]
         );
       }
-    }
 
-    for (let i = 0; i < params.sections.length; i++) {
-      const sec = params.sections[i];
-      const noteId = `note-${resourceId}-${i + 1}`;
-      const candidateTitle = (
-        sec.title ||
-        (sec.chapter ? `${params.title} · ${sec.chapter}` : `${params.title} (pág. ${sec.page || i + 1})`)
-      )?.trim();
-      const noteTitle =
-        candidateTitle?.slice(0, TITLE_MAX_LENGTH) ||
-        deriveNoteTitle(sec.content, translateKey(daoLang(), 'dao.note.defaultTitle'));
-      const tags = `documento,${params.fileType},sha256:${params.fingerprint}${sec.page ? `,pág:${sec.page}` : ''}${destination.type !== 'standalone' ? `,asociado:${destination.type}` : ''}`;
-      
-      db.run(
-        `INSERT INTO note (id, resource_id, lesson_id, title, content, tags)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          noteId,
-          linkedResourceId,
-          linkedLessonId,
-          noteTitle,
-          sec.content,
-          tags
-        ]
-      );
+      // Belt and braces: a dangling note anchor can never slip into a
+      // committed import.
+      const fk = db.exec('PRAGMA foreign_key_check;');
+      if (fk.length && fk[0].values.length > 0) {
+        throw new Error(translateKey(daoLang(), 'dao.err.unsafeRef'));
+      }
+      db.run('COMMIT;');
+    } catch (err) {
+      try { db.run('ROLLBACK;'); } catch { /* defensive rollback */ }
+      throw err;
     }
 
     await dbBridge.persist();
