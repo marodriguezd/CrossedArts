@@ -28,7 +28,7 @@ export interface DatabaseSectionProps {
   onImportPackage: (e: React.ChangeEvent<HTMLInputElement>) => void;
   packageFeedback: { type: 'success' | 'error'; text: string } | null;
   lastExported: string | null;
-  dbFeedback: { type: 'success' | 'error'; text: string } | null;
+  dbFeedback: { type: 'success' | 'error' | 'warning'; text: string } | null;
   onOpenResetConfirm: () => void;
   isResetConfirmOpen: boolean;
   onCloseResetConfirm: () => void;
@@ -326,7 +326,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
           )}
 
           {dbFeedback && (
-            <InlineStatus tone={dbFeedback.type === 'success' ? 'success' : 'error'}>
+            <InlineStatus tone={dbFeedback.type}>
               {dbFeedback.type === 'success' ? (
                 <Check size={14} className="shrink-0" aria-hidden="true" />
               ) : (

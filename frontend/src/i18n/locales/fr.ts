@@ -800,6 +800,11 @@ export const fr: Record<LocaleKey, string> = {
   'ui.searchPlaceholder': 'Rechercher…',
   'media.unsupportedFormat': 'Format non pris en charge (« {ext} »). Formats autorisés : {formats}.',
   'media.noExtension': 'sans extension',
+  'media.relinkRestored': 'Vidéos locales reliées : {linked} sur {total}.',
+  'media.relinkUnlinked': 'Après la restauration, {count} leçons sont restées sans vidéo : {titles}{more}. Reliez de nouveau le dossier multimédia depuis la bibliothèque ou associez le fichier à chaque leçon.',
+  'media.relinkMore': ' et {count} autres',
+  'media.relinkNoFolder': 'Aucun dossier multimédia n’est lié : {count} leçons avec vidéo n’ont pas pu être reliées. Liez le dossier depuis la bibliothèque pour récupérer les vidéos.',
+  'media.relinkEmptyFolder': 'Le dossier multimédia lié ne contient aucun fichier multimédia : {count} leçons avec vidéo sont restées sans lien.',
 
   'lessonWorkspace.playbackSpeedTitle': 'Vitesse de lecture ([ et ] pour ajuster)',
   'lessonWorkspace.attachMediaLabel': 'Associer un fichier multimédia local à la leçon',

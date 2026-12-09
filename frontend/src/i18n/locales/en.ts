@@ -803,6 +803,11 @@ export const en = {
   'ui.searchPlaceholder': 'Search…',
   'media.unsupportedFormat': 'Unsupported format ("{ext}"). Allowed formats: {formats}.',
   'media.noExtension': 'no extension',
+  'media.relinkRestored': 'Local videos relinked: {linked} of {total}.',
+  'media.relinkUnlinked': 'After the restore, {count} lessons were left without video: {titles}{more}. Link the media folder again from the library or attach the file to each lesson.',
+  'media.relinkMore': ' and {count} more',
+  'media.relinkNoFolder': 'No media folder is linked: {count} lessons with video could not be relinked. Link the folder from the library to recover the videos.',
+  'media.relinkEmptyFolder': 'The linked media folder contains no media files: {count} lessons with video were left unlinked.',
 
   'lessonWorkspace.playbackSpeedTitle': 'Playback speed ([ and ] to adjust)',
   'lessonWorkspace.attachMediaLabel': 'Attach a local media file to the lesson',
