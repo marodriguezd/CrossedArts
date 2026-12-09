@@ -55,7 +55,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
   onOpenResource,
   onOpenConcept
 }) => {
-  const { t } = useLanguage();
+  const { t, effective } = useLanguage();
   const findLesson = (lessonId?: string | null): Lesson | null => {
     if (!lessonId) return null;
     for (const mod of course.modules || []) {
@@ -76,7 +76,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     findLesson(initialLessonId) || course.modules?.[0]?.lessons?.[0] || null
   );
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [pendingConfirm, setPendingConfirm] = useState<{ action: 'delete-course' | 'delete-module' | 'delete-lesson'; targetId: string; label: string } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{ action: 'delete-course' | 'delete-module' | 'delete-lesson'; targetId: string; label: string; impact?: { flashcards: number } } | null>(null);
   const [nextLesson, setNextLesson] = useState<{ id: string; title: string; moduleTitle: string; allCompleted: boolean } | null>(null);
 
   // Lightweight organization forms
@@ -208,8 +208,12 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     setPendingConfirm({ action: 'delete-module', targetId: moduleId, label });
   };
 
-  const handleDeleteCourse = () => {
-    setPendingConfirm({ action: 'delete-course', targetId: course.id, label: course.title });
+  const handleDeleteCourse = async () => {
+    // Measure the blast radius first: the confirm dialog warns with the
+    // exact number of flashcards (with their SM-2 progress) that deleting
+    // the course destroys.
+    const impact = await dao.getCourseDeletionImpact(course.id);
+    setPendingConfirm({ action: 'delete-course', targetId: course.id, label: course.title, impact: { flashcards: impact.flashcards } });
   };
 
   const executePendingConfirm = async () => {
@@ -585,9 +589,9 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
       {/* Accessible confirmation for destructive actions (replaces the native dialog) */}
       <ConfirmDialog
         isOpen={!!pendingConfirm}
-        title={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label).title : ''}
-        consequence={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label).consequence : ''}
-        confirmLabel={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label).confirmLabel : 'Eliminar'}
+        title={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact).title : ''}
+        consequence={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact).consequence : ''}
+        confirmLabel={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact).confirmLabel : 'Eliminar'}
         onCancel={() => setPendingConfirm(null)}
         onConfirm={executePendingConfirm}
       />

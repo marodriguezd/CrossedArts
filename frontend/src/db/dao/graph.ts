@@ -310,6 +310,17 @@ export const graphDao = {
     const r = res[0].values[0];
     return { id: String(r[0]), name: String(r[1]), description: r[2] ? String(r[2]) : undefined };
   },
+  /**
+   * Deletes a concept. Practice work linked to it survives, unlinked
+   * (`practice_work.concept_id … ON DELETE SET NULL`), and the explicit
+   * graph connections touching it are pruned so none dangles.
+   */
+  async deleteConcept(id: string): Promise<void> {
+    const db = dbBridge.getDatabase();
+    db.run('DELETE FROM concept WHERE id = ?', [id]);
+    await graphDao.pruneDanglingConnections();
+    await dbBridge.persist();
+  },
   async getNodeSummaries(ids: string[]): Promise<Map<string, { title: string; type: GraphNodeType }>> {
     const unique = Array.from(new Set(ids.filter(Boolean)));
     const map = new Map<string, { title: string; type: GraphNodeType }>();
