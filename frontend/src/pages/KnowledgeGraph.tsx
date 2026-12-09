@@ -30,7 +30,7 @@ import {
   ArrowDownRight
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
-import { dbBridge, type DbInitFailure } from '../db/sqliteBridge.ts';
+import { platformAdapter, type DbInitFailure } from '../platform/index.ts';
 import {
   GRAPH_RELATION_LABELS,
   GRAPH_RELATION_TYPES,
@@ -147,7 +147,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       // `ensureInitialized()` awaits the shared promise instead of assuming the
       // database exists, and reloads if another tab wrote later. This removes the
       // race that previously ended in "Database not initialized".
-      await dbBridge.ensureInitialized();
+      await platformAdapter.ensureInitialized();
       const data = await dao.getKnowledgeGraph();
       // Tolerantly prunes orphan connections (does not block the view).
       await dao.pruneDanglingConnections();

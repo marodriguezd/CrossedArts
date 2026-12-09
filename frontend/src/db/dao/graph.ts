@@ -1,7 +1,7 @@
 /**
  * Knowledge Graph: nodes, connections, traversal, pruning, related knowledge.
  */
-import { dbBridge } from '../sqliteBridge.ts';
+import { platformAdapter } from '../../platform/index.ts';
 import type {
   ConceptEdge,
   ConceptNode,
@@ -16,7 +16,7 @@ import { daoLang } from '../daoLanguage.ts';
 
 export const graphDao = {
   async getKnowledgeGraph(): Promise<{ nodes: ConceptNode[]; edges: ConceptEdge[] }> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const nodes: ConceptNode[] = [];
     const byId = new Map<string, ConceptNode>();
 
@@ -198,7 +198,7 @@ export const graphDao = {
     return { nodes, edges };
   },
   async getKnowledgeConnections(): Promise<KnowledgeConnection[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, source_id, target_id, connection_type, weight FROM knowledge_connection');
     if (!res.length) return [];
     return res[0].values.map((r: any[]) => ({
@@ -223,23 +223,23 @@ export const graphDao = {
       return { success: false, error: validation.error || translateKey(daoLang(), 'dao.err.connInvalid') };
     }
 
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const id = `kc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const weight = typeof input.weight === 'number' && input.weight > 0 ? input.weight : 1.0;
     db.run(
       `INSERT INTO knowledge_connection (id, source_id, target_id, connection_type, weight) VALUES (?, ?, ?, ?, ?)`,
       [id, input.sourceId, input.targetId, validation.relation, weight]
     );
-    await dbBridge.persist();
+    await platformAdapter.persist();
     return { success: true, id };
   },
   async deleteKnowledgeConnection(id: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run('DELETE FROM knowledge_connection WHERE id = ?', [id]);
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async pruneDanglingConnections(): Promise<number> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const nodeIds = await graphDao.collectGraphNodeIds();
     const res = db.exec('SELECT id, source_id, target_id FROM knowledge_connection');
     if (!res.length) return 0;
@@ -251,11 +251,11 @@ export const graphDao = {
         removed++;
       }
     }
-    if (removed > 0) await dbBridge.persist();
+    if (removed > 0) await platformAdapter.persist();
     return removed;
   },
   async getRelatedNodeIds(nodeId: string): Promise<string[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const related = new Set<string>();
     const addAll = (res: any) => {
       if (!res.length) return;
@@ -289,7 +289,7 @@ export const graphDao = {
     return Array.from(related);
   },
   async collectGraphNodeIds(): Promise<Set<string>> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const ids = new Set<string>();
     const collect = (sql: string) => {
       const res = db.exec(sql);
@@ -305,7 +305,7 @@ export const graphDao = {
     return ids;
   },
   async getConceptById(id: string): Promise<{ id: string; name: string; description?: string } | null> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, name, description FROM concept WHERE id = ?', [id]);
     if (!res.length || !res[0].values.length) return null;
     const r = res[0].values[0];
@@ -325,7 +325,7 @@ export const graphDao = {
   async getConceptByName(name: string): Promise<{ id: string; name: string; description?: string } | null> {
     const wanted = normalizeConceptName(name);
     if (!wanted) return null;
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const res = db.exec('SELECT id, name, description FROM concept');
     if (!res.length) return null;
     for (const r of res[0].values) {
@@ -341,16 +341,16 @@ export const graphDao = {
    * graph connections touching it are pruned so none dangles.
    */
   async deleteConcept(id: string): Promise<void> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     db.run('DELETE FROM concept WHERE id = ?', [id]);
     await graphDao.pruneDanglingConnections();
-    await dbBridge.persist();
+    await platformAdapter.persist();
   },
   async getNodeSummaries(ids: string[]): Promise<Map<string, { title: string; type: GraphNodeType }>> {
     const unique = Array.from(new Set(ids.filter(Boolean)));
     const map = new Map<string, { title: string; type: GraphNodeType }>();
     if (!unique.length) return map;
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const ph = unique.map(() => '?').join(',');
 
     const lr = db.exec(`SELECT id, title, type FROM learning_resource WHERE id IN (${ph})`, unique);
@@ -376,7 +376,7 @@ export const graphDao = {
     return map;
   },
   async getRelatedKnowledge(nodeId: string): Promise<RelatedKnowledgeItem[]> {
-    const db = dbBridge.getDatabase();
+    const db = platformAdapter.getDatabase();
     const related: RelatedKnowledgeItem[] = [];
     const seen = new Set<string>();
     const push = (counterpartId: string, relation: string, derived: boolean) => {
