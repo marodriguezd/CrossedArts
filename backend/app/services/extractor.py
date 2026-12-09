@@ -18,18 +18,12 @@ from backend.app.core.logging import get_logger
 
 logger = get_logger("services.extractor")
 
-# Undetermined language (ISO 639-2). Used when the source declares no language:
-# labeling transcripts as Spanish was a false claim.
+# "und": el origen no declara idioma; etiquetarlo como español sería falso.
 UNDETERMINED_LANGUAGE = "und"
 
 
 def normalize_language(raw_language: Any) -> Optional[str]:
-    """Validate and normalize a source-declared language identifier.
-
-    Accepts ISO 639-1/-2 codes ("es", "en", "spa"...) and simple BCP-47 tags
-    ("en-US", "pt_BR"). Returns None when not a plausible code: a free value
-    ("idioma del video") must never persist as a language.
-    """
+    """Validate and normalize a source-declared language identifier."""
     if not isinstance(raw_language, str):
         return None
     candidate = raw_language.strip().lower().replace("_", "-")
@@ -42,11 +36,7 @@ def normalize_language(raw_language: Any) -> Optional[str]:
 
 
 def infer_transcript_language(data: Any, file_path: Path) -> str:
-    """Infer the transcript language from metadata; undetermined otherwise.
-
-    Preference order: source-JSON `language`/`languages` field; filename hint
-    (video.en.srt); 'und' as last resort. Spanish is never assumed.
-    """
+    """Infer the transcript language from metadata; undetermined otherwise."""
     if isinstance(data, dict):
         for key in ("language", "language_code", "lang"):
             normalized = normalize_language(data.get(key))
@@ -95,7 +85,6 @@ class PDFExtractor(ContentExtractor):
         title = meta.title if meta and meta.title else file_path.stem
         author = meta.author if meta and meta.author else "Desconocido"
 
-        # Simplified table of contents (TOC).
         toc = []
         try:
             outline = reader.outline
@@ -149,7 +138,6 @@ class PDFExtractor(ContentExtractor):
 
         full_text = "\n\n".join(full_text_list)
 
-        # Crear o actualizar ExtractedMetadata
         stmt = select(ExtractedMetadata).where(ExtractedMetadata.media_asset_id == media_asset_id)
         extracted = db.scalars(stmt).first()
 
@@ -207,7 +195,6 @@ class EPUBExtractor(ContentExtractor):
 
         try:
             with zipfile.ZipFile(file_path) as z:
-                # 1. Locate container.xml.
                 container_xml = z.read("META-INF/container.xml")
                 root_container = ET.fromstring(container_xml)
                 ns = {"ns": "urn:oasis:names:tc:opendocument:xmlns:container"}
@@ -217,7 +204,6 @@ class EPUBExtractor(ContentExtractor):
                 opf_path = rootfile.attrib["full-path"]
                 opf_dir = Path(opf_path).parent
 
-                # 2. Read the OPF package.
                 opf_data = z.read(opf_path)
                 root_opf = ET.fromstring(opf_data)
 
@@ -233,8 +219,6 @@ class EPUBExtractor(ContentExtractor):
                 if creator_elem is not None:
                     author = creator_elem.text
 
-                # Walk the OPF manifest via the spine to extract chapters in
-                # reading order.
                 manifest_items = {}
                 for item in root_opf.findall(".//opf:manifest/opf:item", ns_opf):
                     manifest_items[item.attrib["id"]] = item.attrib["href"]
@@ -252,19 +236,18 @@ class EPUBExtractor(ContentExtractor):
                         continue
 
                     decoded_href = urllib.parse.unquote(href)
-                    # Zip Slip / Directory Traversal guard before normalizing.
+                    # Zip Slip guard, antes y después de normalizar.
                     if ".." in Path(decoded_href).parts or decoded_href.startswith("/"):
                         continue
                     full_href = (opf_dir / decoded_href).as_posix() if str(opf_dir) != "." else decoded_href
                     full_href = os.path.normpath(full_href)
 
-                    # Second Zip Slip / Directory Traversal guard after normalizing.
                     if ".." in Path(full_href).parts or full_href.startswith("/") or full_href.startswith(".."):
                         continue
 
                     try:
-                        # Zip Bomb guard (10 MB per file cap).
                         info = z.getinfo(full_href)
+                        # Zip Bomb guard: tope de 10 MB por fichero.
                         if info.file_size > 10 * 1024 * 1024:
                             continue
 
@@ -301,7 +284,6 @@ class EPUBExtractor(ContentExtractor):
 
         full_text = "\n\n".join(raw_text_parts)
 
-        # Guardar en BD
         stmt = select(ExtractedMetadata).where(ExtractedMetadata.media_asset_id == media_asset_id)
         extracted = db.scalars(stmt).first()
 
@@ -343,13 +325,11 @@ class TranscriptExtractor(ContentExtractor):
         segments_data = []
         declared_language: Optional[str] = None
 
-        # 1. Parse the file by extension.
         ext = file_path.suffix.lower()
         if ext == ".json":
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    # Source-declared language (metadata), when present.
                     declared_language = infer_transcript_language(data, file_path)
                     if "segments" in data:
                         for s in data["segments"]:
@@ -371,7 +351,6 @@ class TranscriptExtractor(ContentExtractor):
                     if len(lines) >= 3:
                         time_line = lines[1]
                         text_lines = " ".join(lines[2:])
-                        # Timestamps look like 00:00:10,000 --> 00:00:15,000.
                         match = re.match(r"(\d+):(\d+):(\d+),(\d+)\s*-->\s*(\d+):(\d+):(\d+),(\d+)(?:\s+.*)?", time_line)
                         if match:
                             def to_sec(h, m, s, ms):
@@ -420,11 +399,9 @@ class TranscriptExtractor(ContentExtractor):
         if not segments_data:
             return
 
-        # Effective language: declared metadata, else undetermined.
         if declared_language is None:
             declared_language = infer_transcript_language(None, file_path)
 
-        # 2. Drop linked previous transcripts and their embeddings.
         from backend.app.models.content import EmbeddingRecord
         old_segment_ids = db.scalars(
             select(TranscriptSegment.id)
@@ -440,7 +417,6 @@ class TranscriptExtractor(ContentExtractor):
                     EmbeddingRecord.entity_type == "transcript_segment"
                 ).delete(synchronize_session=False)
 
-        # Also drop the full-transcript ContentIndex embedding.
         old_content_ids = db.scalars(
             select(ContentIndex.id)
             .where(ContentIndex.media_asset_id == media_asset_id, ContentIndex.section_identifier == "transcript")
@@ -457,7 +433,6 @@ class TranscriptExtractor(ContentExtractor):
         db.query(Transcript).filter(Transcript.media_asset_id == media_asset_id).delete()
         db.query(ContentIndex).filter(ContentIndex.media_asset_id == media_asset_id, ContentIndex.section_identifier == "transcript").delete()
 
-        # 3. Create the Transcript and its TranscriptSegments.
         transcript = Transcript(
             id=uuid.uuid4(),
             media_asset_id=media_asset_id,
@@ -484,7 +459,6 @@ class TranscriptExtractor(ContentExtractor):
         if segs_to_add:
             db.add_all(segs_to_add)
 
-        # Index the full transcript in ContentIndex.
         full_transcript_text = " ".join(full_text_list)
         content_idx = ContentIndex(
             id=uuid.uuid4(),
@@ -504,8 +478,6 @@ class VideoExtractor(ContentExtractor):
         return mime_type.startswith("video/") or file_path.suffix.lower() in [".mp4", ".webm", ".mov", ".mkv", ".avi"]
 
     def extract(self, db: Session, media_asset_id: uuid.UUID, file_path: Path, commit: bool = True) -> None:
-        # Base-class videos carry no direct text extraction; this channels the
-        # sidecar-subtitle lookup (.srt/.vtt/.json).
         pass
 
 
@@ -531,13 +503,10 @@ class ContentIntelligenceManager:
 
         for ext in self.extractors:
             if ext.can_handle(asset.mime_type, file_path):
-                # Nested transaction (savepoint) isolates single-extraction failures.
                 try:
                     with self.db.begin_nested():
                         ext.extract(self.db, media_asset_id, file_path, commit=False)
 
-                        # Auto-extract a sidecar transcript when present
-                        # (e.g. video.mp4 next to video.srt).
                         if asset.media_type == "video":
                             for suffix in [".srt", ".json", ".vtt"]:
                                 transcript_path = file_path.with_suffix(suffix)

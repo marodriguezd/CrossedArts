@@ -232,9 +232,7 @@ test('29.10 deleting a resource preserves its practice work as an orphan artifac
   db.run('DELETE FROM learning_resource WHERE id = ?', [courseId]);
   await dbBridge.persist();
 
-  // El trabajo práctico es evidencia PRODUCIDA por el estudiante: borrar el
-  // recurso de origen no debe destruirla (ON DELETE SET NULL). El artefacto
-  // queda huérfano pero visible y explicable.
+  // El trabajo práctico es evidencia PRODUCIDA por el estudiante: borrar el recurso de origen no debe destruirla (ON DELETE SET NULL). El artefacto queda huérfano pero visible y explicable.
   const survivor = await dao.getPracticeWorkById(id);
   assert.ok(survivor, 'El trabajo práctico debe sobrevivir al borrado del recurso');
   assert.ok(!survivor!.resource_id, 'Su vínculo al recurso queda como NULL');

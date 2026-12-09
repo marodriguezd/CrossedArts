@@ -1,19 +1,3 @@
-/**
- * Unified, backward-compatible DAO façade (SQLite WASM).
- *
- * Domain-specific operations are extracted into dedicated submodules:
- * - dao/sessions.ts: study sessions, KPIs, daily activity, lifecycle
- * - dao/notes.ts: user notes and canonical title derivation
- * - dao/practiceWork.ts: practice projects, exercises, checklists
- * - dao/goals.ts: learning goals and date milestones
- * - dao/courses.ts: courses, modules, lessons, course packages
- * - dao/flashcards.ts: flashcards, spaced repetition (SM-2), occlusion images
- * - dao/graph.ts: concepts, connections, graph traversal, related knowledge
- * - dao/search.ts: full-text search, lookup options, indexing catalogs
- * - dao/resources.ts: learning resources, books, media assets, document ingestion
- *
- * This façade composes all domain modules into a single, cohesive `dao` API.
- */
 import { setDaoLanguage } from './daoLanguage.ts';
 import { sessionDao } from './dao/sessions.ts';
 import { noteDao } from './dao/notes.ts';
@@ -38,6 +22,7 @@ export {
   resourceDao
 };
 
+// Fachada: compone los módulos por dominio de dao/ en la API única dao.
 export const dao = {
   ...sessionDao,
   ...noteDao,

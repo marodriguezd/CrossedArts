@@ -1,10 +1,4 @@
-/**
- * Media playback tracking, timestamp parsing/formatting, and speed stepping.
- */
 
-/**
- * Formats seconds as 'mm:ss' or 'hh:mm:ss'.
- */
 export function formatPlaybackTime(seconds: number): string {
   if (typeof seconds !== 'number' || isNaN(seconds) || seconds < 0) {
     return '00:00';
@@ -22,9 +16,6 @@ export function formatPlaybackTime(seconds: number): string {
   return `${pad(mins)}:${pad(secs)}`;
 }
 
-/**
- * Converts a time string like '01:15', '01:05:30', or '[01:15]' to total seconds.
- */
 export function parseTimestampToSeconds(timestamp: string): number | null {
   if (!timestamp) return null;
   const clean = timestamp.replace(/^\[/, '').replace(/\]$/, '').trim();
@@ -54,9 +45,6 @@ export interface TimestampPart {
   rawTimestamp?: string;
 }
 
-/**
- * Splits text into plain-text chunks and interactive [mm:ss]/[hh:mm:ss] timestamps.
- */
 export function extractTimestampParts(content: string): TimestampPart[] {
   if (!content) return [];
   const regex = /\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\]/g;
@@ -103,10 +91,6 @@ export function extractTimestampParts(content: string): TimestampPart[] {
   return parts;
 }
 
-/**
- * Safely reads saved playback seconds for a lesson from localStorage.
- * Returns null when missing, invalid, or when localStorage is unavailable.
- */
 export function getStoredPlaybackSeconds(lessonId: string): number | null {
   if (typeof localStorage === 'undefined' || !lessonId) return null;
   try {
@@ -121,10 +105,6 @@ export function getStoredPlaybackSeconds(lessonId: string): number | null {
 
 export const SUPPORTED_PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
-/**
- * Computes the new playback second after a time jump (forward or backward),
- * clamped strictly to [0, duration].
- */
 export function calculatePlaybackJump(currentTime: number, deltaSeconds: number, duration: number = Infinity): number {
   const safeCurrent = isNaN(currentTime) || currentTime < 0 ? 0 : currentTime;
   const safeDuration = isNaN(duration) || duration <= 0 ? Infinity : duration;
@@ -132,10 +112,6 @@ export function calculatePlaybackJump(currentTime: number, deltaSeconds: number,
   return Math.max(0, Math.min(safeDuration, target));
 }
 
-/**
- * Resolves the next playback speed when stepping up or down through the
- * app's standard speeds.
- */
 export function resolveNextPlaybackSpeed(currentSpeed: number, direction: 'increase' | 'decrease'): number {
   const speeds = SUPPORTED_PLAYBACK_SPEEDS;
   const idx = speeds.indexOf(currentSpeed as any);

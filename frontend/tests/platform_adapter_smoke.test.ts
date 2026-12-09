@@ -1,9 +1,4 @@
-/**
- * Minimal smoke test for the platform seam (step 1 of the data
- * abstraction): the selector returns the web adapter, the hub URL is
- * null on web, and the revision accessors delegate to the bridge.
- * Contract tests for the adapters belong to the routing phase.
- */
+// Minimal smoke test for the platform seam (step 1 of the data abstraction): the selector returns the web adapter, the hub URL is null on web, and the revision accessors delegate to the bridge.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

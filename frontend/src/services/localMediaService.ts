@@ -1,8 +1,4 @@
-/**
- * In-memory service for discovering, matching, and playing local media through
- * the browser File System Access API. Temporary URLs and handles are never
- * persisted to SQLite (AGENTS.md invariant 5).
- */
+/** Local media via the File System Access API. Temporary URLs and handles are NEVER persisted to SQLite (AGENTS.md invariant 5). */
 
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
@@ -22,7 +18,6 @@ export interface MediaScanReport {
   ambiguousMatches: string[];
 }
 
-/** One entry of a mounted directory, listed by the adapter primitives. */
 export interface LocalDirectoryEntry {
   name: string;
   relativePath: string;
@@ -46,12 +41,7 @@ export const SUPPORTED_MEDIA_EXTENSIONS = new Set([
   '.m4a'
 ]);
 
-/**
- * Normalizes file names by dropping extensions, special characters, and
- * separators.
- * For example: "01. Introducción al Virtual DOM y Fiber" -> "01 introduccion al virtual dom y fiber"
- * "01-virtual-dom-fiber.mp4" -> "01 virtual dom fiber"
- */
+/** Normalizes file names by dropping extensions, special characters and separators: "01. Introducción al Virtual DOM" -> "01 introduccion al virtual dom". */
 export function normalizeMediaStem(name: string): string {
   if (!name) return '';
   let baseName = name;
@@ -83,19 +73,11 @@ export function isSupportedMedia(fileName: string): boolean {
 export type MatchTier = 'EXACT_PATH' | 'EXACT_NAME' | 'STEM_MATCH' | 'TITLE_FALLBACK';
 
 /**
- * Deterministic matching between discovered files and lessons by strength tiers.
- * Hierarchical tiers:
- * 1. EXACT_PATH: exact match on the normalized relative path (strongest).
- * 2. EXACT_NAME: exact match on the file name including extension.
- * 3. STEM_MATCH: match on the normalized stem derived from the file name.
- * 4. TITLE_FALLBACK: match on the normalized stem derived from the lesson title (weakest).
- *
- * Tiebreak and ambiguity rules:
- * - A higher tier always prevails over lower tiers.
- * - Multiple candidates within the same strongest tier declare ambiguity and
- *   no assignment happens.
- * - No false positives are admitted when normalization yields empty or
- *   unrelated names.
+ * Deterministic file<->lesson matching by strength tiers: 1. EXACT_PATH
+ * (normalized relative path), 2. EXACT_NAME, 3. STEM_MATCH (from file name),
+ * 4. TITLE_FALLBACK (from lesson title, weakest). A higher tier always
+ * prevails; multiple candidates within the strongest tier declare AMBIGUITY
+ * and no assignment happens (never guess).
  */
 export function matchFilesToLessons(
   files: DiscoveredMediaFile[],
@@ -110,7 +92,6 @@ export function matchFilesToLessons(
   const ambiguousLessons: string[] = [];
   const assignedFilePaths = new Set<string>();
 
-  // Indexes for deterministic lookup
   const filesByRelativePath = new Map<string, DiscoveredMediaFile>();
   const filesByExactName = new Map<string, DiscoveredMediaFile[]>();
   const filesByStem = new Map<string, DiscoveredMediaFile[]>();
@@ -140,26 +121,22 @@ export function matchFilesToLessons(
       const filenameFromUrl = cleanUrl.split('/').pop() || cleanUrl;
       const urlStem = normalizeMediaStem(filenameFromUrl);
 
-      // Tier 1: EXACT_PATH
       if (filesByRelativePath.has(cleanUrl)) {
         bestCandidates = [filesByRelativePath.get(cleanUrl)!];
         bestTier = 'EXACT_PATH';
       }
 
-      // Tier 2: EXACT_NAME (when no exact path match occurred)
       if (!bestTier && filesByExactName.has(filenameFromUrl)) {
         bestCandidates = filesByExactName.get(filenameFromUrl)!;
         bestTier = 'EXACT_NAME';
       }
 
-      // Tier 3: STEM_MATCH from media_url
       if (!bestTier && urlStem && filesByStem.has(urlStem)) {
         bestCandidates = filesByStem.get(urlStem)!;
         bestTier = 'STEM_MATCH';
       }
     }
 
-    // Tier 4: TITLE_FALLBACK (only without a prior candidate and when the title has a meaningful stem)
     if (!bestTier && lesson.title) {
       const titleStem = normalizeMediaStem(lesson.title);
       // Avoid false positives when the resulting stem is too short (<3 chars)
@@ -169,13 +146,11 @@ export function matchFilesToLessons(
       }
     }
 
-    // Final evaluation of the best-candidate set
     if (bestCandidates.length === 1) {
       const matched = bestCandidates[0];
       matchedMap.set(lesson.id, matched);
       assignedFilePaths.add(matched.relativePath);
     } else if (bestCandidates.length > 1) {
-      // Ambiguity within one tier: never guess
       ambiguousLessons.push(lesson.title || lesson.id);
     }
   }
@@ -218,22 +193,11 @@ class LocalMediaService {
     return this.discoveredFiles.length;
   }
 
-  /**
-   * Adapter primitive: the directory mounted by any flow (folder scan or
-   * adapter pick), or null when none is mounted.
-   */
   public getActiveDirectoryHandle(): FileSystemDirectoryHandle | null {
     return this.activeDirectoryHandle;
   }
 
-  /**
-   * Adapter primitive: opens the native directory picker and mounts the
-   * chosen folder, without scanning or matching anything (that stays in
-   * `pickAndScanDirectory`). Returns null when the user cancels the
-   * dialog; throws when the platform cannot pick a directory at all.
-   * Mounting a new folder discards the previous scan: discovered files,
-   * lesson matches and live object URLs belong to the old folder.
-   */
+/** Mounting a new folder discards the previous scan: discovered files, lesson matches and live object URLs belong to the old folder. Returns null when the user cancels; throws when the platform cannot pick a directory at all. */
   public async pickDirectoryHandle(): Promise<FileSystemDirectoryHandle | null> {
     if (!this.isSupported()) {
       throw new Error(translateKey(resolveAppLanguage(), 'media.fsUnsupported'));
@@ -254,11 +218,6 @@ class LocalMediaService {
     return dirHandle;
   }
 
-  /**
-   * Adapter primitive: lists every entry of a directory, recursively.
-   * Hidden directories (dot-prefixed) are skipped, as in the media scan.
-   * Files are not filtered by extension: the caller decides what it needs.
-   */
   public async listDirectoryEntries(
     dirHandle: FileSystemDirectoryHandle
   ): Promise<LocalDirectoryEntry[]> {
@@ -286,12 +245,7 @@ class LocalMediaService {
     }
   }
 
-  /**
-   * Adapter primitive: reads one file inside a directory by relative
-   * path (`a/b/c.mp4`). Throws a clear error when the path escapes the
-   * directory (`..`), does not exist, or is not a file; never returns
-   * invented bytes.
-   */
+/** Throws a clear error when the path escapes the directory (`..`), does not exist, or is not a file; never returns invented bytes. */
   public async readDirectoryFile(
     dirHandle: FileSystemDirectoryHandle,
     relativePath: string
@@ -304,11 +258,6 @@ class LocalMediaService {
     return new Uint8Array(buffer);
   }
 
-  /**
-   * Adapter primitive: resolves a relative path inside the currently
-   * mounted folder to its `File`, or null when no folder is mounted or
-   * the path does not resolve to a file.
-   */
   public async resolveMountedFile(relativePath: string): Promise<File | null> {
     if (!this.activeDirectoryHandle) return null;
     return this.resolveDirectoryFile(this.activeDirectoryHandle, relativePath);
@@ -336,11 +285,6 @@ class LocalMediaService {
     }
   }
 
-  /**
-   * Associates a user-selected individual file with one specific lesson. It
-   * validates the extension, persists nothing to SQLite, and updates the
-   * in-memory playback map.
-   */
   public associateIndividualFile(
     lessonId: string,
     file: File,
@@ -359,10 +303,8 @@ class LocalMediaService {
       };
     }
 
-    // Revoke the lesson's previous URL when present
     this.revokePlaybackUrl(lessonId);
 
-    // Store the reference in memory
     this.individualFileMap.set(lessonId, file);
     return { success: true };
   }
@@ -376,10 +318,6 @@ class LocalMediaService {
     this.individualFileMap.delete(lessonId);
   }
 
-  /**
-   * Opens the native directory picker, recursively scans media files, and
-   * matches them against the provided lessons.
-   */
   public async pickAndScanDirectory(lessons: MatchCandidate[]): Promise<MediaScanReport> {
     if (!this.isSupported()) {
       throw new Error(translateKey(resolveAppLanguage(), 'media.fsUnsupported'));
@@ -389,7 +327,6 @@ class LocalMediaService {
     const dirHandle: FileSystemDirectoryHandle = await window.showDirectoryPicker();
     this.activeDirectoryHandle = dirHandle;
 
-    // Release object URLs still active from previous sessions
     this.revokeAllObjectUrls();
 
     this.discoveredFiles = [];
@@ -414,22 +351,11 @@ class LocalMediaService {
     return report;
   }
 
-  /**
-   * Returns true when the lesson already has a playable local file, either
-   * matched by folder scan or associated individually for this session.
-   */
   public hasLinkedFile(lessonId: string): boolean {
     return this.lessonFileMap.has(lessonId) || this.individualFileMap.has(lessonId);
   }
 
-  /**
-   * Re-matches already discovered in-memory files against a new lesson list
-   * (e.g. after restoring a backup, when lesson ids may have changed but the
-   * files on disk are the same). Returns the scan report plus the lessons
-   * left without a file, or null when there is no mounted folder to rematch
-   * against. A missing folder is not an error: the caller decides how to
-   * guide the user to link one.
-   */
+/** Re-match after a restore: lesson ids may have changed but the files on disk are the same. Returns null when no folder is mounted — a missing folder is not an error; the caller guides the user to link one. */
   public relinkLessons(lessons: MatchCandidate[]): {
     report: MediaScanReport;
     unlinkedLessons: MatchCandidate[];
@@ -442,9 +368,6 @@ class LocalMediaService {
     };
   }
 
-  /**
-   * Re-matches already discovered in-memory files against a new lesson list.
-   */
   public remapLessons(lessons: MatchCandidate[]): MediaScanReport | null {
     if (!this.activeDirectoryHandle || this.discoveredFiles.length === 0) return null;
 
@@ -465,16 +388,12 @@ class LocalMediaService {
     return report;
   }
 
-  /**
-   * Returns a cached `blob:` URL, creating one on first use. Callers must
-   * release it on lesson change or view exit (AGENTS.md invariant 5).
-   */
+/** Cached `blob:` URL, created on first use. Callers must release it on lesson change or view exit (AGENTS.md invariant 5). */
   public async getPlaybackUrl(lessonId: string): Promise<string | null> {
     if (this.activeObjectUrls.has(lessonId)) {
       return this.activeObjectUrls.get(lessonId)!;
     }
 
-    // 1. Priority: file associated individually for this session
     if (this.individualFileMap.has(lessonId)) {
       const file = this.individualFileMap.get(lessonId)!;
       try {
@@ -487,7 +406,6 @@ class LocalMediaService {
       }
     }
 
-    // 2. File matched by folder scan
     const fileEntry = this.lessonFileMap.get(lessonId);
     if (!fileEntry) return null;
 
@@ -502,9 +420,6 @@ class LocalMediaService {
     }
   }
 
-  /**
-   * Revokes one specific object URL when the user switches lessons or unmounts.
-   */
   public revokePlaybackUrl(lessonId: string): void {
     const url = this.activeObjectUrls.get(lessonId);
     if (url) {
@@ -517,9 +432,6 @@ class LocalMediaService {
     }
   }
 
-  /**
-   * Revokes every active ephemeral object URL.
-   */
   public revokeAllObjectUrls(): void {
     for (const [lessonId, url] of this.activeObjectUrls.entries()) {
       try {
@@ -531,9 +443,6 @@ class LocalMediaService {
     this.activeObjectUrls.clear();
   }
 
-  /**
-   * Asynchronous recursive folder scan.
-   */
   private async scanDirectoryRecursive(
     dirHandle: FileSystemDirectoryHandle,
     currentPath: string
@@ -550,7 +459,6 @@ class LocalMediaService {
           });
         }
       } else if (entry.kind === 'directory') {
-        // Skip hidden directories and OS metadata
         if (!entry.name.startsWith('.')) {
           await this.scanDirectoryRecursive(entry as FileSystemDirectoryHandle, entryPath);
         }

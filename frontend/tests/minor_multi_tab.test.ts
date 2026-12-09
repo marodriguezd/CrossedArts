@@ -6,29 +6,7 @@ import initSqlJs from 'sql.js';
 import { dbBridge, StaleWriteError } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
 
-// ===========================================================================
-// Punto 12 (menores), bloque multi-pestaña residual: I5 + I6.
-//
-//   I5 — `resetDemo()` / `resetClean()` / `loadDemoPreset()` /
-//   `importDatabase()` seguros ante pestaña obsoleta: comprueban la
-//   revisión remota ANTES de sustituir la base en memoria y, si el
-//   persist CAS falla, conservan la base en memoria intacta y dejan el
-//   estado `stale-other-tab` visible (banner del punto 2) en vez de una
-//   base silenciosamente distinta.
-//
-//   I6 — `reloadFromPeerRevision()` con integridad: `quick_check` y
-//   validación de esquema antes de adoptar la base del par; si la
-//   migración/integridad falla, el error se propaga y la pestaña conserva
-//   su base anterior (con el marcador obsoleto para reintentar), en vez
-//   de un `console.warn` que la dejaba sobre una base dudosa.
-//
-// Estos tests usan IndexedDB real (`fake-indexeddb`) y el singleton del
-// bridge, como `multi_tab_cas.test.ts` B.6: la "otra pestaña" es una
-// escritura directa en el mismo almacén (`CrossedArts_IDB`) con una
-// revisión mayor, y el aviso de canal se simula poniendo
-// `remoteRevision` (costura solo de test; en el navegador la pone el
-// `BroadcastChannel` del bridge).
-// ===========================================================================
+// persist CAS falla, conservan la base en memoria intacta y dejan el estado `stale-other-tab` visible (banner del punto 2) en vez de una base silenciosamente distinta.
 
 const bridgeAny = dbBridge as unknown as Record<string, unknown>;
 const persistedRevision = (): number => Number(bridgeAny.persistedRevision ?? 0);
@@ -75,10 +53,7 @@ async function readPeerBytes(): Promise<Uint8Array | null> {
   return bytes ? new Uint8Array(bytes) : null;
 }
 
-/**
- * Repara el estado tras un rechazo: la otra pestaña "gana" con bytes
- * buenos y esta pestaña los adopta con `ensureFresh()`.
- */
+// Repara el estado tras un rechazo: la otra pestaña "gana" con bytes buenos y esta pestaña los adopta con `ensureFresh()`.
 async function adoptPeer(bytes: Uint8Array): Promise<void> {
   const target = persistedRevision() + 1;
   await peerWrite(bytes, target);
@@ -113,9 +88,7 @@ async function buildDummyDbBytes(): Promise<Uint8Array> {
   return dummy.export();
 }
 
-// ---------------------------------------------------------------------------
 // Baseline y camino feliz (el nuevo `commitReplacement` no rompe el reset).
-// ---------------------------------------------------------------------------
 
 test('I5.1 init siembra la demo completa y el reset limpio + preset siguen funcionando', async () => {
   await dbBridge.init();
@@ -130,9 +103,7 @@ test('I5.1 init siembra la demo completa y el reset limpio + preset siguen funci
   assert.equal(countRowsInMemory('SELECT COUNT(*) FROM course;'), 3, 'loadDemoPreset(full) restaura la demo');
 });
 
-// ---------------------------------------------------------------------------
 // I5 — resetDemo / resetClean / importDatabase ante pestaña obsoleta.
-// ---------------------------------------------------------------------------
 
 test('I5.2 resetClean con otra pestaña por delante (revisión persistida) rechaza y conserva la memoria', async () => {
   const created = await dao.createCourse({ title: 'Curso Testigo I5', category: 'Prueba', difficulty: 'BEGINNER' });
@@ -177,18 +148,14 @@ test('I5.3 resetDemo con aviso de canal (remoteRevision) rechaza antes de tocar 
   assert.ok(hasCourseInMemory('Curso Testigo I5'), 'La demo no pisó el trabajo en memoria');
   assert.equal(dbBridge.getStorageReport().state, 'stale-other-tab', 'El estado obsoleto queda visible');
 
-  // Limpieza de la costura de test: sin aviso remoto, la pestaña vuelve a
-  // poder persistir con normalidad.
+  // Limpieza de la costura de test: sin aviso remoto, la pestaña vuelve a poder persistir con normalidad.
   setRemoteRevision(0);
   await dbBridge.persist();
   assert.equal(dbBridge.getStorageReport().state, 'persisted');
 });
 
 test('I5.4 Una escritura del par ENTRE la comprobación y el commit CAS también conserva la memoria', async () => {
-  // La carrera real: el par escribe después de que la comprobación leyó la
-  // revisión antigua pero antes de que el CAS comprometa. Se simula con un
-  // stub de `loadPersistedMeta` que escribe como el par en su primera
-  // llamada y devuelve la revisión antigua (la que vio la comprobación).
+  // revisión antigua pero antes de que el CAS comprometa. Se simula con un stub de `loadPersistedMeta` que escribe como el par en su primera llamada y devuelve la revisión antigua (la que vio la comprobación).
   const originalLoadMeta = (bridgeAny as any).loadPersistedMeta.bind(dbBridge);
   let raced = false;
   (bridgeAny as any).loadPersistedMeta = async () => {
@@ -250,9 +217,7 @@ test('I5.7 importDatabase con cabecera inválida rechaza sin tocar la memoria', 
   assert.equal(countRowsInMemory('SELECT COUNT(*) FROM course;'), 4, 'La memoria sigue intacta');
 });
 
-// ---------------------------------------------------------------------------
 // I6 — reloadFromPeerRevision con integridad.
-// ---------------------------------------------------------------------------
 
 test('I6.1 La recarga feliz adopta el snapshot del par (flujo CAS multi-pestaña intacto)', async () => {
   const db = dbBridge.getDatabase();
@@ -344,9 +309,7 @@ test('I6.4 La recarga rechaza bytes del par con cabecera inválida o truncados',
   await adoptPeer(goodBytes);
 });
 
-// ---------------------------------------------------------------------------
 // Contrato (inspección de fuente, patrón de multi_tab_cas.test.ts B.7).
-// ---------------------------------------------------------------------------
 
 test('I5.8 Los reemplazos comprueban la revisión remota y solo sustituyen tras el commit CAS', () => {
   const source = readFileSync(new URL('../src/db/sqliteBridge.ts', import.meta.url), 'utf8');

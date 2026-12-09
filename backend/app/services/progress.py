@@ -8,13 +8,7 @@ from backend.app.models.base import ResourceStatus
 
 
 class ProgressError(DomainError):
-    """A progress operation failed for a reason the API must report verbatim.
-
-    The routers used to answer a single code for every failure: a percentage
-    outside 0..100 came back as `BOOK_NOT_FOUND` (400), telling the client the
-    book was missing when the number was the problem. Each failure now carries
-    its own code and status.
-    """
+    """A progress operation failed for a reason the API must report verbatim. Each failure carries its own code/status: a percentage outside 0..100 is not a missing book."""
 
     code = "PROGRESS_INVALID"
     http_status = 422
@@ -44,11 +38,7 @@ class ReadingPercentageInvalid(ProgressError):
 class ProgressService:
     @staticmethod
     def recalculate_course_progress(db: Session, course_id: uuid.UUID) -> float:
-        """
-        Recalculate a course's progress from its lessons' completion state.
-        Sets the course to COMPLETED when every lesson is done.
-        """
-        # Fetch every lesson in the course's modules.
+        """Recalculate a course's progress from its lessons' completion state."""
         stmt = (
             select(Lesson)
             .join(Lesson.module)
@@ -64,7 +54,6 @@ class ProgressService:
 
         progress_percentage = (completed_lessons / total_lessons) * 100.0
 
-        # Fetch the course to update its status.
         course = db.get(Course, course_id)
         if course:
             if completed_lessons == total_lessons:
@@ -93,7 +82,6 @@ class ProgressService:
         db.add(lesson)
         db.flush()
 
-        # Find the course via the module.
         course_id = lesson.module.course_id
 
         if is_completed:
@@ -104,10 +92,7 @@ class ProgressService:
 
     @staticmethod
     def update_book_progress(db: Session, book_id: uuid.UUID, percentage: float) -> Book:
-        """
-        Manually update a book's reading percentage. Reaching 100% flips the
-        status to COMPLETED automatically.
-        """
+        """Manually update a book's reading percentage."""
         if not (0.0 <= percentage <= 100.0):
             raise ReadingPercentageInvalid(
                 "El porcentaje de lectura debe estar entre 0.0 y 100.0"
@@ -117,7 +102,6 @@ class ProgressService:
         if not book:
             raise BookNotFoundError(f"Libro con ID {book_id} no encontrado.")
 
-        # Remember the previous value to detect the incomplete -> completed flip.
         old_completed = book.reading_percentage >= 100.0
         book.reading_percentage = percentage
 

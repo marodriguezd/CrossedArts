@@ -24,13 +24,7 @@ def list_all_notes(db: Session = Depends(get_db)):
 
 @router.get("/resources/{resource_id}/notes", response_model=List[NoteResponse])
 def list_notes_by_resource(resource_id: uuid.UUID, db: Session = Depends(get_db)):
-    """
-    Return the notes linked to a specific learning resource.
-
-    A resource that does not exist is a 404, not an empty list: answering 200
-    `[]` claims "this resource has no notes", which is a different statement from
-    "this resource does not exist" and hides the client's real mistake.
-    """
+    """Return the notes linked to a specific learning resource. A missing resource is a 404, not an empty list."""
     if db.get(LearningResource, resource_id) is None:
         raise get_http_exception(
             "RESOURCE_NOT_FOUND", f"El recurso con ID {resource_id} no existe."
@@ -54,12 +48,7 @@ def _schedule_note_embedding(
 
 @router.post("/notes", response_model=NoteResponse, status_code=status.HTTP_201_CREATED)
 def create_note(payload: CreateNoteRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
-    """
-    Create a new Markdown note. The resource is optional: a STANDALONE note is
-    valid (same contract as the SQLite WASM frontend). A given lesson keeps its
-    link. The title is part of the note contract: if the caller omits it, the
-    service derives it from the content; `tags` is optional.
-    """
+    """Create a new Markdown note. A standalone note is valid; an omitted title is derived from the content by the service."""
     try:
         note = NoteService.create_note(
             db,
@@ -79,11 +68,7 @@ def create_note(payload: CreateNoteRequest, background_tasks: BackgroundTasks, d
 
 @router.patch("/notes/{note_id}", response_model=NoteResponse)
 def update_note(note_id: uuid.UUID, payload: UpdateNoteRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
-    """
-    Modifica una nota existente: contenido, título y etiquetas son opcionales y
-    solo se escribe lo que llega. El embedding se reindexa únicamente cuando
-    cambia el contenido, que es lo único que indexa.
-    """
+    """Modifica una nota existente: contenido, título y etiquetas son opcionales y solo se escribe lo que llega."""
     try:
         note = NoteService.update_note(
             db,

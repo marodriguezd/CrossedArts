@@ -46,11 +46,7 @@ async def ask_tutor(payload: TutorQuestionRequest, db: Session = Depends(get_db)
 
 @router.post("/quiz")
 async def generate_quiz(payload: QuizGenerationRequest, db: Session = Depends(get_db)):
-    """
-    Generate a multiple-choice/short-answer quiz from the resource content.
-    The generated quiz is stored persistently.
-    """
-    # Fetch resource text chunks to feed the generator.
+    """Generate a multiple-choice/short-answer quiz from the resource content."""
     stmt = (
         select(ContentIndex.content)
         .join(ContentIndex.media_asset)
@@ -59,7 +55,6 @@ async def generate_quiz(payload: QuizGenerationRequest, db: Session = Depends(ge
     )
     text_chunks = db.scalars(stmt).all()
 
-    # Fall back to notes when ContentIndex has no text.
     if not text_chunks:
         stmt_notes = select(Note.content).where(Note.resource_id == payload.resource_id)
         text_chunks = db.scalars(stmt_notes).all()
@@ -80,7 +75,6 @@ async def generate_quiz(payload: QuizGenerationRequest, db: Session = Depends(ge
             status_code=status.HTTP_502_BAD_GATEWAY
         )
 
-    # Persist the quiz.
     quiz = Quiz(
         id=uuid.uuid4(),
         resource_id=payload.resource_id,
@@ -154,8 +148,7 @@ async def generate_flashcards(payload: NotesOperationRequest, db: Session = Depe
     context = "\n---\n".join(contents)
     flashcard_json_str = await LLMService.generate_response("generate_flashcards", context=context)
 
-    # Same strict validation as the quiz: no fabricated fallback. A generation
-    # or validation failure is reported as such (HTTP 502).
+    # Same strict validation as the quiz: no fabricated fallback (502 on failure).
     try:
         flashcards = validate_flashcards(json.loads(strip_code_fences(flashcard_json_str)))
     except (json.JSONDecodeError, StudyMaterialValidationError) as exc:

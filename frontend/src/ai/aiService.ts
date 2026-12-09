@@ -6,8 +6,9 @@ import type { RetrievalScope, RetrievedDocument } from '../lib/localRag/retrieva
 import { buildRagContext, type RagSourceCitation } from '../lib/localRag/contextBuilder.ts';
 import { localAiRuntime } from '../services/localAiRuntime.ts';
 import { validateAntiHallucination } from '../lib/localLlm/validators.ts';
+import type { AIChatMessage, AIProvider, AISettings, AskTutorOptions, AssistantResponse } from './types.ts';
+export type { AIChatMessage, AIProvider, AISettings, AskTutorOptions, AssistantResponse } from './types.ts';
 
-export type AIProvider = 'gemini' | 'demo' | 'local' | 'ollama' | 'openai';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
@@ -19,97 +20,6 @@ function readEnvGeminiProxyUrl(): string {
   }
 }
 
-export interface AIChatMessage {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-}
-
-export interface AISettings {
-  provider: AIProvider;
-  ollamaUrl: string;
-  ollamaModel: string;
-  /**
-   * Remote API key (OpenAI or optional direct Gemini). Kept IN MEMORY ONLY
-   * by default (see `saveSettings`): never written to `localStorage` unless
-   * the user explicitly enables it via `persistApiKey`.
-   */
-  apiKey: string;
-  apiModel: string;
-  geminiModel?: string;
-  geminiProxyUrl?: string;
-  localModelId: string;
-  localAiEnabled: boolean;
-  /**
-   * Explicit opt-in to persist the remote API key in `localStorage`.
-   * Defaults to `false`. See the `saveSettings` security note.
-   */
-  persistApiKey?: boolean;
-}
-
-export interface AssistantResponse {
-  answer: string;
-  sources: string[];
-  providerUsed: AIProvider;
-  isLocalOnDevice: boolean;
-  retrievalMode?: 'hybrid' | 'lexical' | 'semantic';
-  /**
-   * Structured citations for the sources ACTUALLY retrieved for this answer.
-   * Empty list (not absent) when the answer used no retrieved material: the
-   * UI tells it apart from "no information".
-   */
-  citations?: RagSourceCitation[];
-  /** Concrete model or mechanism that produced the answer. */
-  modelUsed?: string;
-  /**
-   * False when retrieved context rests only on weak title/metadata matches:
-   * the answer must not pose as solidly grounded even with citations.
-   */
-  hasSubstantiveContext?: boolean;
-  /**
-   * `true` when the final anti-hallucination gate replaced the answer with a
-   * controlled message. The UI may render it as a warning instead of an answer.
-   */
-  groundedAnswerRejected?: boolean;
-}
-
-/**
- * Generation options that avoid unneeded or unwanted retrievals.
- */
-export interface AskTutorOptions {
-  /**
-   * Caller-ALREADY-retrieved context. When provided, generation uses exactly
-   * those sources and citations: NO second retrieval runs, so ranking cannot
-   * shift between first and second search and citations match the model-supplied
-   * context precisely.
-   */
-  prebuiltContext?: {
-    documents: RetrievedDocument[];
-    retrievalMode?: 'hybrid' | 'lexical' | 'semantic';
-    hasSubstantiveContext?: boolean;
-    totalCandidates?: number;
-    diversifiedCandidates?: number;
-  };
-  /**
-   * Disables RAG retrieval entirely. Used when the authoritative source is the
-   * caller's own text (e.g. summarizing a passage) and a global search would
-   * pollute the answer with foreign material.
-   */
-  disableRetrieval?: boolean;
-  /** Cancels the in-flight generation (the drawer stops on close). */
-  signal?: AbortSignal;
-  /**
-   * Replacement event of the streaming contract: the text already delivered for
-   * this answer was rewritten, so the caller discards it and renders `text`.
-   *
-   * It lives here rather than as a positional parameter because `onChunk` is
-   * already the third argument of `askTutor` and every existing caller passes
-   * the positional form; this keeps that signature stable. Ignoring it is valid:
-   * deltas alone still render, and `AssistantResponse.answer` is authoritative.
-   */
-  onReplace?: (text: string) => void;
-}
-
-/** Honest description of the model behind a provider answer. */
 function describeModelForProvider(provider: AIProvider): string {
   const settings = aiService.getSettings();
   switch (provider) {
@@ -127,19 +37,11 @@ function describeModelForProvider(provider: AIProvider): string {
   }
 }
 
-/** Builds a retrieval scope only when at least one valid anchor exists. */
 function buildRetrievalScope(resourceId?: string, lessonId?: string): RetrievalScope | undefined {
   if (!resourceId && !lessonId) return undefined;
   return { resourceId, lessonId };
 }
 
-/**
- * Applies the final grounding gate to a conversational answer.
- *
- * Deterministic and dependency-free: the same text with the same context
- * always yields the same verdict. Returns a new answer and never mutates the
- * input.
- */
 function applyResponseGroundingGate(
   response: AssistantResponse,
   input: {
@@ -181,16 +83,9 @@ const DEFAULT_SETTINGS: AISettings = {
   persistApiKey: false
 };
 
-/**
- * In-memory remote API key (never stored by default).
- *
- * A pure client-side app has no secure secret storage: any script running on
- * the origin can read both `localStorage` and memory. Client-side encryption
- * is not presented as XSS-safe; hence the default never persists the key.
- */
+/** In-memory remote API key. A pure client-side app has no secure secret storage (any origin script can read `localStorage` and memory alike), and client-side encryption is not XSS-safe: hence the default never persists the key. */
 let inMemoryApiKey = '';
 
-/** Full settings as the rest of the service uses them (key included). */
 let inMemorySettings: AISettings | null = null;
 
 const STORAGE_KEY = 'crossedarts_ai_settings';
@@ -278,7 +173,6 @@ export const aiService = {
     }
   },
 
-  /** Drops the OpenAI key from memory and storage. */
   clearApiKey(): void {
     inMemoryApiKey = '';
     if (typeof localStorage !== 'undefined') {
@@ -294,11 +188,6 @@ export const aiService = {
     }
   },
 
-  /**
-   * Answers a tutoring query with local RAG plus the configured provider.
-   * With the 'local' provider, inference runs 100% on-device via WebLLM with
-   * no external API calls.
-   */
   async askTutor(
     messages: AIChatMessage[],
     contextInfo: string = '',
@@ -317,7 +206,6 @@ export const aiService = {
     };
   },
 
-  /** Internal `askTutor` implementation (wrapped to enrich the answer). */
   async askTutorCore(
     messages: AIChatMessage[],
     contextInfo: string = '',
@@ -388,12 +276,6 @@ export const aiService = {
     });
   },
 
-  /**
-   * Explains a concept with locally retrieved context.
-   *
-   * Retrieves ONCE and forwards that same context to generation: no second
-   * search can shift ranking or citations.
-   */
   async explainConcept(conceptName: string): Promise<string> {
     const retrieval = await retrieveLocalContext(conceptName, 2);
     const rag = buildRagContext(retrieval.documents);
@@ -411,10 +293,6 @@ export const aiService = {
     return response.answer;
   },
 
-  /**
-   * Grounded tutoring action: explain one specific resource or document using
-   * only retrieved CrossedArts context with verifiable citations.
-   */
   async explainResource(resourceTitle: string, resourceDescription?: string, scope?: RetrievalScope): Promise<AssistantResponse> {
     const query = `${resourceTitle} ${resourceDescription || ''}`.trim();
     const retrieval = await retrieveLocalContext(query, 3, scope);
@@ -448,13 +326,7 @@ export const aiService = {
     });
   },
 
-  /**
-   * Summarizes study text.
-   *
-   * The supplied text is the AUTHORITATIVE source: no global retrieval runs,
-   * because library search over user text would pollute the summary with
-   * unsolicited foreign material.
-   */
+/** The supplied text is the AUTHORITATIVE source: no global retrieval runs, because library search over user text would pollute the summary with foreign material. */
   async summarizeText(text: string): Promise<string> {
     const { system, user } = buildSummarizePrompt(text);
     const response = await this.askTutor([
@@ -464,9 +336,6 @@ export const aiService = {
     return response.answer;
   },
 
-  /**
-   * Generates flashcards grounded in retrieved CrossedArts content.
-   */
   async generateFlashcards(
     options: import('../lib/studyGeneration/types.ts').StudyGenerationOptions
   ): Promise<{
@@ -580,9 +449,6 @@ export const aiService = {
     };
   },
 
-  /**
-   * Generates multiple-choice practice questions grounded in retrieved content.
-   */
   async generatePracticeQuestions(
     options: import('../lib/studyGeneration/types.ts').StudyGenerationOptions
   ): Promise<{

@@ -1,21 +1,4 @@
-/**
- * Audit point 12, graph blocks 1 + 2 (minor items).
- *
- * Block 1 — concept-name normalization (trim + casefold):
- *  - `normalizeConceptName` / `conceptNamesEqual` (services/conceptName.ts)
- *  - merge import classifies `react` against a local `React` as the same
- *    concept (not a conflict, not a copy); different content stays a
- *    normal `name-taken` conflict
- *  - `graphDao.getConceptByName` looks a concept up case-insensitively
- *
- * Block 2 — large graphs:
- *  - render cap (`capGraphForRendering`): applied and reported, best
- *    connected nodes kept, edges to hidden nodes dropped
- *  - incremental DataSet diff (`diffDataSetItems`): no node/edge is lost
- *  - adaptive physics (`physicsIterationsFor`): small graphs do not run
- *    the old fixed 150 iterations
- *  - the stats-click focus no longer uses a `setTimeout(..., 80)`
- */
+// Audit point 12, graph blocks 1 + 2 (minor items).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -58,8 +41,7 @@ test('12.g1 normalization keeps accents (no diacritic stripping)', () => {
   // 'Árbol' folds to 'árbol', so it matches 'árbol' ...
   assert.equal(normalizeConceptName('Árbol'), 'árbol');
   assert.ok(conceptNamesEqual('Árbol', 'árbol'));
-  // ... but NOT 'arbol': stripping accents would conflate distinct words
-  // ('papá' / 'papa'), so it is deliberately out of scope.
+  // ... but NOT 'arbol': stripping accents would conflate distinct words ('papá' / 'papa'), so it is deliberately out of scope.
   assert.ok(!conceptNamesEqual('Árbol', 'arbol'));
   assert.ok(!conceptNamesEqual('papá', 'papa'));
 });

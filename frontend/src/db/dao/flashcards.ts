@@ -1,6 +1,3 @@
-/**
- * Flashcards: deck queries, spaced repetition (SM-2) review persistence, CRUD operations.
- */
 import { platformAdapter, type DatabaseHandle } from '../../platform/index.ts';
 import type { Flashcard, FlashcardType } from '../../types/models.ts';
 import { calculateSM2, type SM2Result } from '../../services/sm2.ts';
@@ -10,22 +7,15 @@ import { daoLang } from '../daoLanguage.ts';
 import { applyStudyFlashcardReviewIncrement } from './sessions.ts';
 import { graphDao } from './graph.ts';
 
-/**
- * SM-2 write without persisting.
- *
- * The single place that applies a grade to a card. Called by
- * `reviewFlashcardSM2` (own write) and by the compound review (one write for
- * card + session counter). Returns `null` when the card does not exist.
- */
-export function applySm2Review(
+// Único sitio que aplica una nota a una tarjeta; lo usan el repaso simple y el compuesto
+// (una sola escritura para tarjeta + contador de sesión). Devuelve null si no existe.
+function applySm2Review(
   db: DatabaseHandle,
   id: string,
   grade: number
 ): SM2Result | null {
-  // SM-2 grades are integers from 0 to 5. Anything else is a programming
-  // error: reject it before any read or write so no schedule is computed and
-  // nothing is persisted (this also covers reviewFlashcardInSession, whose
-  // session counter must not advance for a rejected grade).
+  // Notas SM-2: enteros 0–5. Otra cosa es error de programación: rechazar antes de
+  // leer/escribir, o el contador de sesión avanzaría por una nota rechazada.
   if (!Number.isInteger(grade) || grade < 0 || grade > 5) {
     throw new RangeError(`SM-2 grade out of range: ${grade} (expected an integer from 0 to 5)`);
   }
@@ -55,14 +45,8 @@ export function applySm2Review(
 }
 
 export const flashcardDao = {
-  /**
-   * Due flashcards, optionally scoped to one resource and/or one lesson.
-   *
-   * A lesson-scoped session must only review that lesson's cards: without the
-   * `lessonId` filter a lesson session silently reviewed the whole resource.
-   * Both filters are independent and optional, so existing callers that pass
-   * only a resource (or nothing) keep working unchanged.
-   */
+  // Sin el filtro de lección, una sesión de lección repasaba en silencio todo el recurso.
+  // Ambos filtros son independientes y opcionales: quien pasa solo recurso (o nada) no cambia.
   async getDueFlashcards(resourceId?: string, lessonId?: string): Promise<Flashcard[]> {
     const db = platformAdapter.getDatabase();
     const conditions = [`datetime(due_date) <= datetime('now')`];
@@ -96,15 +80,10 @@ export const flashcardDao = {
     await platformAdapter.persist();
     return updated;
   },
-  /**
-   * Grades a card AND counts it in the study session, with ONE snapshot write.
-   *
-   * Previously the review center called `reviewFlashcardSM2` and then
-   * `recordStudyFlashcardReview`, so every graded card exported the whole
-   * database twice. Both statements are applied in memory and persisted once.
-   * `sessionUpdated` reports whether the counter actually advanced (a session
-   * that is no longer active is not an error).
-   */
+  // Antes, el centro de repaso llamaba a reviewFlashcardSM2 y luego a
+  // recordStudyFlashcardReview: cada tarjeta exportaba la base entera dos veces. Ahora
+  // ambas sentencias se aplican en memoria y se persiste una vez. Una sesión inactiva no
+  // es un error y no debe impedir persistir un repaso válido.
   async reviewFlashcardInSession(
     id: string,
     grade: number,
@@ -114,23 +93,14 @@ export const flashcardDao = {
     const result = applySm2Review(db, id, grade);
     if (!result) return { result: null, sessionUpdated: false };
 
-    // An inactive/absent session must not keep an otherwise valid review from
-    // being persisted.
     const sessionUpdated = sessionId ? applyStudyFlashcardReviewIncrement(db, sessionId) : false;
 
     await platformAdapter.persist();
     return { result, sessionUpdated };
   },
-  /**
-   * Drops the duplicated bitmap from legacy image-occlusion cards.
-   *
-   * Old cards stored the data URL BOTH in `media_asset` and in
-   * `flashcard.extra_data.imageUrl`, so every image was written twice. The card
-   * keeps `imageId`, which the viewer resolves; `imageUrl` is only removed when
-   * the referenced asset still exists, so no image is ever lost.
-   *
-   * @returns how many cards were cleaned (0 is the normal case: nothing to do).
-   */
+  // Las tarjetas viejas guardaban el data URL DUPLICADO en media_asset y en
+  // extra_data.imageUrl. Se conserva imageId (lo resuelve el visor) e imageUrl solo se
+  // quita si el asset referenciado sigue existiendo: ninguna imagen se pierde.
   async pruneDuplicateOcclusionImageUrls(): Promise<number> {
     const db = platformAdapter.getDatabase();
     const res = db.exec(
@@ -169,7 +139,6 @@ export const flashcardDao = {
   },
   async getFlashcardsForLesson(lessonId: string): Promise<Flashcard[]> {
     const db = platformAdapter.getDatabase();
-    // Same column order as every other flashcard read, so ONE mapper reads them.
     const res = db.exec(
       `SELECT id, resource_id, front, back, repetition_count, interval_days, ease_factor, due_date, last_reviewed, lesson_id, card_type, extra_data
        FROM flashcard
@@ -226,11 +195,11 @@ export const flashcardDao = {
     await platformAdapter.persist();
     return { success: true };
   },
+  // Una tarjeta no es nodo del grafo, pero puede ser extremo de una conexión explícita:
+  // podarla aquí para que nunca quede colgando.
   async deleteFlashcard(id: string): Promise<{ success: boolean; error?: string }> {
     const db = platformAdapter.getDatabase();
     db.run('DELETE FROM flashcard WHERE id = ?', [id]);
-    // Flashcards are not graph nodes, but a deleted card can still be an
-    // endpoint of an explicit connection; prune it here so it never dangles.
     await graphDao.pruneDanglingConnections();
     await platformAdapter.persist();
     return { success: true };

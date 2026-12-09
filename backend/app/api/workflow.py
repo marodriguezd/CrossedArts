@@ -169,10 +169,7 @@ def get_due_reviews(db: Session = Depends(get_db)):
 
 @router.post("/reviews/{item_id}/ai-concept-check")
 async def generate_ai_concept_check(item_id: uuid.UUID, db: Session = Depends(get_db)):
-    """
-    Use the LLM to generate a dynamic concept-check question/prompt from the
-    review item's content (Note or Quiz).
-    """
+    """Use the LLM to generate a dynamic concept-check question/prompt from the review item's content (Note or Quiz)."""
     item = db.get(ReviewItem, item_id)
     if not item:
         raise get_http_exception("REVIEW_ITEM_NOT_FOUND", "Elemento de repaso no encontrado.")

@@ -1,16 +1,4 @@
-/**
- * Ciclo de vida del manifiesto de contenido (IndexedDB real, `fake-indexeddb`).
- *
- * Dos defectos que sólo se ven cuando el manifiesto SÍ persiste:
- *
- *  1. `persist` sólo escribía: la purga borraba de memoria pero las claves
- *     eliminadas seguían en IndexedDB, así que cada arranque las recargaba y las
- *     volvía a purgar. El manifiesto nunca encogía.
- *  2. `ensureLoaded` cargaba UNA sola vez por instancia: tras resolver el corpus
- *     para un modelo, resolverlo para otro no leía sus entradas guardadas y
- *     recalculaba todos los SHA-256. La identidad es (modelo, pipeline), así que
- *     la carga también.
- */
+// Dos defectos que sólo se ven cuando el manifiesto SÍ persiste:
 import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';

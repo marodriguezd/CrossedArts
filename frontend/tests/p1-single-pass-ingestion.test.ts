@@ -4,13 +4,7 @@ import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { LocalIngestionService } from '../src/lib/localIngestion/service.ts';
 import type { IngestionSource } from '../src/lib/localIngestion/types.ts';
 
-/**
- * P1.8 — importar un documento lee y hashea UNA vez, e indexa UNA vez.
- *
- * Antes: el servicio calculaba SHA-256 del archivo y el parser volvía a leer y
- * hashear; además, cada archivo reconstruía el corpus de TODA la biblioteca y lo
- * reindexaba, así que importar N documentos costaba N pasadas completas.
- */
+// P1.8 — importar un documento lee y hashea UNA vez, e indexa UNA vez.
 
 function makeSource(name: string, content: string, counters: { reads: number }) {
   const bytes = new TextEncoder().encode(content);

@@ -1,11 +1,5 @@
 /**
- * CrossedArts — Local, deterministic, safe Markdown parser.
- *
- * Built to render tutor answers without a heavy stack or
- * `dangerouslySetInnerHTML`. The parser does NOT understand raw HTML: any tag
- * in the model output is kept as literal text, so injecting `<script>`,
- * `<iframe>`, event handlers, or arbitrary HTML is structurally impossible.
- * No "html"/"raw" node type exists.
+ * CrossedArts — Local, deterministic, safe Markdown parser. Built to render tutor answers without a heavy stack or `dangerouslySetInnerHTML`. The parser does NOT understand raw HTML: any tag in the model output is kept as literal text, so injecting `<script>`, `<iframe>`, event handlers, or arbitrary HTML is structurally impossible. No «html»/«raw» node type exists.
  *
  * Supported subset: bold, italics, inline code, lists (ordered and unordered),
  * paragraphs with line breaks, headings, fenced code blocks, and links (with a
@@ -25,13 +19,10 @@ export type MarkdownBlock =
   | { type: 'list'; ordered: boolean; items: InlineToken[][] }
   | { type: 'code'; language: string; value: string };
 
-/** URL schemes allowed for tutor links. Anything else is dropped. */
 const ALLOWED_URL_SCHEMES = new Set(['http', 'https', 'mailto']);
 
 /**
- * Validates a link URL. Returns `null` when the target is unsafe (e.g.
- * `javascript:`, `data:`, `vbscript:`, or URLs with control characters). In
- * that case the renderer shows the link text with no anchor.
+ * Validates a link URL. Returns `null` when the target is unsafe (e.g. `javascript:`, `data:`, `vbscript:`, or URLs with control characters). In that case the renderer shows the link text with no anchor.
  */
 export function sanitizeUrl(raw: string | undefined | null): string | null {
   if (!raw) return null;
@@ -46,16 +37,13 @@ export function sanitizeUrl(raw: string | undefined | null): string | null {
   }
   // Protocol-relative URLs (`//host`): dropped for safety.
   if (url.startsWith('//')) return null;
-  // Relative paths and local anchors.
   return url;
 }
 
-// Groups 1/2: inline code (`...`). 3/4: link [text](url).
-// 5/6: bold (** / __). 7/8: italics (* / _).
+// Groups 1/2: inline code. 3/4: link [text](url). 5/6: bold (** / __). 7/8: italics (* / _).
 const INLINE_SOURCE =
   /(`+)([\s\S]*?)\1|\[([^\]]*)\]\(([^)\s]*)\)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*([^*\n]+?)\*|_([^_\n]+?)_/g;
 
-/** Converts one line of text into safe inline tokens. */
 export function parseInline(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
   const re = new RegExp(INLINE_SOURCE.source, 'g');
@@ -75,7 +63,6 @@ export function parseInline(text: string): InlineToken[] {
       if (href) {
         tokens.push({ type: 'link', href, children });
       } else {
-        // Unsafe link: only its text is kept, with no anchor.
         tokens.push(...children);
       }
     } else if (match[5] !== undefined) {
@@ -89,7 +76,6 @@ export function parseInline(text: string): InlineToken[] {
     }
 
     last = re.lastIndex;
-    // Guard against zero-length matches.
     if (re.lastIndex === match.index) re.lastIndex++;
   }
 
@@ -106,7 +92,6 @@ const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const UL_ITEM = /^\s*[-*+]\s+/;
 const OL_ITEM = /^\s*\d+[.)]\s+/;
 
-/** Converts the assistant's Markdown text into a list of typed blocks. */
 export function parseMarkdown(source: string): MarkdownBlock[] {
   const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
   const blocks: MarkdownBlock[] = [];

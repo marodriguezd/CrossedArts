@@ -8,20 +8,11 @@ import {
 } from '../src/services/localAiRuntime.ts';
 import { selectBestLocalModelForTask } from '../src/lib/localLlm/selection.ts';
 import { getLocalModelById, LOCAL_MODELS_REGISTRY } from '../src/lib/localLlm/registry.ts';
+import { makeStorage } from './helpers/storageFake.ts';
 
 /* -------------------------------------------------------------------------- */
 /* Fakes                                                                      */
 /* -------------------------------------------------------------------------- */
-
-function makeStorage(initial: Record<string, string> = {}) {
-  const map = new Map(Object.entries(initial));
-  return {
-    getItem: (key: string) => (map.has(key) ? map.get(key)! : null),
-    setItem: (key: string, value: string) => void map.set(key, value),
-    removeItem: (key: string) => void map.delete(key),
-    raw: map
-  };
-}
 
 function makeLlmEngine(initialStatus: string = 'idle') {
   const calls: string[] = [];
@@ -159,9 +150,7 @@ test('26.6 First-use consent blocks download and shows approximate size', async 
   const { runtime, llmEngine } = makeRuntime({}, { storage });
   const status = await runtime.ensureLocalAiReady({ provider: 'local' });
   assert.strictEqual(status.stage, 'consent-required');
-  // El mensaje se resuelve en el idioma activo de la UI: en Node es inglés,
-  // así que se comprueba que muestre el tamaño (lo que el test quiere probar)
-  // en vez de fijar la palabra española.
+  // El mensaje se resuelve en el idioma activo de la UI: en Node es inglés, así que se comprueba que muestre el tamaño (lo que el test quiere probar) en vez de fijar la palabra española.
   assert.ok(status.message.includes(status.downloadSize!));
   assert.ok(status.downloadSize && status.downloadSize.length > 0);
   assert.ok(status.modelId, 'Debe indicarse el modelo que se prepararía tras el consentimiento');
@@ -262,8 +251,7 @@ test('26.15 Fresh/unchanged content is handed to the engine once (reuse delegate
   const { runtime, embeddingEngine } = makeRuntime({}, { storage });
   const first = await runtime.ensureSemanticIndexReady();
   assert.strictEqual(first.stage, 'ready');
-  // Segunda solicitud: trabajo nuevo (la reutilización de vectores frescos la
-  // resuelve el motor, que ya está cubierto por la suite existente).
+  // Segunda solicitud: trabajo nuevo (la reutilización de vectores frescos la resuelve el motor, que ya está cubierto por la suite existente).
   await runtime.ensureSemanticIndexReady();
   assert.strictEqual(embeddingEngine.indexCalls.length, 2);
   assert.ok(embeddingEngine.indexCalls.every((n) => n === 2));
@@ -348,7 +336,6 @@ test('26.21 High-capability device falls back to a lighter model after resource 
   assert.strictEqual(status.stage, 'ready');
   assert.notStrictEqual(status.modelId, 'Qwen3-1.7B-q4f16_1-MLC');
   // El mensaje se resuelve en el idioma activo de la UI (en Node, inglés):
-  // debe explicar que se usa una configuración más ligera, en ese idioma.
   assert.ok(
     status.message.includes('ligera') || status.message.includes('lighter'),
     'El mensaje debe explicar que se usa una configuración más ligera'

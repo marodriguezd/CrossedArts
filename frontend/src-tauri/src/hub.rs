@@ -11,9 +11,6 @@
 //! triggering the OS firewall prompt) at every launch would be noisy
 //! for users who never use the hub; the hub panel calls `hub_info`
 //! (`getHubLanUrl()`), so the server is up exactly when the URL is
-//! shown. If that proves inconvenient it is a one-line change to also
-//! call `ensure_server_started` from the app `setup` hook.
-//!
 //! After a successful `POST /api/database` the server emits the Tauri
 //! event `hub-database-changed` (payload `{ "revision": number }`) so
 //! the desktop adapter can reload (`db_export` + bump `dataRevision`).
@@ -51,17 +48,12 @@ use crate::store::*;
 const HUB_PORT: u16 = 18731;
 const TOKEN_BYTES: usize = 32;
 
-/// State shared between the axum handlers and the Tauri commands.
 #[derive(Clone)]
 pub struct ApiState {
     pub db: Arc<DbConn>,
     pub hub: Arc<Hub>,
     pub app: AppHandle,
 }
-
-// ---------------------------------------------------------------------------
-// Startup
-// ---------------------------------------------------------------------------
 
 /// LAN IP without sending any traffic: a UDP `connect` only picks the
 /// route to 8.8.8.8 and reads the local address of that route.
@@ -147,7 +139,6 @@ pub async fn ensure_server_started(app: &AppHandle, hub: &Arc<Hub>) -> Result<St
         .lock()
         .map_err(|_| "hub state lock poisoned".to_string())?;
     if guard.server_started {
-        // Lost the race after binding; drop our listener, use theirs.
         return Ok(guard
             .lan_url
             .clone()
@@ -182,10 +173,6 @@ fn build_router(state: ApiState, dist_dir: Option<PathBuf>) -> Router {
     }
     router.with_state(state)
 }
-
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
 
 fn hash_token(token: &str) -> String {
     to_hex(&sha2::Sha256::digest(token.as_bytes()))
@@ -229,10 +216,6 @@ fn require_auth(hub: &Hub, headers: &HeaderMap) -> Result<(), Response> {
 fn error_json(status: StatusCode, error: &str) -> Response {
     (status, Json(json!({ "error": error }))).into_response()
 }
-
-// ---------------------------------------------------------------------------
-// API handlers (contract §6)
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Serialize)]
 struct StatusResponse {
@@ -377,7 +360,6 @@ async fn api_post_database(
         Ok(rev) => rev,
         Err(e) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, &e),
     };
-    // Tell the desktop app its database changed (the adapter reloads).
     // A failed emit is only logged: the write already succeeded.
     if let Err(e) = state
         .app

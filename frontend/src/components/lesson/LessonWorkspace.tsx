@@ -63,7 +63,6 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const [isLocalMedia, setIsLocalMedia] = useState(false);
   const [mediaLoading, setMediaLoading] = useState(false);
 
-  // Media-player control and position memory
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastSavedTimeRef = useRef<number>(0);
   const [currentPlaybackSeconds, setCurrentPlaybackSeconds] = useState<number>(0);
@@ -86,7 +85,6 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const [isGenOpen, setIsGenOpen] = useState(false);
   const [nextLesson, setNextLesson] = useState<{ id: string; title: string; moduleTitle: string; allCompleted: boolean } | null>(null);
 
-  // Restore and record position in local storage (localStorage)
   const handleLoadedMetadata = () => {
     if (!videoRef.current) return;
     try {
@@ -115,7 +113,6 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
       try {
         localStorage.setItem(`crossedarts-playback:${lesson.id}`, String(cur));
       } catch {
-        // Ignore
       }
     }
   };
@@ -125,7 +122,6 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
       try {
         localStorage.setItem(`crossedarts-playback:${lesson.id}`, String(videoRef.current.currentTime));
       } catch {
-        // Ignore storage failure
       }
     }
   };
@@ -148,13 +144,11 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         try {
           localStorage.setItem(`crossedarts-playback:${lesson.id}`, String(videoRef.current.currentTime));
         } catch {
-          // Ignore
         }
       }
     };
   }, [lesson.id]);
 
-  // Playback speed (persists the user preference)
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('crossedarts-playback-speed');
@@ -164,7 +158,6 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     }
   });
 
-  // Brief on-video notification when controls change
   const [playerOverlayToast, setPlayerOverlayToast] = useState<string | null>(null);
   const overlayToastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -182,7 +175,6 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     try {
       localStorage.setItem('crossedarts-playback-speed', String(newSpeed));
     } catch {
-      // Ignore restrictions
     }
     showToastFeedback(`${newSpeed}x`);
   }, [showToastFeedback]);
@@ -228,18 +220,14 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     }
   }, [showToastFeedback]);
 
-  // Global media-playback shortcuts (Space, J/L, arrows, M, [ ])
   useEffect(() => {
     if (!playbackUrl) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Modified combos do NOT belong to this shortcut: they belong to the app
-      // or the OS (e.g. Ctrl+K / Cmd+K open the global command palette). Without
-      // this guard, Cmd+L jumped -10s, Cmd+M muted, and Cmd+K paused the video
-      // while opening the palette.
+      // Modified combos belong to the app/OS: without this guard Cmd+L jumped -10s, Cmd+M
+      // muted and Cmd+K paused the video while opening the palette.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      // Avoid capturing while the user types in notes, inputs, or selects
       const activeEl = document.activeElement;
       const isInput =
         activeEl &&
@@ -301,14 +289,12 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   // Ephemeral local media for the active lesson; revoked on lesson change or unmount.
   useEffect(() => {
     let isCancelled = false;
-    // The URL this effect issued, so the cleanup revokes exactly that URL
-    // (the adapter only revokes URLs it issued; an unknown one is ignored).
+    // The URL this effect issued, so the cleanup revokes exactly that URL.
     let issuedUrl: string | null = null;
 
     async function resolveMedia() {
       setMediaLoading(true);
-      // The adapter throws when the lesson has no linked file; that is the
-      // normal "no local media" case here, not a failure.
+      // The adapter throws when the lesson has no linked file: the normal "no local media" case.
       let localUrl: string | null = null;
       try {
         localUrl = await platformAdapter.mediaUrl({ lessonId: lesson.id });

@@ -1,17 +1,4 @@
-/**
- * Regresión de memoria del motor de embeddings (2c-5).
- *
- * Cambiar de modelo NO puede mantener dos pipelines residentes: el modelo de
- * embeddings ronda los 300 MB, así que solapar la instancia vieja con la nueva
- * duplica el pico justo cuando el navegador está descargando y compilando el
- * reemplazo (el peor momento posible en un portátil de 8 GB).
- *
- * La decisión es explícita y tiene un coste declarado: si la carga nueva falla,
- * el motor queda SIN modelo (estado `error`, `currentModelId = null`) en vez de
- * conservar el anterior. Cargar en dos fases para conservarlo obligaría a
- * aceptar el pico de memoria o a recargar el modelo viejo desde cero, y la
- * identidad del motor ya reporta honestamente «no hay modelo» cuando no lo hay.
- */
+// Regresión de memoria del motor de embeddings (2c-5).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

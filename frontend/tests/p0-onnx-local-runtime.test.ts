@@ -15,14 +15,7 @@ import {
 const FRONTEND_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST_ROOT = path.join(FRONTEND_ROOT, 'dist');
 
-/**
- * Build-artifact contract tests need `npm run build` first.
- *
- * CI runs `typecheck -> test -> build` (and AGENTS.md documents the same
- * order), so `dist/` does not exist yet when the suite runs in a clean clone.
- * Skipping keeps the suite honest: the artifact checks still run wherever a
- * build is present instead of failing the pipeline for a missing precondition.
- */
+// Build-artifact contract tests need `npm run build` first.
 const BUILD_AVAILABLE = existsSync(path.join(DIST_ROOT, 'index.html'));
 const BUILD_SKIP_REASON =
   BUILD_AVAILABLE === false ? 'requiere un build previo (`npm run build`)' : false;
@@ -85,8 +78,7 @@ test('SP1 ortRuntime: proxy sólo cuando se pide, y nunca heredado', () => {
   configureOnnxRuntimeWasm(withProxy, { proxy: true });
   assert.equal((withProxy.backends.onnx.wasm as Record<string, unknown>).proxy, true);
 
-  // Sin pedirlo se fija a false: un realm reutilizado no puede quedarse con el
-  // valor anterior y mover la inferencia de sitio por sorpresa.
+  // Sin pedirlo se fija a false: un realm reutilizado no puede quedarse con el valor anterior y mover la inferencia de sitio por sorpresa.
   const withoutProxy = { backends: { onnx: { wasm: { proxy: true } as Record<string, unknown> } } };
   configureOnnxRuntimeWasm(withoutProxy, {});
   assert.equal((withoutProxy.backends.onnx.wasm as Record<string, unknown>).proxy, false);
@@ -100,7 +92,6 @@ test('P0.1 build: dist entrega el runtime ONNX con nombres estables y sin CDN', 
   }
 
   // El glue se importa en tiempo de ejecución desde `wasmPaths` (un directorio):
-  // sin él, ONNX Runtime no arranca ni en el hilo principal ni en su proxy.
   for (const file of ORT_RUNTIME_GLUE_FILES) {
     const emitted = path.join(DIST_ROOT, ORT_RUNTIME_DIRECTORY, file);
     assert.ok(existsSync(emitted), `El build no emitió el glue ${ORT_RUNTIME_DIRECTORY}/${file}`);

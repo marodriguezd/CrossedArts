@@ -10,18 +10,13 @@ from backend.app.core.compatibility import (
 
 
 class CrossedArtsSettings(BaseSettings):
-    """
-    Centralized configuration for CrossedArts.
-    Loads the env file resolved by `core/compatibility.py` (which owns the
-    legacy fallback). All values can be overridden via environment variables.
-    """
+    """Centralized configuration for CrossedArts. The env file is resolved by `core/compatibility.py`, which owns the legacy fallback."""
     model_config = SettingsConfigDict(
         env_file=str(resolve_legacy_env_file()),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
-    # Server
     port: int = Field(default=8080, description="Server port")
     host: str = Field(default="127.0.0.1", description="Server bind host")
     # Explicit opt-in to expose the API beyond loopback. The API has no auth:
@@ -46,12 +41,8 @@ class CrossedArtsSettings(BaseSettings):
         description="Auto-reload on source changes (development only; forced off in network mode)",
     )
 
-    # Computed after init
     api_base_url: str = Field(default="", description="API base URL (auto-computed)")
 
-    # CORS
-    # Comma-separated list of allowed origins. Defaults to the real local
-    # frontend origins (Vite on 5173) and the backend itself.
     cors_origins: str = Field(
         default=(
             "http://localhost:5173,http://127.0.0.1:5173,"
@@ -60,10 +51,8 @@ class CrossedArtsSettings(BaseSettings):
         description="Allowed CORS origins, comma-separated",
     )
 
-    # Database
     database_url: str = Field(default="", description="SQLAlchemy database URL (auto-computed from data_dir)")
 
-    # LLM
     llm_provider: str = Field(default="mock", description="LLM provider: mock, ollama, openai")
     openai_api_key: str = Field(default="", description="OpenAI API key")
     openai_api_base: str = Field(default="https://api.openai.com/v1", description="OpenAI-compatible API base URL")
@@ -71,7 +60,6 @@ class CrossedArtsSettings(BaseSettings):
     ollama_api_url: str = Field(default="http://localhost:11434/api/generate", description="Ollama API URL")
     ollama_model: str = Field(default="llama3:8b", description="Ollama model name")
 
-    # Embeddings
     embedding_provider: str = Field(default="mock", description="Embedding provider: mock, ollama, openai, huggingface")
     # Max embedding records scanned per semantic search. The limit applies in
     # SQL (not in memory) and bounds the Python similarity cost.
@@ -82,7 +70,6 @@ class CrossedArtsSettings(BaseSettings):
     openai_embed_model: str = Field(default="text-embedding-3-small", description="OpenAI embedding model")
     huggingface_embed_model: str = Field(default="sentence-transformers/all-MiniLM-L6-v2", description="HuggingFace local embedding model")
 
-    # LangChain (optional)
     langchain_tracing_v2: bool = Field(default=False, description="Enable LangSmith tracing")
     langchain_api_key: str = Field(default="", description="LangSmith API key")
     langchain_project: str = Field(default="crossedarts", description="LangSmith project name")

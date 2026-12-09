@@ -18,11 +18,7 @@ def semantic_search(
     offset: int = Query(0, ge=0, description="Ranking results to skip"),
     db: Session = Depends(get_db)
 ):
-    """
-    Semantic concept search over the CrossedArts library. Pagination
-    (`limit`/`offset`) applies over the similarity ranking: top-k stays bounded
-    in memory and the full embedding collection is never materialized.
-    """
+    """Semantic concept search over the CrossedArts library."""
     return SemanticSearchService.search(
         db, query=q, limit=limit, offset=offset, resource_type=resource_type
     )
@@ -33,9 +29,6 @@ def trigger_reindex(background_tasks: BackgroundTasks):
     Genera embeddings en lote para todo el contenido no indexado en la base de datos en segundo plano.
     """
     def run_reindex():
-        # `SessionLocal` is imported inside the function: tests patch
-        # `backend.app.core.database.SessionLocal` so background work ALWAYS
-        # uses the test database.
         from backend.app.core.database import SessionLocal as session_factory
         db = session_factory()
         try:

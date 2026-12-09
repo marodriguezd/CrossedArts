@@ -1,19 +1,4 @@
-"""
-Alembic migration-state validation at application startup.
-
-Goal: fail early on a database whose schema does not match the migration
- history, with an actionable message, instead of letting the app boot and fail
-later on an ALTER TABLE or a query.
-
-Design decisions:
-- The expected revision is read from Alembic's OWN history
-  (`ScriptDirectory.get_heads()`), never from a hand-coded version.
-- Validation is read-only: it never modifies the database, runs migrations,
-  or deletes data.
-- Explicit dev modes with automatic table creation (`AUTO_CREATE_TABLES=1`)
-  skip this validation.
-- `SKIP_MIGRATION_VALIDATION=1` disables it (tests/development).
-"""
+"""Alembic migration-state validation at application startup. Read-only: the expected revision comes from Alembic's own history, never a hand-coded version."""
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -66,7 +51,6 @@ _UPGRADE_COMMAND = "PYTHONPATH=. alembic -c backend/alembic.ini upgrade head"
 class MigrationStateReport:
     """Migration-state validation result."""
 
-    # 'ok' | 'fresh' | 'missing-version' | 'behind-head' | 'divergent' | 'multiple-heads'
     status: str
     current_revision: Optional[str]
     head_revision: Optional[str]
@@ -103,12 +87,7 @@ def has_application_tables(engine: Engine) -> bool:
 
 
 def validate_migration_state(engine: Engine, ini_path: Optional[Path] = None) -> MigrationStateReport:
-    """
-    Compare the applied database revision against the real history head.
-
-    Changes nothing. Returns a report with an actionable Spanish-language
-    message when the state is invalid.
-    """
+    """Compare the applied database revision against the real history head."""
     script = get_script_directory(ini_path)
     heads = script.get_heads()
 
@@ -172,7 +151,6 @@ def validate_migration_state(engine: Engine, ini_path: Optional[Path] = None) ->
             message=f"Base de datos en la última revisión de Alembic ({head}).",
         )
 
-    # Is the applied revision part of the current history?
     try:
         known_revisions = {rev.revision for rev in script.iterate_revisions(head, "base")}
     except Exception:

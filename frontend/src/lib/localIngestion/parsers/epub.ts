@@ -6,20 +6,7 @@ import { readSourceBytes, resolveSourceFingerprint } from '../fingerprint.ts';
 import { normalizeExtractedText } from '../textUtils.ts';
 
 /**
- * EPUB extractor built on the real OCF ZIP container.
- *
- * The previous parser read the whole file as latin1 and looked for
- * `<html>...</html>` inside the binary: that works only with uncompressed EPUBs
- * and, even then, mixes entries and ignores spine order. A standard EPUB is a
- * ZIP whose contents are Deflate-compressed, so the text was never readable as
- * a string.
- *
- * This does it right, all in memory and offline:
- *   1. The ZIP is decompressed with anti-bomb limits.
- *   2. `META-INF/container.xml` is read and the OPF resolved.
- *   3. The OPF is parsed: metadata, manifest, and spine.
- *   4. The spine is walked and text extracted from each XHTML with a real
- *      parser (htmlparser2), honoring chapter boundaries.
+ * EPUB extractor built on the real OCF ZIP container. The previous parser read the whole file as latin1 looking for `<html>...</html>` inside the binary: that only works with uncompressed EPUBs and mixes entries ignoring spine order, since a standard EPUB is Deflate-compressed. This does it right, all in memory and offline: decompress with anti-bomb limits, read `META-INF/container.xml` and resolve the OPF, parse metadata/manifest/spine, and extract each spine XHTML with a real parser, honoring chapter boundaries.
  */
 
 /** Anti-bomb limits (aligned with the backend extractor). */
@@ -27,7 +14,6 @@ const MAX_ENTRIES = 5000;
 const MAX_ENTRY_UNCOMPRESSED_BYTES = 10 * 1024 * 1024; // 10 MB per entry
 const MAX_TOTAL_UNCOMPRESSED_BYTES = 100 * 1024 * 1024; // 100 MB overall
 
-/** Minimal (structural) DOM node to avoid depending on domhandler types. */
 interface DomNode {
   type: string;
   name?: string;
@@ -36,7 +22,6 @@ interface DomNode {
   children?: DomNode[];
 }
 
-/** Local ZIP file signature: `PK\x03\x04` (an empty ZIP is also accepted). */
 function hasZipMagic(bytes: Uint8Array): boolean {
   if (bytes.length < 4) return false;
   const isLocal = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
@@ -50,12 +35,7 @@ function dirname(path: string): string {
 }
 
 /**
- * Resolves a relative href (or container-absolute) against the base directory
- * and returns a normalized path.
- *
- * Returns `null` when the path escapes the archive root (`..`), contains a NUL
- * byte, or ends up empty. Archive paths are never trusted: they are only used
- * as exact keys against the already decompressed entries.
+ * Resolves a relative href (or container-absolute) against the base directory and returns a normalized path. Returns `null` when the path escapes the archive root (`..`), contains a NUL byte, or ends up empty. Archive paths are never trusted: they are only used as exact keys against the already decompressed entries.
  */
 export function resolveArchivePath(baseDir: string, href: string): string | null {
   const withoutFragment = href.split('#')[0].split('?')[0];
@@ -104,7 +84,6 @@ function findByTagName(nodes: readonly DomNode[] | undefined, tagName: string, o
   return out;
 }
 
-/** Plain text of an element (recursive, tags stripped). */
 export function elementText(el: DomNode): string {
   let text = '';
   for (const child of el.children ?? []) {
@@ -127,11 +106,6 @@ const BLOCK_TAGS = new Set([
 
 const SKIPPED_TAGS = new Set(['script', 'style', 'head', 'title', 'template', 'noscript']);
 
-/**
- * Extracts an XHTML document's visible text honoring block boundaries
- * (paragraphs, headings, list items) through a real HTML parser rather than
- * regexes over the markup.
- */
 export function extractXhtmlText(xhtml: string): string {
   const root = parseDom(xhtml, false);
   const parts: string[] = [];
@@ -165,8 +139,7 @@ interface UnzipResult {
 }
 
 /**
- * Decompresses the container under the anti-bomb limits. Throws
- * `archive-too-large` when the entry count or size is exceeded.
+ * Decompresses the container under the anti-bomb limits. Throws `archive-too-large` when the entry count or size is exceeded.
  */
 export function unzipWithLimits(bytes: Uint8Array, fileName: string): UnzipResult {
   let count = 0;
@@ -302,7 +275,6 @@ export async function parseEpubFile(
   };
 }
 
-/** Locates the OPF via `META-INF/container.xml`, with a heuristic fallback. */
 function resolveOpfPath(entries: Record<string, Uint8Array>, fileName: string): string {
   const containerKey = Object.keys(entries).find((k) => k.toLowerCase() === 'meta-inf/container.xml');
   if (containerKey) {
@@ -334,7 +306,6 @@ interface OpfDocument {
   spine: string[];
 }
 
-/** Parses the OPF and returns metadata plus the ordered spine href list. */
 function parseOpf(xml: string, opfPath: string, fileName: string): OpfDocument {
   const root = parseDom(xml, true);
   const manifest = findByTagName(root.children, 'item');
@@ -371,7 +342,6 @@ function parseOpf(xml: string, opfPath: string, fileName: string): OpfDocument {
   };
 }
 
-/** Chapter title: first h1/h2/h3 or `<title>`, with a numbered fallback. */
 function extractChapterTitle(html: string, index: number): string {
   const root = parseDom(html, false);
   for (const tag of ['h1', 'h2', 'h3']) {

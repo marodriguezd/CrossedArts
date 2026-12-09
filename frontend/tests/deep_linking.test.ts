@@ -26,8 +26,7 @@ describe('Deep Linking & URL State Serialization/Parsing', () => {
   });
 
   it('normalizes the legacy "today" alias to the rendered "focus" tab', () => {
-    // `today` ya no es un tab renderizado: enlazarlo sin normalizar dejaba la
-    // región principal vacía. Debe resolver a `focus`, nunca a un tab muerto.
+    // `today` ya no es un tab renderizado: enlazarlo sin normalizar dejaba la región principal vacía. Debe resolver a `focus`, nunca a un tab muerto.
     assert.equal(parseUrlState('#tab=today').tab, 'focus');
   });
 

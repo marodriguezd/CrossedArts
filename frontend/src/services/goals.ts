@@ -1,21 +1,15 @@
 /**
- * Learning goals: validation, derived progress, and date states. Pure logic
- * (no React, no SQLite, no network) for node:test coverage. Governing
- * principles: progress is NEVER persisted — it derives from real data (course,
- * book, practice work, study sessions) on every read. Each goal kind measures
- * ONE thing only; kinds never blend into one percent (a course goal does not
- * "advance" by reviewing cards). Without an honest measure (no resource, no
- * page total, no numeric target), `measurable` is `false` and percent is
- * `null`: the UI must say so, never invent 0%. The same holds for a failed
- * measure: a study-time entry of `null` in `studyMinutesByGoal` means the DAO
- * could not report the minutes (unknown, not zero) and is unmeasurable too;
- * an explicit `0` is a real measured zero and stays measurable at 0%.
+ * Learning goals: validation, derived progress, date states (pure logic).
+ * Governing principles: progress is NEVER persisted — it derives from real
+ * data on every read. Each kind measures ONE thing only; kinds never blend
+ * into one percent. Without an honest measure, `measurable` is `false` and
+ * percent is `null` (never an invented 0%): a `null` study-time entry means
+ * UNKNOWN (DAO could not report), while an explicit `0` is a real zero.
  */
 import type { Book, Course, LearningGoal, GoalKind, PracticeWork } from '../types/models.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 
-/** Localized goal-kind labels. Defaults to Spanish. */
 export const GOAL_KIND_LABELS: Record<GoalKind, string> = {
   course: translateKey('es', 'goals.kind.course'),
   book: translateKey('es', 'goals.kind.book'),
@@ -24,29 +18,18 @@ export const GOAL_KIND_LABELS: Record<GoalKind, string> = {
   custom: translateKey('es', 'goals.kind.custom')
 };
 
-/** Stable order for populating selectors. */
 export const GOAL_KINDS: GoalKind[] = ['course', 'book', 'practice', 'study_time', 'custom'];
 
-/**
- * Localized goal-kind label. Defaults to Spanish to preserve the historic
- * behavior (existing callers and tests omit the language).
- */
 export function goalKindLabel(kind: GoalKind, lang: LanguageCode = 'es'): string {
   return translateKey(lang, `goals.kind.${kind}`);
 }
 
-/** Measure units per goal kind (neutral domain identifiers). */
 export type GoalUnit = 'lessons' | 'pages' | 'pieces' | 'minutes' | 'none';
 
-/**
- * Localized unit label for a goal measure.
- * Resolves directly through i18n dictionaries (goals.unit.*).
- */
 export function goalUnitLabel(unit: GoalUnit, lang: LanguageCode = 'es'): string {
   return translateKey(lang, `goals.unit.${unit}`);
 }
 
-/** Goal kinds tied to a concrete resource (course or book). */
 export const GOAL_KINDS_REQUIRING_RESOURCE: ReadonlySet<GoalKind> = new Set<GoalKind>(['course', 'book']);
 
 const GOAL_UNIT_BY_KIND: Record<GoalKind, GoalUnit> = {
@@ -68,14 +51,11 @@ export interface GoalDraft {
 
 export interface GoalValidation {
   ok: boolean;
-  /** Actionable localized message; present only when `ok` is false. */
   error?: string;
 }
 
-/** `YYYY-MM-DD` or ISO with time. `YYYY-MM-DD HH:MM:SS` also accepted. */
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
-/** Normalizes a date to `YYYY-MM-DD`; null when uninterpretable. */
 export function normalizeGoalDate(value: string | null | undefined): string | null {
   if (!value) return null;
   const trimmed = value.trim();
@@ -87,13 +67,7 @@ export function normalizeGoalDate(value: string | null | undefined): string | nu
   return day;
 }
 
-/**
- * Validates a goal draft before SQLite writes. Rules: 1. Title required. 2.
- * Course/book require a linked resource (nothing measurable without it). 3. A
- * numeric target, when present, must be finite and above zero. 4. Study time
- * requires a minute target (else no progress). 5. Target dates, when present,
- * must be real dates. 6. `blob:` URLs are never accepted in descriptions.
- */
+/** Validation rules: title required; course/book require a linked resource (nothing measurable without it); a numeric target must be finite and > 0; study time requires a minute target; target dates must be real dates; `blob:` URLs are never accepted. */
 export function validateGoalDraft(draft: GoalDraft, lang: LanguageCode = 'es'): GoalValidation {
   if (!draft.title || !draft.title.trim()) {
     return { ok: false, error: translateKey(lang, 'goals.validate.title') };
@@ -129,14 +103,12 @@ export function validateGoalDraft(draft: GoalDraft, lang: LanguageCode = 'es'): 
   return { ok: true };
 }
 
-/** Minimal course data for goal measurement (precomputed counters). */
 export interface GoalCourseContext {
   title: string;
   total_lessons: number;
   completed_lessons: number;
 }
 
-/** Minimal book data for goal measurement. */
 export interface GoalBookContext {
   title: string;
   page_count?: number | null;
@@ -162,20 +134,13 @@ export interface GoalProgressContext {
 }
 
 export interface GoalProgress {
-  /** True only with an honest complete measure of progress. */
   measurable: boolean;
-  /** Measured current value (null when unmeasurable). */
   current: number | null;
-  /** Target value (null when the goal defines none). */
   target: number | null;
-  /** Rounded 0..100 percent (null when unmeasurable). */
   percent: number | null;
   unit: GoalUnit;
-  /** Honest account of WHAT is measured. The UI always shows it. */
   basis: string;
-  /** True when the linked resource no longer exists (user-deleted). */
   missingResource: boolean;
-  /** True when the measure meets or exceeds the target. */
   reachedTarget: boolean;
 }
 
@@ -214,13 +179,7 @@ function measured(
   };
 }
 
-/**
- * Derives goal progress from real data. Documented edge cases (all tested):
- * lessons-less course -> unmeasurable (no divide-by-zero); page-less book ->
- * unmeasurable; deleted linked resource -> `missingResource`, unmeasurable;
- * practice without target or pieces -> unmeasurable; custom goals -> never
- * measurable, completed manually.
- */
+/** Documented edge cases (all tested): lessons-less course, page-less book, practice without target -> unmeasurable; deleted linked resource -> `missingResource`; custom goals -> never measurable, completed manually. */
 export function computeGoalProgress(
   goal: LearningGoal,
   context: GoalProgressContext,
@@ -306,13 +265,8 @@ export function computeGoalProgress(
 
 export type GoalDeadlineState = 'completed' | 'overdue' | 'due_soon' | 'upcoming' | 'no_deadline';
 
-/** Days within which a goal counts as "due soon". */
 export const GOAL_DUE_SOON_DAYS = 7;
 
-/**
- * Localized deadline label. Defaults to Spanish to preserve the historic
- * behavior (existing callers and tests omit the language).
- */
 export function goalDeadlineLabel(
   state: GoalDeadlineState,
   lang: LanguageCode = 'es',
@@ -320,12 +274,6 @@ export function goalDeadlineLabel(
   return translateKey(lang, `goals.deadline.${state}`);
 }
 
-/**
- * Classifies a goal target date against `today` (`YYYY-MM-DD`). States:
- * completed (date no longer matters); overdue (date passed — information, not
- * punishment); due_soon (0..7 days left); upcoming (over 7 days); no_deadline
- * (missing or unreadable date, reported honestly).
- */
 export function classifyGoalDeadline(
   goal: Pick<LearningGoal, 'status' | 'target_date'>,
   today: string
@@ -341,7 +289,6 @@ export function classifyGoalDeadline(
   return 'upcoming';
 }
 
-/** Days between two `YYYY-MM-DD` dates (positive when `to` is later). */
 export function diffDays(from: string, to: string): number {
   const a = Date.parse(`${from.slice(0, 10)}T00:00:00Z`);
   const b = Date.parse(`${to.slice(0, 10)}T00:00:00Z`);
@@ -355,14 +302,9 @@ export interface GoalSummary {
   completed: number;
   overdue: number;
   dueSoon: number;
-  /** Active goals already at target (ready to close). */
   readyToComplete: number;
 }
 
-/**
- * Deterministic summary for status cards. Aggregates already computed states
- * and measures only: introduces no new metric.
- */
 export function summarizeGoals(
   goals: readonly LearningGoal[],
   progressOf: (goal: LearningGoal) => GoalProgress,
@@ -393,7 +335,6 @@ export function summarizeGoals(
   return summary;
 }
 
-/** Minimal courses for the measurement context (from in-memory rows). */
 export function buildGoalContextCourses(courses: readonly Course[]): Map<string, GoalCourseContext> {
   const map = new Map<string, GoalCourseContext>();
   for (const course of courses) {
@@ -406,7 +347,6 @@ export function buildGoalContextCourses(courses: readonly Course[]): Map<string,
   return map;
 }
 
-/** Minimal books for the measurement context. */
 export function buildGoalContextBooks(books: readonly Book[]): Map<string, GoalBookContext> {
   const map = new Map<string, GoalBookContext>();
   for (const book of books) {

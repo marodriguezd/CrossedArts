@@ -306,13 +306,7 @@ test('14.15 searchGraphNodes matches by name and description and exportCanvasAsI
 });
 
 test('14.16 El grafo usa los builds ESNext de vis (evita el Set sin Symbol.iterator)', () => {
-  // Los builds `peer`/`umd` de vis-network arrastran un bundle de core-js cuyo
-  // `Set` interno no es iterable. vis-network transpila sus campos privados a
-  // getters que hacen `[...this.#selection]`, así que con esos builds
-  // `new Network(...)` lanza y la vista del grafo queda en blanco. En Node no
-  // hay navegador para probarlo, así que el guardarraíl fija qué subpáginas de
-  // vis se importan en todo el código de producción (no solo en este archivo,
-  // para que un wrapper intermedio tampoco esquive la regla).
+  // Los builds `peer`/`umd` de vis-network arrastran un bundle de core-js cuyo `Set` interno no es iterable. vis-network transpila sus campos privados a getters que hacen `[...this.#selection]`, así que con esos builds
   const collectSpecifiers = (dir: string, out: Set<string>): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = `${dir}/${entry.name}`;

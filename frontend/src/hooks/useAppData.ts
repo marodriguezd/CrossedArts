@@ -5,30 +5,20 @@ import type { KPIMetrics, Course, Book, Flashcard, Note, LearningSession, Learni
 
 export interface AppDataState {
   loading: boolean;
-  /**
-   * Terminal initialization failure. While non-null the app must NOT render its
-   * data views: doing so led the knowledge graph to call `getDatabase()` and
-   * show "Database not initialized".
-   */
+  /** Terminal initialization failure: while non-null the app must NOT render data views
+   * (doing so leaked "Database not initialized" from getDatabase()). */
   initError: DbInitFailure | null;
   kpis: KPIMetrics | null;
   courses: Course[];
   books: Book[];
   flashcards: Flashcard[];
   notes: Note[];
-  /** Imported resources (documents) that are neither courses nor books. */
   resources: LearningResource[];
-  /** Learner-produced practice work (learning evidence). */
   practiceWork: PracticeWork[];
   recentSessions: LearningSession[];
-  /** Learning goals (personal planning derived from real data). */
   goals: LearningGoal[];
-  /**
-   * Monotonic counter of successful global refreshes. Views that derive
-   * query-backed data outside `refreshData` (goal progress minutes) use it
-   * as a refetch signal: a study session ends with `onRefresh`, so the
-   * progress updates without a manual refresh.
-   */
+  /** Monotonic counter of successful refreshes: views deriving query-backed data outside
+   * refreshData (goal minutes) use it as their refetch signal. */
   dataVersion: number;
   selectedCourse: Course | null;
   refreshData: () => Promise<void>;
@@ -54,11 +44,8 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
 
   const refreshData = useCallback(async () => {
     try {
-      // If another tab persisted a newer version, `ensureFresh()` reloads the
-      // in-memory state BEFORE we read, so no stale reads are served.
+      // ensureFresh() reloads in-memory state BEFORE reading if another tab persisted newer.
       await platformAdapter.ensureFresh();
-      // The knowledge graph loads lazily only when its view opens
-      // (KnowledgeGraph.tsx), not at app startup.
       const [k, c, b, f, n, s, r, pw, g] = await Promise.all([
         dao.getKPIs(),
         dao.getCourses(),
@@ -79,8 +66,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
       setResources(r);
       setPracticeWork(pw);
       setGoals(g);
-      // Only a successful refresh advances the version: consumers refetch
-      // their query-backed derivations (goal minutes) exactly on real data.
+      // Only a successful refresh advances the version.
       setDataVersion(v => v + 1);
 
       if (selectedCourseId) {
@@ -101,18 +87,9 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     setSelectedCourse(fullCourse);
   }, []);
 
-  /**
-   * Application initialization.
-   *
-   * `platformAdapter.openDatabase()` is concurrency-safe and returns a shared promise, so
-   * StrictMode's double mount (mount -> unmount -> mount) and any lazily mounted
-   * view awaiting at the same time share the SAME operation.
-   *
-   * Key to the fixed defect: previously `finally` ran `setLoading(false)` even
-   * when `init()` failed, so the app rendered against a nonexistent database and
-   * the failure surfaced months later as an error in a child view. Now an
-   * initialization failure is a first-class state.
-   */
+  /** Initialization. openDatabase() is concurrency-safe (shared promise), so StrictMode's
+   * double mount shares ONE operation. A failure is first-class state: previously
+   * `finally` set loading=false even on failure and the app rendered without a DB. */
   useEffect(() => {
     let mounted = true;
     const initApp = async () => {
@@ -144,7 +121,6 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     };
   }, [refreshData, retryToken]);
 
-  /** Retries initialization after a recoverable failure (user action). */
   const retryInit = useCallback(async () => {
     setLoading(true);
     setInitError(null);

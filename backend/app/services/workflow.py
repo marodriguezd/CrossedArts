@@ -228,10 +228,7 @@ class WorkflowService:
         resource_id: Optional[uuid.UUID] = None,
         change_amount: float = 1.0
     ):
-        """
-        Listen for system events (e.g. session completed, lesson finished) and
-        bump the matching goals.
-        """
+        """Listen for system events (e.g. session completed, lesson finished) and bump the matching goals."""
         stmt = select(Goal).where(
             and_(
                 Goal.target_type == target_type,
@@ -302,7 +299,6 @@ class WorkflowService:
         for h in habits:
             records = records_by_habit.get(h.id, [])[:60]
 
-            # Streak
             streak = 0
             recorded_dates = {r.date.date() for r in records}
             if current_date in recorded_dates:
@@ -318,11 +314,9 @@ class WorkflowService:
                     streak += 1
                     check_date -= timedelta(days=1)
 
-            # 30 days
             total_30_days = sum(1 for r in records if r.date >= thirty_days_ago)
             completion_rate = min(1.0, total_30_days / 30.0)
 
-            # 7 days
             weekly_count = sum(1 for r in records if r.date >= seven_days_ago)
 
             h.stats = {
@@ -339,7 +333,6 @@ class WorkflowService:
     def record_habit_completion(db: Session, habit_id: uuid.UUID, target_date: Optional[datetime] = None) -> HabitRecord:
         if not target_date:
             target_date = utc_now_naive()
-        # Skip when a record already exists for that calendar day.
         start_of_day = datetime(target_date.year, target_date.month, target_date.day)
         end_of_day = start_of_day + timedelta(days=1)
 
@@ -379,12 +372,10 @@ class WorkflowService:
             .limit(60)
         ).all()
 
-        # Streak calculation
         streak = 0
         current_date = utc_now_naive().date()
         recorded_dates = {r.date.date() for r in records}
 
-        # Start the streak today when done today, else yesterday.
         if current_date in recorded_dates:
             streak = 1
             check_date = current_date - timedelta(days=1)
@@ -398,7 +389,6 @@ class WorkflowService:
                 streak += 1
                 check_date -= timedelta(days=1)
 
-        # Last-30-days completion rate.
         thirty_days_ago = utc_now_naive() - timedelta(days=30)
         stmt_count = select(func.count(HabitRecord.id)).where(
             and_(
@@ -409,7 +399,6 @@ class WorkflowService:
         total_30_days = db.scalar(stmt_count) or 0
         completion_rate = min(1.0, total_30_days / 30.0)
 
-        # Completions this week (last 7 days).
         seven_days_ago = utc_now_naive() - timedelta(days=7)
         stmt_week = select(func.count(HabitRecord.id)).where(
             and_(
@@ -462,21 +451,15 @@ class WorkflowService:
 
     @staticmethod
     def submit_review(db: Session, item_id: uuid.UUID, quality: int) -> Optional[ReviewItem]:
-        """
-        Actualiza el estado de repaso usando el algoritmo SM-2.
-        quality: 0 a 5.
-        """
+        """Actualiza el estado de repaso usando el algoritmo SM-2."""
         item = db.get(ReviewItem, item_id)
         if not item:
             return None
 
-        # SM-2 Algorithm logic
         if quality < 3:
-            # Mala respuesta: resetear intervalos
             item.repetitions = 0
             item.interval_days = 1
         else:
-            # Respuesta correcta o aceptable
             if item.repetitions == 0:
                 item.interval_days = 1
             elif item.repetitions == 1:
@@ -485,8 +468,6 @@ class WorkflowService:
                 item.interval_days = math.ceil(item.interval_days * item.easiness_factor)
             item.repetitions += 1
 
-        # Actualizar factor de facilidad (Easiness Factor)
-        # EF' = EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
         item.easiness_factor = max(
             1.3,
             item.easiness_factor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
@@ -495,7 +476,6 @@ class WorkflowService:
         item.last_reviewed = utc_now_naive()
         item.next_review = utc_now_naive() + timedelta(days=item.interval_days)
 
-        # Historial
         history = ReviewHistory(
             id=uuid.uuid4(),
             review_item_id=item_id,

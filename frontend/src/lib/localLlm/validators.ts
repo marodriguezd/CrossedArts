@@ -4,10 +4,6 @@ export interface StructuredValidationResult<T> {
   error?: string;
 }
 
-/**
- * Validates and parses structured JSON responses from local models, ensuring
- * typing, rejection of malformed formats, and domain-bound checks.
- */
 export function validateStructuredJson<T>(
   rawText: string,
   schemaValidator: (parsed: any) => { valid: boolean; error?: string }
@@ -16,13 +12,11 @@ export function validateStructuredJson<T>(
     return { valid: false, error: 'La respuesta del modelo está vacía.' };
   }
 
-  // Extract the JSON block when it is delimited by markdown ```json ... ```
   let jsonString = rawText.trim();
   const jsonMatch = jsonString.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
   if (jsonMatch) {
     jsonString = jsonMatch[1].trim();
   } else {
-    // Without fences, try to extract the first object or array
     const firstBrace = jsonString.indexOf('{');
     const firstBracket = jsonString.indexOf('[');
     let startIdx = -1;
@@ -59,7 +53,6 @@ export function validateStructuredJson<T>(
   return { valid: true, data: parsed as T };
 }
 
-/** Explicit signals that the model is missing real information. */
 const UNCERTAINTY_SIGNALS = [
   'no contiene suficiente informaci',
   'no tengo suficiente informaci',
@@ -76,12 +69,7 @@ const UNCERTAINTY_SIGNALS = [
 ];
 
 /**
- * SOURCE-CLAIM patterns a model may invent without context: references to pages,
- * courses, lessons, chapters, authors, or URLs.
- *
- * These are explicit provenance claims, not general language. "The course uses
- * hooks" is a normal explanation; "segun la pagina 42 del curso" is a citation
- * that, without context, is fabricated.
+ * SOURCE-CLAIM patterns a model may invent without context: references to pages, courses, lessons, chapters, authors, or URLs. These are explicit provenance claims, not general language: «the course uses hooks» is a normal explanation; «según la página 42 del curso» is a fabricated citation.
  */
 const SOURCE_CLAIM_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\bseg[uú]n (el|la|los|las|este|esta) (curso|libro|material|documento|texto|manual|art[ií]culo)\b/i, label: 'referencia al material de origen' },
@@ -99,32 +87,22 @@ const SOURCE_CLAIM_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
 ];
 
 export interface AntiHallucinationInput {
-  /** There is retrieved material VISIBLE to the model. */
   hasRetrievedContext: boolean;
   /**
    * Some visible source rests on real content (not metadata alone). With
    * `false` the answer cannot pose as solidly grounded even when citing material.
    */
   hasSubstantiveContext?: boolean;
-  /** Titles actually visible to the model (the citations it can uphold). */
   availableSourceTitles?: string[];
 }
 
 export interface AntiHallucinationResult {
-  /** `false` when the answer would claim an unavailable source. */
   passed: boolean;
-  /** Final allowed text: the original, or a controlled honest replacement. */
   text: string;
-  /** Deterministic rejection reason (diagnostics and tests). */
   reason?: string;
-  /** `true` when the answer CANNOT be presented as grounded. */
   weakGrounding: boolean;
 }
 
-/**
- * Controlled, honest message that replaces an answer claiming nonexistent
- * sources. It invents no content and cites nothing.
- */
 export const NO_CONTEXT_REFUSAL_MESSAGE =
   'No he encontrado material de estudio en CrossedArts que sustente una respuesta con referencias concretas. ' +
   'Si me dices qué curso, lección o nota te interesa, puedo recuperar ese contexto y responder con citas verificables.';
@@ -142,12 +120,7 @@ function hasUncertaintySignal(text: string): boolean {
 }
 
 /**
- * SOURCE CLAIM that cannot be upheld by the visible material.
- *
- * Deterministic and cheap: normalization + literal patterns. Not semantic
- * censorship: only provenance references are evaluated (page, course, lesson,
- * chapter, author, URL). When the reference matches a title actually visible,
- * it is not treated as fabricated.
+ * SOURCE CLAIM that cannot be upheld by the visible material. Deterministic and cheap: normalization + literal patterns. Not semantic censorship: only provenance references are evaluated, and a reference matching a title actually visible is not treated as fabricated.
  */
 export function findUnsupportedSourceClaim(
   generatedText: string,
@@ -191,12 +164,10 @@ export function validateAntiHallucination(
   const text = generatedText || '';
 
   if (!hasRetrievedContext) {
-    // Rule 2 first: honest uncertainty is never blocked.
     if (hasUncertaintySignal(text)) {
       return { passed: true, text, weakGrounding: true };
     }
 
-    // Rule 1: source claim without visible material.
     const claim = findUnsupportedSourceClaim(text, availableSourceTitles);
     if (claim) {
       return {
@@ -210,8 +181,6 @@ export function validateAntiHallucination(
     return { passed: true, text, weakGrounding: true };
   }
 
-  // Visible context exists. Rule 3: when context is weak (metadata only), the
-  // answer is flagged as ungrounded.
   if (!hasSubstantiveContext) {
     return {
       passed: true,

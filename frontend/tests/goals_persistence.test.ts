@@ -92,8 +92,7 @@ test('goals: al crear, si la persistencia falla no queda meta fantasma', async (
   await dbBridge.init();
   const before = (await dao.getGoals()).length;
 
-  // Validación de negativos en DAO: target no numérico se persiste como NULL,
-  // nunca como un valor roto.
+  // Validación de negativos en DAO: target no numérico se persiste como NULL, nunca como un valor roto.
   const id = await dao.createGoal({ title: 'Meta sin objetivo numérico', kind: 'custom', target_value: Number.NaN });
   const goal = await dao.getGoalById(id);
   assert.strictEqual(goal?.target_value, undefined, 'NaN no debe persistirse');
@@ -159,12 +158,7 @@ test('analytics DAO: sesiones y minutos se leen sin estructuras paralelas', asyn
   const sum = sessions.reduce((acc, session) => acc + session.duration_minutes, 0);
   assert.strictEqual(totalMinutes, sum, 'getStudyMinutesSince debe sumar las mismas sesiones');
 
-  // F1, fijado conscientemente: ni una cancelada con trabajo, ni una activa
-  // con trabajo, ni una completada sin `ended_at` (legado) cuentan como
-  // estudio, aunque su `duration_minutes` siga guardado como historia.
-  // Antes este test igualaba `getStudyMinutesSince` a la suma de completadas
-  // sin que la semilla tuviera canceladas ni activas, así que fijaba sin
-  // querer el comportamiento que F1 cambia.
+  // F1, fijado conscientemente: ni una cancelada con trabajo, ni una activa con trabajo, ni una completada sin `ended_at` (legado) cuentan como estudio, aunque su `duration_minutes` siga guardado como historia.
   db.run(
     `INSERT INTO learning_session (id, resource_id, scope, started_at, ended_at, duration_minutes, mode, cards_reviewed, status)
      VALUES ('f1-cancelled', 'c1-react', 'resource', datetime('now'), datetime('now', '+60 minutes'), 60, 'flashcards', 10, 'cancelled')`

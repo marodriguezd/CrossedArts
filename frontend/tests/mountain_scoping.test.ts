@@ -86,7 +86,6 @@ test('33.5 the default global milestones are preserved when no structure is prov
 
 test('33.6 a scoped mountain reuses exactly the same trail mathematics', () => {
   // El curso al 40% debe colocar el marcador donde lo pondría la biblioteca al 40%:
-  // hay una sola implementación del sendero, no una por ámbito.
   const globalMarker = pointAtPercent(MOUNTAIN_TRAIL, 40);
   const scopedMarker = pointAtPercent(MOUNTAIN_TRAIL, computeOverallProgress([{ percent: 40 }]));
   assert.deepEqual(scopedMarker, globalMarker);

@@ -1,14 +1,4 @@
-/**
- * Punto 12 (menores), bloque REPASO:
- * - modo mixto: `buildMixedStudyPlan` intercala tarjetas y preguntas en
- *   round-robin en vez de emitirlas en bloques;
- * - validación del rango de nota SM-2 (0–5) en los puntos de entrada de
- *   calificación del DAO (`reviewFlashcardSM2` y `reviewFlashcardInSession`,
- *   ambos a través de `applySm2Review`).
- *
- * El cálculo SM-2 en sí no se toca: el uso del ease anterior para el
- * intervalo es una decisión fijada por test.
- */
+// Punto 12 (menores), bloque REPASO:
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dbBridge } from '../src/db/sqliteBridge.ts';

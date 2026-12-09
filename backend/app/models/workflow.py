@@ -170,7 +170,6 @@ class ReviewItem(Base, TimestampMixin):
     flashcard_front: Mapped[Optional[str]] = mapped_column(String(2000), nullable=True)
     flashcard_back: Mapped[Optional[str]] = mapped_column(String(2000), nullable=True)
 
-    # SM-2 variables
     interval_days: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     easiness_factor: Mapped[float] = mapped_column(Float, default=2.5, nullable=False)
     repetitions: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

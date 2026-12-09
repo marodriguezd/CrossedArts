@@ -1,7 +1,4 @@
-"""
-Embedding Service using LangChain.
-Provides embedding generation with Mock, Ollama, and OpenAI providers.
-"""
+"""Embedding Service using LangChain."""
 import hashlib
 import json
 import uuid
@@ -107,11 +104,7 @@ class EmbeddingService:
 
     @classmethod
     def initialize_from_env(cls, client=None) -> None:
-        """Initialize from environment settings (backward compatibility).
-
-        The client parameter is ignored in LangChain implementation as LangChain
-        manages its own HTTP clients.
-        """
+        """Initialize from environment settings (backward compatibility)."""
         cls.initialize()
 
     @classmethod

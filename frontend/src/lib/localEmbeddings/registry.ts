@@ -22,7 +22,7 @@ export interface EmbeddingModelDefinition {
 /**
  * Verified embedding models for local execution with Transformers.js.
  */
-export const LOCAL_EMBEDDING_MODELS: EmbeddingModelDefinition[] = [
+const LOCAL_EMBEDDING_MODELS: EmbeddingModelDefinition[] = [
   {
     id: 'onnx-community/embeddinggemma-300m-ONNX',
     name: 'EmbeddingGemma 300M (ONNX)',

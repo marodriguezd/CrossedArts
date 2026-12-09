@@ -21,7 +21,6 @@ import {
 interface LibraryProps {
   courses: Course[];
   books: Book[];
-  /** Query coming from the header global search. */
   initialQuery?: string;
   onSelectCourse: (id: string) => void;
   onMountLocalFolder: () => void;
@@ -34,7 +33,6 @@ interface LibraryProps {
   onOpenResource?: (resourceId: string) => void;
   onOpenNote?: (noteId: string) => void;
   onOpenConcept?: (conceptId: string) => void;
-  /** Opens the Goals view, optionally with one goal selected. */
   onOpenGoals?: (goalId?: string) => void;
   onOpenDemoSelector?: () => void;
 }
@@ -62,7 +60,6 @@ export const Library: React.FC<LibraryProps> = ({
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
 
-  // The header global search becomes this view's filter.
   useEffect(() => {
     if (initialQuery) setQuery(initialQuery);
   }, [initialQuery]);
@@ -71,7 +68,6 @@ export const Library: React.FC<LibraryProps> = ({
   const [inputPage, setInputPage] = useState<string>('');
   const [bookFeedback, setBookFeedback] = useState<{ id: string; msg: string; isError?: boolean } | null>(null);
 
-  // Local document import flow state with Preview
   const [isImporting, setIsImporting] = useState(false);
   const [ingestionProgress, setIngestionProgress] = useState<IngestionProgress | null>(null);
   const [ingestionReport, setIngestionReport] = useState<{ total: number; success: number; duplicates: number; errors: number; details: string[] } | null>(null);
@@ -89,7 +85,6 @@ export const Library: React.FC<LibraryProps> = ({
     data?: { resource: LearningResource | null; sourceType: string; fileName?: string; fingerprint?: string; sectionCount: number; notesCount: number };
   }>({ isOpen: false });
 
-  // Unified local search and orphan-resource organization
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [unorganized, setUnorganized] = useState<UnorganizedResource[]>([]);
@@ -130,10 +125,8 @@ export const Library: React.FC<LibraryProps> = ({
     return () => { cancelled = true; };
   }, [deferredQuery, courses, books]);
 
-  // Keyboard accessibility: Escape closes the active top dialog
-  // (preview, source viewer, or course creation). These dialogs sit ABOVE the
-  // AI drawer, so they are registered as one overlay and only the topmost
-  // overlay reacts to Escape.
+  // Escape closes the active top dialog: these dialogs sit ABOVE the AI drawer, so they are
+  // registered as one overlay and only the topmost reacts.
   useEffect(() => {
     const anyOpen = !!previewDoc || sourceViewerMeta.isOpen || isCreateCourseOpen;
     if (!anyOpen) return;
@@ -235,7 +228,6 @@ export const Library: React.FC<LibraryProps> = ({
     goal: Target
   };
 
-  /** Localized label for the search-result type. Defaults to Spanish. */
   const SEARCH_TYPE_LABELS: Partial<Record<SearchResult['type'], string>> = {
     course: t('graph.node.course'),
     book: t('graph.node.book'),
@@ -262,11 +254,8 @@ export const Library: React.FC<LibraryProps> = ({
     }
   };
 
-  /**
-   * Processes a list of selected or dropped files.
-   * With 1 compatible file, opens the preview modal.
-   * With multiple files, ingests them in a batch with a progress report.
-   */
+  /** Selected/dropped files: 1 compatible file opens the preview modal; multiple are
+   * ingested as a batch with a progress report. */
   const processIncomingFiles = useCallback(async (incoming: File[] | FileList | null | undefined) => {
     const validFiles = filterSupportedFiles(incoming);
     if (!validFiles || validFiles.length === 0) return;
@@ -362,7 +351,6 @@ export const Library: React.FC<LibraryProps> = ({
     await processIncomingFiles(files);
   };
 
-  // Global window listeners for drag-and-drop file handling
   useEffect(() => {
     const handleDragEnter = (e: DragEvent) => {
       e.preventDefault();
@@ -664,7 +652,6 @@ export const Library: React.FC<LibraryProps> = ({
 
       </CatalogFilterBar>
 
-      {/* Unified local search (no embeddings, works offline) */}
       {query.trim().length >= 2 && (
         <Panel className="p-4">
           <div className="mb-3 flex items-center justify-between">
@@ -888,7 +875,6 @@ export const Library: React.FC<LibraryProps> = ({
         </section>
       )}
 
-      {/* Document preview modal before persisting */}
       <DocumentImportModal
         previewDoc={previewDoc}
         previewDestinationType={previewDestinationType}
@@ -918,7 +904,6 @@ export const Library: React.FC<LibraryProps> = ({
         error={courseError}
       />
 
-      {/* Full-screen overlay while dragging files anywhere in the window */}
       {isWindowDragging && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm pointer-events-none animate-fade-in"

@@ -108,9 +108,7 @@ test('8.5 Structured Output Validation: Validates JSON schemas and rejects malfo
 });
 
 test('8.6 Anti-hallucination gate: rejects fabricated source claims without retrieved context', () => {
-  // CONTRATO ACTUALIZADO: el validador devuelve además el texto final permitido,
-  // porque la barrera sustituye la respuesta por un mensaje controlado en lugar
-  // de solo avisar.
+  // CONTRATO ACTUALIZADO: el validador devuelve además el texto final permitido, porque la barrera sustituye la respuesta por un mensaje controlado en lugar de solo avisar.
   const withoutContext = 'Como vimos detalladamente en la página 45 del libro...';
   const checkFail = validateAntiHallucination(withoutContext, false);
   assert.strictEqual(checkFail.passed, false);
@@ -189,8 +187,7 @@ test('8.8 Local AI Provider Routing: Returns honest failure when local engine is
 });
 
 test('8.9 State Machine: Rejects duplicate concurrent model loads cleanly', async () => {
-  // Cuando se solicitan dos cargas casi simultáneas en entorno no soportado,
-  // ambas promesas deben resolver/rechazar limpiamente sin colgar el estado
+  // Cuando se solicitan dos cargas casi simultáneas en entorno no soportado, ambas promesas deben resolver/rechazar limpiamente sin colgar el estado
   const p1 = localLlmEngine.loadModel('Qwen3-1.7B-q4f16_1-MLC');
   const p2 = localLlmEngine.loadModel('Qwen3-1.7B-q4f16_1-MLC');
 
@@ -310,9 +307,7 @@ test('8.13 Lexical Retrieval Determinism: Empty queries and minimum score thresh
   assert.strictEqual(shortTokens.length, 0);
 });
 
-// ==========================================
 // ITERATION 8 — HYBRID SEMANTIC LOCAL RAG TESTS
-// ==========================================
 
 import { EMBEDDING_MODELS_REGISTRY, DEFAULT_EMBEDDING_MODEL_ID, getEmbeddingModelById } from '../src/lib/localEmbeddings/registry.ts';
 import { detectEmbeddingCapabilities } from '../src/lib/localEmbeddings/capabilities.ts';
@@ -409,8 +404,7 @@ test('8.17 Local Embedding Cache & Invalidation: Storage, retrieval, and model s
     text: 'Contenido de prueba',
     contentHash: computeContentHash('Contenido de prueba'),
     modelId: 'onnx-community/embeddinggemma-300m-ONNX',
-    // La versión de pipeline es el contrato de identidad de la entrada: se usa
-    // la constante, no una copia literal que caduca con cada cambio de esquema.
+    // La versión de pipeline es el contrato de identidad de la entrada: se usa la constante, no una copia literal que caduca con cada cambio de esquema.
     pipelineVersion: EMBEDDING_PIPELINE_VERSION,
     dimensions: 256,
     vector: new Array(256).fill(0.1),
@@ -418,8 +412,7 @@ test('8.17 Local Embedding Cache & Invalidation: Storage, retrieval, and model s
   };
 
   await embeddingCache.setEntry(testEntry);
-  // La identidad de caché es (chunk, modelo, versión de pipeline): la lectura
-  // sin el modelo correcto no devuelve el vector de otro modelo.
+  // La identidad de caché es (chunk, modelo, versión de pipeline): la lectura sin el modelo correcto no devuelve el vector de otro modelo.
   const retrieved = await embeddingCache.getEntry('chunk_test_1', 'onnx-community/embeddinggemma-300m-ONNX');
   assert.ok(retrieved);
   assert.strictEqual(retrieved?.title, 'Nota de Test');
@@ -466,9 +459,7 @@ test('8.19 Vector Isolation Guarantee: No vector tables or binary blobs in SQLit
   assert.ok(!tableNames.some(t => t.toLowerCase().includes('vector')), 'No vector tables permitted in SQLite');
 });
 
-// =========================================================================
 // ITERATION 9 — SEMANTIC RAG QUALITY, INDEX INTEGRITY & RETRIEVAL EVALUATION
-// =========================================================================
 
 import { computeSha256ContentHash, createSemanticChunksFromResourcesAsync } from '../src/lib/localEmbeddings/chunking.ts';
 import { l2NormalizeVector, vectorNorm, localEmbeddingEngine } from '../src/lib/localEmbeddings/engine.ts';
