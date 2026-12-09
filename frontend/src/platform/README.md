@@ -4,7 +4,9 @@ The app talks to storage, files and media through **one interface**,
 `PlatformAdapter` (`platformAdapter.ts`). Each platform provides an
 adapter; today there is only the `WebAdapter` (`webAdapter.ts`), which
 wraps the existing `dbBridge` and `localMediaService` by composition —
-neither was rewritten, and no behavior changed.
+neither was rewritten, and no behavior changed. The `TauriAdapter`
+(desktop) and `HubAdapter` (hub client) are being added in step 2
+(see the Files table and Status below).
 
 ## Files
 
@@ -12,7 +14,10 @@ neither was rewritten, and no behavior changed.
 | --- | --- |
 | `platformAdapter.ts` | The canonical interface + shared types (`PlatformKind`, `DatabaseHandle`, `SqlResultSet`, `DirectoryRef`, `FileEntry`, `MediaRef`, `StorageStatusReport`, `StorageState`, `StaleWriteError`, and the init-failure taxonomy `InitState` / `DbInitFailure` / `DatabaseInitializationError`). It must never import `sqliteBridge.ts`. |
 | `webAdapter.ts` | `WebAdapter implements PlatformAdapter` + the `webAdapter` singleton. Delegates everything to `dbBridge` / `localMediaService`. |
-| `index.ts` | `platformAdapter` (today always the web one) and `getPlatformAdapter()`. Call sites use this selector. |
+| `tauriInvoke.ts` | Thin wrapper over `@tauri-apps/api` (`invokeTauri`, `convertFileSrcTauri`, `listenTauri`). Every Tauri call the adapters — and the hub UI (`HubPanel`, regenerate) — make goes through here, so tests can inject a fake `invoke`. Added in step 2. |
+| `tauriAdapter.ts` | `TauriAdapter implements PlatformAdapter` + the `tauriAdapter` singleton (native SQLite file + hub server commands). Done in step 2 — **mirror design**: a live sql.js mirror in the webview, whole-file sync with Rust at the async boundaries (`openDatabase` = `db_init` + `db_export`; `persist()` = `db_import` with the mirror bytes). See `docs/tauri-hub.md` §4, point 1, and the header comment of `tauriAdapter.ts`. |
+| `hubAdapter.ts` | `HubAdapter implements PlatformAdapter`: hub client over `fetch` (full-database sync, token in `localStorage`, `hub-pairing` failure code). Done in step 2. |
+| `index.ts` | `platformAdapter` and `getPlatformAdapter()`. Call sites use this selector. It picks `tauriAdapter` when `__TAURI_INTERNALS__` is present, `hubAdapter` when served from the hub port (18731), else `webAdapter`. |
 
 ## Rules
 
@@ -84,5 +89,21 @@ the routing phase is done too: the DAOs, `exportImport`,
 `LessonWorkspace` and `CourseDetail` all go through `platformAdapter`.
 No call site imports `dbBridge` or `localMediaService` for storage,
 files or media anymore, except the scan/match flow documented above
-and one type-only import (`MediaScanReport` in `Library.tsx`). There
-is no `TauriAdapter` or hub server yet. See `docs/tauri-hub.md` §4.
+and one type-only import (`MediaScanReport` in `Library.tsx`).
+
+Step 2 (branch `feat/tauri-hub`) is done: `TauriAdapter` (mirror
+design — see the `tauriAdapter.ts` header and `docs/tauri-hub.md` §4,
+point 1) + `HubAdapter` + the Rust commands and hub server, and the
+hub UI — `HubPanel` / `HubSection` (Settings) / `HubPairing`
+(init-failure screen in `App`), the first-run web → desktop
+migration notice, and the release workflow draft
+(`.github/workflows/tauri-release.yml`, untested). The UI pieces ask
+the adapter (`adapter.kind`, `getHubLanUrl()`), never the platform
+globals, and regenerate the pairing code through `invokeTauri`
+(`hub_regenerate_code`); there is no QR yet. The canonical contract
+for this interface lives in `docs/tauri-hub.md` §4 and in this README
+— not in any agent-coordination file (those are git-ignored and never
+shipped). Backups of the native database are pruned to the newest 5
+(`store.rs`, `MAX_BACKUPS`). See `docs/tauri-hub.md` §6 for the
+step-2 status and pendings (no runtime test yet, `icon.icns`,
+updater public key, untested release workflow, Windows/macOS).

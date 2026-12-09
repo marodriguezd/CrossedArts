@@ -68,6 +68,10 @@ function initFailureMessages(lang: LanguageCode = dbLang): Record<DbInitFailureC
     message: tr('db.tabUpdated'),
     retryable: true
   },
+  'hub-pairing': {
+    message: tr('db.initFail'),
+    retryable: true
+  },
   unknown: {
     message: tr('db.initFail'),
     retryable: true
