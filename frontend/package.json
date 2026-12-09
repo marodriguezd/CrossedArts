@@ -26,6 +26,9 @@
     "node": ">=22.6"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
     "@huggingface/transformers": "^3.8.1",
     "@mlc-ai/web-llm": "^0.2.85",
     "canvas-confetti": "^1.9.4",
@@ -42,6 +45,7 @@
     "vis-network": "^10.1.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
     "@types/canvas-confetti": "^1.9.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
