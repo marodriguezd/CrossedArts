@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { CSS_SOURCE, themeBlock } from './helpers/cssTheme.ts';
 
 // navegador, y protege la regresión más habitual de un sistema de tokens: que un valor se retoque a ojo y el metadato de 12px quede por debajo del umbral.
 
@@ -26,16 +27,6 @@ export function contrastRatio(a: RGB, b: RGB): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const CSS_SOURCE = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
-
-/** Extrae el bloque de declaraciones de un selector concreto. */
-function themeBlock(selector: string): string {
-  const start = CSS_SOURCE.indexOf(selector);
-  assert.ok(start >= 0, `No se encontró el bloque de tema ${selector}`);
-  const open = CSS_SOURCE.indexOf('{', start);
-  const close = CSS_SOURCE.indexOf('}', open);
-  return CSS_SOURCE.slice(open + 1, close);
-}
 
 /** Lee los tokens `--c-*: R G B;` de un bloque de tema. */
 function readTokens(selector: string): Map<string, RGB> {

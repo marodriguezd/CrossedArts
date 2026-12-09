@@ -15,14 +15,10 @@ import {
 } from '../src/db/exportImport.ts';
 import { EMBEDDING_PIPELINE_VERSION, embeddingCache } from '../src/lib/localEmbeddings/cache.ts';
 import { DEFAULT_EMBEDDING_MODEL_ID } from '../src/lib/localEmbeddings/registry.ts';
+import { EMBEDDING_DIMENSIONS as DIMENSIONS, embeddingVector as vector } from './helpers/embeddingFixtures.ts';
 
 // P1.7 — la caché de embeddings viaja en el respaldo JSON.
 
-const DIMENSIONS = 256;
-
-function vector(seed: number): number[] {
-  return Array.from({ length: DIMENSIONS }, (_, i) => Number(((seed + i) / 1000).toFixed(6)));
-}
 
 function section(entries: any[]) {
   return {

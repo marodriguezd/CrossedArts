@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import { makeGoal as goal, makeGoalContext as context } from './helpers/goalFixtures.ts';
 
 import {
   GOAL_DUE_SOON_DAYS,
@@ -16,25 +17,6 @@ import {
 import type { LearningGoal, PracticeWork } from '../src/types/models.ts';
 
 const TODAY = '2026-10-06';
-
-function goal(overrides: Partial<LearningGoal> & { id: string }): LearningGoal {
-  return {
-    title: 'Meta de prueba',
-    kind: 'custom',
-    status: 'active',
-    ...overrides
-  };
-}
-
-function context(overrides: Partial<GoalProgressContext> = {}): GoalProgressContext {
-  return {
-    courses: new Map(),
-    books: new Map(),
-    practice: [],
-    studyMinutesByGoal: new Map(),
-    ...overrides
-  };
-}
 
 /* ------------------------------- validación ------------------------------- */
 

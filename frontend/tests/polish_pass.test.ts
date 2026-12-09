@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { makeCatalogInput as catalogInput } from './helpers/paletteFixtures.ts';
 
 import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
@@ -14,23 +15,6 @@ import {
 
 const readSource = (relative: string): string =>
   readFileSync(new URL(relative, import.meta.url), 'utf8');
-
-/** Catálogo mínimo válido, con el trabajo práctico vacío salvo que se indique. */
-function catalogInput(overrides: Partial<PaletteCatalogInput> = {}): PaletteCatalogInput {
-  return {
-    courses: [],
-    books: [],
-    notes: [],
-    lessons: [],
-    concepts: [],
-    resources: [],
-    practiceWork: [],
-    pendingReviews: 0,
-    continueTarget: null,
-    isDarkTheme: false,
-    ...overrides
-  };
-}
 
 /* -------------------------------------------------------------------------- */
 /* 35.x — Estado deshabilitado de los controles sólidos                        */

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { makeGoal as goal, makeGoalContext as context } from './helpers/goalFixtures.ts';
 
 import { dao } from '../src/db/dao.ts';
 import { fetchStudyMinutesByGoal, useGoalProgress } from '../src/hooks/useGoalProgress.ts';
@@ -11,25 +12,6 @@ import {
   type GoalProgressContext
 } from '../src/services/goals.ts';
 import type { LearningGoal } from '../src/types/models.ts';
-
-function goal(overrides: Partial<LearningGoal> & { id: string }): LearningGoal {
-  return {
-    title: 'Meta de prueba',
-    kind: 'custom',
-    status: 'active',
-    ...overrides
-  };
-}
-
-function context(overrides: Partial<GoalProgressContext> = {}): GoalProgressContext {
-  return {
-    courses: new Map(),
-    books: new Map(),
-    practice: [],
-    studyMinutesByGoal: new Map(),
-    ...overrides
-  };
-}
 
 const STUDY_BASIS = 'Minutos de estudio registrados desde que creaste la meta.';
 
