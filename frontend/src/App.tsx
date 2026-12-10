@@ -89,8 +89,14 @@ export const App: React.FC = () => {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isDemoSelectorOpen, setIsDemoSelectorOpen] = useState(false);
 
-  const { loading, initError, kpis, courses, books, flashcards, notes, resources, practiceWork, recentSessions, goals, dataVersion, selectedCourse, refreshData, selectCourse, retryInit } =
+  const { loading, initError, kpis, courses, books, flashcards, notes, resources, practiceWork, recentSessions, goals, demoResourceIds, demoItemIds, hasDemoData, hasAnyData, dataVersion, selectedCourse, refreshData, selectCourse, retryInit } =
     useAppData(selectedCourseId);
+
+  // Capacidad del adapter activo, no detección de plataforma: un cliente hub
+  // emparejado no puede reemplazar ni vaciar la base del anfitrión, así que
+  // las entradas a presets demo ni siquiera se ofrecen en ese modo.
+  const canResetDatabase = platformAdapter.supportsDatabaseReset();
+  const openDemoSelector = canResetDatabase ? () => setIsDemoSelectorOpen(true) : undefined;
 
   // A stale rejection must not stay silent: a destructive replacement
   // refused for staleness is reported to the user, not retried.
@@ -107,6 +113,16 @@ export const App: React.FC = () => {
   const handleResetClean = async () => {
     try {
       await platformAdapter.resetClean();
+    } catch (err) {
+      showStaleNavNotice(err);
+      return;
+    }
+    await refreshData();
+  };
+
+  const handleRemoveDemoData = async () => {
+    try {
+      await platformAdapter.removeDemoData();
     } catch (err) {
       showStaleNavNotice(err);
       return;
@@ -604,7 +620,7 @@ export const App: React.FC = () => {
         toggleTheme();
         return;
       case 'accion:demos':
-        setIsDemoSelectorOpen(true);
+        if (canResetDatabase) setIsDemoSelectorOpen(true);
         return;
       default:
         return;
@@ -823,7 +839,8 @@ export const App: React.FC = () => {
             onOpenLesson={handleOpenLesson}
             onOpenResource={handleOpenResource}
             onNavigate={handleNavigateTab}
-            onOpenDemoSelector={() => setIsDemoSelectorOpen(true)}
+            onOpenDemoSelector={openDemoSelector}
+            demoItemIds={demoItemIds}
           />
         )}
 
@@ -883,7 +900,8 @@ export const App: React.FC = () => {
                 handleNavigateTab('goals');
                 setSelectedGoalId(goalId ?? null);
               }}
-              onOpenDemoSelector={() => setIsDemoSelectorOpen(true)}
+              onOpenDemoSelector={openDemoSelector}
+              demoResourceIds={demoResourceIds}
             />
           )}
 
@@ -945,7 +963,7 @@ export const App: React.FC = () => {
           {currentTab === 'settings' && (
             <SettingsView
               onDataReset={refreshData}
-              onOpenDemoSelector={() => setIsDemoSelectorOpen(true)}
+              onOpenDemoSelector={openDemoSelector}
             />
           )}
         </Suspense>
@@ -987,7 +1005,9 @@ export const App: React.FC = () => {
         onClose={() => setIsDemoSelectorOpen(false)}
         onSelectPreset={handleSelectDemoPreset}
         onResetClean={handleResetClean}
-        hasExistingData={courses.length > 0 || books.length > 0 || resources.length > 0}
+        onRemoveDemoData={handleRemoveDemoData}
+        hasExistingData={hasAnyData}
+        hasDemoData={hasDemoData}
       />
     </>
   );

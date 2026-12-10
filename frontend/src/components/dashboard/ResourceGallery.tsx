@@ -97,6 +97,7 @@ export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
                         <ClipboardList size={14} />
                       </span>
                       {status && <Badge tone={status.tone}>{status.text}</Badge>}
+                      {item.isDemo && <Badge tone="accent">{t('demo.badge')}</Badge>}
                     </span>
                     <span className="type-item line-clamp-3 text-ink group-hover:text-accent">
                       {item.title}
@@ -132,9 +133,10 @@ export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
                         {resourceInitials(item.title)}
                       </span>
                     )}
-                    {status && (
-                      <span className="absolute left-2 top-2">
-                        <Badge tone={status.tone}>{status.text}</Badge>
+                    {(status || item.isDemo) && (
+                      <span className="absolute left-2 top-2 flex flex-col items-start gap-1">
+                        {status && <Badge tone={status.tone}>{status.text}</Badge>}
+                        {item.isDemo && <Badge tone="accent">{t('demo.badge')}</Badge>}
                       </span>
                     )}
                   </span>

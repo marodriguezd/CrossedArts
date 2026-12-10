@@ -54,6 +54,8 @@ interface DashboardProps {
   onOpenResource?: (resourceId: string) => void;
   onNavigate: (tab: string) => void;
   onOpenDemoSelector?: () => void;
+  /** Ids (sin prefijo de artefacto) marcados como demo en demo_manifest. */
+  demoItemIds?: string[];
 }
 
 interface ContinueTarget {
@@ -78,6 +80,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onOpenResource,
   onNavigate,
   onOpenDemoSelector,
+  demoItemIds = [],
 }) => {
   const { t, effective } = useLanguage();
   const today = kpis?.today;
@@ -159,8 +162,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return openResourceOrCourse(rawId);
   };
 
+  const demoIdSet = new Set(demoItemIds);
   const toEntries = (items: GalleryItem[]): GalleryEntry[] =>
-    items.map((item) => ({ ...item, onOpen: () => openArtifact(item.kind, item.id) }));
+    items.map((item) => ({
+      ...item,
+      isDemo: demoIdSet.has(item.id.slice(ARTIFACT_ID_PREFIX[item.kind].length)) || item.isDemo,
+      onOpen: () => openArtifact(item.kind, item.id)
+    }));
 
   const sections = groupGalleryItems(buildGalleryItems(courses, books, { resources, practiceWork }, effective));
   const continueEntries = toEntries(sections.continueLearning);

@@ -30,6 +30,8 @@ export interface DatabaseSectionProps {
   lastExported: string | null;
   dbFeedback: { type: 'success' | 'error' | 'warning'; text: string } | null;
   onOpenResetConfirm: () => void;
+  /** false en un cliente hub emparejado: vaciar la base es solo del anfitrión. */
+  canResetDatabase?: boolean;
   isResetConfirmOpen: boolean;
   onCloseResetConfirm: () => void;
   onExecuteResetClean: () => Promise<void>;
@@ -68,6 +70,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
   lastExported,
   dbFeedback,
   onOpenResetConfirm,
+  canResetDatabase = true,
   isResetConfirmOpen,
   onCloseResetConfirm,
   onExecuteResetClean,
@@ -352,24 +355,28 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             </span>
           </div>
 
-          <div className="border-t border-line pt-3 flex flex-wrap items-center justify-between gap-3">
-            {onOpenDemoSelector && (
-              <button
-                type="button"
-                onClick={onOpenDemoSelector}
-                className="flex min-h-[44px] items-center gap-2 px-1 text-meta font-medium text-accent hover:opacity-80 transition-opacity"
-              >
-                <Sparkles size={14} aria-hidden="true" /> {t('settings.demoSelectorButton')}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenResetConfirm}
-              className="flex min-h-[44px] items-center gap-2 px-1 text-meta font-medium text-error hover:opacity-80 transition-opacity"
-            >
-              <RotateCcw size={13} aria-hidden="true" /> {t('settings.cleanDatabaseButton')}
-            </button>
-          </div>
+          {(onOpenDemoSelector || canResetDatabase) && (
+            <div className="border-t border-line pt-3 flex flex-wrap items-center justify-between gap-3">
+              {onOpenDemoSelector && (
+                <button
+                  type="button"
+                  onClick={onOpenDemoSelector}
+                  className="flex min-h-[44px] items-center gap-2 px-1 text-meta font-medium text-accent hover:opacity-80 transition-opacity"
+                >
+                  <Sparkles size={14} aria-hidden="true" /> {t('settings.demoSelectorButton')}
+                </button>
+              )}
+              {canResetDatabase && (
+                <button
+                  type="button"
+                  onClick={onOpenResetConfirm}
+                  className="flex min-h-[44px] items-center gap-2 px-1 text-meta font-medium text-error hover:opacity-80 transition-opacity"
+                >
+                  <RotateCcw size={13} aria-hidden="true" /> {t('settings.cleanDatabaseButton')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
