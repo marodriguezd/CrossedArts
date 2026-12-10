@@ -420,72 +420,54 @@ pub fn db_bump_revision(hub: State<'_, Arc<Hub>>) -> Result<DbRevisionResult, St
 }
 
 /// Native directory picker (tauri-plugin-dialog). `null` on cancel.
+/// A successful pick also becomes the hub media folder (persisted in
+/// the sidecar): it is the one media folder of the app, and the hub
+/// serves lesson files from it. A sidecar write failure is only
+/// logged — the pick itself succeeded and the folder stays mounted
+/// in the adapter either way.
 #[tauri::command]
-pub fn fs_pick_directory(app: AppHandle) -> Result<Option<PickDirectoryResult>, String> {
+pub fn fs_pick_directory(
+    app: AppHandle,
+    hub: State<'_, Arc<Hub>>,
+) -> Result<Option<PickDirectoryResult>, String> {
     let picked = app.dialog().file().blocking_pick_folder();
-    Ok(picked.and_then(|p| {
-        p.as_path().map(|path| PickDirectoryResult {
-            name: path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.to_string_lossy().into_owned()),
-            path: path.to_string_lossy().into_owned(),
-        })
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let Some(path) = picked.as_path() else {
+        return Ok(None);
+    };
+    if let Err(e) = set_media_dir(&hub, path) {
+        eprintln!("hub: cannot persist the picked media folder: {e}");
+    }
+    Ok(Some(PickDirectoryResult {
+        name: path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.to_string_lossy().into_owned()),
+        path: path.to_string_lossy().into_owned(),
     }))
 }
 
 /// Recursive listing of `path`. `relativePath` uses `/` separators.
 /// Symlinks escaping `path` are skipped (never list outside the root).
+/// The walker itself lives in `store.rs`, shared with the hub media
+/// endpoints.
 #[tauri::command]
 pub fn fs_list_directory(path: String) -> Result<Vec<FileEntry>, String> {
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err(format!("not a directory: {path}"));
-    }
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|e| format!("cannot resolve directory {path}: {e}"))?;
-    let mut out = Vec::new();
-    list_recursive(&canonical_root, &canonical_root, &mut out)?;
-    Ok(out)
-}
-
-fn list_recursive(dir: &Path, root: &Path, out: &mut Vec<FileEntry>) -> Result<(), String> {
-    let mut entries: Vec<_> = fs::read_dir(dir)
-        .map_err(|e| format!("cannot list directory {dir:?}: {e}"))?
-        .collect::<Result<_, _>>()
-        .map_err(|e| format!("cannot list directory {dir:?}: {e}"))?;
-    entries.sort_by_key(|e| e.file_name());
-    for entry in entries {
-        let path = entry.path();
-        let canonical = match path.canonicalize() {
-            Ok(c) => c,
-            Err(_) => continue,
-        };
-        if !canonical.starts_with(root) {
-            continue;
-        }
-        let relative_path = canonical
-            .strip_prefix(root)
-            .map_err(|e| e.to_string())?
-            .to_string_lossy()
-            .replace('\\', "/");
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let is_dir = path.is_dir();
-        out.push(FileEntry {
-            name,
-            relative_path,
-            kind: if is_dir {
+    let entries = list_directory_entries(Path::new(&path))?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| FileEntry {
+            name: entry.name,
+            relative_path: entry.relative_path,
+            kind: if entry.is_dir {
                 "directory".to_string()
             } else {
                 "file".to_string()
             },
-        });
-        if is_dir {
-            list_recursive(&path, root, out)?;
-        }
-    }
-    Ok(())
+        })
+        .collect())
 }
 
 /// Read a file as base64. Rust only checks that the path exists and is
