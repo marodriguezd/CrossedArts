@@ -24,7 +24,7 @@
 | Tauri | v2 | v1 está en mantenimiento; v2 trae updater, opener y process como plugins oficiales y soporte móvil si hiciera falta |
 | Ubicación | `frontend/src-tauri/` | La app web vive en `frontend/` (`package.json`, Vite, `dist/`). Con `src-tauri/` en la raíz del repo, los comandos `beforeDev`/`beforeBuild` tendrían que saltar de directorio; dentro de `frontend/` todo queda junto y `frontendDist` es `../dist` |
 | Versión | `1.0.1` | La misma que `frontend/package.json` |
-| Identificador | `com.crossedarts.app` | Reverse-domain; cambiarlo antes de la primera release pública si se quiere otro dominio |
+| Identificador | `com.marodriguezd.crossedarts` | Reverse-domain con el patrón estándar de Miguel (`com.marodriguezd.<app>`); fijado antes de la primera release pública |
 | Updater | `tauri-plugin-updater` v2, endpoint en GitHub Releases | Una única release actualiza todos los escritorios (ver §2) |
 | `vite.config.ts` `base: './'` | Sin tocar | Sigue siendo necesario para GitHub Pages; Tauri sirve `dist/` y las rutas relativas funcionan igual |
 

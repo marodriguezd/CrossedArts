@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">CrossedArts</string>
     <string name="title_activity_main">CrossedArts</string>
-    <string name="package_name">app.crossedarts</string>
-    <string name="custom_url_scheme">app.crossedarts</string>
+    <string name="package_name">com.marodriguezd.crossedarts</string>
+    <string name="custom_url_scheme">com.marodriguezd.crossedarts</string>
 </resources>
