@@ -40,7 +40,7 @@
 | Decisión | Valor | Notas |
 |---|---|---|
 | Framework móvil | Capacitor 9.1.1 | Maduro para Android/iOS; Tauri Mobile está más verde (ver `docs/tauri-hub.md`) |
-| `appId` | `app.crossedarts` | **Provisional.** Debe ser único en las tiendas; se puede cambiar antes de la primera publicación, no después sin migraciones |
+| `appId` | `com.marodriguezd.crossedarts` | Patrón estándar de Miguel (`com.marodriguezd.<app>`), fijado antes de la primera publicación; cambiarlo después haría que la app se instalara como nueva, sin migrar datos |
 | `appName` | `CrossedArts` | Nombre visible |
 | `webDir` | `dist` | El mismo build de Vite que se despliega en GitHub Pages; no hay un build web distinto para móvil |
 | Android mínimo | API 26 (Android 8.0) | `minSdkVersion = 26` en el proyecto generado; target/compile SDK 37 |

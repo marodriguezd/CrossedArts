@@ -1,4 +1,4 @@
-package app.crossedarts;
+package com.marodriguezd.crossedarts;
 
 import static org.junit.Assert.*;
 
@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("app.crossedarts", appContext.getPackageName());
+        assertEquals("com.marodriguezd.crossedarts", appContext.getPackageName());
     }
 }
