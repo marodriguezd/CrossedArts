@@ -1,4 +1,4 @@
-package app.crossedarts;
+package com.marodriguezd.crossedarts;
 
 import static org.junit.Assert.*;
 
