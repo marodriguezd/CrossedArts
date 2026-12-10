@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+// Release signing is opt-in via environment variables, so local and
+// debug CI builds keep working with no keystore present (unsigned
+// release / auto-signed debug, exactly as before). The release
+// workflow maps the repo secrets to these names:
+//   ANDROID_KEYSTORE_PATH     path to the .jks file
+//   ANDROID_KEYSTORE_PASSWORD store password
+//   ANDROID_KEY_ALIAS         key alias inside the store
+//   ANDROID_KEY_PASSWORD      key password
+def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+def hasReleaseKeystore = releaseKeystorePath != null && !releaseKeystorePath.isEmpty() &&
+        file(releaseKeystorePath).exists()
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -13,8 +25,8 @@ android {
     defaultConfig {
         applicationId "app.crossedarts"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 9000
+        versionName "0.9.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +34,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    if (hasReleaseKeystore) {
+        signingConfigs {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
