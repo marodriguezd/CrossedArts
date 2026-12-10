@@ -176,7 +176,28 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0'
+          # Only what the stable sdkmanager channel carries. The
+          # platform and build-tools are installed by the next step:
+          # `platforms;android-37.0` is NOT in the stable channel (the
+          # 0.9.0 run died in this step because of it), so it needs a
+          # step of its own with a canary-channel fallback.
+          packages: 'platform-tools'
+
+      - name: Install Android SDK packages
+        working-directory: ${{ runner.temp }}
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # Licenses first (idempotent): nothing below prompts.
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          # Build tools exist in the stable channel.
+          "$SDKMANAGER" "build-tools;37.0.0" "build-tools;36.0.0"
+          # The API 37 platform: try stable, fall back to canary
+          # (channel 3), where Google publishes it today. The `||`
+          # keeps the first failure from aborting the step.
+          "$SDKMANAGER" "platforms;android-37.0" \
+            || "$SDKMANAGER" --channel=3 "platforms;android-37.0"
+          # Hard check: Gradle cannot proceed without the platform.
+          test -d "$ANDROID_HOME/platforms/android-37.0"
 
       - name: Install Frontend Dependencies
         run: npm ci
