@@ -1,7 +1,8 @@
 import React from 'react';
 import { ArrowUpRight, Brain, Link2 } from 'lucide-react';
 import type { Course, UnorganizedResource } from '../../types/models.ts';
-import { Button, Panel } from '../ui/index.tsx';
+import { Badge, Button, Panel } from '../ui/index.tsx';
+import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface UnorganizedResourcesSectionProps {
   unorganized: UnorganizedResource[];
@@ -12,6 +13,8 @@ export interface UnorganizedResourcesSectionProps {
   courses: Course[];
   onOpenResource?: (resourceId: string) => void;
   onStudyResource?: (resourceId: string, mode?: 'flashcards' | 'practice' | 'mixed') => void;
+  /** Ids de recurso marcados como demo en demo_manifest. */
+  demoResourceIds?: string[];
 }
 
 export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionProps> = ({
@@ -23,7 +26,10 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
   courses,
   onOpenResource,
   onStudyResource,
+  demoResourceIds = [],
 }) => {
+  const { t } = useLanguage();
+  const demoResourceIdSet = new Set(demoResourceIds);
   if (unorganized.length === 0) return null;
 
   return (
@@ -45,7 +51,10 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
             className="flex flex-col gap-2 rounded-lg border border-line bg-canvas p-3 sm:flex-row sm:items-center"
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate text-meta font-semibold text-ink">{item.resource.title}</p>
+              <p className="flex items-center gap-1.5 truncate text-meta font-semibold text-ink">
+                <span className="truncate">{item.resource.title}</span>
+                {demoResourceIdSet.has(item.resource.id) && <Badge tone="accent">{t('demo.badge')}</Badge>}
+              </p>
               <p className="type-meta">{item.noteCount} fragmentos de estudio · sin conexiones</p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
