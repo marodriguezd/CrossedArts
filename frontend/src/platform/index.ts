@@ -5,6 +5,7 @@ import { tauriAdapter } from './tauriAdapter.ts';
 import { hubAdapter } from './hubAdapter.ts';
 import { capacitorAdapter } from './capacitorAdapter.ts';
 import { capacitorPlugins } from './capacitorPlugins.ts';
+import { tauriUpdater, type TauriUpdaterBridge } from './tauriUpdater.ts';
 
 export { WebAdapter, webAdapter } from './webAdapter.ts';
 export { TauriAdapter, tauriAdapter } from './tauriAdapter.ts';
@@ -15,6 +16,12 @@ export {
   CAPACITOR_MEDIA_FOLDER,
   type CapacitorMode
 } from './capacitorAdapter.ts';
+export {
+  tauriUpdater,
+  type AvailableUpdate,
+  type TauriUpdaterBridge,
+  type UpdateDownloadProgress
+} from './tauriUpdater.ts';
 export * from './platformAdapter.ts';
 
 export const HUB_PORT = '18731';
@@ -71,3 +78,9 @@ export const platformPairWithHub: ((code: string) => Promise<void>) | undefined 
   platformAdapter === capacitorAdapter
     ? (code: string) => capacitorAdapter.pairWithHub(code)
     : undefined;
+
+// Solo el shell de escritorio puede actualizarse a sí mismo: web se actualiza por el
+// service worker y el móvil por su canal de instalación. Undefined fuera de Tauri, y
+// services/appUpdate.ts convierte ese undefined en una máquina en `unsupported` (no-op).
+export const platformUpdater: TauriUpdaterBridge | undefined =
+  platformAdapter === tauriAdapter ? tauriUpdater : undefined;
