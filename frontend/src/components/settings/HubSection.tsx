@@ -11,6 +11,7 @@ import {
 import { Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { HubPanel } from '../hub/HubPanel.tsx';
+import { UpdatePanel } from '../hub/UpdatePanel.tsx';
 
 export interface HubSectionProps {
   /** Adapter to ask. Defaults to the app singleton; injectable in tests. */
@@ -204,6 +205,8 @@ export const HubSection: React.FC<HubSectionProps> = ({
       )}
 
       <HubPanel adapter={adapter} />
+
+      <UpdatePanel />
     </section>
   );
 };
