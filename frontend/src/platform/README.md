@@ -16,7 +16,7 @@ and Status below.
 | `webAdapter.ts` | `WebAdapter implements PlatformAdapter` + the `webAdapter` singleton. Delegates everything to `dbBridge` / `localMediaService`. |
 | `tauriInvoke.ts` | Thin wrapper over `@tauri-apps/api` (`invokeTauri`, `convertFileSrcTauri`, `listenTauri`). Every Tauri call the adapters — and the hub UI (`HubPanel`, regenerate) — make goes through here, so tests can inject a fake `invoke`. Added in step 2. |
 | `tauriAdapter.ts` | `TauriAdapter implements PlatformAdapter` + the `tauriAdapter` singleton (native SQLite file + hub server commands). Done in step 2 — **mirror design**: a live sql.js mirror in the webview, whole-file sync with Rust at the async boundaries (`openDatabase` = `db_init` + `db_export`; `persist()` = `db_import` with the mirror bytes). See `docs/tauri-hub.md` §4, point 1, and the header comment of `tauriAdapter.ts`. |
-| `hubAdapter.ts` | `HubAdapter implements PlatformAdapter`: hub client over `fetch` (full-database sync, token in `localStorage`, `hub-pairing` failure code). Done in step 2. |
+| `hubAdapter.ts` | `HubAdapter implements PlatformAdapter`: hub client over `fetch` (full-database sync, token in `localStorage`, `hub-pairing` failure code). Media resolves against the hub itself: `mediaUrl()` matches the lesson against the `GET /api/media` listing with the shared matcher and returns the streaming URL (`GET /api/media/file/<path>?token=…`). Done in step 2; media serving added later (see `docs/tauri-hub.md` §7). |
 | `mediaMatch.ts` | The tiered media-file matcher (`matchMediaFile`) over `FileEntry` names, shared by the Tauri and Capacitor adapters (extracted from `tauriAdapter.ts`, which re-exports it). |
 | `capacitorPlugins.ts` | Injectable bridge over the Capacitor plugins the shell needs (`CapacitorPlugins`): native-platform detection, `convertFileSrc`, Filesystem (bytes in/out; the plugin speaks base64), Preferences and Network. Same injection pattern as `tauriInvoke.ts`, so adapter tests run against fakes. |
 | `hubConfig.ts` | The mobile hub configuration: the hub URL persisted in Preferences under `crossedarts_hub_url` (its presence IS the mode switch), `normalizeHubUrl` for what the user types, the `/api/status` probe behind the Settings connection status, and token read/clear helpers (the token itself stays in `localStorage`, as for every hub client). |
@@ -125,7 +125,7 @@ the hub address is user-typed, so it cannot be scoped per-domain;
 iOS `NSAllowsLocalNetworking`). Not yet verified: native compilation
 (no Android SDK or Xcode in the dev environment) and a real-device
 run. See `docs/capacitor-mobile.md` for the design and the pendings
-(hub-served media, native folder picker, mDNS discovery, the shell
+(native folder picker, mDNS discovery, the shell
 polish plugins `@capacitor/app` / `share` / `splash-screen` /
 `status-bar`).
 
@@ -145,3 +145,14 @@ transports the URL and the same ephemeral code as the typed flow:
 the code stays valid until the desktop regenerates it, and the
 token model is unchanged. Not yet verified: a real camera scan on a
 device (no camera in the dev environment).
+
+Hub media serving (branch `feat/hub-media`) is done: the hub serves
+the desktop media folder — the folder picked on the PC, persisted in
+the sidecar as `media_dir` — over `GET /api/media` (listing, Bearer
+token) and `GET /api/media/file/<path>` (streaming with Range
+support; token as header or `?token=` query, the documented
+compromise for `<video>`/`<img>` tags). `HubAdapter.mediaUrl()`
+resolves lesson media against that listing with the shared matcher,
+so the browser client served by the hub and the Capacitor shell in
+hub mode both play the PC's files exactly as the desktop does. The
+contract lives in `docs/tauri-hub.md` §7.

@@ -39,6 +39,10 @@ pub struct HubState {
     /// SHA-256 hex of the current hub token, if a device is paired.
     /// The plaintext token is never stored.
     pub token_hash: Option<String>,
+    /// The desktop media folder (the one picked with the native
+    /// directory picker). The hub serves media files from here; see
+    /// `hub.rs` (`/api/media`).
+    pub media_dir: Option<PathBuf>,
     pub loaded: bool,
     pub server_started: bool,
     pub lan_url: Option<String>,
@@ -48,7 +52,7 @@ pub struct Hub {
     pub inner: Mutex<HubState>,
 }
 
-/// Meta sidecar JSON: `{ "revision": number, "pairing_code"?, "token_hash"? }`.
+/// Meta sidecar JSON: `{ "revision": number, "pairing_code"?, "token_hash"?, "media_dir"? }`.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Meta {
     #[serde(default)]
@@ -57,6 +61,11 @@ pub struct Meta {
     pub pairing_code: Option<String>,
     #[serde(default)]
     pub token_hash: Option<String>,
+    /// Absolute path of the desktop media folder, as a string so the
+    /// sidecar stays plain JSON. Absent on sidecars written before the
+    /// hub learned to serve media.
+    #[serde(default)]
+    pub media_dir: Option<String>,
 }
 
 #[allow(deprecated)]
@@ -126,6 +135,7 @@ pub fn ensure_hub_loaded(hub: &Hub) -> Result<(), String> {
     guard.revision = meta.revision;
     guard.pairing_code = meta.pairing_code;
     guard.token_hash = meta.token_hash;
+    guard.media_dir = meta.media_dir.as_ref().map(PathBuf::from);
     guard.loaded = true;
     Ok(())
 }
@@ -139,9 +149,36 @@ pub fn persist_hub(hub: &Hub) -> Result<(), String> {
         revision: guard.revision,
         pairing_code: guard.pairing_code.clone(),
         token_hash: guard.token_hash.clone(),
+        media_dir: guard
+            .media_dir
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned()),
     };
     drop(guard);
     save_meta(&meta)
+}
+
+/// Record the desktop media folder in the hub state and the sidecar,
+/// so the hub server can serve its files (see `hub.rs`). Called when
+/// the user picks the folder with the native picker.
+pub fn set_media_dir(hub: &Hub, path: &Path) -> Result<(), String> {
+    ensure_hub_loaded(hub)?;
+    {
+        let mut guard = hub
+            .inner
+            .lock()
+            .map_err(|_| "hub state lock poisoned".to_string())?;
+        guard.media_dir = Some(path.to_path_buf());
+    }
+    persist_hub(hub)
+}
+
+/// The configured media folder, if any. Loaded from the sidecar on
+/// first use; the caller decides whether a vanished folder is an
+/// error (the hub answers 404 `no-media-dir`).
+pub fn hub_media_dir(hub: &Hub) -> Option<PathBuf> {
+    ensure_hub_loaded(hub).ok()?;
+    hub.inner.lock().ok().and_then(|g| g.media_dir.clone())
 }
 
 pub fn bump_revision(hub: &Hub) -> Result<u64, String> {
@@ -287,6 +324,69 @@ pub fn checkpoint(db: &DbConn) -> Result<(), String> {
     Ok(())
 }
 
+/// One entry of a recursive directory listing. `relative_path` uses
+/// `/` separators on every platform.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectoryEntry {
+    pub name: String,
+    pub relative_path: String,
+    pub is_dir: bool,
+}
+
+/// Recursive listing of `root`, sorted by file name per directory.
+/// Symlinks escaping `root` are skipped (never list outside the
+/// root). Shared by the `fs_list_directory` command (desktop adapter)
+/// and the hub media endpoints: one walker, one containment rule.
+pub fn list_directory_entries(root: &Path) -> Result<Vec<DirectoryEntry>, String> {
+    if !root.is_dir() {
+        return Err(format!("not a directory: {}", root.display()));
+    }
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("cannot resolve directory {}: {e}", root.display()))?;
+    let mut out = Vec::new();
+    walk_directory(&canonical_root, &canonical_root, &mut out)?;
+    Ok(out)
+}
+
+fn walk_directory(
+    dir: &Path,
+    root: &Path,
+    out: &mut Vec<DirectoryEntry>,
+) -> Result<(), String> {
+    let mut entries: Vec<_> = fs::read_dir(dir)
+        .map_err(|e| format!("cannot list directory {dir:?}: {e}"))?
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("cannot list directory {dir:?}: {e}"))?;
+    entries.sort_by_key(|e| e.file_name());
+    for entry in entries {
+        let path = entry.path();
+        let canonical = match path.canonicalize() {
+            Ok(c) => c,
+            Err(_) => continue,
+        };
+        if !canonical.starts_with(root) {
+            continue;
+        }
+        let relative_path = canonical
+            .strip_prefix(root)
+            .map_err(|e| e.to_string())?
+            .to_string_lossy()
+            .replace('\\', "/");
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let is_dir = path.is_dir();
+        out.push(DirectoryEntry {
+            name,
+            relative_path,
+            is_dir,
+        });
+        if is_dir {
+            walk_directory(&path, root, out)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn to_hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -417,6 +517,40 @@ mod tests {
         make_backup(&dir, 1_700_000_000_001, false);
         prune_backups(&dir, 5).unwrap();
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn list_directory_entries_walks_recursively_with_slash_paths() {
+        let dir = unique_test_dir("list-walk");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("Curso 01")).unwrap();
+        fs::write(dir.join("Curso 01").join("intro.mp4"), b"video").unwrap();
+        fs::write(dir.join("portada.png"), b"image").unwrap();
+        let entries = list_directory_entries(&dir).unwrap();
+        let summary: Vec<(&str, &str, bool)> = entries
+            .iter()
+            .map(|e| (e.name.as_str(), e.relative_path.as_str(), e.is_dir))
+            .collect();
+        assert_eq!(
+            summary,
+            vec![
+                ("Curso 01", "Curso 01", true),
+                ("intro.mp4", "Curso 01/intro.mp4", false),
+                ("portada.png", "portada.png", false),
+            ]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn list_directory_entries_rejects_a_file_root() {
+        let dir = unique_test_dir("list-file-root");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("solo.mp4");
+        fs::write(&file, b"video").unwrap();
+        assert!(list_directory_entries(&file).is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 }
