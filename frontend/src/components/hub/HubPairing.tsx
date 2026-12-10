@@ -1,14 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Smartphone } from 'lucide-react';
 import { Button, InlineStatus } from '../ui/index.tsx';
+import { QrScanner } from './QrScanner.tsx';
+import {
+  buildHubPairingUrl,
+  readHubPairingParams,
+  type HubPairingPayload,
+} from '../../platform/hubQr.ts';
+import type { QrScannerBridge } from '../../platform/qrScanner.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface HubPairingProps {
   /** Called after a successful pairing so the caller retries the init. */
   onPaired: () => void;
-  /** Pairing implementation; defaults to POST /api/pair on this same origin (the hub
+  /** Pairing implementation; defaults to POST /api/pair, same origin (the hub
    * serves its own client) and keeps the returned token in localStorage. */
   onPair?: (code: string) => Promise<void>;
+  /** Injectable QR camera bridge (tests); defaults to the shared one. */
+  scanner?: QrScannerBridge;
 }
 
 /** Where the hub token lives (contract §5). The adapter reads it back. */
@@ -47,8 +56,11 @@ async function pairWithHub(code: string): Promise<PairOutcome> {
 }
 
 /** Pairing screen shown when openDatabase() rejects with code 'hub-pairing' (contract §5):
- * this device has no token yet; it replaces the generic failure card. */
-export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair }) => {
+ * this device has no token yet; it replaces the generic failure card. Three entry
+ * points, one flow (runPair): the typed code, the QR scanned in-app, and the QR
+ * opened with the system camera, which lands here carrying ?hub=&code= and pairs
+ * on its own. */
+export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair, scanner }) => {
   const { t } = useLanguage();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,8 +70,8 @@ export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair }) => {
 
   const valid = /^\d{6}$/.test(code.trim());
 
-  const handlePair = async (): Promise<void> => {
-    if (!valid || busy) {
+  const runPair = async (codeValue: string): Promise<void> => {
+    if (!/^\d{6}$/.test(codeValue) || busy) {
       setFeedback({ type: 'error', text: t('hub.pairing.invalidCode') });
       return;
     }
@@ -67,14 +79,14 @@ export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair }) => {
     setFeedback(null);
     try {
       const outcome = onPair
-        ? await onPair(code.trim())
+        ? await onPair(codeValue)
             .then((): PairOutcome => ({ ok: true }))
             .catch((err: unknown): PairOutcome => ({
               ok: false,
               reason: 'error',
               detail: err instanceof Error ? err.message : undefined,
             }))
-        : await pairWithHub(code.trim());
+        : await pairWithHub(codeValue);
       if (!outcome.ok) {
         setFeedback({
           type: 'error',
@@ -89,6 +101,57 @@ export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair }) => {
     } finally {
       setBusy(false);
     }
+  };
+
+  // QR abierto con la cámara del sistema: la URL trae ?hub=&code= y este dispositivo
+  // aún no tiene token, así que la pantalla intenta emparejar sola una vez. Los
+  // parámetros se retiran de la barra de direcciones en el mismo gesto (el código
+  // no debe quedar en el historial). Un QR de OTRO hub no empareja aquí: su app
+  // servida es la que debe abrirse, y llegar hasta esta pantalla ya implica que el
+  // navegador está en el origen de este hub.
+  const autoPairTried = useRef(false);
+  useEffect(() => {
+    if (autoPairTried.current) return;
+    autoPairTried.current = true;
+    if (typeof window === 'undefined') return;
+    const params = readHubPairingParams(window.location.search);
+    if (!params) return;
+    try {
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('hub');
+      clean.searchParams.delete('code');
+      window.history.replaceState(null, '', clean.toString());
+    } catch {
+      // Cosmetic cleanup only; pairing continues regardless.
+    }
+    if (params.hubUrl && params.hubUrl !== window.location.origin) return;
+    setCode(params.code);
+    void runPair(params.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // QR escaneado desde dentro de la app: si es de este mismo hub, empareja aquí;
+  // si es de otro PC, se navega a la app que ese hub sirve (que emparejará sola
+  // al arrancar con los mismos parámetros). En el shell Capacitor (onPair) no se
+  // navega nunca: el código va al hub ya configurado en el dispositivo.
+  const handleScanned = (payload: HubPairingPayload): void => {
+    if (
+      !onPair &&
+      typeof window !== 'undefined' &&
+      payload.hubUrl !== window.location.origin
+    ) {
+      const target = buildHubPairingUrl(payload.hubUrl, payload.code);
+      if (target) {
+        window.location.assign(target);
+        return;
+      }
+    }
+    setCode(payload.code);
+    void runPair(payload.code);
+  };
+
+  const handlePair = async (): Promise<void> => {
+    await runPair(code.trim());
   };
 
   return (
@@ -129,6 +192,7 @@ export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair }) => {
           {busy ? t('hub.pairing.pairing') : t('hub.pairing.pairButton')}
         </Button>
       </form>
+      <QrScanner onPayload={handleScanned} scanner={scanner} disabled={busy} />
       {feedback && (
         <InlineStatus tone={feedback.type}>
           {feedback.type === 'success' ? (

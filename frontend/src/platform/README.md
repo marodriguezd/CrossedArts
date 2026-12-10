@@ -104,7 +104,7 @@ migration notice, and the release workflow draft
 (`.github/workflows/tauri-release.yml`, untested). The UI pieces ask
 the adapter (`adapter.kind`, `getHubLanUrl()`), never the platform
 globals, and regenerate the pairing code through `invokeTauri`
-(`hub_regenerate_code`); there is no QR yet. The canonical contract
+(`hub_regenerate_code`). The canonical contract
 for this interface lives in `docs/tauri-hub.md` §4 and in this README
 — not in any agent-coordination file (those are git-ignored and never
 shipped). Backups of the native database are pruned to the newest 5
@@ -128,3 +128,20 @@ run. See `docs/capacitor-mobile.md` for the design and the pendings
 (hub-served media, native folder picker, mDNS discovery, the shell
 polish plugins `@capacitor/app` / `share` / `splash-screen` /
 `status-bar`).
+
+QR pairing (branch `feat/hub-qr`) is done: one payload for every
+surface, built and parsed by the pure module `platform/hubQr.ts` —
+the hub-served URL carrying `?hub=<origin>&code=<6 digits>`.
+`HubPanel` renders it with the `qrcode` package next to the typed
+code. Scanning it with the system camera opens the hub-served app,
+whose `HubPairing` screen detects the parameters on mount, strips
+them from the address bar and pairs on its own; scanning it from
+inside the app (the shared `components/hub/QrScanner.tsx`, camera
+via the injectable `platform/qrScanner.ts` bridge — `getUserMedia`
++ `jsQR`, no native plugins) pairs in place on the pairing screen,
+navigates to the scanned hub's own app when it belongs to another
+PC, and connects + saves the hub in `MobileHubSection`. The QR only
+transports the URL and the same ephemeral code as the typed flow:
+the code stays valid until the desktop regenerates it, and the
+token model is unchanged. Not yet verified: a real camera scan on a
+device (no camera in the dev environment).
