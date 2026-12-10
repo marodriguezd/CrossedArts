@@ -6,6 +6,17 @@
 //! keep working). The server shares the `Arc<DbConn>` and `Arc<Hub>`
 //! with the Tauri commands, so desktop and mobile see the same database.
 //!
+//! Media: the hub also serves the files of the desktop media folder
+//! (the folder picked in the desktop app, persisted as `media_dir` in
+//! the sidecar). `GET /api/media` lists it (Bearer token, same shape
+//! as `fs_list_directory`); `GET /api/media/file/<relative path>`
+//! streams one file with HTTP Range support (video seeking) and
+//! accepts the token as a `?token=` query parameter too, because
+//! `<video>`/`<img>` tags cannot set an `Authorization` header. The
+//! trade-off is documented in `docs/tauri-hub.md` §7: the token can
+//! leak into browser history on the client, so it stays LAN-only and
+//! dies when the pairing code is regenerated.
+//!
 //! Startup decision: the server starts **on demand**, on the first
 //! `hub_info` call, idempotently. Rationale: binding a LAN port (and
 //! triggering the OS firewall prompt) at every launch would be noisy
@@ -26,12 +37,12 @@
 //!    Tauri copies `frontendDist` under the resource dir)
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use axum::body::Bytes;
-use axum::extract::State;
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::body::{Body, Bytes};
+use axum::extract::{Path as AxumPath, Query, State};
+use axum::http::{header, HeaderMap, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -41,6 +52,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::Digest;
 use tauri::{AppHandle, Emitter, Manager};
+use tower::ServiceExt;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::store::*;
@@ -158,6 +170,7 @@ pub async fn ensure_server_started(app: &AppHandle, hub: &Arc<Hub>) -> Result<St
 }
 
 fn build_router(state: ApiState, dist_dir: Option<PathBuf>) -> Router {
+    let hub = Arc::clone(&state.hub);
     let api = Router::new()
         .route("/status", get(api_status))
         .route("/pair", post(api_pair))
@@ -171,7 +184,10 @@ fn build_router(state: ApiState, dist_dir: Option<PathBuf>) -> Router {
         let files = ServeDir::new(dir).not_found_service(ServeFile::new(index));
         router = router.fallback_service(files);
     }
-    router.with_state(state)
+    // The media routes carry their own state (only the hub), so they
+    // merge in after `with_state`; the SPA fallback above stays the
+    // only custom fallback, which is what `merge` requires.
+    router.with_state(state).merge(media_router(hub))
 }
 
 fn hash_token(token: &str) -> String {
@@ -187,18 +203,22 @@ fn bearer_token(headers: &HeaderMap) -> Option<String> {
         .map(|t| t.trim().to_string())
 }
 
-fn token_is_valid(hub: &Hub, headers: &HeaderMap) -> bool {
-    let Some(token) = bearer_token(headers) else {
-        return false;
-    };
+fn token_matches(hub: &Hub, token: &str) -> bool {
     let guard = match hub.inner.lock() {
         Ok(g) => g,
         Err(_) => return false,
     };
     match &guard.token_hash {
-        Some(expected) => hash_token(&token) == *expected,
+        Some(expected) => hash_token(token) == *expected,
         None => false,
     }
+}
+
+fn token_is_valid(hub: &Hub, headers: &HeaderMap) -> bool {
+    let Some(token) = bearer_token(headers) else {
+        return false;
+    };
+    token_matches(hub, &token)
 }
 
 fn require_auth(hub: &Hub, headers: &HeaderMap) -> Result<(), Response> {
@@ -368,4 +388,342 @@ async fn api_post_database(
         eprintln!("hub: failed to emit hub-database-changed: {e}");
     }
     (StatusCode::OK, Json(RevisionResponse { revision })).into_response()
+}
+
+// ---------------------------------------------------------------------------
+// Media files (contract §7). The media root is the folder picked in the
+// desktop app, persisted in the sidecar (`media_dir`); it is read from
+// the hub state on every request, so picking a folder after the server
+// started takes effect immediately.
+// ---------------------------------------------------------------------------
+
+#[derive(Clone)]
+pub struct MediaState {
+    pub hub: Arc<Hub>,
+}
+
+fn media_router(hub: Arc<Hub>) -> Router {
+    Router::new()
+        .route("/api/media", get(api_media_list))
+        .route("/api/media/file/*path", get(api_media_file))
+        .with_state(MediaState { hub })
+}
+
+/// The configured media folder, if it still exists. A folder that was
+/// moved or deleted answers exactly like no folder at all.
+fn current_media_root(hub: &Hub) -> Option<PathBuf> {
+    let dir = hub_media_dir(hub)?;
+    dir.is_dir().then_some(dir)
+}
+
+#[derive(Debug, Serialize)]
+struct MediaEntryJson {
+    name: String,
+    #[serde(rename = "relativePath")]
+    relative_path: String,
+    kind: String,
+}
+
+#[derive(Debug, Serialize)]
+struct MediaListResponse {
+    #[serde(rename = "rootName")]
+    root_name: String,
+    files: Vec<MediaEntryJson>,
+}
+
+/// `GET /api/media` — recursive listing of the media folder, token
+/// required (Bearer header; this route is only called via `fetch`).
+/// Same entry shape as the `fs_list_directory` command, so the client
+/// adapters match files with the one shared matcher.
+async fn api_media_list(State(state): State<MediaState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = require_auth(&state.hub, &headers) {
+        return resp;
+    }
+    let Some(root) = current_media_root(&state.hub) else {
+        return error_json(StatusCode::NOT_FOUND, "no-media-dir");
+    };
+    let root_name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| root.to_string_lossy().into_owned());
+    match list_directory_entries(&root) {
+        Ok(entries) => (
+            StatusCode::OK,
+            Json(MediaListResponse {
+                root_name,
+                files: entries
+                    .into_iter()
+                    .map(|entry| MediaEntryJson {
+                        name: entry.name,
+                        relative_path: entry.relative_path,
+                        kind: if entry.is_dir {
+                            "directory".to_string()
+                        } else {
+                            "file".to_string()
+                        },
+                    })
+                    .collect(),
+            }),
+        )
+            .into_response(),
+        Err(e) => error_json(StatusCode::INTERNAL_SERVER_ERROR, &e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct MediaFileQuery {
+    token: Option<String>,
+}
+
+/// Media auth: the Bearer header, or the `?token=` query parameter.
+/// The query form exists for `<video>`/`<img>` tags, which cannot set
+/// headers; the compromise (token visible in the client's browser
+/// history, LAN-only, revoked by regenerating the pairing code) is
+/// documented in `docs/tauri-hub.md` §7.
+fn media_token_is_valid(hub: &Hub, headers: &HeaderMap, query_token: Option<&str>) -> bool {
+    if token_is_valid(hub, headers) {
+        return true;
+    }
+    match query_token {
+        Some(token) => token_matches(hub, token),
+        None => false,
+    }
+}
+
+/// Resolve `rel` (the wildcard path, already percent-decoded by axum)
+/// inside `root`. The candidate is canonicalized and must stay under
+/// the canonical root and be a file: `..`, absolute paths and escaping
+/// symlinks all answer 404, so nothing outside the media folder is
+/// ever served and the response does not leak what exists elsewhere.
+fn resolve_media_path(root: &Path, rel: &str) -> Result<PathBuf, StatusCode> {
+    let rel = rel.trim_start_matches('/');
+    if rel.is_empty() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let canonical_root = root.canonicalize().map_err(|_| StatusCode::NOT_FOUND)?;
+    let canonical = root
+        .join(rel)
+        .canonicalize()
+        .map_err(|_| StatusCode::NOT_FOUND)?;
+    if !canonical.starts_with(&canonical_root) || !canonical.is_file() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(canonical)
+}
+
+/// Stream one resolved file with `ServeFile`, which answers `Range`
+/// requests with 206 (video seeking) and guesses the Content-Type
+/// from the extension. Only the conditional/range headers are copied
+/// into the file request; everything else about the client request is
+/// irrelevant to serving a file.
+async fn serve_media_file(path: &Path, request_headers: &HeaderMap) -> Response {
+    let mut req = Request::new(Body::empty());
+    for name in [
+        header::RANGE,
+        header::IF_MATCH,
+        header::IF_NONE_MATCH,
+        header::IF_MODIFIED_SINCE,
+        header::IF_UNMODIFIED_SINCE,
+    ] {
+        if let Some(value) = request_headers.get(&name) {
+            req.headers_mut().insert(name, value.clone());
+        }
+    }
+    match ServeFile::new(path).oneshot(req).await {
+        Ok(response) => response.map(Body::new),
+        Err(e) => error_json(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("cannot serve media file: {e}"),
+        ),
+    }
+}
+
+/// `GET /api/media/file/<relative path>` — stream one media file,
+/// token required (header or `?token=`).
+async fn api_media_file(
+    State(state): State<MediaState>,
+    AxumPath(raw_path): AxumPath<String>,
+    Query(query): Query<MediaFileQuery>,
+    headers: HeaderMap,
+) -> Response {
+    if !media_token_is_valid(&state.hub, &headers, query.token.as_deref()) {
+        return error_json(StatusCode::UNAUTHORIZED, "unauthorized");
+    }
+    let Some(root) = current_media_root(&state.hub) else {
+        return error_json(StatusCode::NOT_FOUND, "no-media-dir");
+    };
+    let resolved = match resolve_media_path(&root, &raw_path) {
+        Ok(path) => path,
+        Err(status) => return error_json(status, "not-found"),
+    };
+    serve_media_file(&resolved, &headers).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    const TEST_TOKEN: &str = "test-token-0123456789";
+
+    fn test_hub(media_dir: Option<PathBuf>) -> Arc<Hub> {
+        let hub = Hub {
+            inner: Mutex::new(HubState::default()),
+        };
+        {
+            let mut guard = hub.inner.lock().unwrap();
+            // `loaded` keeps ensure_hub_loaded from reading the real
+            // sidecar of the machine running the tests.
+            guard.loaded = true;
+            guard.token_hash = Some(hash_token(TEST_TOKEN));
+            guard.media_dir = media_dir;
+        }
+        Arc::new(hub)
+    }
+
+    /// Media root `<tmp>/media` with one video inside a subfolder, and
+    /// a `secret.txt` in the PARENT directory that must never be
+    /// served. Returns the temp base dir and the media root.
+    fn test_media_tree(name: &str) -> (PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!(
+            "crossedarts-hub-media-test-{}-{name}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let root = base.join("media");
+        fs::create_dir_all(root.join("Curso 01")).unwrap();
+        fs::write(root.join("Curso 01").join("intro.mp4"), b"0123456789").unwrap();
+        fs::write(base.join("secret.txt"), b"fuera del root").unwrap();
+        (base, root)
+    }
+
+    async fn get(
+        router: &Router,
+        uri: &str,
+        headers: &[(&str, String)],
+    ) -> (StatusCode, HeaderMap, Bytes) {
+        let mut builder = Request::builder().uri(uri);
+        for (name, value) in headers {
+            builder = builder.header(*name, value.clone());
+        }
+        let response = router
+            .clone()
+            .oneshot(builder.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = response.status();
+        let headers = response.headers().clone();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, headers, body)
+    }
+
+    fn bearer() -> [(&'static str, String); 1] {
+        [("authorization", format!("Bearer {TEST_TOKEN}"))]
+    }
+
+    #[tokio::test]
+    async fn media_list_requires_the_pairing_token() {
+        let (base, root) = test_media_tree("list-auth");
+        let router = media_router(test_hub(Some(root)));
+
+        let (status, _, _) = get(&router, "/api/media", &[]).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        let (status, _, _) = get(
+            &router,
+            "/api/media",
+            &[("authorization", "Bearer wrong-token".to_string())],
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        let (status, _, body) = get(&router, "/api/media", &bearer()).await;
+        assert_eq!(status, StatusCode::OK);
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(parsed["rootName"], "media");
+        let files = parsed["files"].as_array().unwrap();
+        assert!(files.iter().any(|f| f["relativePath"] == "Curso 01/intro.mp4"
+            && f["name"] == "intro.mp4"
+            && f["kind"] == "file"));
+        assert!(files
+            .iter()
+            .any(|f| f["relativePath"] == "Curso 01" && f["kind"] == "directory"));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn media_file_streams_with_the_query_token() {
+        let (base, root) = test_media_tree("file-query-token");
+        let router = media_router(test_hub(Some(root)));
+        let uri = format!("/api/media/file/Curso%2001/intro.mp4?token={TEST_TOKEN}");
+
+        let (status, _, _) = get(&router, "/api/media/file/Curso%2001/intro.mp4", &[]).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        let (status, headers, body) = get(&router, &uri, &[]).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body.as_ref(), b"0123456789");
+        assert_eq!(headers[header::CONTENT_TYPE], "video/mp4");
+
+        // The Bearer header works too (fetch clients).
+        let (status, _, body) = get(
+            &router,
+            "/api/media/file/Curso%2001/intro.mp4",
+            &bearer(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body.as_ref(), b"0123456789");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn media_file_answers_range_requests_with_206() {
+        let (base, root) = test_media_tree("file-range");
+        let router = media_router(test_hub(Some(root)));
+        let uri = format!("/api/media/file/Curso%2001/intro.mp4?token={TEST_TOKEN}");
+
+        let (status, headers, body) = get(&router, &uri, &[("range", "bytes=2-5".to_string())]).await;
+        assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+        assert_eq!(headers[header::CONTENT_RANGE], "bytes 2-5/10");
+        assert_eq!(headers[header::ACCEPT_RANGES], "bytes");
+        assert_eq!(body.as_ref(), b"2345");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn media_file_rejects_traversal_and_missing_files() {
+        let (base, root) = test_media_tree("file-traversal");
+        let router = media_router(test_hub(Some(root)));
+
+        // `secret.txt` exists in the parent of the media root; neither
+        // encoded nor plain traversal may reach it.
+        for uri in [
+            format!("/api/media/file/..%2Fsecret.txt?token={TEST_TOKEN}"),
+            format!("/api/media/file/%2e%2e%2fsecret.txt?token={TEST_TOKEN}"),
+            format!("/api/media/file/..%2f..%2fsecret.txt?token={TEST_TOKEN}"),
+            format!("/api/media/file/no-existe.mp4?token={TEST_TOKEN}"),
+        ] {
+            let (status, _, body) = get(&router, &uri, &[]).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "uri: {uri}");
+            assert!(!body.as_ref().windows(5).any(|w| w == b"fuera"), "uri: {uri}");
+        }
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn media_routes_answer_404_without_a_media_folder() {
+        let router = media_router(test_hub(None));
+
+        let (status, _, body) = get(&router, "/api/media", &bearer()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(parsed["error"], "no-media-dir");
+
+        let uri = format!("/api/media/file/intro.mp4?token={TEST_TOKEN}");
+        let (status, _, _) = get(&router, &uri, &[]).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
 }
