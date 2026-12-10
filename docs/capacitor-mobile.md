@@ -240,10 +240,13 @@ una máquina con las herramientas instaladas.
    carpeta `CrossedArts` de Documentos y reproducción, y el flujo
    completo contra un hub real (emparejar, estudiar, desconectar).
    Primera build iOS en un Mac y prueba en iPad.
-2. **Medios servidos por el hub:** en modo hub, `mediaUrl` delega en
+2. **Medios servidos por el hub:** ~~en modo hub, `mediaUrl` delega en
    el `HubAdapter`, que hoy rechaza los medios locales; falta que el
    servidor del hub sirva los archivos de medios (trabajo del hub, no
-   de este adaptador).
+   de este adaptador).~~ **Hecho** (rama `feat/hub-media`): el hub
+   sirve la carpeta de medios del PC con streaming y Range, y el
+   `HubAdapter` resuelve los medios contra él; el contrato está en
+   `docs/tauri-hub.md` §7.
 3. **Selector de carpeta nativo:** el plugin Filesystem no tiene
    picker; si se quiere elegir carpeta de verdad haría falta un plugin
    de file picker. De momento, carpeta fija `CrossedArts` en

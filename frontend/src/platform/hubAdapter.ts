@@ -26,7 +26,9 @@ import {
   type StorageStatusReport
 } from './platformAdapter.ts';
 import { MirrorAdapterBase } from './mirrorAdapterBase.ts';
-import { classifyInitError, initFailureMessages } from './adapterShared.ts';
+import { classifyInitError, initFailureMessages, isSafeRelativePath } from './adapterShared.ts';
+import { isSupportedMedia } from '../services/localMediaService.ts';
+import { matchMediaFile } from './mediaMatch.ts';
 
 export const HUB_TOKEN_STORAGE_KEY = 'crossedarts_hub_token';
 
@@ -106,9 +108,13 @@ function defaultBaseUrl(): string {
 // persist = POST con la revisión base, y un 409 sale como StaleWriteError con la revisión
 // del servidor, igual que el CAS web. Sin token (o token no emparejado), openDatabase
 // rechaza con DatabaseInitializationError código hub-pairing y la UI pide el código de
-// 6 dígitos vía pairHub(). ensureFresh hace polling de GET /api/revision. Lo que el hub
-// no tiene endpoint para hacer (elegir directorio, leer archivos locales, media de
-// lección) lanza un error claro en vez de devolver una URL muerta.
+// 6 dígitos vía pairHub(). ensureFresh hace polling de GET /api/revision. Los medios
+// SÍ se sirven: mediaUrl empareja la lección contra la lista de GET /api/media con el
+// mismo matcher compartido que escritorio y móvil, y devuelve la URL de streaming de
+// GET /api/media/file/<ruta> con el token en query (las etiquetas <video>/<img> no
+// pueden poner la cabecera Authorization; el compromiso está en docs/tauri-hub.md §7).
+// Lo que el hub no tiene endpoint para hacer (elegir directorio, leer archivos locales)
+// lanza un error claro en vez de devolver una URL muerta.
 export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
   // kind es web a propósito: PlatformKind no tiene miembro hub (la única extensión de
   // interfaz es el código hub-pairing); quien necesite saberlo mira ese código o el puerto.
@@ -121,6 +127,8 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
   private serverRevision = 0;
   private stale = false;
   private hasUnsavedStaleEditFlag = false;
+  private issuedMediaUrls = new Set<string>();
+  private hubMediaRootName: string | null = null;
 
   constructor(options: HubAdapterOptions = {}) {
     super();
@@ -408,19 +416,101 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
   }
 
 
-  // Sin endpoint de media en el hub todavía: nunca devolver una URL muerta.
-  public async mediaUrl(_ref: MediaRef): Promise<string> {
-    throw new Error('HubAdapter cannot resolve media: the hub does not serve media files yet.');
+  // Los medios viven en la carpeta del PC: la lista llega de GET /api/media y el
+  // archivo se reproduce en streaming desde GET /api/media/file/<ruta>?token=…
+  // Mismo flujo que el TauriAdapter (lección → matcher compartido → URL), cambiando
+  // el transporte: nunca se devuelve una URL sin comprobar antes que el archivo
+  // existe en la lista del hub.
+  public async mediaUrl(ref: MediaRef): Promise<string> {
+    const token = this.storage.getItem(HUB_TOKEN_STORAGE_KEY);
+    if (!token) {
+      throw new Error('HubAdapter cannot resolve media: no hub token stored (pair with the hub first).');
+    }
+    if ('path' in ref) {
+      if (!isSafeRelativePath(ref.path)) {
+        throw new Error(`Refusing to resolve "${ref.path}": it escapes the hub media folder.`);
+      }
+      const wanted = ref.path.replace(/^\/+/, '');
+      const entries = await this.fetchHubMediaList(token);
+      const found = entries.some(
+        (entry) => entry.kind === 'file' && entry.relativePath === wanted
+      );
+      if (!found) {
+        throw new Error(`No file at "${ref.path}" inside the hub media folder.`);
+      }
+      return this.issueHubMediaUrl(wanted, token);
+    }
+    const lesson = this.findLessonMedia(ref.lessonId);
+    if (!lesson || !lesson.mediaUrl) {
+      throw new Error(`No playable local file is linked to lesson ${ref.lessonId}.`);
+    }
+    const entries = await this.fetchHubMediaList(token);
+    const files = entries.filter(
+      (entry) => entry.kind === 'file' && isSupportedMedia(entry.name)
+    );
+    const matched = matchMediaFile(files, lesson);
+    if (!matched) {
+      throw new Error(`No playable local file is linked to lesson ${ref.lessonId}.`);
+    }
+    return this.issueHubMediaUrl(matched.relativePath, token);
   }
 
-  public revokeMediaUrl(_url: string): void {
+  public revokeMediaUrl(url: string): void {
+    this.issuedMediaUrls.delete(url);
   }
 
   public revokeAllMediaUrls(): void {
+    this.issuedMediaUrls.clear();
   }
 
   public getMountedDirectoryName(): string | null {
-    return null;
+    return this.hubMediaRootName;
+  }
+
+  // La lista de medios del hub (GET /api/media), tal cual la sirve el PC; cada
+  // llamante filtra lo que necesita, como en los demás adapters. Un 404 es «el PC
+  // aún no tiene carpeta de medios elegida» y se dice tal cual; un 401 es token
+  // no emparejado.
+  private async fetchHubMediaList(token: string): Promise<FileEntry[]> {
+    const res = await this.fetchFn(`${this.baseUrl}/api/media`, {
+      headers: this.authHeaders(token)
+    });
+    if (res.status === 401) {
+      throw new DatabaseInitializationError(hubPairingFailure('Hub token is not paired.'));
+    }
+    if (res.status === 404) {
+      throw new Error('The hub has no media folder yet: pick the media folder in the desktop app first.');
+    }
+    if (!res.ok) {
+      throw new Error(`Hub media list failed (HTTP ${res.status}).`);
+    }
+    const body = (await res.json()) as { rootName: string; files: FileEntry[] };
+    this.hubMediaRootName = body.rootName;
+    return body.files;
+  }
+
+  private issueHubMediaUrl(relativePath: string, token: string): string {
+    const encodedPath = relativePath
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+    const url = `${this.baseUrl}/api/media/file/${encodedPath}?token=${encodeURIComponent(token)}`;
+    this.issuedMediaUrls.add(url);
+    return url;
+  }
+
+  private findLessonMedia(
+    lessonId: string
+  ): { id: string; title: string; mediaUrl: string | null } | null {
+    if (!this.db) return null;
+    const res = this.db.exec('SELECT id, title, media_url FROM lesson WHERE id = ?', [lessonId]);
+    if (!res.length || !res[0].values.length) return null;
+    const row = res[0].values[0];
+    return {
+      id: String(row[0]),
+      title: String(row[1] ?? ''),
+      mediaUrl: row[2] === null ? null : String(row[2])
+    };
   }
 
 
