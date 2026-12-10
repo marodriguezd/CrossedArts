@@ -572,3 +572,49 @@ archivos.
   está hecho (ver arriba); faltan Windows y macOS sin verificar y una
   release draft de prueba con el workflow borrador antes de anunciar
   ninguna versión.
+
+## 7. Medios servidos por el hub (post-paso 2, rama `feat/hub-media`)
+
+El hub no servía archivos: un cliente conectado veía los datos pero
+ningún vídeo se reproducía, porque los medios viven como ficheros en
+el PC y no había ruta para entregarlos. Esto lo cierra sin tocar el
+modelo de almacenamiento:
+
+- **La carpeta de medios es la de siempre**: la que el usuario elige
+  en la app de escritorio con el selector nativo. Al elegirla, el
+  comando `fs_pick_directory` la persiste en el sidecar
+  (`crossedarts-meta.json`, campo `media_dir`) y el hub la lee de
+  `HubState` **en cada petición**: elegir otra carpeta surte efecto
+  sin reiniciar el servidor, y la carpeta sobrevive a reinicios de la
+  app aunque el frontend aún no la haya vuelto a montar.
+- **`GET /api/media`** (token Bearer): lista recursiva de la carpeta
+  con la misma forma que el comando `fs_list_directory`
+  (`{ rootName, files: [{ name, relativePath, kind }] }`); el walker
+  es uno solo, compartido en `store.rs` (`list_directory_entries`),
+  con la misma regla de contención (los symlinks que escapan no se
+  listan). Sin carpeta elegida (o si la carpeta desapareció) responde
+  404 `{ error: "no-media-dir" }`.
+- **`GET /api/media/file/<ruta relativa>`**: sirve un archivo en
+  streaming con `ServeFile` (tower-http): soporta **Range** (206,
+  `Accept-Ranges: bytes`, `Content-Range`) para el seek de vídeo y
+  pone el Content-Type por extensión. La ruta se canonicaliza y debe
+  quedar bajo la raíz canonicalizada y ser un archivo: `..`, rutas
+  absolutas y symlinks que escapan responden 404, sin filtrar qué
+  existe fuera.
+- **Autenticación**: el mismo token del emparejamiento. La lista
+  exige la cabecera `Authorization: Bearer`; el archivo acepta
+  además `?token=` en la query. **Compromiso consciente**: las
+  etiquetas `<video>`/`<img>` no pueden poner cabeceras, así que la
+  URL de reproducción lleva el token; puede quedar en el historial
+  del navegador del cliente. Se acepta porque el hub es solo-LAN, de
+  un único hogar, y el token muere al regenerar el código de
+  emparejamiento. Ninguna otra ruta acepta el token por query.
+- **Cliente**: `HubAdapter.mediaUrl()` replica el flujo del
+  `TauriAdapter` — busca la lección en su espejo, pide la lista al
+  hub, empareja con el matcher compartido (`mediaMatch.ts`) y
+  construye la URL de streaming; la variante `{ path }` valida contra
+  la lista sin filtrar, igual que escritorio. Nunca devuelve una URL
+  sin comprobar que el archivo existe en la lista. El `CapacitorAdapter`
+  en modo hub delega en el `HubAdapter`, así que el móvil queda
+  cubierto sin cambios, y el cliente web servido por el propio hub
+  también.
