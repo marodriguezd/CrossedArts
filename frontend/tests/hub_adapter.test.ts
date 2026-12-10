@@ -1,4 +1,5 @@
-// with the server, a 409 becomes `StaleWriteError` carrying the server revision, and a missing/invalid token fails open with the `hub-pairing` code until `pairHub()` stores a token.
+// HubAdapter contract: open/persist round-trips whole-database bytes
+// with the server, a 409 becomes `StaleWriteError` carrying the server revision, and a missing/invalid token fails open with the `hub-pairing` code until `pairHub()` stores a token. Media resolves against the hub's own listing (`GET /api/media`) into streaming URLs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -24,6 +25,16 @@ const FRESH_SQL = [
 
 const TOKEN = 'tok-1';
 const CODE = '123456';
+
+// La carpeta de medios del «PC» falso: un directorio, dos vídeos
+// emparejables y un archivo no reproducible (la rama {path} lo resuelve
+// igual; el emparejamiento de lecciones lo filtra por formato).
+const MEDIA_FILES = [
+  { name: 'Curso Python', relativePath: 'Curso Python', kind: 'directory' },
+  { name: '01 Introducción.mp4', relativePath: 'Curso Python/01 Introducción.mp4', kind: 'file' },
+  { name: '02 Variables.mp4', relativePath: 'Curso Python/02 Variables.mp4', kind: 'file' },
+  { name: 'notas.txt', relativePath: 'Curso Python/notas.txt', kind: 'file' }
+];
 
 function memoryStorage(): HubTokenStorage {
   const map = new Map<string, string>();
@@ -108,6 +119,10 @@ async function createHarness(SQL: SqlJsStatic, withToken: boolean): Promise<HubH
     if (url.pathname === '/api/revision' && method === 'GET') {
       if (!authorized) return jsonResponse(401, { error: 'unauthorized' });
       return jsonResponse(200, { revision });
+    }
+    if (url.pathname === '/api/media' && method === 'GET') {
+      if (!authorized) return jsonResponse(401, { error: 'unauthorized' });
+      return jsonResponse(200, { rootName: 'Cursos', files: MEDIA_FILES });
     }
     if (url.pathname === '/api/database' && method === 'GET') {
       if (!authorized) return jsonResponse(401, { error: 'unauthorized' });
@@ -248,9 +263,70 @@ test('hub adapter: resetDemo loads the demo preset and resetClean empties it', a
   assert.equal(await countLessons(SQL, h.serverBytes()), 0);
   assert.equal(h.adapter.getRevision(), 2);
 
-  // The hub client has no local media or directory picking.
+  // The hub client has no local directory picking; with an empty
+  // database there is no lesson to resolve media for either.
   assert.equal(h.adapter.supportsDirectoryPick(), false);
   assert.equal(await h.adapter.getHubLanUrl(), null);
   await assert.rejects(h.adapter.mediaUrl({ lessonId: 'l-py1' }));
   await assert.rejects(h.adapter.pickDirectory());
+});
+
+test('hub adapter: mediaUrl resolves lesson media and explicit paths against the hub media list', async () => {
+  const SQL = await initSqlJs();
+  const h = await createHarness(SQL, true);
+  await h.adapter.openDatabase();
+
+  const db = h.adapter.getDatabase();
+  db.run("INSERT INTO learning_resource (id, title, type) VALUES ('c-hub', 'Curso hub', 'COURSE')");
+  db.run("INSERT INTO course (id) VALUES ('c-hub')");
+  db.run("INSERT INTO module (id, course_id, title) VALUES ('m-hub', 'c-hub', 'Módulo')");
+  db.run(
+    "INSERT INTO lesson (id, module_id, title, media_url) VALUES ('l-hub-1', 'm-hub', 'Introducción', '01 Introducción.mp4')"
+  );
+  db.run(
+    "INSERT INTO lesson (id, module_id, title, media_url) VALUES ('l-hub-2', 'm-hub', 'Sin archivo', '99 Inexistente.mp4')"
+  );
+  db.run(
+    "INSERT INTO lesson (id, module_id, title, media_url) VALUES ('l-hub-3', 'm-hub', 'Sin media', NULL)"
+  );
+
+  // Lesson media: matched by exact file name against the hub list, and
+  // the URL streams from the hub with the token in the query (media
+  // tags cannot set the Authorization header). Path segments are
+  // percent-encoded one by one.
+  const url = await h.adapter.mediaUrl({ lessonId: 'l-hub-1' });
+  assert.equal(
+    url,
+    'http://192.168.1.10:18731/api/media/file/Curso%20Python/01%20Introducci%C3%B3n.mp4?token=tok-1'
+  );
+  // The folder badge learns the hub media root name from the listing.
+  assert.equal(h.adapter.getMountedDirectoryName(), 'Cursos');
+
+  // Explicit paths resolve against the unfiltered list (a non-playable
+  // file included), exactly like the desktop adapter.
+  assert.equal(
+    await h.adapter.mediaUrl({ path: 'Curso Python/notas.txt' }),
+    'http://192.168.1.10:18731/api/media/file/Curso%20Python/notas.txt?token=tok-1'
+  );
+
+  // Never a dead URL: unmatched lesson media, a lesson without media,
+  // an unknown lesson, a missing path and a traversal attempt all
+  // reject with a clear error.
+  await assert.rejects(h.adapter.mediaUrl({ lessonId: 'l-hub-2' }), /No playable local file/);
+  await assert.rejects(h.adapter.mediaUrl({ lessonId: 'l-hub-3' }), /No playable local file/);
+  await assert.rejects(h.adapter.mediaUrl({ lessonId: 'l-nope' }), /No playable local file/);
+  await assert.rejects(h.adapter.mediaUrl({ path: 'Curso Python/falta.mp4' }), /No file at/);
+  await assert.rejects(h.adapter.mediaUrl({ path: '../secret.txt' }), /escapes the hub media folder/);
+
+  // Revoking forgets the issued URL; unknown URLs are ignored.
+  h.adapter.revokeMediaUrl(url);
+  h.adapter.revokeMediaUrl('http://192.168.1.10:18731/api/media/file/otra.mp4?token=tok-1');
+  h.adapter.revokeAllMediaUrls();
+});
+
+test('hub adapter: mediaUrl without a stored token rejects before any request', async () => {
+  const SQL = await initSqlJs();
+  const h = await createHarness(SQL, false);
+  await assert.rejects(h.adapter.mediaUrl({ lessonId: 'l-hub-1' }), /no hub token stored/);
+  await assert.rejects(h.adapter.mediaUrl({ path: 'Curso Python/notas.txt' }), /no hub token stored/);
 });
