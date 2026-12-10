@@ -1,6 +1,6 @@
 {
   "name": "crossedarts-frontend",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "CrossedArts - Local-first Learning Operating System Web App",
   "scripts": {
     "test": "node --test --experimental-strip-types tests/*.test.ts",
