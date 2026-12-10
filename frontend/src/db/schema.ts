@@ -217,6 +217,24 @@ CREATE TABLE IF NOT EXISTS learning_goal (
 );
 CREATE INDEX IF NOT EXISTS idx_learning_goal_status ON learning_goal(status);
 CREATE INDEX IF NOT EXISTS idx_learning_goal_resource ON learning_goal(resource_id);
+
+-- Demo manifest: qué filas vinieron de un preset demo. La marca NO vive en las
+-- filas de dominio (no hay is_demo que mantener en cada DAO): vive aquí, escrita
+-- al cargar el preset capturando los ids de TODAS las filas de la base recién
+-- construida (db/demoManifest.ts). Lo que el usuario crea después nunca entra.
+-- «Quitar datos demo» borra exactamente estas filas y limpia el manifiesto.
+-- La columna id (table_name || ':' || row_id) cumple el contrato de respaldo del
+-- repo: validateJsonBackup exige una PK «id» de texto en TODAS las tablas de
+-- getDatabaseTables(). Sin FKs a propósito: el manifiesto debe sobrevivir a que
+-- el usuario borre a mano parte de la demo (la entrada queda huérfana y el
+-- borrado selectivo la ignora sin fallar).
+CREATE TABLE IF NOT EXISTS demo_manifest (
+  id TEXT PRIMARY KEY,
+  table_name TEXT NOT NULL,
+  row_id TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_demo_manifest_table_row ON demo_manifest(table_name, row_id);
+CREATE INDEX IF NOT EXISTS idx_demo_manifest_row ON demo_manifest(row_id);
 ${PERFORMANCE_INDEXES_SQL}
 -- The 'content' and 'checklist' columns of practice_work exist only in new
 -- databases; the idempotent migratePracticeWorkspace() migration adds them to

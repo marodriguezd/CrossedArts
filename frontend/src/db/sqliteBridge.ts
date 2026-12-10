@@ -10,6 +10,14 @@ import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL, buildPracticeWorkTab
 import { SESSION_ENDED_AT_BACKFILL_SQL } from './dao/sessionQueries.ts';
 import { SEED_SQL } from './seedDemo.ts';
 import { getDemoPresetSql, type DemoPresetId } from './demoPresets.ts';
+import {
+  backfillDemoManifest,
+  buildPresetRowIdIndex,
+  captureDemoManifest,
+  countDemoRows,
+  deleteDemoDataRows,
+  listDemoResourceIds
+} from './demoManifest.ts';
 import { resolveSqliteWasmUrl, deployedSqliteWasmFilename } from './sqliteWasmUrl.ts';
 
 const DB_STORE_NAME = 'crossedarts_sqlite_store';
@@ -244,7 +252,7 @@ class SQLiteBridge {
           if (check.length && check[0].values.length && check[0].values[0][0] !== 'ok') {
             throw new Error(`Integridad SQLite comprometida: ${String(check[0].values[0][0])}`);
           }
-          migrated = this.applyMigrationsAndCompleteSchema(this.db);
+          migrated = this.applyMigrationsAndCompleteSchema(this.db, this.getPresetRowIdIndex(SQL));
           this.validateDatabaseSchema(this.db);
         } catch (e: any) {
           try { this.db?.close(); } catch { /* cierre defensivo */ }
@@ -302,10 +310,25 @@ class SQLiteBridge {
     db.run(SCHEMA_SQL);
     if (withSeed) {
       db.run(getDemoPresetSql(presetId));
+      // Toda fila presente ES demo por construcción: el manifiesto se captura
+      // aquí, antes de que exista cualquier dato del usuario.
+      captureDemoManifest(db);
     }
     db.run(KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL);
     db.run('CREATE INDEX IF NOT EXISTS idx_flashcard_lesson ON flashcard(lesson_id);');
     return db;
+  }
+
+  // Índice de ids de los presets para la retro-marca de bases anteriores al
+  // manifiesto: construirlo ejecuta los tres presets en bases scratch, así que
+  // se calcula una vez por instancia y se reutiliza en init/import/reload.
+  private presetRowIdIndex: Map<string, Set<string>> | null = null;
+
+  private getPresetRowIdIndex(SQL: SqlJsStatic): Map<string, Set<string>> {
+    if (!this.presetRowIdIndex) {
+      this.presetRowIdIndex = buildPresetRowIdIndex(SQL);
+    }
+    return this.presetRowIdIndex;
   }
 
   public getInitState(): InitState {
@@ -377,7 +400,7 @@ class SQLiteBridge {
       if (!markers.length || markers[0].values.length === 0) {
         throw new Error('El snapshot de la otra pestaña no contiene las tablas de CrossedArts (learning_resource ausente).');
       }
-      this.applyMigrationsAndCompleteSchema(reloaded);
+      this.applyMigrationsAndCompleteSchema(reloaded, this.getPresetRowIdIndex(SQL));
       this.validateDatabaseSchema(reloaded);
     } catch (err) {
       if (reloaded) {
@@ -653,7 +676,7 @@ class SQLiteBridge {
       if (!markers.length || markers[0].values.length === 0) {
         throw new Error('El archivo SQLite no contiene las tablas de CrossedArts (learning_resource ausente).');
       }
-      this.applyMigrationsAndCompleteSchema(tempDb);
+      this.applyMigrationsAndCompleteSchema(tempDb, this.getPresetRowIdIndex(SQL));
       this.validateDatabaseSchema(tempDb);
 
       const candidate = tempDb;
@@ -728,7 +751,10 @@ class SQLiteBridge {
     return true;
   }
 
-  private applyMigrationsAndCompleteSchema(db: Database): boolean {
+  private applyMigrationsAndCompleteSchema(
+    db: Database,
+    presetRowIdIndex?: Map<string, Set<string>>
+  ): boolean {
     try {
       const migratedResource = this.migrateLearningResourceSourcePath(db);
       const migratedSession = this.migrateLearningSession(db);
@@ -741,6 +767,14 @@ class SQLiteBridge {
       const migratedPracticeCascade = this.migratePracticeWorkParentCascade(db);
 
       db.run(SCHEMA_SQL);
+
+      // Retro-marca demo: SCHEMA_SQL acaba de crear demo_manifest (vacía) en
+      // las bases anteriores a esta función; si la base ya traía la demo
+      // cargada sin manifiesto, se marcan sus filas por id de preset. Con el
+      // manifiesto ya poblado no se toca nada.
+      const backfilledDemoManifest = presetRowIdIndex
+        ? backfillDemoManifest(db, presetRowIdIndex)
+        : false;
 
       // Backfill F2: tras el rebuild y SCHEMA_SQL, aunque migrateLearningSession no reconstruya
       // (una base vieja puede guardar completed sin ended_at). Su retorno se suma a migrated.
@@ -759,7 +793,8 @@ class SQLiteBridge {
         migratedGraph ||
         migratedPractice ||
         migratedPracticeCascade ||
-        backfilledSessionEndedAt
+        backfilledSessionEndedAt ||
+        backfilledDemoManifest
       );
     } finally {
       db.run('PRAGMA foreign_keys = ON;');
@@ -780,7 +815,8 @@ class SQLiteBridge {
       knowledge_connection: ['id', 'source_id', 'target_id', 'connection_type', 'weight'],
       practice_work: ['id', 'title', 'description', 'resource_id', 'lesson_id', 'concept_id', 'kind', 'status', 'artifact_url', 'notes', 'self_rating', 'completed_at', 'created_at', 'updated_at', 'content', 'checklist'],
       learning_goal: ['id', 'title', 'description', 'kind', 'resource_id', 'target_value', 'target_date', 'status', 'completed_at', 'created_at', 'updated_at'],
-      media_asset: ['id', 'mime_type', 'data', 'created_at']
+      media_asset: ['id', 'mime_type', 'data', 'created_at'],
+      demo_manifest: ['id', 'table_name', 'row_id']
     };
     for (const [table, columns] of Object.entries(requiredColumns)) {
       const info = db.exec(`PRAGMA table_info(${table})`);
@@ -1028,6 +1064,32 @@ class SQLiteBridge {
     const SQL = await initSqlJs(options);
     const candidate = this.buildFreshDatabase(SQL, false);
     await this.commitReplacement(candidate);
+  }
+
+  /**
+   * Borrado selectivo de la demo: elimina solo las filas del manifiesto y
+   * persiste. getDatabase() ya rechaza si esta pestaña va detrás de otra, así
+   * que un borrado sobre estado stale nunca se aplica a ciegas. Sin filas demo
+   * no hay nada que persistir.
+   */
+  public async removeDemoData(): Promise<number> {
+    const db = this.getDatabase();
+    const removed = deleteDemoDataRows(db);
+    if (removed > 0) {
+      await this.persist();
+    }
+    return removed;
+  }
+
+  /** Lecturas de solo UI sobre la base en memoria; sin base abierta, vacío. */
+  public getDemoResourceIds(): string[] {
+    if (!this.db) return [];
+    return listDemoResourceIds(this.db);
+  }
+
+  public hasDemoData(): boolean {
+    if (!this.db) return false;
+    return countDemoRows(this.db) > 0;
   }
 
   public hasIndexedDB(): boolean {
