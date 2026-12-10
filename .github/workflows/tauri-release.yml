@@ -9,9 +9,13 @@
 #      "Latest" until Miguel has tested it by hand). Re-running the
 #      workflow reuses the existing release instead of failing.
 #   2. `desktop` (matrix) builds with tauri-apps/tauri-action, which
-#      finds that release by tag and uploads the installers and the
-#      updater metadata to it.
-#   3. `android` builds the release APK with Capacitor/Gradle, signs it
+#      finds that release by tag and uploads the installers and their
+#      updater signatures (.sig) to it — but NOT `latest.json` (see
+#      the `includeUpdaterJson` note in that job).
+#   3. `updater-json` composes ONE merged `latest.json` from the .sig
+#      assets the matrix uploaded and uploads it to the release. One
+#      writer, after the matrix: no shared-asset race.
+#   4. `android` builds the release APK with Capacitor/Gradle, signs it
 #      with the persistent keystore from the repo secrets and uploads
 #      it to the same release with `gh release upload`.
 #
@@ -42,11 +46,16 @@
 #
 # History: this file started as the untested step-2 draft
 # (`.github/workflows/tauri-release.yml`). The signing keypair and the
-# macOS icon it waited for exist since PR #24, the tauri-action inputs
-# were re-checked against the action README (the updater input is now
-# `uploadUpdaterJson`), and the Android job and the tag trigger were
-# added for the first real run: v0.9.0. That first run is still the
-# first run — watch all jobs before announcing the version.
+# macOS icon it waited for exist since PR #24, and the Android job and
+# the tag trigger were added for the first real run: v0.9.0. The
+# v0.9.1 run taught two lessons now baked in: the workflow passed an
+# input name tauri-action@v0 does not have (`uploadUpdaterJson` is the
+# v1 name; v0's is `includeUpdaterJson`), and letting every matrix job
+# rewrite the shared `latest.json` release asset concurrently loses
+# platforms (Windows died on update-a-release-asset and its entries
+# never landed) — hence step 3 above. That run also died in
+# `cap sync` because the Capacitor 9 CLI requires Node >= 24 while the
+# jobs pinned Node 22; both jobs now pin Node 24.
 name: Release
 
 on:
@@ -110,7 +119,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
@@ -144,10 +153,64 @@ jobs:
           releaseBody: 'See the assets to download this version and install.'
           releaseDraft: false
           prerelease: true
-          # Generates and uploads latest.json next to the installers;
-          # the updater endpoint in tauri.conf.json polls it from the
-          # release. (Input renamed from the draft's `updaterJson`.)
-          uploadUpdaterJson: true
+          # NOT the updater JSON: with a matrix, tauri-action's
+          # updater step downloads the release's current latest.json,
+          # merges its own platforms in, deletes the shared asset and
+          # re-uploads it — three jobs doing that at once race, and
+          # v0.9.1's Windows job died on it, losing its entries.
+          # `includeUpdaterJson` is the input name in tauri-action@v0
+          # (`uploadUpdaterJson`, passed here until 0.9.1, is the v1
+          # name and was silently ignored). With `false` the action
+          # skips that step entirely — in its source the latest.json
+          # file is only ever written inside the gated
+          # uploadVersionJSON() (src/index.ts, src/upload-version-json.ts)
+          # — while the installers and their .sig assets are still
+          # uploaded. The `updater-json` job below composes the merged
+          # latest.json from those signatures, once, afterwards.
+          includeUpdaterJson: false
+
+  # Composes the updater's latest.json ONCE, after the whole desktop
+  # matrix has uploaded its installers and .sig assets, and uploads it
+  # to the release. The composition script replicates tauri-action's
+  # manifest semantics from the signature files alone (it was verified
+  # against the real v0.9.1 latest.json: every entry that file carries
+  # is reproduced byte-for-byte, plus the Windows entries the race had
+  # eaten) and fails loudly if a primary platform is missing, so an
+  # incomplete manifest can never slip through silently again.
+  updater-json:
+    name: Compose updater latest.json
+    needs: [create-release, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Download the signature assets from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          mkdir -p sigs
+          gh release download "$TAG" --pattern '*.sig' --dir sigs
+          ls -la sigs
+
+      - name: Compose latest.json from the signatures
+        env:
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          python3 .github/scripts/compose-updater-json.py \
+            --tag "$TAG" \
+            --repo "${{ github.repository }}" \
+            --notes 'See the assets to download this version and install.' \
+            --assets-dir sigs \
+            --output latest.json
+          cat latest.json
+
+      - name: Upload latest.json to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: gh release upload "$TAG" latest.json --clobber
 
   android:
     name: Android (signed APK)
@@ -160,10 +223,14 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # Node 24 is a hard requirement, not a preference: the
+      # Capacitor 9 CLI refuses to run on anything older (the v0.9.1
+      # run died in `cap sync` with "[fatal] The Capacitor CLI
+      # requires NodeJS >=24.0.0" while this job pinned Node 22).
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
