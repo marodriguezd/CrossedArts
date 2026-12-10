@@ -250,18 +250,21 @@ test('hub adapter: pairing — no token fails open with hub-pairing until pairHu
   assert.equal(h.adapter.getInitState(), 'ready');
 });
 
-test('hub adapter: resetDemo loads the demo preset and resetClean empties it', async () => {
+test('hub adapter: destructive database operations are host-only and reject', async () => {
   const SQL = await initSqlJs();
   const h = await createHarness(SQL, true);
   await h.adapter.openDatabase();
 
-  await h.adapter.resetDemo('ai_data');
-  assert.equal(await countLessons(SQL, h.serverBytes()), 2);
-  assert.equal(h.adapter.getRevision(), 1);
-
-  await h.adapter.resetClean();
+  // Un cliente emparejado NO puede cargar presets, quitar la demo ni vaciar
+  // la base del anfitrión: los cuatro métodos rechazan y la base del servidor
+  // queda intacta (la revisión no se mueve).
+  assert.equal(h.adapter.supportsDatabaseReset(), false);
+  await assert.rejects(h.adapter.resetDemo('ai_data'), /host device|anfitrión/);
+  await assert.rejects(h.adapter.loadDemoPreset('full'), /host device|anfitrión/);
+  await assert.rejects(h.adapter.resetClean(), /host device|anfitrión/);
+  await assert.rejects(h.adapter.removeDemoData(), /host device|anfitrión/);
+  assert.equal(h.adapter.getRevision(), 0);
   assert.equal(await countLessons(SQL, h.serverBytes()), 0);
-  assert.equal(h.adapter.getRevision(), 2);
 
   // The hub client has no local directory picking; with an empty
   // database there is no lesson to resolve media for either.
