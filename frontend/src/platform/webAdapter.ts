@@ -122,6 +122,14 @@ export class WebAdapter implements PlatformAdapter {
     await dbBridge.resetClean();
   }
 
+  public async removeDemoData(): Promise<void> {
+    await dbBridge.removeDemoData();
+  }
+
+  public supportsDatabaseReset(): boolean {
+    return true;
+  }
+
   public async exportPersistedRecovery(): Promise<string | null> {
     return dbBridge.exportPersistedRecovery();
   }

@@ -7,6 +7,12 @@ import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL } from '../db/schema.ts';
 import { getDemoPresetSql } from '../db/demoPresets.ts';
+import {
+  backfillDemoManifest,
+  buildPresetRowIdIndex,
+  captureDemoManifest,
+  deleteDemoDataRows
+} from '../db/demoManifest.ts';
 import { isValidSqliteBuffer } from '../db/sqliteBridge.ts';
 import { deployedSqliteWasmFilename, resolveSqliteWasmUrl } from '../db/sqliteWasmUrl.ts';
 import { isSupportedMedia } from '../services/localMediaService.ts';
@@ -125,6 +131,12 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       this.databaseSizeBytes = exported.size_bytes;
       const bytes = base64ToBytes(exported.data_b64);
       this.db = this.openMirror(SQL, bytes);
+      // Retro-marca demo (bases anteriores a demo_manifest): el espejo marca
+      // las filas de preset presentes y el persist lo sincroniza con el
+      // archivo nativo. Con el manifiesto ya poblado es un no-op.
+      if (backfillDemoManifest(this.db, buildPresetRowIdIndex(SQL))) {
+        await this.persist();
+      }
       this.initState = 'ready';
       this.setStorageState('ready');
       await this.installHubListener();
@@ -224,7 +236,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
   }
 
   public async resetDemo(presetId: DemoPresetId = 'full'): Promise<void> {
-    await this.resetWithSql(`${TAURI_SCHEMA_SQL}\n${getDemoPresetSql(presetId)}`);
+    await this.resetWithSql(`${TAURI_SCHEMA_SQL}\n${getDemoPresetSql(presetId)}`, true);
   }
 
   public async loadDemoPreset(presetId: DemoPresetId = 'full'): Promise<void> {
@@ -232,10 +244,22 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
   }
 
   public async resetClean(): Promise<void> {
-    await this.resetWithSql(TAURI_SCHEMA_SQL);
+    await this.resetWithSql(TAURI_SCHEMA_SQL, false);
   }
 
-  private async resetWithSql(sql: string): Promise<void> {
+  public async removeDemoData(): Promise<void> {
+    const db = this.getDatabase();
+    const removed = deleteDemoDataRows(db);
+    if (removed > 0) {
+      await this.persist();
+    }
+  }
+
+  public supportsDatabaseReset(): boolean {
+    return true;
+  }
+
+  private async resetWithSql(sql: string, captureDemo: boolean): Promise<void> {
     const SQL = await this.loadSqlJs();
     const result = await this.invokeFn('db_reset', { sql }) as { revision: number };
     const exported = await this.invokeFn('db_export') as {
@@ -252,6 +276,13 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     this.lastPersistedAt = Date.now();
     this.initState = 'ready';
     this.setStorageState('persisted');
+    if (captureDemo) {
+      // El reset corre en Rust con SQL crudo: la captura del manifiesto se
+      // hace sobre el espejo recién adoptado y el persist la sincroniza con
+      // el archivo nativo, igual que cualquier otra mutación del espejo.
+      captureDemoManifest(this.db);
+      await this.persist();
+    }
   }
 
   public async exportPersistedRecovery(): Promise<string | null> {

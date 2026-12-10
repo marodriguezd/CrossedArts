@@ -210,6 +210,14 @@ export class CapacitorAdapter implements PlatformAdapter {
     return this.active().resetClean();
   }
 
+  public async removeDemoData(): Promise<void> {
+    return this.active().removeDemoData();
+  }
+
+  public supportsDatabaseReset(): boolean {
+    return this.active().supportsDatabaseReset();
+  }
+
   public async exportPersistedRecovery(): Promise<string | null> {
     if (this.active().getInitState() !== 'ready') return null;
     let bytes: Uint8Array;
