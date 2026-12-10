@@ -14,6 +14,7 @@ import { useTheme } from './hooks/useTheme.ts';
 import { useLanguage } from './hooks/useLanguage.ts';
 import { useCommandPaletteHotkey } from './hooks/useCommandPaletteHotkey.ts';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate.ts';
+import { useAppUpdate } from './hooks/useAppUpdate.ts';
 import { LazyViewBoundary } from './components/common/LazyViewBoundary.tsx';
 import {
   buildPaletteCatalog,
@@ -37,7 +38,8 @@ import { DemoSelectorModal } from './components/common/DemoSelectorModal.tsx';
 import { HubPairing } from './components/hub/HubPairing.tsx';
 import type { ResourceDestination } from './types/models.ts';
 import { parseUrlState, serializeUrlState } from './services/deepLinking.ts';
-import { Loader2, AlertTriangle, X, RotateCcw, RefreshCw } from 'lucide-react';
+import { Loader2, AlertTriangle, X, RotateCcw, RefreshCw, ArrowDownToLine } from 'lucide-react';
+import { ConfirmDialog } from './components/common/ConfirmDialog.tsx';
 import { Button } from './components/ui/index.tsx';
 
 const Library = lazy(() => import('./pages/Library.tsx').then(m => ({ default: m.Library })));
@@ -308,6 +310,24 @@ export const App: React.FC = () => {
 
   const { t, effective } = useLanguage();
   const { state: swUpdate, acceptUpdate } = useServiceWorkerUpdate();
+  // Actualización de escritorio (Tauri): el hook dispara el chequeo silencioso
+  // de arranque; el banner solo aparece si hay algo que ofrecer o ya instalado.
+  const {
+    state: appUpdate,
+    install: installAppUpdate,
+    restart: restartAppUpdate
+  } = useAppUpdate();
+  const [updateBannerDismissedVersion, setUpdateBannerDismissedVersion] = useState<string | null>(null);
+  const [confirmingAppRestart, setConfirmingAppRestart] = useState(false);
+  const showAppUpdateBanner =
+    appUpdate.status === 'installing' ||
+    appUpdate.status === 'installed' ||
+    (appUpdate.status === 'available' &&
+      appUpdate.availableVersion !== updateBannerDismissedVersion);
+  const appUpdatePercent =
+    appUpdate.progress && appUpdate.progress.total !== null && appUpdate.progress.total > 0
+      ? Math.floor((appUpdate.progress.downloaded / appUpdate.progress.total) * 100)
+      : null;
 
   /** Global stale-tab banner (visible in EVERY view). A dismissal lasts only
    * for the current stale episode: the next episode shows it again. */
@@ -665,6 +685,70 @@ export const App: React.FC = () => {
       paletteOpen={isPaletteOpen}
     >
       <>
+        {showAppUpdateBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2.5 text-secondary text-ink"
+          >
+            <ArrowDownToLine size={15} className="shrink-0 text-accent" aria-hidden="true" />
+            <span className="flex-1 min-w-[12rem]">
+              {appUpdate.status === 'available' && (
+                <>
+                  <strong className="font-semibold">{t('update.bannerTitle')}</strong>{' '}
+                  {t('update.bannerBody', { version: appUpdate.availableVersion ?? '' })}
+                </>
+              )}
+              {appUpdate.status === 'installing' && (
+                <>
+                  {t('update.installing')}
+                  {appUpdatePercent !== null
+                    ? ` ${t('update.progress', { percent: appUpdatePercent })}`
+                    : ''}
+                </>
+              )}
+              {appUpdate.status === 'installed' && <>{t('update.installed')}</>}
+            </span>
+            {appUpdate.status === 'available' && (
+              <>
+                <Button variant="solid" onClick={installAppUpdate}>
+                  {t('update.installButton')}
+                </Button>
+                <button
+                  onClick={() => setUpdateBannerDismissedVersion(appUpdate.availableVersion)}
+                  aria-label={t('update.bannerDismiss')}
+                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-faint hover:text-ink"
+                >
+                  <X size={14} />
+                </button>
+              </>
+            )}
+            {appUpdate.status === 'installing' && (
+              <Button variant="solid" disabled>
+                {t('update.installing')}
+              </Button>
+            )}
+            {appUpdate.status === 'installed' && (
+              <Button variant="solid" onClick={() => setConfirmingAppRestart(true)}>
+                {t('update.restartButton')}
+              </Button>
+            )}
+          </div>
+        )}
+
+        <ConfirmDialog
+          isOpen={confirmingAppRestart}
+          title={t('update.restartConfirmTitle')}
+          consequence={t('update.restartConfirmBody')}
+          confirmLabel={t('update.restartButton')}
+          tone="default"
+          onConfirm={() => {
+            setConfirmingAppRestart(false);
+            restartAppUpdate();
+          }}
+          onCancel={() => setConfirmingAppRestart(false)}
+        />
+
         {swUpdate.hasUpdate && (
           <div
             role="status"

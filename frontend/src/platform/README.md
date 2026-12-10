@@ -21,7 +21,8 @@ and Status below.
 | `capacitorPlugins.ts` | Injectable bridge over the Capacitor plugins the shell needs (`CapacitorPlugins`): native-platform detection, `convertFileSrc`, Filesystem (bytes in/out; the plugin speaks base64), Preferences and Network. Same injection pattern as `tauriInvoke.ts`, so adapter tests run against fakes. |
 | `hubConfig.ts` | The mobile hub configuration: the hub URL persisted in Preferences under `crossedarts_hub_url` (its presence IS the mode switch), `normalizeHubUrl` for what the user types, the `/api/status` probe behind the Settings connection status, and token read/clear helpers (the token itself stays in `localStorage`, as for every hub client). |
 | `capacitorAdapter.ts` | `CapacitorAdapter implements PlatformAdapter` + the `capacitorAdapter` singleton (mobile shell). Two modes resolved at `openDatabase()`: **local** — the database surface delegates to a composed `WebAdapter`, files/media go through the Filesystem plugin (the pick mounts the fixed `CrossedArts` folder in Documents; lesson media via `mediaMatch.ts` + `convertFileSrc`); **hub** — a configured URL routes the database (and media) to a `HubAdapter` built for that origin. Extras beyond the interface: `getMode()`, `getHubUrl()`, `pairWithHub(code)`, `disconnectHub()`. See `docs/capacitor-mobile.md`. |
-| `index.ts` | `platformAdapter` and `getPlatformAdapter()`. Call sites use this selector. It picks `tauriAdapter` when `__TAURI_INTERNALS__` is present, `capacitorAdapter` when `Capacitor.isNativePlatform()`, `hubAdapter` when served from the hub port (18731), else `webAdapter` — pure decision in `resolveAdapterKind(isTauri, port, isCapacitorNative)`. It also exports `platformPairWithHub`: the pairing helper bound to the Capacitor adapter when (and only when) the shell is selected, so `App`'s pairing screen can pair against the user-configured hub origin instead of its own. |
+| `tauriUpdater.ts` | Injectable bridge over the Tauri updater + process plugins (`TauriUpdaterBridge`): `checkForUpdate()` / `downloadAndInstall(onProgress)` / `relaunch()`. The plugin's `Update` object is a stateful Rust resource, so the bridge holds the pending one internally and only hands out plain metadata; download events are normalized to `{ downloaded, total }`. Plugin imports are dynamic — no desktop code in the web startup path. The policy (when to check, what to offer) lives in `services/appUpdate.ts`, not here. |
+| `index.ts` | `platformAdapter` and `getPlatformAdapter()`. Call sites use this selector. It picks `tauriAdapter` when `__TAURI_INTERNALS__` is present, `capacitorAdapter` when `Capacitor.isNativePlatform()`, `hubAdapter` when served from the hub port (18731), else `webAdapter` — pure decision in `resolveAdapterKind(isTauri, port, isCapacitorNative)`. It also exports `platformPairWithHub`: the pairing helper bound to the Capacitor adapter when (and only when) the shell is selected, so `App`'s pairing screen can pair against the user-configured hub origin instead of its own. Same shape for updates: `platformUpdater` is the `tauriUpdater` bridge when (and only when) the Tauri adapter is selected, `undefined` elsewhere. |
 
 ## Rules
 
@@ -156,3 +157,28 @@ resolves lesson media against that listing with the shared matcher,
 so the browser client served by the hub and the Capacitor shell in
 hub mode both play the PC's files exactly as the desktop does. The
 contract lives in `docs/tauri-hub.md` §7.
+
+In-app update check (branch `feat/updater-check`) is done: the last
+mile of the Tauri updater. The Rust plugin was already registered
+and `tauri.conf.json` already carried endpoint + pubkey; the
+capabilities already granted `updater:default` (check / download /
+install / download-and-install) and `process:default` (exit /
+restart), so no Rust or capability changes were needed. The JS side
+is `@tauri-apps/plugin-updater` 2.14.1 + `@tauri-apps/plugin-process`
+2.4.0 (exact matches of the pinned crates), behind the injectable
+`platform/tauriUpdater.ts` bridge, exposed by the selector as
+`platformUpdater` (only when the Tauri adapter is selected). The
+state machine is `services/appUpdate.ts` (`createAppUpdater`,
+mirroring `createServiceWorkerUpdater`): a silent check on startup
+only OFFERS an update — the App banner and Settings → Hub
+(`components/hub/UpdatePanel.tsx`, same shared machine via
+`hooks/useAppUpdate.ts`) — and download, install and the
+confirm-then-relaunch restart are always explicit user gestures.
+Outside Tauri the machine is `unsupported` and every call is a
+no-op: web updates through the service worker, mobile through its
+install channel. Not yet verified end to end: the configured
+endpoint is `releases/latest/download/latest.json`, and GitHub's
+`latest` alias excludes pre-releases, so the check can only find an
+update once a release is published as Latest — with the current
+pre-release-only policy the first real proof needs a Latest
+release (or a deliberate endpoint change, not done here).
