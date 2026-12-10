@@ -158,6 +158,16 @@ export interface PlatformAdapter {
   resetDemo(presetId?: DemoPresetId): Promise<void>;
   loadDemoPreset(presetId?: DemoPresetId): Promise<void>;
   resetClean(): Promise<void>;
+  // Borrado selectivo de la demo: elimina solo las filas registradas en
+  // demo_manifest al cargar el preset (db/demoManifest.ts) y persiste. Lo que
+  // el usuario creó después queda intacto.
+  removeDemoData(): Promise<void>;
+  // Capacidad, no detección de plataforma: ¿puede ESTE adapter reemplazar o
+  // vaciar la base (presets demo, quitar demo, espacio limpio)? Un cliente hub
+  // emparejado responde false y sus métodos de reemplazo RECHAZAN: la base es
+  // del anfitrión y esas operaciones destructivas solo se hacen en su equipo
+  // (Tauri local o web local). La UI oculta las acciones cuando es false.
+  supportsDatabaseReset(): boolean;
   exportPersistedRecovery(): Promise<string | null>;
   // Acceso de recuperación: la base en memoria AUNQUE esté stale y sin lanzar. Solo para
   // el volcado de respaldo stale; nunca para leer/escribir.
