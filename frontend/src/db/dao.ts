@@ -8,6 +8,7 @@ import { flashcardDao } from './dao/flashcards.ts';
 import { graphDao } from './dao/graph.ts';
 import { searchDao } from './dao/search.ts';
 import { resourceDao } from './dao/resources.ts';
+import { demoDataDao } from './dao/demoData.ts';
 
 export {
   setDaoLanguage,
@@ -19,7 +20,8 @@ export {
   flashcardDao,
   graphDao,
   searchDao,
-  resourceDao
+  resourceDao,
+  demoDataDao
 };
 
 // Fachada: compone los módulos por dominio de dao/ en la API única dao.
@@ -32,5 +34,6 @@ export const dao = {
   ...flashcardDao,
   ...graphDao,
   ...searchDao,
-  ...resourceDao
+  ...resourceDao,
+  ...demoDataDao
 };
