@@ -16,7 +16,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * porque el shell no depende del hub para arrancar.
  */
 const config: CapacitorConfig = {
-  appId: 'app.crossedarts',
+  appId: 'com.marodriguezd.crossedarts',
   appName: 'CrossedArts',
   webDir: 'dist',
   // Color de fondo del WebView mientras carga la app; coincide con el

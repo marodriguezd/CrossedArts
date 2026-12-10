@@ -20,10 +20,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "app.crossedarts"
+    namespace = "com.marodriguezd.crossedarts"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.crossedarts"
+        applicationId "com.marodriguezd.crossedarts"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 9001
         versionName "0.9.1"
