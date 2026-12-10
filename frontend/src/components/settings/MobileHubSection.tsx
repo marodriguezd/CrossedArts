@@ -11,6 +11,9 @@ import {
   type CapacitorPlugins,
 } from '../../platform/capacitorPlugins.ts';
 import { pairHub } from '../../platform/hubAdapter.ts';
+import type { HubPairingPayload } from '../../platform/hubQr.ts';
+import type { QrScannerBridge } from '../../platform/qrScanner.ts';
+import { QrScanner } from '../hub/QrScanner.tsx';
 import {
   fetchHubStatus,
   normalizeHubUrl,
@@ -26,6 +29,7 @@ export interface MobileHubSectionProps {
   adapter?: PlatformAdapter;
   mobileAdapter?: CapacitorAdapter;
   plugins?: CapacitorPlugins;
+  scanner?: QrScannerBridge;
   onReload?: () => void;
 }
 
@@ -44,6 +48,7 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
   adapter = platformAdapter,
   mobileAdapter = capacitorAdapter,
   plugins = capacitorPlugins,
+  scanner,
   onReload,
 }) => {
   const { t } = useLanguage();
@@ -89,14 +94,14 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
     if (typeof window !== 'undefined') window.location.reload();
   };
 
-  const handleConnect = async (): Promise<void> => {
+  const connect = async (urlValue: string, codeValue: string): Promise<void> => {
     if (busy) return;
-    const baseUrl = normalizeHubUrl(urlInput);
+    const baseUrl = normalizeHubUrl(urlValue);
     if (!baseUrl) {
       setFeedback({ type: 'error', text: t('hub.mobile.invalidUrl') });
       return;
     }
-    const trimmedCode = code.trim();
+    const trimmedCode = codeValue.trim();
     if (!/^\d{6}$/.test(trimmedCode)) {
       setFeedback({ type: 'error', text: t('hub.pairing.invalidCode') });
       return;
@@ -121,6 +126,19 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleConnect = async (): Promise<void> => {
+    await connect(urlInput, code);
+  };
+
+  // QR escaneado: rellena el formulario (visible, por si falla) y conecta en el
+  // mismo gesto; un código rechazado o un hub inalcanzable no guardan nada, igual
+  // que la vía tecleada.
+  const handleScanned = (payload: HubPairingPayload): void => {
+    setUrlInput(payload.hubUrl);
+    setCode(payload.code);
+    void connect(payload.hubUrl, payload.code);
   };
 
   const handleDisconnect = async (): Promise<void> => {
@@ -257,6 +275,7 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
               <span className="text-meta text-muted">{t('hub.mobile.reloadNote')}</span>
             </div>
           </form>
+          <QrScanner onPayload={handleScanned} scanner={scanner} disabled={busy} />
           {feedback && (
             <InlineStatus tone={feedback.type}>
               {feedback.type === 'success' ? (

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Copy, Info, RefreshCw, Wifi } from 'lucide-react';
 import type { PlatformAdapter } from '../../platform/platformAdapter.ts';
 import { platformAdapter } from '../../platform/index.ts';
+import { buildHubPairingUrl } from '../../platform/hubQr.ts';
 import { invokeTauri } from '../../platform/tauriInvoke.ts';
 import { Button, InlineStatus } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
@@ -15,12 +16,15 @@ type HubStatus = 'loading' | 'ready' | 'error';
 /** Desktop hub card (LAN address + pairing code), rendered only when adapter.kind === 'tauri'.
  * It never probes the platform itself (no window.__TAURI_INTERNALS__, nothing from src-tauri).
  * Regenerate goes through the invokeTauri wrapper (contract §7): the interface has no
- * regenerate method on purpose. No QR yet (documented pending item). */
+ * regenerate method on purpose. The QR encodes the pairing URL (hubQr.ts): scanning it
+ * with a phone camera opens the hub-served app already carrying the code, and scanning
+ * it from inside the app pairs through the same payload. */
 export const HubPanel: React.FC<HubPanelProps> = ({ adapter = platformAdapter }) => {
   const { t } = useLanguage();
   const [status, setStatus] = useState<HubStatus>('loading');
   const [url, setUrl] = useState('');
   const [code, setCode] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const [copied, setCopied] = useState<'url' | 'code' | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
@@ -50,6 +54,27 @@ export const HubPanel: React.FC<HubPanelProps> = ({ adapter = platformAdapter })
       cancelled = true;
     };
   }, [adapter]);
+
+  // El QR se regenera con la pareja (url, código): un código nuevo invalida el QR
+  // anterior en el mismo gesto que invalida el código tecleado. Si la generación
+  // falla, la dirección y el código siguen visibles: el QR es un atajo, no la vía.
+  useEffect(() => {
+    if (status !== 'ready' || !url || !code) return;
+    const payload = buildHubPairingUrl(url, code);
+    if (!payload) return;
+    let cancelled = false;
+    void import('qrcode')
+      .then((mod) => mod.toDataURL(payload, { margin: 1, width: 240 }))
+      .then((dataUrl) => {
+        if (!cancelled) setQrDataUrl(dataUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, url, code]);
 
   if (adapter.kind !== 'tauri') return null;
 
@@ -186,9 +211,21 @@ export const HubPanel: React.FC<HubPanelProps> = ({ adapter = platformAdapter })
             </InlineStatus>
           )}
 
+          {qrDataUrl && (
+            <div className="flex flex-col items-center gap-2">
+              <img
+                src={qrDataUrl}
+                alt={t('hub.qrAlt')}
+                width={240}
+                height={240}
+                className="rounded-lg border border-line bg-canvas p-2"
+              />
+            </div>
+          )}
+
           <div className="flex items-start gap-2 rounded-lg border border-line bg-canvas p-3 text-meta text-muted">
             <Info size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-            <span>{t('hub.qrPending')}</span>
+            <span>{t('hub.qrHint')}</span>
           </div>
         </>
       )}
