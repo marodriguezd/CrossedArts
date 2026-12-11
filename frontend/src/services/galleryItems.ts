@@ -2,7 +2,7 @@
  * Gallery normalization: every artifact maps to ONE `GalleryItem` shape.
  * Progress semantics are deliberate: `measured` is real granular data and may
  * draw a bar; `status` stores NO percent, only a state — the UI never shows
- * an invented percent. See docs/PROGRESS.md.
+ * an invented percent.
  */
 import type { Book, Course, LearningResource, PracticeWork, ResourceStatus } from '../types/models.ts';
 import { practiceWorkKindLabel } from './practiceWork.ts';

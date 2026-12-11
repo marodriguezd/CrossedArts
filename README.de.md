@@ -81,8 +81,6 @@ CrossedArts unterstützt vier KI-Anbietermodi:
 
 CrossedArts trackt mehrere verschiedene Dinge, die alle „Fortschritt" heißen. Sie werden niemals still vermischt: Gemessener Fortschritt (abgeschlossene Lektionen, gelesene Seiten) wird als Prozentwert gezeigt; grober Status (`not started` / `in progress` / `completed`) wird als Status gezeigt und niemals als erfundener Prozentwert. Praxisabschluss, Konzeptbeherrschung und Lernaktivität sind eigene Konzepte mit eigener Bedeutung.
 
-Die vollständigen Regeln — einschließlich welches Artefakt an Galerie, Graph, Berg und Kurspaketen teilnimmt — sind in [`docs/PROGRESS.md`](docs/PROGRESS.md) dokumentiert.
-
 ## Einschränkungen
 
 - **Kein vollwertiges LMS:** CrossedArts hat keine Klassen, Einschreibung, Benotung, Lehrerkonten oder Fernunterricht. Kurspakete sind portables *Bildungsmaterial*, kein Managementsystem.
@@ -90,7 +88,7 @@ Die vollständigen Regeln — einschließlich welches Artefakt an Galerie, Graph
 - **Lokale KI-Hardware:** WebGPU-fähige GPU für lokale LLM-Inferenz empfohlen. CPU-Fallback ist verfügbar, aber langsamer.
 - **Erster Download:** Die erste Nutzung lokaler KI erfordert das Herunterladen von Modellgewichten; das Embedding-Modell wird bei Bedarf abgerufen und vom Browser gecacht.
 - **Mediensicherung:** Lokale Mediendateien sind nicht in SQLite-Sicherungen enthalten. Nur die Datenbank wird gesichert; Medien müssen nach Wiederherstellung neu verlinkt werden.
-- **Keine automatische Synchronisierung:** Multi-Geräte-Synchronisierung ist nicht eingebaut. Export/Import ist der manuelle Übertragungsmechanismus.
+- **Keine Cloud-Synchronisierung:** Es gibt keine Cloud-Synchronisierung. Die Nutzung auf mehreren Geräten läuft über den lokalen Tauri-Hub im eigenen Netzwerk oder per manuellem Export/Import.
 - **Einzelanwender:** Keine Mehranwenderunterstützung oder Authentifizierung.
 
 ## Schnellstart

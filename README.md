@@ -81,8 +81,6 @@ CrossedArts supports four AI provider modes:
 
 CrossedArts tracks several different things that are all called "progress". They are never mixed silently: measured progress (completed lessons, pages read) is shown as a percentage; coarse status (`not started` / `in progress` / `completed`) is shown as a status and never as an invented percentage. Practice completion, concept mastery and study activity are separate concepts with their own meaning.
 
-The full rules — including which artifact participates in the gallery, the graph, the mountain and course packages — are documented in [`docs/PROGRESS.md`](docs/PROGRESS.md).
-
 ## Limitations
 
 - **Not a full LMS:** CrossedArts has no classes, enrolment, grading, teacher accounts or remote classroom. Course packages are portable *educational material*, not a management system.
@@ -90,7 +88,7 @@ The full rules — including which artifact participates in the gallery, the gra
 - **Local AI hardware:** WebGPU-capable GPU recommended for local LLM inference. CPU fallback is available but slower.
 - **First download:** Initial use of local AI requires downloading model weights; the embedding model is fetched on demand and cached by the browser.
 - **Media backup:** Local media files are not included in SQLite backups. Only the database is backed up; media must be re-linked after restore.
-- **No automatic sync:** Multi-device synchronization is not built-in. Export/import is the manual transfer mechanism.
+- **No cloud sync:** There is no cloud synchronization. Multi-device use works through the local Tauri hub on your own network, or by manual export/import.
 - **Single-user:** No multi-user support or authentication.
 
 ## Quick Start
