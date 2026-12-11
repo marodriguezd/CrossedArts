@@ -33,7 +33,7 @@ export class WasmWorkerClient {
   private readonly createWorker: () => Worker;
 
   constructor(options: WasmWorkerClientOptions = {}) {
-    this.timeouts = { ...WASM_WORKER_TIMEOUTS, ...(options.timeouts ?? {}) };
+    this.timeouts = { ...WASM_WORKER_TIMEOUTS, ...options.timeouts };
     this.createWorker =
       options.createWorker ??
       (() => new Worker(new URL('./wasmWorker.ts', import.meta.url), { type: 'module' }));

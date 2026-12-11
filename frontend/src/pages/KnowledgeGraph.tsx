@@ -274,7 +274,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
 
     const options = buildNetworkOptions(theme);
     options.physics = {
-      ...(options.physics ?? {}),
+      ...options.physics,
       stabilization: {
         enabled: true,
         iterations: physicsIterationsFor(renderedGraph.nodes.length),

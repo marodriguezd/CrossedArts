@@ -601,7 +601,7 @@ test('19.32 useTheme exposes one shared source of truth for every consumer', () 
 
 test('19.33 The palette adds no network dependency and no new npm package', () => {
   const pkg = JSON.parse(readSource('../package.json'));
-  const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   for (const forbidden of ['cmdk', 'fuse.js', 'downshift', 'react-hotkeys', 'fuzzy']) {
     assert.ok(!(forbidden in deps), `La paleta no debe añadir ${forbidden} (cero dependencias nuevas)`);
   }
