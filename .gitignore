@@ -152,6 +152,9 @@ PENDIENTE.md
 pendiente.md
 # Handoff de sesión para el siguiente agente (ver AGENTS.md, "Git Hygiene").
 HANDOFF.md
+# Documentos internos de trabajo: viven solo en local y no se suben.
+# En GitHub solo queda la cara pública del proyecto (README, ABOUT, docs de producto).
+docs/PROGRESS.md
 
 # --- General Logs & Temp ---
 *.log

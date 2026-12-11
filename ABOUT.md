@@ -45,7 +45,7 @@ LEARNING CONTENT  →  RELATIONSHIPS  →  PROGRESS  →  PRACTICE / EVIDENCE  �
 
 - **Content** is a course, a book, an imported document, a note or a concept.
 - **Relationships** are stored as real edges (foreign keys and explicit `knowledge_connection` rows) and shown in the knowledge graph.
-- **Progress** is measured where the data supports it (lessons completed, pages read) and shown as a status where it does not. These are never mixed silently — see [`docs/PROGRESS.md`](docs/PROGRESS.md).
+- **Progress** is measured where the data supports it (lessons completed, pages read) and shown as a status where it does not. These are never mixed silently.
 - **Practice work** is what the learner produces (exercise, project, essay, drawing, code, other). It is evidence linked to the resource, lesson or concept it demonstrates, and it appears in the dashboard gallery and the graph.
 - **Sharing** is the course package: portable *educational material* (syllabus plus proposed practice work), transferred teacher → student. It never carries personal study state.
 

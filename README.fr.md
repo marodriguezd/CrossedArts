@@ -81,8 +81,6 @@ CrossedArts prend en charge quatre modes de fournisseurs IA :
 
 CrossedArts suit plusieurs choses différentes toutes appelées « progression ». Elles ne sont jamais mélangées silencieusement : la progression mesurée (leçons terminées, pages lues) est montrée en pourcentage ; le statut grossier (`not started` / `in progress` / `completed`) est montré comme statut et jamais comme pourcentage inventé. L'achèvement de pratique, la maîtrise de concepts et l'activité d'étude sont des concepts séparés avec leur propre sens.
 
-Les règles complètes — incluant quel artefact participe à la galerie, au graphe, à la montagne et aux paquets de cours — sont documentées dans [`docs/PROGRESS.md`](docs/PROGRESS.md).
-
 ## Limitations
 
 - **Pas un LMS complet :** CrossedArts n'a ni classes, ni inscription, ni notation, ni comptes enseignants ni classe distante. Les paquets de cours sont du *matériel pédagogique* portable, pas un système de gestion.
