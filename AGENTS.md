@@ -368,7 +368,7 @@ engineering contract, not a history log.
 # Frontend (Node >= 24, per engines in frontend/package.json)
 cd frontend && npm ci
 npm run typecheck   # tsc --noEmit
-npm test            # 1172 tests in 122 files (1166 pass, 2 skipped, +4 guardrails)
+npm test            # 1172 tests in 122 files (1170 pass, 2 skipped)
 npm run build       # production build to dist/
 
 # Rust hub
