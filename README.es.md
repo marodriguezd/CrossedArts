@@ -82,8 +82,6 @@ CrossedArts admite cuatro modos de proveedor de IA:
 
 CrossedArts registra varias cosas que se llaman "progreso". Nunca se mezclan en silencio: el progreso medido (lecciones completadas, páginas leídas) se muestra como porcentaje; el estado grueso (`sin empezar` / `en progreso` / `completado`) se muestra como estado y nunca como un porcentaje inventado. El progreso de práctica, la maestría de concepto y la actividad de estudio son conceptos distintos con su propio significado.
 
-Todas las reglas —incluida la participación de cada artefacto en la galería, el grafo, la montaña y los paquetes de curso— están documentadas en [`docs/PROGRESS.md`](docs/PROGRESS.md).
-
 ## Limitaciones
 
 - **No es un LMS completo:** CrossedArts no tiene clases, matrículas, calificaciones, cuentas de profesor ni aula remota. Los paquetes de curso son *material educativo* portable, no un sistema de gestión.
@@ -91,7 +89,7 @@ Todas las reglas —incluida la participación de cada artefacto en la galería,
 - **Hardware de IA local:** Se recomienda GPU con soporte WebGPU para inferencia LLM local. La CPU está disponible como alternativa más lenta.
 - **Primera descarga:** El uso inicial de IA local requiere descargar los pesos del modelo (~135 MB para embeddings).
 - **Copia de seguridad de medios:** Los archivos de medios locales no se incluyen en las copias de seguridad SQLite. Solo se respalda la base de datos; los medios deben revincularse tras restaurar.
-- **Sin sincronización automática:** La sincronización entre múltiples dispositivos no está integrada. La exportación/importación es el mecanismo de transferencia manual.
+- **Sin sincronización en la nube:** No hay sincronización en la nube. El uso en varios dispositivos funciona mediante el hub local de Tauri en tu propia red, o por exportación/importación manual.
 - **Un solo usuario:** Sin soporte multiusuario ni autenticación.
 
 ## Inicio Rápido

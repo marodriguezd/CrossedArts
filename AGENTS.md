@@ -84,7 +84,7 @@
 cd frontend
 npm install          # Install dependencies
 npm run dev          # Start dev server (Vite)
-npm test             # Run test suite (1136 tests, 118 files)
+npm test             # Run test suite (1168 tests, 120 files)
 npm run typecheck    # TypeScript type checking
 npm run build        # Production build (outputs to dist/)
 ```
@@ -145,7 +145,7 @@ PYTHONPATH=. pytest backend/tests -q
 
 ## Testing Expectations
 
-The frontend test suite (1136 tests, 118 files) validates:
+The frontend test suite (1168 tests, 120 files) validates:
 - SQLite WASM initialization without network access
 - SM-2 algorithm accuracy
 - Study session lifecycle and persistence
@@ -273,7 +273,7 @@ The frontend test suite (1136 tests, 118 files) validates:
 
 14. **Chunk boundaries are offsets, not absolute positions.** `splitAtBoundary` receives the chunk's `cursor` and measures every candidate cut *inside* the window that starts there. Comparing the absolute index of a line break against half the absolute limit held trivially from the second fragment on, and the cut landed on the very break the overlap had just re-read: a 2.4 KB note of ~590-character paragraphs became 211 fragments of 11–80 characters (one vector and one citation each). Any change to the boundary rules keeps that relative measurement.
 
-15. **pytest's `-q` hides its own summary.** `pyproject.toml` sets `addopts = "--tb=short -q"`, and with `-q` pytest prints no `383 passed` line at all: `| tail -5` shows progress dots and reads like a run that reported nothing. Read the result with `-o addopts="" --tb=no` and keep the exit status (`pipefail` or `PIPESTATUS`). The shell also exports `PORT=0`, so pytest needs `env -u PORT`. Baseline at this commit: 459 backend tests, 1136 frontend tests in 118 files.
+15. **pytest's `-q` hides its own summary.** `pyproject.toml` sets `addopts = "--tb=short -q"`, and with `-q` pytest prints no `383 passed` line at all: `| tail -5` shows progress dots and reads like a run that reported nothing. Read the result with `-o addopts="" --tb=no` and keep the exit status (`pipefail` or `PIPESTATUS`). The shell also exports `PORT=0`, so pytest needs `env -u PORT`. Baseline at this commit: 459 backend tests, 1168 frontend tests in 120 files.
 
 19. **An error code is part of the error, never guessed from its message.** `get_http_exception(code, message, status_code)` takes the code the failure actually deserves, and the services carry it on the exception (`DomainError` in `core/errors.py`, subclassed as `NoteError` / `SessionError` / `ProgressError`). The blanket `except ValueError` it replaced told clients that a missing LESSON was `RESOURCE_NOT_FOUND`, and that a failed relation parse was a 404 on a note that existed; `POST /notes` with a bad anchor answered 400, which is the same lie in status form. A new failure mode gets its own exception class with its code and status, and an unclassified failure stays a 500 instead of being dressed as "not found".
 
@@ -328,7 +328,7 @@ CrossedArts/
 │   │   │   └── localMediaService.ts  # File System Access API
 │   │   └── hooks/                    # useTheme, useCommandPaletteHotkey, useGoalProgress
 │   ├── scripts/visual-qa.mjs         # Playwright visual/responsive QA (optional)
-│   └── tests/                        # 118 test files, 1136 tests
+│   └── tests/                        # 120 test files, 1168 tests
 ├── backend/
 │   ├── alembic/                      # Database migrations
 │   ├── app/
