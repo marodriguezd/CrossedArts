@@ -349,11 +349,7 @@ pub fn list_directory_entries(root: &Path) -> Result<Vec<DirectoryEntry>, String
     Ok(out)
 }
 
-fn walk_directory(
-    dir: &Path,
-    root: &Path,
-    out: &mut Vec<DirectoryEntry>,
-) -> Result<(), String> {
+fn walk_directory(dir: &Path, root: &Path, out: &mut Vec<DirectoryEntry>) -> Result<(), String> {
     let mut entries: Vec<_> = fs::read_dir(dir)
         .map_err(|e| format!("cannot list directory {dir:?}: {e}"))?
         .collect::<Result<_, _>>()
