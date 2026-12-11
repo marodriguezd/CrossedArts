@@ -81,8 +81,6 @@ CrossedArts unterstützt vier KI-Anbietermodi:
 
 CrossedArts trackt mehrere verschiedene Dinge, die alle „Fortschritt" heißen. Sie werden niemals still vermischt: Gemessener Fortschritt (abgeschlossene Lektionen, gelesene Seiten) wird als Prozentwert gezeigt; grober Status (`not started` / `in progress` / `completed`) wird als Status gezeigt und niemals als erfundener Prozentwert. Praxisabschluss, Konzeptbeherrschung und Lernaktivität sind eigene Konzepte mit eigener Bedeutung.
 
-Die vollständigen Regeln — einschließlich welches Artefakt an Galerie, Graph, Berg und Kurspaketen teilnimmt — sind in [`docs/PROGRESS.md`](docs/PROGRESS.md) dokumentiert.
-
 ## Einschränkungen
 
 - **Kein vollwertiges LMS:** CrossedArts hat keine Klassen, Einschreibung, Benotung, Lehrerkonten oder Fernunterricht. Kurspakete sind portables *Bildungsmaterial*, kein Managementsystem.

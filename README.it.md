@@ -81,8 +81,6 @@ CrossedArts supporta quattro modalità di provider IA:
 
 CrossedArts traccia diverse cose tutte chiamate "avanzamento". Non sono mai mescolate silenziosamente: l'avanzamento misurato (lezioni completate, pagine lette) è mostrato come percentuale; lo stato grezzo (`not started` / `in progress` / `completed`) è mostrato come stato e mai come percentuale inventata. Completamento pratica, padronanza concetti e attività di studio sono concetti separati con proprio significato.
 
-Le regole complete — incluso quale artefatto partecipa a galleria, grafo, montagna e pacchetti corso — sono documentate in [`docs/PROGRESS.md`](docs/PROGRESS.md).
-
 ## Limitazioni
 
 - **Non un LMS completo:** CrossedArts non ha classi, iscrizioni, voti, account docenti o aula remota. I pacchetti corso sono *materiale didattico* portabile, non un sistema gestionale.

@@ -81,8 +81,6 @@ CrossedArts supports four AI provider modes:
 
 CrossedArts tracks several different things that are all called "progress". They are never mixed silently: measured progress (completed lessons, pages read) is shown as a percentage; coarse status (`not started` / `in progress` / `completed`) is shown as a status and never as an invented percentage. Practice completion, concept mastery and study activity are separate concepts with their own meaning.
 
-The full rules — including which artifact participates in the gallery, the graph, the mountain and course packages — are documented in [`docs/PROGRESS.md`](docs/PROGRESS.md).
-
 ## Limitations
 
 - **Not a full LMS:** CrossedArts has no classes, enrolment, grading, teacher accounts or remote classroom. Course packages are portable *educational material*, not a management system.
