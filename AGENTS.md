@@ -1,342 +1,441 @@
 # CrossedArts — Engineering Guide
 
-## Architecture Boundaries
+This manual describes the code as it is today (version 0.9.3). Every rule
+carries its enforcement: the exact test, lint or CI step that makes it hold.
+A rule with no mechanism is marked **discipline only** — it holds because the
+person changing the code honours it, and the honest fix is a guardrail, not
+more prose. Product documentation lives in `docs/ARCHITECTURE.md`,
+`docs/tauri-hub.md` and `docs/capacitor-mobile.md`; this file is the
+engineering contract, not a history log.
 
-**Frontend (`frontend/`):** React 19 + TypeScript + Vite SPA. All learning functionality works without a backend. Deploys to GitHub Pages.
+## 1. Shape of the project
 
-**Backend (`backend/`):** Optional Python FastAPI server for batch ingestion and advanced analysis. Not required for daily use.
+- One web application (React 19 + TypeScript + Vite, `frontend/`) runs on
+  three surfaces: the browser (GitHub Pages), the Tauri desktop shell
+  (`frontend/src-tauri/`) and the Capacitor mobile shell (`frontend/android`,
+  `frontend/ios`). There is no separate native codebase.
+  Enforcement: the platform adapter contract is shared by all three —
+  `frontend/tests/platform_adapter.test.ts` and
+  `frontend/tests/platform_adapter_smoke.test.ts`.
+- The browser's SQLite database is the single source of truth for learning
+  state. The Python backend (`backend/`, FastAPI) is an optional parallel
+  store with its own SQLite for batch ingestion and server-side analysis; it
+  never becomes the source of truth and no synchronisation with the browser
+  is planned (decision recorded in `docs/ARCHITECTURE.md` §1.7).
+  Enforcement: **discipline only** (architectural boundary; the backend's own
+  contracts are tested in `backend/tests/`).
+- App identity is `com.marodriguezd.crossedarts` on every surface (Tauri
+  `identifier` in `frontend/src-tauri/tauri.conf.json`, Capacitor `appId` in
+  `frontend/capacitor.config.ts`, Android namespace/applicationId, iOS bundle
+  id). Enforcement: **discipline only** (checked at release time).
 
-**Data Flow & Storage Contract:**
-- **Browser Canonical Source of Truth:** SQLite WASM running in the client memory is the single authoritative source of truth for all user entities (courses, books, lessons, flashcards, notes, concepts, relations, practice work, and learning goals).
-- **IndexedDB (`CrossedArts_DB`):** Holds the binary serialized copy of the SQLite database using atomic Compare-And-Swap (CAS) multi-tab coordination.
-- **IndexedDB (`CrossedArts_Embeddings`):** Dedicated vector storage cache for local client-side Transformers.js embeddings (`onnx-community/embeddinggemma-300m-ONNX`, Matryoshka 256d).
-- **Local Media Access:** Accessed strictly on-demand via Chromium File System Access API. Media handles and `blob:` URLs are never persisted to SQLite.
-- **Derived Data:** Learning goal progress, daily analytics streaks, and focus plans are strictly derived on read from relational data, never duplicated as independent state.
-- **Semantic Indexing:** Refreshed incrementally in the browser. In-flight content edits flag a dirty state that triggers a deterministic, coalesced follow-up pass without blocking UI reads.
-- **Optional Backend (`backend/`):** Optional helper for offline heavy ingestion (batch scanner/metadata extraction) and server-side LLM orchestration. The backend MUST NEVER silently become the source of truth for user learning state, learner progress, or notes. Product decision (Dec 2026, audit finding "backend double store"): the backend is a parallel store with its own SQLite, no synchronization is planned, and the browser stays the single source of truth — see `docs/ARCHITECTURE.md` §1.7.
-- **Playback telemetry is not learning state:** `POST /media/{id}/progress` writes the resume position, the duration and its own `is_watched` flag. It never completes a lesson nor moves course progress: a `Range`-heavy stream or a re-requested mark would otherwise complete a lesson nobody watched (RFC 9110 safe-method semantics; completion is a client fact).
-- **Legacy Compatibility:** All backward compatibility translations (for legacy DomestiK settings, database files, and directory paths) are strictly isolated in `backend/app/core/compatibility.py`. New features never reference legacy namespaces. The legacy `DomestiKSettings` alias lives there too (module `__getattr__`, lazy import), never in `core/settings.py`.
+## 2. Platform adapters (`frontend/src/platform/`)
 
-## Invariants
+- All data access goes through the `PlatformAdapter` interface
+  (`platformAdapter.ts`). The adapter is chosen in exactly one place,
+  `resolveAdapterKind` in `frontend/src/platform/index.ts`, in this order:
+  Tauri → Capacitor native → hub (served on port 18731) → web.
+  Enforcement: `frontend/tests/platform_selector.test.ts` («platform
+  selector: Tauri wins, then the hub port, then the web», «the Capacitor
+  shell outranks the hub port, not Tauri»).
+- No call site outside `frontend/src/platform/` may probe the environment:
+  no `window.__TAURI_INTERNALS__`, no `window.Capacitor`, no
+  `isNativePlatform`, no direct imports of `@tauri-apps/*` or `@capacitor/*`.
+  Enforcement: `frontend/tests/platform_confinement.test.ts` («platform
+  confinement: no platform probing outside src/platform/»), which scans the
+  sources.
+- The hub port is 18731 on both sides of the boundary (TS `HUB_PORT` in
+  `platform/index.ts`, Rust `HUB_PORT` in `frontend/src-tauri/src/hub.rs`).
+  Enforcement: `frontend/tests/platform_confinement.test.ts` («the hub port
+  agrees between the TS selector and the Rust hub»).
+- Each adapter honours the same contract, including its failure modes: a
+  configured-but-unreachable hub reports unreachable, never a silent local
+  fallback; in hub mode the hub wins conflicts.
+  Enforcement: `frontend/tests/tauri_adapter.test.ts`,
+  `frontend/tests/capacitor_adapter.test.ts`,
+  `frontend/tests/hub_adapter.test.ts`, `frontend/tests/hub_config.test.ts`.
+- Destructive database operations are host-only in hub mode: a paired client
+  cannot load demo presets or reset the database on the host PC
+  (`HubAdapter.supportsDatabaseReset()` is false; the UI consumes the
+  capability, it does not branch on platform).
+  Enforcement: `frontend/tests/demo_data_lifecycle.test.ts` and
+  `frontend/tests/hub_adapter.test.ts`.
 
-### 1. Client-Side & Zero-Web-Access Default
-- The frontend must function without network access for all core learning features
-- `sql-wasm.wasm` must reside in `frontend/public/` — never load from CDN
-- No external scripts or fonts in `frontend/index.html`
+## 3. Local database and persistence
 
-### 2. SQLite Bridge Concurrency
-- `dbBridge.init()` must share a single promise between all callers
-- Terminal states: `idle` / `initializing` / `ready` / `failed`
-- `useAppData()` exposes `initError`; `App.tsx` stops mounting on failure
-- Lazy views must call `dbBridge.ensureInitialized()` before reading
-- All data modifications must call `await dbBridge.persist()`
-- Persistence uses CAS: `saveToStorageWithCas()` compares the persisted coordinator revision and rejects `StaleWriteError` when another tab wrote first; `persist()` surfaces this as state `stale-other-tab`
+- The canonical store is SQLite (sql.js/WASM) running in the client; the
+  serialized database persists to IndexedDB (`CrossedArts_DB`) and embedding
+  vectors to a separate store (`CrossedArts_Embeddings`).
+  Enforcement: `frontend/tests/schema_and_ddl.test.ts` (1.1) and
+  `frontend/tests/p1-embedding-backup.test.ts`.
+- `dbBridge.init()` shares a single promise between all callers; terminal
+  states are `idle` / `initializing` / `ready` / `failed`; lazy views call
+  `dbBridge.ensureInitialized()` before reading; every mutation ends in
+  `await dbBridge.persist()`.
+  Enforcement: `frontend/tests/initialization_lifecycle.test.ts` (16.1–16.5)
+  and `frontend/tests/p0-persistence-queue.test.ts`.
+- Persistence is multi-tab safe via compare-and-swap on a coordinator
+  revision: a stale tab's write is rejected with `StaleWriteError` instead of
+  overwriting a fresher tab.
+  Enforcement: `frontend/tests/multi_tab_cas.test.ts` (B.1–B.4),
+  `frontend/tests/multi_tab_coordination.test.ts`,
+  `frontend/tests/multi_tab_stale_recovery.test.ts`.
+- `db.export()` resets `PRAGMA foreign_keys`; it is re-asserted after each
+  persist/export/import.
+  Enforcement: `frontend/tests/schema_and_ddl.test.ts` (1.3 «PRAGMA
+  foreign_keys stays enforced after persist, export and import»).
 
-### 3. Schema Migrations
-- New tables/columns require updates to: `schema.ts`, `exportImport.ts` (`getDatabaseTables()`), and `seedDemo.ts`
-- Migrations must be idempotent
-- A migration must land on the SAME schema `create_all()` produces, including column nullability:
-  `test_fresh_create_all_and_migrated_schema_agree` compares columns, foreign keys (with `ON DELETE`),
-  CHECKs and indexes table by table. It caught `note.created_at`/`updated_at` being nullable only on
-  migrated installs (fixed by `e3f4a5b6c7d8`).
+## 4. Schema and migrations
 
-### 3b. Domain Contracts Shared With The Backend
-- Session scope (`learning_session.scope`): `lesson`, `resource` or `global`. Global review is an explicit first-class scope, NOT a session without scope. Rule lives in `services/sessionScope.ts` (frontend) and `resolve_session_scope` (backend); both derive the scope from the anchors and validate declared scopes.
-- Session-scope case table: `shared/session-scope-cases.json` (root `shared/`, not under `frontend/` or `backend/`) holds the derivation, effective-scope and validation rows. Both suites read it, so parity is verified, not assumed.
-- Declared vs effective scope: the stored `scope` is HISTORY and is never rewritten when an anchor disappears. `resolveEffectiveStudySessionScope` / `resolve_effective_session_scope` derive the effective value on read (`resource` with no resource reports `global`). Write paths (`validateStudySessionScope`, `StartSessionRequest`, the model's `before_insert`/`before_update`) reject a declared scope that is incoherent with its anchors.
-- Session history survives deletion: both `learning_session` anchors are nullable and unlink with `ON DELETE SET NULL`, in the browser schema and in the backend (model + Alembic). Never re-add an FK `CASCADE` or an ORM `delete-orphan` there.
-- Notes: `note.resource_id` is NULLABLE. A standalone note is valid; deleting a resource/lesson unlinks (`ON DELETE SET NULL`) and never destroys user work. No placeholder resources are ever created.
-- `note.title` is contract, not decoration: NOT NULL in the canonical schema and derived from the first non-empty line of the content (255 max, neutral fallback «Nota»). ONE implementation lives in `models/activity.py` (`derive_note_title`) and the model applies it on insert/update (`_derive_note_title_on_write`), so a row built directly obeys the rule too; `services/note.py` re-exports that same function. Mirrors kept in sync: `deriveNoteTitle` in `db/dao/notes.ts` and the backfill in migration `d2e3f4a5b6c7`. A partial update cannot blank it. Changing the rule means changing every mirror.
-- Recent activity is honest: `RecentActivityItem.resource_id` is a REAL resource id or `None` — never the session's own id and never an invented `resource_type` (`lesson`/`global`/`standalone` are not resource types). Every item carries its own `title`; `scope` is emitted only on session items.
+- The browser schema is `SCHEMA_SQL` in `frontend/src/db/schema.ts` (14
+  tables). The registry of tables that exist for backup purposes is
+  `getDatabaseTables()` in `frontend/src/db/exportImport.ts`; the two must
+  agree exactly.
+  Enforcement: `frontend/tests/backup_table_contract.test.ts` (both
+  directions: registered ⇒ created, created ⇒ registered).
+- Adding a table or column means updating `SCHEMA_SQL`,
+  `getDatabaseTables()` and, if the table can hold demo rows, the demo
+  manifest capture. Migrations are idempotent, and a migrated database must
+  land on the same schema a fresh `SCHEMA_SQL` creates — columns, foreign
+  keys with their `ON DELETE`, CHECKs and indexes.
+  Enforcement: `frontend/tests/schema_parity.test.ts` (I8.1 «fresh install
+  and migrated legacy install build the same schema, table by table», I8.2,
+  I8.3) and, on the backend, `backend/tests/test_migrations.py`
+  (`test_fresh_create_all_and_migrated_schema_agree`).
+- `learning_session` and `practice_work` each have a single DDL source —
+  `buildLearningSessionTableSql(tableName)` and
+  `buildPracticeWorkTableSql(tableName)` in `schema.ts` — used by both
+  `SCHEMA_SQL` and the existing-database rebuild in `sqliteBridge.ts`.
+  Enforcement: the convergence result is enforced by
+  `frontend/tests/schema_parity.test.ts` (I8.2); the single-source shape
+  itself is **discipline only**.
+- Never re-add an anchor CHECK on `learning_session`
+  (`CHECK (scope <> 'resource' OR resource_id IS NOT NULL)`): SQLite
+  evaluates CHECKs on the internal UPDATE performed by `ON DELETE SET
+  NULL`, so deleting a resource would fail and the history would be lost.
+  Both session anchors are nullable and unlink with `ON DELETE SET NULL`,
+  in the browser schema and in the backend (model + Alembic).
+  Enforcement: `frontend/tests/schema_parity.test.ts` (I8.2 rebuilds a
+  database still carrying the retired CHECK),
+  `frontend/tests/session_scope_contract.test.ts`,
+  `frontend/tests/schema_and_ddl.test.ts` (1.4) and
+  `backend/tests/test_session_history_preservation.py`.
 
-### 4. SM-2 Algorithm
-- Ease Factor never below 1.30
-- Grades < 3: reset `repetition_count = 0`, `interval_days = 1`
-- Grades 3–5: calculate interval using Ease Factor
+## 5. Domain contracts
 
-### 5. File System Access API
-- Always check `'showDirectoryPicker' in window` before use
-- Wrap in try/catch; ignore `AbortError` silently
-- Never persist `blob:` URLs or `FileSystemHandle`s in SQLite
-- Revoke URLs on lesson change or view exit
+- **Canonical study-session predicate.** Study time, streaks and analytics
+  count only sessions matching `SESSION_STUDY_PREDICATE` in
+  `frontend/src/db/dao/sessionQueries.ts`:
+  `status = 'completed' AND ended_at IS NOT NULL`. Cancelled sessions and
+  completed-but-unstamped legacy rows are history, not study. Backend
+  readers use the equivalent formulation `finalized AND ended_at IS NOT
+  NULL` (e.g. `backend/app/services/dashboard.py`).
+  Enforcement: `frontend/tests/metrics_completed_sessions.test.ts`.
+- **Session scope.** `learning_session.scope` is `lesson`, `resource` or
+  `global`; global review is a first-class scope, not a missing anchor. The
+  stored scope is history and is never rewritten when an anchor disappears;
+  the effective scope is derived on read. The case table is shared:
+  `shared/session-scope-cases.json` is read by both suites, so the frontend
+  (`frontend/src/services/sessionScope.ts`) and the backend
+  (`resolve_session_scope`) cannot drift apart.
+  Enforcement: `frontend/tests/session_scope_parity.test.ts`,
+  `backend/tests/test_session_scope_parity.py`,
+  `frontend/tests/session_scope_contract.test.ts`.
+- **Notes.** `note.resource_id` is nullable: a standalone note is valid, and
+  deleting a resource or lesson unlinks (`ON DELETE SET NULL`) instead of
+  destroying user work; no placeholder resources are ever created.
+  `note.title` is contract: NOT NULL, derived from the first non-empty line
+  of the content (255 max, neutral fallback «Nota»). The rule has mirrors
+  that must change together: `derive_note_title` in
+  `backend/app/models/activity.py` (applied by the model on insert/update),
+  `deriveNoteTitle` in `frontend/src/db/dao/notes.ts`, and the backfill in
+  backend migration `d2e3f4a5b6c7`.
+  Enforcement: `backend/tests/test_note_contract.py`,
+  `backend/tests/test_note.py`, `frontend/tests/dao_crud_and_metrics.test.ts`.
+- **SM-2.** Ease factor never drops below 1.30; grades below 3 reset
+  `repetition_count = 0` and `interval_days = 1`; grades 3–5 grow the
+  interval by the ease factor. Implementation: `frontend/src/services/sm2.ts`.
+  Enforcement: `frontend/tests/sm2_spaced_repetition.test.ts`.
+- **Backend error codes.** Every domain failure carries its own
+  `code`/`http_status` (`DomainError` in `backend/app/core/errors.py`,
+  subclassed per failure mode); routers only forward it, and an unclassified
+  failure stays a 500 — never guess a code from the message.
+  Enforcement: `backend/tests/test_note_error_contract.py`,
+  `backend/tests/test_session_error_contract.py`,
+  `backend/tests/test_progress_error_contract.py`.
+- **Recent activity honesty.** `RecentActivityItem.resource_id` is a real
+  resource id or `None` — never the session's own id, never an invented
+  `resource_type`; every item carries its own `title`, and `scope` appears
+  only on session items.
+  Enforcement: `backend/tests/test_recent_activity_contract.py`.
 
-### 6. UI Language & Theming
-- All UI text in Spanish, and NO UI copy lives in components: it belongs to `src/i18n/locales/*`
-  (six languages, `LocaleKey` derived from `en`) and is resolved through `translateKey`/`useLanguage` —
-  including attributes (`aria-label`, `title`, `placeholder`). `i18n_literal_guard.test.ts` is a per-file
-  RATCHET: new files must have zero Spanish literals and migrated copy lowers the budget, never raises it
-- Use semantic CSS tokens (`--c-canvas`, `--c-ink`, `--c-accent`) — no literal color palettes in JSX
-- Theme: light (cream) default, dark (charcoal) alternative, persisted in `localStorage`
+## 6. Backup contract
 
-### 7. Data Backup Safety
-- JSON backup import must pass `validateJsonBackup()` before any `DELETE`
-- API keys in memory only; `localStorage` only with explicit user opt-in
+- Every table in `getDatabaseTables()` declares `id TEXT PRIMARY KEY` as
+  its first column. `validateJsonBackup()` in
+  `frontend/src/db/exportImport.ts` requires it of every table in a backup.
+  Enforcement: `frontend/tests/backup_table_contract.test.ts` («every
+  registered table exists in SCHEMA_SQL with a text id primary key»).
+- A JSON backup import passes `validateJsonBackup()` before any `DELETE`,
+  and a failed restore rolls back completely.
+  Enforcement: `frontend/tests/export_import_integrity.test.ts` (4.3, 4.4),
+  `frontend/tests/import_atomicity.test.ts`,
+  `frontend/tests/schema_and_ddl.test.ts` (1.11),
+  `frontend/tests/merge_import.test.ts`.
+- Media files are never part of a backup; after a restore they are
+  re-linked against the local media folder.
+  Enforcement: `frontend/tests/media_relink_after_restore.test.ts`.
 
-### 8. Git Hygiene
-- Never commit agent logs, temporary files, or artifacts (`.omg`, `.agents`, `.opencode`, `PLAN.md`)
-- `.gitignore` must cover `node_modules/`, `.venv/`, `*.db`, `*.sqlite`, `__pycache__/`
+## 7. Demo data lifecycle
 
-## Commands
+- Loading a demo preset records every row it creates in the `demo_manifest`
+  table (see §6 for its `id` contract); demo content is badged «Demo» in the
+  Library and Dashboard, and «Remove demo data» deletes exactly the manifest
+  rows, in foreign-key-safe order, leaving user data untouched. Databases
+  that already held demo data are retro-marked by matching the preset
+  contents on open and on import.
+  Enforcement: `frontend/tests/demo_data_lifecycle.test.ts` («loading a
+  preset captures the manifest over every seeded row», «removeDemoData
+  deletes only demo rows and preserves user data», «a database with
+  pre-manifest demo data is backfilled on import»).
+- Loading a preset always asks for confirmation first: the existing-data
+  check (`hasAnyData`) counts every data table, so a notes-only or
+  cards-only workspace cannot be replaced silently.
+  Enforcement: `frontend/tests/demo_data_lifecycle.test.ts` («hasAnyData is
+  true with ONLY a note (confirmation cannot be skipped)»).
+- Demo study sessions are dated across the previous week, never today, so
+  sample data fabricates no activity or streaks.
+  Enforcement: `frontend/tests/demo_data_lifecycle.test.ts` («demo sessions
+  are dated in the past and keep the canonical predicate»).
+- A fresh start is clean by default: the demo no longer auto-seeds; it is
+  offered, not imposed.
+  Enforcement: `frontend/tests/demo_presets_and_clean_state.test.ts`.
 
-### Frontend
+## 8. Internationalisation
+
+- Six locales — `en`, `es`, `de`, `fr`, `it`, `zh` — in
+  `frontend/src/i18n/locales/`; `LocaleKey` is derived from `en`, so every
+  locale exposes exactly the English key set, with no blank values and no
+  dropped placeholders.
+  Enforcement: `frontend/tests/i18n_locales.test.ts` («every locale exposes
+  exactly the English key set», «no blank values and no key echoes», «no
+  placeholder is dropped in any locale»).
+- No UI copy lives in components — including `aria-label`, `title` and
+  `placeholder` attributes. Copy belongs to the locale dictionaries and is
+  resolved through `translateKey`/`useLanguage`.
+  Enforcement: `frontend/tests/i18n_literal_guard.test.ts`, a per-file
+  ratchet over Spanish literals in `components/`, `pages/` and `services/`:
+  new files must have zero, and a file's budget only ever goes down (the
+  current sole budget is `services/commandPalette.ts`: 1, a tokenizer
+  separator, not copy). Also `frontend/tests/i18n_copy_migration.test.ts`.
+
+## 9. Styles and theme
+
+- Colours come from the semantic CSS tokens (`--c-canvas`, `--c-ink`,
+  `--c-accent`, …) defined in `frontend/src/index.css`; the dark theme is
+  selected by `[data-theme="dark"]` (Tailwind `darkMode: ['selector',
+  '[data-theme="dark"]']` in `frontend/tailwind.config.js`), never by a
+  `.dark` class. Theme is persisted in `localStorage`.
+  Enforcement: `frontend/tests/theme_contrast.test.ts`,
+  `frontend/tests/minor_theme_color.test.ts`, and
+  `frontend/tests/p2-standards-debt.test.ts` («la variante `dark:` de
+  Tailwind resuelve con data-theme, no con una clase»; palette literals in
+  the image-occlusion editor).
+- No literal palette classes (`slate-*`, `purple-*`, `indigo-*`, …) in JSX
+  outside the files the tests above cover.
+  Enforcement: **discipline only** (when grepping, use `/\bslate-\d/` —
+  `translate-x-`/`translate-y-` contain the substring `slate-`).
+
+## 10. Offline and protected assets
+
+- Core learning features work with zero network access. The SQLite WASM
+  binary is the local `frontend/public/sql-wasm.wasm` — never modify it,
+  never load it from a CDN. `frontend/index.html` loads no external scripts
+  or fonts. The Vite `base` in `frontend/vite.config.ts` stays `'./'`
+  (GitHub Pages serves the app from a subpath).
+  Enforcement: `frontend/tests/offline_security_audit.test.ts` (6.2 «Local
+  sql-wasm.wasm exists», 6.3 «vite.config.ts enforces relative base path»,
+  6.4 «index.html has no untracked external scripts or stylesheets»),
+  `frontend/tests/sqlite_wasm_url.test.ts`,
+  `frontend/tests/service_worker_cache.test.ts`.
+- Local media is accessed on demand through the File System Access API;
+  `FileSystemHandle`s and `blob:` URLs are never persisted to SQLite, and
+  object URLs are revoked on lesson change or view exit.
+  Enforcement: **discipline only** (the API surface is exercised by
+  `frontend/tests/local_media_matcher.test.ts` and the hub media tests in
+  §11, but the never-persist rule itself has no scanner).
+
+## 11. Desktop hub (Tauri / Rust)
+
+- The Rust side (`frontend/src-tauri/src/`) owns the hub: `store.rs` keeps
+  the database at the fixed path `~/CrossedArts/crossedarts.sqlite`
+  (atomic replace, WAL, at most 5 rotating backups, SQLite header
+  validation); `hub.rs` serves the built web app and the JSON API on
+  `0.0.0.0:18731` (LAN only, started on demand); `commands.rs` exposes the
+  Tauri commands the `TauriAdapter` calls.
+  Enforcement: `cargo test` in `frontend/src-tauri/` — 13 tests
+  (`store.rs`: `pairing_code_is_six_digits`, `sqlite_header_validation`,
+  `prune_backups_keeps_newest_five`, …; `hub.rs`:
+  `media_list_requires_the_pairing_token`,
+  `media_file_answers_range_requests_with_206`,
+  `media_file_rejects_traversal_and_missing_files`, …).
+- Pairing uses a 6-digit code (QR payload built by
+  `frontend/src/platform/hubQr.ts`); the hub stores only the SHA-256 of the
+  pairing token, never the token itself. Known limitation, accepted and
+  documented in `docs/tauri-hub.md`: the code has no time expiry and is not
+  single-use — it stays valid until the host regenerates it.
+  Enforcement: `frontend/tests/hub_qr.test.ts`,
+  `frontend/tests/hub_adapter.test.ts`, and the Rust hub tests above.
+- Hub media routes stream files from the host's media folder with HTTP
+  Range (206). Because `<video>`/`<img>` cannot set headers, the file route
+  also accepts the token as a query parameter — a documented compromise for
+  a LAN-only hub (`docs/tauri-hub.md` §7).
+  Enforcement: Rust tests `media_file_streams_with_the_query_token` and
+  `media_file_answers_range_requests_with_206` in `hub.rs`;
+  `frontend/tests/hub_adapter.test.ts` for `HubAdapter.mediaUrl()`.
+
+## 12. In-app updates (Tauri)
+
+- The updater is configured in `frontend/src-tauri/tauri.conf.json`
+  (`plugins.updater` endpoint
+  `https://github.com/marodriguezd/CrossedArts/releases/latest/download/latest.json`,
+  minisign public key, `bundle.createUpdaterArtifacts: true`). The frontend
+  state machine is `frontend/src/services/appUpdate.ts` over the
+  `platform/tauriUpdater.ts` bridge: silent check at startup, banner on
+  availability, full card in Settings → Hub. Outside Tauri the service is a
+  no-op reporting `unsupported`.
+  Enforcement: `frontend/tests/app_update.test.ts` («sin puente
+  (web/Capacitor) todo es un no-op en unsupported», «chequeo con
+  actualización → available con ambas versiones», …).
+- The updater endpoint reads the **latest** release, and GitHub excludes
+  pre-releases from it: while every release is a pre-release (project
+  policy, §14), the in-app circuit is wired but dormant by design.
+  Enforcement: **discipline only** (release policy; the endpoint behaviour
+  is GitHub's).
+
+## 13. Backend (`backend/`, optional)
+
+- FastAPI + SQLAlchemy + Alembic, its own SQLite. Setup:
+  `pip install -r backend/requirements.lock`,
+  `PYTHONPATH=. alembic -c backend/alembic.ini upgrade head`,
+  `python -m backend.app.main`.
+- All legacy DomestiK compatibility (settings, database files, directory
+  paths, the `DomestiKSettings` alias) is isolated in
+  `backend/app/core/compatibility.py`; new code never references legacy
+  namespaces.
+  Enforcement: `backend/tests/test_compatibility.py`.
+- Playback telemetry is not learning state: `POST /media/{id}/progress`
+  writes the resume position and its own `is_watched` flag; it never
+  completes a lesson nor moves course progress.
+  Enforcement: `backend/tests/test_media_progress_contract.py`.
+- Quality gates (same as CI): `python -m ruff check backend/app`,
+  `PYTHONPATH=. python -m mypy backend/app`,
+  `env -u PORT PYTHONPATH=. python -m pytest backend/tests -q`
+  (the shell exports `PORT=0`, which the suite must not inherit; and
+  `pyproject.toml` sets `addopts = "--tb=short -q"`, under which pytest
+  prints no `N passed` summary line — read the exit status, or rerun with
+  `-o addopts="" --tb=no` to see the count).
+
+## 14. Releases
+
+- One version, five homes: `frontend/package.json` (+ `package-lock.json`),
+  `frontend/src-tauri/tauri.conf.json`, `frontend/src-tauri/Cargo.toml`
+  (+ `Cargo.lock`), and `frontend/android/app/build.gradle`
+  (`versionName`, and `versionCode` = 9000 + patch for 0.9.x: 0.9.3 → 9003).
+  A release PR bumps all of them and adds the `CHANGELOG.md` section.
+  Enforcement: **discipline only** (release checklist).
+- Tagging `v*` runs `.github/workflows/tauri-release.yml`: job
+  `create-release` creates the pre-release once; the `desktop` matrix
+  (Windows/macOS/Linux) builds the signed installers and `.sig` files with
+  `includeUpdaterJson: false`; job `updater-json` then composes
+  `latest.json` from the signatures with
+  `.github/scripts/compose-updater-json.py` (it fails loudly if a primary
+  platform is missing) and uploads it with `gh release upload --clobber`;
+  job `android` builds the signed APK (Node 24, JDK 21, Android SDK
+  `platforms;android-37.0` from the canary channel).
+- Every release is published as a **pre-release** and stays one until it
+  has been tested on real devices and promoted by decision; nothing becomes
+  Latest automatically. Signing material lives only as GitHub secrets
+  (`TAURI_SIGNING_PRIVATE_KEY`, `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`)
+  — never in the repo.
+  Enforcement: **discipline only** (policy), backed by `.gitignore`
+  (`*.key`, `*.pem`, `**/src-tauri/*.key`).
+
+## 15. Verification
 
 ```bash
-cd frontend
-npm install          # Install dependencies
-npm run dev          # Start dev server (Vite)
-npm test             # Run test suite (1168 tests, 120 files)
-npm run typecheck    # TypeScript type checking
-npm run build        # Production build (outputs to dist/)
-```
+# Frontend (Node >= 24, per engines in frontend/package.json)
+cd frontend && npm ci
+npm run typecheck   # tsc --noEmit
+npm test            # 1172 tests in 122 files (1170 pass, 2 skipped)
+npm run build       # production build to dist/
 
-### Visual / responsive QA (optional, Playwright)
-
-```bash
-cd frontend
-npx playwright install chromium          # once per machine
-npm run build
-npm run preview:qa                            # in one terminal (127.0.0.1:4173, strict)
-QA_URL=http://localhost:4173 npm run qa:visual # in another
-npm run qa:embeddings                         # opt-in: real model download + inference
-```
-
-`frontend/scripts/visual-qa.mjs` walks the real views (Panel, Hoy, Metas,
-Análisis, Biblioteca, detalle de recurso, espacio de trabajo práctico, Grafo,
-estadística del grafo) at desktop/tablet/mobile, asserting page-level horizontal
-overflow, console/page errors and the presence of each view's key headings. It
-also smoke-tests the local ONNX runtime in a real browser (`ort/` artifacts
-served as JS modules, glue evaluated and the WASM instance created both on the
-page and in a module worker — the realm `wasm.proxy` boots), fails on any
-request to a foreign origin, and exits 2 with an explicit message when the
-preview server is unreachable. It exits non-zero on any failure. Screenshots go
-to `/tmp/crossedarts-qa` and must never be committed.
-
-`frontend/scripts/embedding-qa.mjs` (`npm run qa:embeddings`) is a separate
-OPT-IN smoke test, never part of CI: it serves `dist/` itself, downloads the real
-embedding model (~280 MB from the Hub), indexes the demo library through
-Settings → «Reindexar contenido», and verifies what a static build cannot — the
-vectors land in `CrossedArts_Embeddings` with the effective MRL dimension, unit
-L2 norm and provenance, they survive a reload, and the main thread stays
-responsive while indexing (heartbeat per phase, the evidence that `wasm.proxy`
-runs inference off the page). It also asks the tutor a paraphrased question (no
-shared words with the corpus) and asserts the correct fragment appears as the
-FIRST citation with a hybrid/semantic retrieval mode. Budget ~5 minutes and
-network access; a clean run prints a per-phase report.
-
-### Backend
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
-PYTHONPATH=. alembic -c backend/alembic.ini upgrade head
-python -m backend.app.main
-```
-
-### Testing
-
-```bash
-# Frontend
-cd frontend && npm test
+# Rust hub
+cd frontend/src-tauri && cargo test   # 13 tests
 
 # Backend
-PYTHONPATH=. pytest backend/tests -q
+env -u PORT PYTHONPATH=. python -m pytest backend/tests -q
+python -m ruff check backend/app
+PYTHONPATH=. python -m mypy backend/app
 ```
 
-## Testing Expectations
+CI (`.github/workflows/ci.yml`, on PRs to `main`) runs jobs **Frontend
+checks** (Install dependencies → Typecheck → Test → Build) and **Backend
+checks** (Lint (Ruff) → Typecheck (Mypy) → Test), consolidated by the
+**Required quality gate** job. `.github/workflows/deploy.yml` (pushes to
+`main`) re-runs backend quality, frontend quality + build + visual QA, and
+only then deploys to GitHub Pages. `.github/workflows/visual-qa.yml`
+(Playwright, desktop/tablet/mobile) runs on PRs and manually; it is not a
+required gate. The visual QA can also be run locally:
 
-The frontend test suite (1168 tests, 120 files) validates:
-- SQLite WASM initialization without network access
-- SM-2 algorithm accuracy
-- Study session lifecycle and persistence
-- Knowledge graph integrity and migrations
-- Resource organization and detail views
-- Lesson-scoped study with note isolation
-- Relational integrity (foreign keys, ON DELETE behavior)
-- Binary/JSON export and import
-- Local AI providers and hybrid RAG (including citation provenance)
-- Document ingestion (PDF, EPUB, TXT, MD) and memory limits
-- Grounded study generation
-- Service Worker cache boundaries and dynamic route exclusions
-- Multi-tab coordination via BroadcastChannel
-- Local calendar day streak logic
-- Learning goals: validation, progress derivation, deadline classification, persistence
-- Analytics: range windows, accuracy, per-resource activity, daily series, streak
-- Focus plan determinism and prioritisation
-- Practice workspace: checklist parsing/serialisation and draft validation
-- Graph structural analytics: components, degree, mean+2σ thresholds, insights
-- Search and command palette integration for goals
-- RAG provenance gate: citations describe EXACTLY the visible context
-- RAG query tokenization: Spanish function words never become lexical candidates
-  (`tokenizeQuery` = closed-class filter for retrieval, `tokenizeLexical` unchanged for
-  grounding) and surviving content terms are weighted by BM25 IDF over the retrieval's own
-  document collection (`computeLexicalIdf`), so rarity ranks hits instead of a raw count
-- Semantic corpus: KnowledgeDocument boundary + incremental content manifest
-- Bounded semantic chunking: fragment boundaries are measured relative to the chunk's
-  start, so no document collapses into hundreds of degenerate fragments
-- Embedding engine lifecycle: a WebGPU→CPU fallback that resolves after `unload()` or a
-  newer `loadModel()` is discarded instead of hijacking the active pipeline, and a failed load
-  leaves NO model announced (`getLoadedModelId()` is null, never a phantom the cache would key on)
-- Embedding cache handle: it yields on `versionchange`, so another tab's `deleteDatabase` or
-  `IDB_VERSION` bump is never blocked forever by our memoized connection
-- Streaming rewrites: `onChunk` stays append-only, a rewritten tail travels as a replacement
-  event, a deltas-only consumer keeps the previous fallback, and the end-to-end path
-  (service → provider → engine) forwards the event to the consumer
-- UI ARIA resolution: every `aria-controls`/`aria-labelledby`/`aria-describedby` reference in
-  `components/` and `pages/` resolves to an id declared in the same file (checked over the sources),
-  and `SectionHeading` puts that id in the RENDERED `<h2>` (checked with `renderToStaticMarkup`;
-  `ui/primitives.ts` exists so the test runner can import it, since it cannot load `.tsx`)
-- Overlay coordination: `services/overlayStack.ts` orders open overlays by open time, keeps several
-  live instances of the same type, and makes only the top one answer `Escape`
-- Local clock presentation: `localDate.formatLocalClockTime` fixes 24 h `HH:MM:SS` (never the
-  browser's locale, never `24:00:00` from `hour12: false`)
-- Session scope contract (lesson / resource / global) on SQLite, including the declared-vs-effective split after
-  `ON DELETE SET NULL` and the fact that the anchor-requiring CHECK is gone
-- Session history survives the deletion of its resource or lesson, on both sides: the browser bridge rebuilds an
-  existing database that still carries the retired CHECK exactly once (the migrated DDL converges with a fresh
-  one) and the backend keeps every row through `upgrade`, `downgrade` and a second `upgrade`
-- Note title/tags contract: derived title on create, no blanking on partial update, and the four places that
-  implement the rule (backend service, browser DAO, migration backfill, schema) agree
-- Recent activity honesty: real resource id or `None`, no invented `resource_type`, own `title` per entry,
-  `scope` only on sessions (typed as a `Literal` domain), and a finalized session without an end stamp is
-  skipped instead of breaking the feed
-- Error-code contract: every domain failure carries its own `code`/`http_status` (`core/errors.py`
-  `DomainError`, subclasses per failure mode) and the router only forwards it; a missing lesson is
-  `LESSON_NOT_FOUND`, a parse failure is `NOTE_PARSE_ERROR` 422, and an unclassified failure stays a 500
-- Note-title rule holds for every construction path: the model derives it on write, not only `NoteService`
-- Semantic manifest lifecycle: the purge of a fragment that left the corpus is PERSISTED (a key deleted only in
-  memory came back on every boot and was purged again, so the manifest never shrank), and loading is per
-  identity `(modelId, pipelineVersion)` — a single "loaded" flag skipped a second model's stored hashes and
-  recomputed all of them
-- UI copy stays in the dictionaries: view copy, ARIA labels, titles and placeholders resolve through
-  `translateKey`/`useLanguage`, and the i18n guard caps the remaining Spanish literals per file
-- Orphan vectors: vectors of deleted material are freed by ONE reconcile (`pruneChunksNotIn`) against the
-  live corpus at indexing time, not by a hook on each delete path — a new delete path cannot leak them
-- Retrieval bookkeeping is honest: `fuseResults` derives `retrievalMode` from which channels actually found
-  the document (never from the score), `maxTotalResults` is an exact cap checked before appending, and
-  `trimChatHistory` preserves the transcript order instead of hoisting `system` turns to the front
-- Session-scope parity: `shared/session-scope-cases.json` is the ONE case table, read by
-  `frontend/tests/session_scope_parity.test.ts` and `backend/tests/test_session_scope_parity.py`. A new case
-  belongs in the fixture, so the two implementations cannot drift apart silently
-- Local LLM runtime contract: single `generate()` API, delta-only streaming plus an explicit
-  replacement event (`onReplace`) that retracts already-streamed text when a WASM backend rewrites it
-- Task-aware, deterministic local model selection
-- DAO modularisation: façade + domain modules, single row mapper
-
-## CI & Deployment Workflows
-
-- **PR Validation (`.github/workflows/ci.yml`)**: Runs on pull requests to `main` and manual triggers. Executes complete frontend checks (typecheck, tests, build) and backend checks (pinned dependencies, Ruff, Mypy, Pytest) with a consolidated quality gate.
-- **Main Deployment (`.github/workflows/deploy.yml`)**: Runs on pushes to `main` and manual triggers. Strictly gates deployment to GitHub Pages on passing complete backend quality checks (Ruff, Mypy, Pytest) and frontend quality checks (typecheck, tests, build).
-- **Visual QA (`.github/workflows/visual-qa.yml`)**: PR and manual-only workflow running automated responsive Playwright visual regression checks across desktop, tablet, and mobile viewports.
-
-## Safety Constraints
-
-**Never modify:**
-- `frontend/public/sql-wasm.wasm` (critical binary)
-- `frontend/vite.config.ts` `base` setting (must remain `'./'`)
-- `frontend/src/db/schema.ts` without updating all migration paths
-- `frontend/src/index.css` semantic tokens without updating `tailwind.config.js`
-
-**Always preserve:**
-- Spanish UI language
-- Semantic color tokens (no literal `slate-*`, `purple-*`, `indigo-*` in JSX)
-- Offline capability for core features
-- Data export/import functionality
-
-## Common Pitfalls
-
-1. **Vite base path:** Must remain `'./'` for GitHub Pages. Changing to `/` breaks asset loading.
-
-2. **Node.js imports in browser:** `node:fs` and `node:path` in `sqliteBridge.ts` are for test environment only, protected by `typeof window === 'undefined'`.
-
-3. **SQLite foreign keys:** `db.export()` resets `PRAGMA foreign_keys`. Re-assert after each persist.
-
-4. **Ollama CORS:** Browser calls to `localhost:11434` require the app's own origin to be allowed via `OLLAMA_ORIGINS`. Prefer the exact origin (e.g. `OLLAMA_ORIGINS=http://localhost:5173`) over `"*"`, which exposes the local Ollama server to any page in the browser.
-
-5. **WASM filename:** Vite resolves `sql.js` browser build which expects `sql-wasm-browser.wasm`. The project deploys `sql-wasm.wasm` (identical binary). `locateFile` must normalize the name and resolve against `document.baseURI`.
-
-6. **Command palette vs single-key shortcuts:** Handlers in `LessonWorkspace.tsx` and `ReviewCenter.tsx` compare `e.key` without checking modifiers. Any global shortcut handler must include `if (e.ctrlKey || e.metaKey || e.altKey) return;`.
-
-7. **Overlay z-index:** Command palette `z-[70]`, page modals (Library, KnowledgeGraph, study modals) `z-50`, ConfirmDialog `z-[60]`, AIAssistantDrawer `z-[45]`. The drawer is the only NON-modal surface, so it lives BELOW any page modal: at the same layer its opaque panel covered the right-hand action buttons of the dialogs (`justify-end` footers) at viewports ≤1024 px. Overlays are mutually exclusive and coordinate through `services/overlayStack.ts`: an overlay registers on open and only the one on TOP reacts to `Escape`, so a keypress meant for a dialog never closes the drawer (and its conversation) underneath.
-
-8. **Color literal false positives:** `translate-y-` and `-translate-x-` contain substring `slate-`. Use `/\bslate-\d/` to check for actual literal palette colors.
-
-9. **Unicode normalization:** `normalizeWithMap(text)` returns `{ normalized, origin }` to map normalized indices back to original text. Never use `indexOf` on normalized text for highlighting.
-
-10. **ARIA testing:** `readFileSync(...).includes('aria-controls')` only checks the string exists, not that the ARIA is valid. Test rendered output, not source code.
-
-11. **vis-network must stay on the `esnext` build:** `KnowledgeGraph.tsx` imports from `vis-network/esnext` and `vis-data/esnext` on purpose. The `peer`/`umd` builds bundle a core-js `Set` whose instances expose no `Symbol.iterator`, which makes vis-network's transpiled private-field getters throw `... is not a function or its return value is not iterable` inside `new Network()`. The `esnext` builds use native `#private` fields, need no polyfills and shrink the graph chunk. Do not "tidy" these imports back to `vis-network`.
-
-12. **Text-transform and assertion strings:** `innerText` returns rendered text, so anything styled with `type-micro` (uppercase) reads as `MÁS CONECTADOS`. Compare UI strings case-insensitively when asserting on rendered output.
-
-13. **Lexical ranking: frequency weighting cannot replace the function-word filter.** BM25 IDF alone was measured on the demo library: `df` comes from the retrieval's own documents, so a grammatical word that happens to appear once (`sin`, df=1 of 45) weighs the maximum and makes an unrelated card the 3rd citation, while `una`/`como` still let a React lesson take 2nd place. `tokenizeQuery` decides WHAT is a candidate (closed class, Spanish); `computeLexicalIdf` decides how much each surviving content term weighs. Removing either half reopens the noise. Fusion compounds it: any lexical candidate gets most of its score from the normalized RRF term, so mere presence in the channel outranks a better-quality hit.
-
-14. **Chunk boundaries are offsets, not absolute positions.** `splitAtBoundary` receives the chunk's `cursor` and measures every candidate cut *inside* the window that starts there. Comparing the absolute index of a line break against half the absolute limit held trivially from the second fragment on, and the cut landed on the very break the overlap had just re-read: a 2.4 KB note of ~590-character paragraphs became 211 fragments of 11–80 characters (one vector and one citation each). Any change to the boundary rules keeps that relative measurement.
-
-15. **pytest's `-q` hides its own summary.** `pyproject.toml` sets `addopts = "--tb=short -q"`, and with `-q` pytest prints no `383 passed` line at all: `| tail -5` shows progress dots and reads like a run that reported nothing. Read the result with `-o addopts="" --tb=no` and keep the exit status (`pipefail` or `PIPESTATUS`). The shell also exports `PORT=0`, so pytest needs `env -u PORT`. Baseline at this commit: 459 backend tests, 1168 frontend tests in 120 files.
-
-19. **An error code is part of the error, never guessed from its message.** `get_http_exception(code, message, status_code)` takes the code the failure actually deserves, and the services carry it on the exception (`DomainError` in `core/errors.py`, subclassed as `NoteError` / `SessionError` / `ProgressError`). The blanket `except ValueError` it replaced told clients that a missing LESSON was `RESOURCE_NOT_FOUND`, and that a failed relation parse was a 404 on a note that existed; `POST /notes` with a bad anchor answered 400, which is the same lie in status form. A new failure mode gets its own exception class with its code and status, and an unclassified failure stays a 500 instead of being dressed as "not found".
-
-16. **Never re-add the anchor CHECK on `learning_session`.** `CHECK (scope <> 'resource' OR resource_id IS NOT NULL)` looks like a harmless integrity rule and is a data-loss bug: SQLite evaluates CHECK constraints on the internal UPDATE performed by `ON DELETE SET NULL`, so deleting a resource with a resource-scoped session fails with `CHECK constraint failed` — the material cannot be deleted and the history is not unlinked either. It is absent from `buildLearningSessionTableSql` (browser) and from the backend model/migration on purpose. Coherence of a DECLARED scope is validated on write and the EFFECTIVE scope is derived on read.
-
-17. **`learning_session` has two states that look contradictory and are not.** `finalized` is the formal close marker while `ended_at` is nullable and also written by the heartbeat. Any reader that presents "closed" activity filters on `finalized` AND `ended_at IS NOT NULL`; filtering on `finalized` alone turns one legal legacy row into a 500 for the whole dashboard (`RecentActivityItem.timestamp` is required).
-
-18. **One table definition per migration target.** `buildLearningSessionTableSql(tableName)` in `db/schema.ts` is the single source for `SCHEMA_SQL` and for the existing-database rebuild in `sqliteBridge.ts`, and the detector normalizes whitespace before comparing DDL. When the two copies were written separately, reformatting one made `hasSessionScopeChecks` return false forever and the table was rebuilt (and persisted) on every boot. Same shape as `buildPracticeWorkTableSql`.
-
-## File Map
-
+```bash
+cd frontend
+npm run build
+npm run preview:qa   # 127.0.0.1:4173, one terminal
+QA_URL=http://localhost:4173 npm run qa:visual   # another terminal
 ```
-CrossedArts/
-├── frontend/
-│   ├── public/sql-wasm.wasm          # SQLite WASM binary (critical)
-│   ├── src/
-│   │   ├── ai/aiService.ts           # AI provider orchestration
-│   │   ├── components/
-│   │   │   ├── common/               # ConfirmDialog, CommandPalette.ts, ThemeToggle
-│   │   │   ├── lesson/LessonWorkspace.tsx
-│   │   │   ├── ai/                   # AIAssistantDrawer, MarkdownMessage.ts
-│   │   │   ├── practice/PracticeWorkPanel.tsx  # Practice workspace
-│   │   │   ├── ui/                   # Shared primitives (Button, Badge, Panel)
-│   │   │   └── layout/Shell.tsx      # App shell
-│   │   ├── db/
-│   │   │   ├── dao.ts                # Fachada del acceso a datos local
-│   │   │   ├── dao/                  # Módulos por dominio (sessions, notes,
-│   │   │   │                         #   practiceWork, goals) + sqlRows/queries
-│   │   │   ├── schema.ts             # DDL (13 tablas)
-│   │   │   ├── sqliteBridge.ts       # WASM + IndexedDB bridge
-│   │   │   ├── exportImport.ts       # Binary/JSON backup
-│   │   │   └── seedDemo.ts           # Demo data
-│   │   ├── lib/
-│   │   │   ├── localEmbeddings/      # Transformers.js embeddings
-│   │   │   │                         #   + corpus.ts (frontera KnowledgeDocument)
-│   │   │   │                         #   + contentManifest.ts (hashes incrementales)
-│   │   │   ├── localLlm/             # WebLLM engine + runtime contract
-│   │   │   └── localRag/             # Hybrid retrieval
-│   │   ├── ai/
-│   │   │   ├── aiService.ts          # Orquestación + barrera anti-alucinación
-│   │   │   └── knowledge/            # KnowledgeDocument (frontera semántica)
-│   │   ├── pages/                    # Dashboard, Library, ReviewCenter, FocusToday,
-│   │   │                             # GoalsView, AnalyticsView, KnowledgeGraph, etc.
-│   │   ├── services/
-│   │   │   ├── sessionScope.ts       # Ámbitos de sesión (lesson/resource/global)
-│   │   │   ├── studySession.ts       # Session state machine
-│   │   │   ├── commandPalette.ts     # Ctrl+K palette logic
-│   │   │   ├── goals.ts              # Goal validation, progress, deadlines
-│   │   │   ├── analytics.ts          # Study/review analytics + streaks
-│   │   │   ├── focus.ts              # Deterministic "what now" plan
-│   │   │   ├── graphExploration.ts   # Graph filters + structural analytics
-│   │   │   └── localMediaService.ts  # File System Access API
-│   │   └── hooks/                    # useTheme, useCommandPaletteHotkey, useGoalProgress
-│   ├── scripts/visual-qa.mjs         # Playwright visual/responsive QA (optional)
-│   └── tests/                        # 120 test files, 1168 tests
-├── backend/
-│   ├── alembic/                      # Database migrations
-│   ├── app/
-│   │   ├── api/                      # FastAPI routers
-│   │   ├── core/                     # Config, database, security
-│   │   ├── models/                   # SQLAlchemy ORM
-│   │   ├── schemas/                  # Pydantic models
-│   │   └── services/                 # Ingestion, embeddings, LLM
-│   └── tests/                        # Backend test suite
-└── .github/workflows/deploy.yml     # CI/CD pipeline
-```
+
+`npm run qa:embeddings` is an opt-in local smoke test (real model download,
+never part of CI).
+
+## 16. Git hygiene
+
+- Never commit agent logs, plans or working diaries: `.gitignore` covers
+  `.agents/`, `.omg/`, `.opencode/`, `PLAN.md`, `HANDOFF.md` and
+  `docs/PROGRESS.md` (internal documents live only in local copies; GitHub
+  shows the public face — README, ABOUT, product docs).
+  Enforcement: `.gitignore` itself (`git check-ignore` confirms a rule
+  bites); the rest is **discipline only**.
+- One task, one `feat` branch, one PR. Merging and deleting the branch are
+  decided case by case with the project owner, even when CI is green.
+  Enforcement: **discipline only** (workflow agreement).
+
+## 17. Pitfalls that cost real debugging time
+
+1. **Chunk boundaries are offsets, not absolute positions.**
+   `splitAtBoundary` measures candidate cuts inside the window that starts
+   at the chunk's `cursor`; comparing absolute indices collapsed long notes
+   into hundreds of degenerate fragments.
+   Enforcement: `frontend/tests/semantic_corpus_manifest.test.ts` and
+   `frontend/tests/p2-bounded-retrieval.test.ts`.
+2. **Lexical ranking needs both halves.** `tokenizeQuery` decides what is a
+   candidate (closed-class Spanish function words are filtered out);
+   `computeLexicalIdf` (BM25 IDF over the retrieval's own documents)
+   decides how much each surviving term weighs. Removing either half
+   reopens the noise: a rare grammatical word outranks real content.
+   Enforcement: `frontend/tests/rag-lexical-idf.test.ts`.
+3. **vis-network stays on the `esnext` build.** `KnowledgeGraph.tsx`
+   imports `vis-network/esnext` and `vis-data/esnext` on purpose: the
+   `peer`/`umd` builds bundle a core-js `Set` without `Symbol.iterator`,
+   which breaks `new Network()`. Do not "tidy" these imports back.
+   Enforcement: **discipline only**.
+4. **SQLite WASM filename.** sql.js expects `sql-wasm-browser.wasm`; the
+   project deploys `sql-wasm.wasm` (identical binary) and `locateFile`
+   normalises the name against `document.baseURI`.
+   Enforcement: `frontend/tests/sqlite_wasm_url.test.ts`.
+5. **Node.js imports in the bridge.** `node:fs`/`node:path` in
+   `sqliteBridge.ts` serve the test environment only, guarded by
+   `typeof window === 'undefined'`. Enforcement: the frontend suite runs
+   under Node while the build targets the browser; both are in CI
+   (`.github/workflows/ci.yml`, Frontend checks).
