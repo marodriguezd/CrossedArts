@@ -3,6 +3,11 @@
   "version": "0.9.3",
   "description": "CrossedArts - Local-first Learning Operating System Web App",
   "scripts": {
+    "gauntlet": "node scripts/gauntlet.mjs",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"scripts/**/*.{mjs,ts}\" vite.config.ts tailwind.config.js capacitor.config.ts tsconfig.json package.json .prettierrc.json .oxlintrc.json",
+    "format:check": "node scripts/check-format.mjs",
+    "lint": "oxlint src tests scripts --deny-warnings",
+    "check:versions": "node scripts/check-versions.mjs",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "dev": "vite",
@@ -66,8 +71,10 @@
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.6.1",
     "fake-indexeddb": "6.0.1",
+    "oxlint": "^1.97.0",
     "playwright": "^1.63.0",
     "postcss": "^8.5.28",
+    "prettier": "^3.10.2",
     "tailwindcss": "^3.4.19",
     "typescript": "^7.0.2",
     "vite": "^5.4.21"
