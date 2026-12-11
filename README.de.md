@@ -88,7 +88,7 @@ CrossedArts trackt mehrere verschiedene Dinge, die alle „Fortschritt" heißen.
 - **Lokale KI-Hardware:** WebGPU-fähige GPU für lokale LLM-Inferenz empfohlen. CPU-Fallback ist verfügbar, aber langsamer.
 - **Erster Download:** Die erste Nutzung lokaler KI erfordert das Herunterladen von Modellgewichten; das Embedding-Modell wird bei Bedarf abgerufen und vom Browser gecacht.
 - **Mediensicherung:** Lokale Mediendateien sind nicht in SQLite-Sicherungen enthalten. Nur die Datenbank wird gesichert; Medien müssen nach Wiederherstellung neu verlinkt werden.
-- **Keine automatische Synchronisierung:** Multi-Geräte-Synchronisierung ist nicht eingebaut. Export/Import ist der manuelle Übertragungsmechanismus.
+- **Keine Cloud-Synchronisierung:** Es gibt keine Cloud-Synchronisierung. Die Nutzung auf mehreren Geräten läuft über den lokalen Tauri-Hub im eigenen Netzwerk oder per manuellem Export/Import.
 - **Einzelanwender:** Keine Mehranwenderunterstützung oder Authentifizierung.
 
 ## Schnellstart

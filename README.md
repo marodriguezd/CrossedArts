@@ -88,7 +88,7 @@ CrossedArts tracks several different things that are all called "progress". They
 - **Local AI hardware:** WebGPU-capable GPU recommended for local LLM inference. CPU fallback is available but slower.
 - **First download:** Initial use of local AI requires downloading model weights; the embedding model is fetched on demand and cached by the browser.
 - **Media backup:** Local media files are not included in SQLite backups. Only the database is backed up; media must be re-linked after restore.
-- **No automatic sync:** Multi-device synchronization is not built-in. Export/import is the manual transfer mechanism.
+- **No cloud sync:** There is no cloud synchronization. Multi-device use works through the local Tauri hub on your own network, or by manual export/import.
 - **Single-user:** No multi-user support or authentication.
 
 ## Quick Start

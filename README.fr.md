@@ -88,7 +88,7 @@ CrossedArts suit plusieurs choses différentes toutes appelées « progression �
 - **Matériel IA local :** GPU compatible WebGPU recommandé pour l'inférence LLM locale. Le repli CPU existe mais est plus lent.
 - **Premier téléchargement :** la première utilisation de l'IA locale requiert le téléchargement des poids du modèle ; le modèle d'embedding est récupéré à la demande et mis en cache par le navigateur.
 - **Sauvegarde médias :** les fichiers médias locaux ne sont pas inclus dans les sauvegardes SQLite. Seule la base est sauvegardée ; les médias doivent être re-liés après restauration.
-- **Pas de synchro auto :** la synchronisation multi-appareils n'est pas intégrée. L'export/import est le mécanisme de transfert manuel.
+- **Pas de synchro cloud :** aucune synchronisation dans le cloud. L'usage multi-appareils passe par le hub Tauri local sur votre propre réseau, ou par export/import manuel.
 - **Mono-utilisateur :** pas de support multi-utilisateur ni d'authentification.
 
 ## Démarrage rapide
