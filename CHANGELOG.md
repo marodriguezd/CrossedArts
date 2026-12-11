@@ -5,6 +5,26 @@ All notable changes to CrossedArts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.3] - 2026-12-11
+
+### Added
+- **Demo Data Lifecycle**: Demo preset content is now tracked in a demo manifest and visibly badged as "Demo" on resource cards in the Library and Dashboard, so sample data is never mistaken for your own.
+- **Selective Demo Removal**: A "Remove demo data" action deletes only the rows a demo preset created, in a foreign-key-safe order, leaving user data untouched; databases that already contained demo data are retro-marked by matching the preset contents on open and on import.
+- **AI Tutor Demo Fallback**: When the tutor is set to Gemini without an API key or proxy, the AI drawer offers a dismissible one-click switch to the built-in demo provider instead of failing silently.
+
+### Changed
+- **Demo Loading Always Confirms**: Loading a demo preset now always asks for confirmation first — the existing-data check counts every data table, so notes-only or cards-only workspaces can no longer be replaced without warning.
+
+### Fixed
+- **Demo Session Dates**: Demo study sessions are now dated across the previous week instead of today, so sample data no longer fabricates today's activity or streaks.
+
+### Security
+- **Hub Host-Only Destructive Operations**: In hub mode, paired clients can no longer load demo presets or reset the database on the host PC; those destructive operations are restricted to the host.
+
+### Maintenance
+- **Node 24 Requirement**: The frontend now requires Node >= 24 (`engines`), and the CI, Pages deploy and visual QA workflows all run on Node 24, matching the Capacitor CLI requirement that previously broke the Android release build.
+- **Public Documentation Cleanup**: `docs/PROGRESS.md` (progress semantics spec) moved to a local-only internal document and is git-ignored; AGENTS.md, ABOUT.md and the READMEs were brought up to date, including the synchronization limitation — no cloud sync; multi-device works through the local Tauri hub or manual export/import.
+
 ## [1.0.1] - 2026-10-07
 
 ### Security
