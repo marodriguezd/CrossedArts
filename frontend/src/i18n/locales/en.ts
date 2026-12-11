@@ -1270,7 +1270,7 @@ export const en = {
   'settings.llm.modelLlama1b': 'Llama 3.2 1B Instruct (Recommended ES/Multilingual · ~880 MB)',
   'settings.llm.modelLlama3b': 'Llama 3.2 3B Instruct (High accuracy ES · ~2.1 GB)',
   'settings.llm.modelQwen': 'Qwen 2.5 1.5B Instruct (Reasoning / Code · ~1.1 GB)',
-  'settings.llm.modelSmol': 'SmolLM2 360M (Ultrasonic · ~380 MB)',
+  'settings.llm.modelSmol': 'SmolLM2 360M (Ultralight · ~380 MB)',
   'settings.llm.ollamaModel': 'Ollama model',
   'settings.llm.ollamaUrl': 'Ollama URL',
   'settings.llm.openaiKeyLabel': 'OpenAI API key',
