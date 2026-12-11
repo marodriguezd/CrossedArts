@@ -45,7 +45,8 @@ export function getDatabaseTables(): string[] {
     'knowledge_connection',
     'practice_work',
     'learning_goal',
-    'media_asset'
+    'media_asset',
+    'demo_manifest'
   ];
 }
 

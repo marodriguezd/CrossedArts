@@ -71,6 +71,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   const [contextNotice, setContextNotice] = useState<string | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState<LocalAiStatus>(localAiRuntime.getStatus());
   const [consentDismissed, setConsentDismissed] = useState(false);
+  const [demoOfferDismissed, setDemoOfferDismissed] = useState(false);
   const [currentSettings, setCurrentSettings] = useState<AISettings>(aiService.getSettings());
   const [gpuReport, setGpuReport] = useState<WebGPUCapabilityReport | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -318,6 +319,39 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
           <X size={18} aria-hidden="true" />
         </button>
       </div>
+
+      {currentSettings.provider === 'gemini' &&
+        !currentSettings.apiKey.trim() &&
+        !(currentSettings.geminiProxyUrl || '').trim() &&
+        !demoOfferDismissed && (
+          <div
+            data-testid="ai-drawer-no-key-notice"
+            className="flex items-center justify-between gap-2 border-b border-line bg-warning-soft px-4 py-2 text-micro"
+            role="status"
+          >
+            <div className="flex min-w-0 items-center gap-1.5 text-muted">
+              <AlertCircle size={12} className="shrink-0 text-warning" aria-hidden="true" />
+              <span>{t('ai.noKeyNotice')}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => aiService.saveSettings({ ...currentSettings, provider: 'demo' })}
+                className="flex min-h-[44px] items-center px-1 font-medium text-accent hover:underline focus-visible:underline"
+              >
+                {t('ai.useDemoProvider')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDemoOfferDismissed(true)}
+                aria-label={t('shell.closeNav')}
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-1.5 text-faint transition hover:bg-canvas hover:text-ink"
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
 
       {currentSettings.provider === 'local' && gpuReport && gpuReport.state !== 'supported' && (
         <div

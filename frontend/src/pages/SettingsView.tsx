@@ -596,6 +596,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         lastExported={lastExported}
         dbFeedback={dbFeedback}
         onOpenResetConfirm={() => setIsResetConfirmOpen(true)}
+        canResetDatabase={platformAdapter.supportsDatabaseReset()}
         isResetConfirmOpen={isResetConfirmOpen}
         onCloseResetConfirm={() => setIsResetConfirmOpen(false)}
         onExecuteResetClean={executeResetClean}

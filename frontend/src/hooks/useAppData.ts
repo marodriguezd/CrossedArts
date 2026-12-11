@@ -17,6 +17,13 @@ export interface AppDataState {
   practiceWork: PracticeWork[];
   recentSessions: LearningSession[];
   goals: LearningGoal[];
+  /** Ids de learning_resource marcados como demo en demo_manifest (distintivo). */
+  demoResourceIds: string[];
+  /** Todos los ids demo de cualquier tabla (galería del Dashboard). */
+  demoItemIds: string[];
+  hasDemoData: boolean;
+  /** Cualquier dato en cualquier tabla: condición de confirmación de presets. */
+  hasAnyData: boolean;
   /** Monotonic counter of successful refreshes: views deriving query-backed data outside
    * refreshData (goal minutes) use it as their refetch signal. */
   dataVersion: number;
@@ -39,6 +46,10 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
   const [practiceWork, setPracticeWork] = useState<PracticeWork[]>([]);
   const [recentSessions, setRecentSessions] = useState<LearningSession[]>([]);
   const [goals, setGoals] = useState<LearningGoal[]>([]);
+  const [demoResourceIds, setDemoResourceIds] = useState<string[]>([]);
+  const [demoItemIds, setDemoItemIds] = useState<string[]>([]);
+  const [hasDemoData, setHasDemoData] = useState(false);
+  const [hasAnyData, setHasAnyData] = useState(false);
   const [dataVersion, setDataVersion] = useState(0);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
@@ -46,7 +57,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     try {
       // ensureFresh() reloads in-memory state BEFORE reading if another tab persisted newer.
       await platformAdapter.ensureFresh();
-      const [k, c, b, f, n, s, r, pw, g] = await Promise.all([
+      const [k, c, b, f, n, s, r, pw, g, demoRes, demoItems, demoPresent, anyData] = await Promise.all([
         dao.getKPIs(),
         dao.getCourses(),
         dao.getBooks(),
@@ -55,7 +66,11 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
         dao.getRecentStudySessions(4),
         dao.getLearningResources(),
         dao.getAllPracticeWork(),
-        dao.getGoals()
+        dao.getGoals(),
+        dao.getDemoResourceIds(),
+        dao.getDemoItemIds(),
+        dao.hasDemoData(),
+        dao.hasAnyData()
       ]);
       setKpis(k);
       setCourses(c);
@@ -66,6 +81,10 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
       setResources(r);
       setPracticeWork(pw);
       setGoals(g);
+      setDemoResourceIds(demoRes);
+      setDemoItemIds(demoItems);
+      setHasDemoData(demoPresent);
+      setHasAnyData(anyData);
       // Only a successful refresh advances the version.
       setDataVersion(v => v + 1);
 
@@ -140,6 +159,10 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     practiceWork,
     recentSessions,
     goals,
+    demoResourceIds,
+    demoItemIds,
+    hasDemoData,
+    hasAnyData,
     dataVersion,
     selectedCourse,
     refreshData,

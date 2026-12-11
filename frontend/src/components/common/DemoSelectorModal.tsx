@@ -4,6 +4,7 @@ import {
   Brain,
   BookOpen,
   Trash2,
+  Eraser,
   X,
   CheckCircle2,
   AlertTriangle,
@@ -20,7 +21,9 @@ export interface DemoSelectorModalProps {
   onClose: () => void;
   onSelectPreset: (presetId: DemoPresetId) => Promise<void>;
   onResetClean: () => Promise<void>;
+  onRemoveDemoData?: () => Promise<void>;
   hasExistingData?: boolean;
+  hasDemoData?: boolean;
 }
 
 const PRESET_ICONS: Record<DemoPresetId, React.ReactNode> = {
@@ -34,11 +37,14 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
   onClose,
   onSelectPreset,
   onResetClean,
+  onRemoveDemoData,
   hasExistingData = false,
+  hasDemoData = false,
 }) => {
   const { t } = useLanguage();
   const [selectedPresetToLoad, setSelectedPresetToLoad] = useState<DemoPresetId | null>(null);
   const [isCleanConfirmOpen, setIsCleanConfirmOpen] = useState(false);
+  const [isRemoveDemoConfirmOpen, setIsRemoveDemoConfirmOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -70,6 +76,21 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
       setFeedback(null);
       await onResetClean();
       setIsCleanConfirmOpen(false);
+      onClose();
+    } catch (err: any) {
+      setFeedback({ type: 'error', text: err?.message || 'Error' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const executeRemoveDemo = async () => {
+    if (!onRemoveDemoData) return;
+    try {
+      setIsLoading(true);
+      setFeedback(null);
+      await onRemoveDemoData();
+      setIsRemoveDemoConfirmOpen(false);
       onClose();
     } catch (err: any) {
       setFeedback({ type: 'error', text: err?.message || 'Error' });
@@ -158,6 +179,29 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
             ))}
           </div>
 
+          {hasDemoData && onRemoveDemoData && (
+            <div className="rounded-xl border border-accent/30 bg-accent-soft/40 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-accent">
+                  <Eraser size={16} aria-hidden="true" />
+                </span>
+                <div>
+                  <h4 className="type-section text-sm text-ink">{t('presets.removeDemoTitle')}</h4>
+                  <p className="type-secondary text-xs">{t('presets.removeDemoDesc')}</p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-[44px] w-full shrink-0 justify-center sm:w-auto"
+                disabled={isLoading}
+                onClick={() => setIsRemoveDemoConfirmOpen(true)}
+              >
+                {t('presets.removeDemoAction')}
+              </Button>
+            </div>
+          )}
+
           <div className="rounded-xl border border-line/80 bg-surface p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-muted">
@@ -201,6 +245,15 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
         confirmLabel={t('presets.cleanAction')}
         onCancel={() => setIsCleanConfirmOpen(false)}
         onConfirm={() => void executeClean()}
+      />
+
+      <ConfirmDialog
+        isOpen={isRemoveDemoConfirmOpen}
+        title={t('presets.removeDemoConfirmTitle')}
+        consequence={t('presets.removeDemoConfirmConsequence')}
+        confirmLabel={t('presets.removeDemoAction')}
+        onCancel={() => setIsRemoveDemoConfirmOpen(false)}
+        onConfirm={() => void executeRemoveDemo()}
       />
     </>
   );
