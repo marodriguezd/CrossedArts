@@ -89,7 +89,7 @@ CrossedArts registra varias cosas que se llaman "progreso". Nunca se mezclan en 
 - **Hardware de IA local:** Se recomienda GPU con soporte WebGPU para inferencia LLM local. La CPU está disponible como alternativa más lenta.
 - **Primera descarga:** El uso inicial de IA local requiere descargar los pesos del modelo (~135 MB para embeddings).
 - **Copia de seguridad de medios:** Los archivos de medios locales no se incluyen en las copias de seguridad SQLite. Solo se respalda la base de datos; los medios deben revincularse tras restaurar.
-- **Sin sincronización automática:** La sincronización entre múltiples dispositivos no está integrada. La exportación/importación es el mecanismo de transferencia manual.
+- **Sin sincronización en la nube:** No hay sincronización en la nube. El uso en varios dispositivos funciona mediante el hub local de Tauri en tu propia red, o por exportación/importación manual.
 - **Un solo usuario:** Sin soporte multiusuario ni autenticación.
 
 ## Inicio Rápido

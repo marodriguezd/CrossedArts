@@ -88,7 +88,7 @@ CrossedArts traccia diverse cose tutte chiamate "avanzamento". Non sono mai mesc
 - **Hardware IA locale:** GPU compatibile WebGPU raccomandata per l'inferenza LLM locale. Il fallback CPU esiste ma è più lento.
 - **Primo download:** il primo uso dell'IA locale richiede il download dei pesi del modello; il modello embedding è recuperato su domanda e cachato dal browser.
 - **Backup media:** i file media locali non sono inclusi nei backup SQLite. Solo il database è salvato; i media vanno ricollegati dopo il ripristino.
-- **Nessuna sync automatica:** la sincronizzazione multi-dispositivo non è integrata. Export/import è il meccanismo di trasferimento manuale.
+- **Nessuna sync cloud:** non esiste sincronizzazione cloud. L'uso su più dispositivi avviene tramite l'hub Tauri locale sulla propria rete, o con export/import manuale.
 - **Mono-utente:** nessun supporto multi-utente né autenticazione.
 
 ## Avvio rapido
