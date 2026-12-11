@@ -35,6 +35,8 @@ interface LibraryProps {
   onOpenConcept?: (conceptId: string) => void;
   onOpenGoals?: (goalId?: string) => void;
   onOpenDemoSelector?: () => void;
+  /** Ids de learning_resource marcados como demo en demo_manifest. */
+  demoResourceIds?: string[];
 }
 
 export const Library: React.FC<LibraryProps> = ({ 
@@ -54,8 +56,10 @@ export const Library: React.FC<LibraryProps> = ({
   onOpenConcept,
   onOpenGoals,
   onOpenDemoSelector,
+  demoResourceIds = [],
 }) => {
   const { t } = useLanguage();
+  const demoResourceIdSet = new Set(demoResourceIds);
   const [filter, setFilter] = useState<'all' | 'courses' | 'books'>('all');
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -703,6 +707,7 @@ export const Library: React.FC<LibraryProps> = ({
         courses={courses}
         onOpenResource={onOpenResource}
         onStudyResource={onStudyResource}
+        demoResourceIds={demoResourceIds}
       />
 
       {(filter === 'all' || filter === 'courses') && (
@@ -743,6 +748,11 @@ export const Library: React.FC<LibraryProps> = ({
                     <span className="absolute right-2 top-2">
                       <Badge tone="neutral">{course.difficulty}</Badge>
                     </span>
+                    {demoResourceIdSet.has(course.id) && (
+                      <span className="absolute left-2 top-2">
+                        <Badge tone="accent">{t('demo.badge')}</Badge>
+                      </span>
+                    )}
                   </span>
                   <span className="flex flex-1 flex-col p-4">
                     <span className="type-item line-clamp-1 text-ink group-hover:text-accent">{course.title}</span>
@@ -784,7 +794,10 @@ export const Library: React.FC<LibraryProps> = ({
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="type-micro">{book.category}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="type-micro">{book.category}</span>
+                        {demoResourceIdSet.has(book.id) && <Badge tone="accent">{t('demo.badge')}</Badge>}
+                      </span>
                       <button
                         onClick={() => handleStartEdit(book)}
                         className="min-h-[28px] py-1 text-meta text-muted underline underline-offset-2 hover:text-ink"

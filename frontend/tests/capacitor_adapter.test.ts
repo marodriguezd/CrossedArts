@@ -175,6 +175,8 @@ function stubAdapter(
     resetDemo: async () => undefined,
     loadDemoPreset: async () => undefined,
     resetClean: async () => undefined,
+    removeDemoData: async () => undefined,
+    supportsDatabaseReset: () => true,
     exportPersistedRecovery: async () => 'stub-recovery.sqlite',
     getDatabaseForRecovery: () => handle,
     supportsDirectoryPick: () => true,

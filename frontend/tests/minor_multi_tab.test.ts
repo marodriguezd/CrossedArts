@@ -340,7 +340,7 @@ test('I6.5 reloadFromPeerRevision verifica integridad y esquema, y ya no traga e
 
   assert.match(body, /PRAGMA quick_check/, 'La recarga ejecuta quick_check antes de adoptar');
   assert.match(body, /this\.validateDatabaseSchema\(reloaded\)/, 'La recarga valida el esquema antes de adoptar');
-  assert.match(body, /this\.applyMigrationsAndCompleteSchema\(reloaded\)/, 'La recarga sigue migrando el snapshot del par');
+  assert.match(body, /this\.applyMigrationsAndCompleteSchema\(reloaded, this\.getPresetRowIdIndex\(SQL\)\)/, 'La recarga sigue migrando el snapshot del par (con retro-marca demo)');
   assert.doesNotMatch(
     body,
     /console\.warn\('\[CrossedArts Storage\] Advertencia durante migración/,

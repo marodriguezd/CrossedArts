@@ -25,6 +25,8 @@ export interface GalleryItem {
   progressSource?: GalleryProgressSource;
   status?: ResourceStatus;
   meta?: string;
+  /** La fila viene de un preset demo (demo_manifest): la tarjeta lo dice. */
+  isDemo?: boolean;
 }
 
 export const ARTIFACT_KIND_LABELS: Record<ArtifactKind, string> = {

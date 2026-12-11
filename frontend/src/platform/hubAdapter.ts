@@ -5,8 +5,6 @@ import type { Database, SqlJsStatic } from 'sql.js';
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
-import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL } from '../db/schema.ts';
-import { getDemoPresetSql } from '../db/demoPresets.ts';
 import { isValidSqliteBuffer } from '../db/sqliteBridge.ts';
 import { deployedSqliteWasmFilename, resolveSqliteWasmUrl } from '../db/sqliteWasmUrl.ts';
 import {
@@ -51,12 +49,6 @@ function defaultTokenStorage(): HubTokenStorage {
     }
   };
 }
-
-const HUB_FRESH_SQL = [
-  SCHEMA_SQL,
-  KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL,
-  'CREATE INDEX IF NOT EXISTS idx_flashcard_lesson ON flashcard(lesson_id);'
-].join('\n');
 
 let adapterLang: LanguageCode = resolveAppLanguage();
 
@@ -326,29 +318,34 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     return this.serverRevision;
   }
 
-  public async resetDemo(presetId: DemoPresetId = 'full'): Promise<void> {
-    await this.replaceWithSql(`${HUB_FRESH_SQL}\n${getDemoPresetSql(presetId)}`);
+  // Operaciones destructivas sobre la base: SOLO el anfitrión. Un cliente
+  // emparejado no puede cargar presets, quitar la demo ni vaciar la base del
+  // PC: la base no es suya. El rechazo es explícito (nunca un no-op silencioso)
+  // y la UI además oculta las acciones vía supportsDatabaseReset(). El
+  // anfitrión las conserva en su TauriAdapter/WebAdapter locales; el protocolo
+  // del hub no cambia: el reemplazo genérico sigue existiendo para import.
+  private assertHostDatabaseReset(): never {
+    throw new Error(translateKey(adapterLang, 'db.hostOnlyReset'));
   }
 
-  public async loadDemoPreset(presetId: DemoPresetId = 'full'): Promise<void> {
-    return this.resetDemo(presetId);
+  public async resetDemo(_presetId: DemoPresetId = 'full'): Promise<void> {
+    this.assertHostDatabaseReset();
+  }
+
+  public async loadDemoPreset(_presetId: DemoPresetId = 'full'): Promise<void> {
+    this.assertHostDatabaseReset();
   }
 
   public async resetClean(): Promise<void> {
-    await this.replaceWithSql(HUB_FRESH_SQL);
+    this.assertHostDatabaseReset();
   }
 
-  private async replaceWithSql(sql: string): Promise<void> {
-    const token = this.storage.getItem(HUB_TOKEN_STORAGE_KEY);
-    if (!token) {
-      throw new DatabaseInitializationError(hubPairingFailure('No hub token stored.'));
-    }
-    const SQL = await this.loadSqlJs();
-    const candidate = new SQL.Database();
-    candidate.run('PRAGMA foreign_keys = ON;');
-    candidate.run(sql);
-    const bytes = candidate.export();
-    await this.postAndAdopt(candidate, token, bytes);
+  public async removeDemoData(): Promise<void> {
+    this.assertHostDatabaseReset();
+  }
+
+  public supportsDatabaseReset(): boolean {
+    return false;
   }
 
   public async exportPersistedRecovery(): Promise<string | null> {

@@ -44,7 +44,10 @@ export const MERGE_TABLE_ORDER: readonly string[] = [
   'practice_work',
   'learning_goal',
   'learning_session',
-  'knowledge_connection'
+  'knowledge_connection',
+  // Sin claves foráneas (apunta a filas por id, sin FK declarada): puede ir al
+  // final sin romper el orden seguro de inserción.
+  'demo_manifest'
 ] as const;
 
 export interface MergeConflict {
@@ -246,6 +249,11 @@ export function mergeRowSignature(table: string, row: MergeRow): string | null {
         p(row.title), p(row.description), p(row.kind), p(row.resource_id),
         p(row.target_value), p(row.target_date), p(row.status), p(row.completed_at)
       ]);
+    case 'demo_manifest':
+      // La fila ES el par (tabla, fila): su contenido completo es la firma.
+      // Sin este caso la firma sería null y todo manifiesto compartido se
+      // planificaría como conflicto fantasma en cada fusión de backups.
+      return contentSignature([p(row.table_name), p(row.row_id)]);
     default:
       return null;
   }
