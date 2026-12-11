@@ -69,7 +69,7 @@ export function fuseRankedCandidates(input: {
   semanticRanked: RankedSemanticMatch[];
   weights?: { lexical?: number; semantic?: number; rrf?: number };
 }): { candidates: FusedCandidate[]; semanticRanks: Set<string>; lexicalRanks: Set<string> } {
-  const weights = { ...DEFAULT_FUSION_WEIGHTS, ...(input.weights || {}) };
+  const weights = { ...DEFAULT_FUSION_WEIGHTS, ...input.weights };
   const { lexicalCandidates, lexicalRanked, semanticRanked } = input;
 
   const mergedMap = new Map<string, FusedCandidate>();
