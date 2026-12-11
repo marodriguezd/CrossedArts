@@ -9,7 +9,7 @@ CrossedArts stores all learning data on the user's device. The canonical databas
 - Full data ownership with standard SQLite export/import
 - No vendor lock-in or subscription dependency
 
-The trade-off is that multi-device synchronization is not automatic. Users who need it must export and import their database manually.
+The trade-off is that multi-device synchronization is not automatic. Users who need it can run the Tauri desktop app as a local-network hub for their other devices, or export and import their database manually.
 
 ## Architecture Decisions
 
@@ -84,7 +84,7 @@ CrossedArts is explicitly **not**:
 
 - A cloud-sync platform (no automatic multi-device synchronization)
 - A collaborative tool (no multi-user support, no shared workspaces)
-- A mobile app (browser-only, no native iOS/Android apps)
+- A separate native mobile codebase (the same web application runs in the browser, in the Tauri desktop shell and in the Capacitor mobile shell)
 - An adaptive learning system (no recommendation algorithms or learning path optimization)
 - A content authoring platform (no WYSIWYG editor, no video creation)
 - A replacement for formal education accreditation
