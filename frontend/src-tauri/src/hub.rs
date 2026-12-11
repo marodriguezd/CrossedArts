@@ -644,9 +644,11 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(parsed["rootName"], "media");
         let files = parsed["files"].as_array().unwrap();
-        assert!(files.iter().any(|f| f["relativePath"] == "Curso 01/intro.mp4"
-            && f["name"] == "intro.mp4"
-            && f["kind"] == "file"));
+        assert!(files
+            .iter()
+            .any(|f| f["relativePath"] == "Curso 01/intro.mp4"
+                && f["name"] == "intro.mp4"
+                && f["kind"] == "file"));
         assert!(files
             .iter()
             .any(|f| f["relativePath"] == "Curso 01" && f["kind"] == "directory"));
@@ -668,12 +670,8 @@ mod tests {
         assert_eq!(headers[header::CONTENT_TYPE], "video/mp4");
 
         // The Bearer header works too (fetch clients).
-        let (status, _, body) = get(
-            &router,
-            "/api/media/file/Curso%2001/intro.mp4",
-            &bearer(),
-        )
-        .await;
+        let (status, _, body) =
+            get(&router, "/api/media/file/Curso%2001/intro.mp4", &bearer()).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body.as_ref(), b"0123456789");
         let _ = fs::remove_dir_all(&base);
@@ -685,7 +683,8 @@ mod tests {
         let router = media_router(test_hub(Some(root)));
         let uri = format!("/api/media/file/Curso%2001/intro.mp4?token={TEST_TOKEN}");
 
-        let (status, headers, body) = get(&router, &uri, &[("range", "bytes=2-5".to_string())]).await;
+        let (status, headers, body) =
+            get(&router, &uri, &[("range", "bytes=2-5".to_string())]).await;
         assert_eq!(status, StatusCode::PARTIAL_CONTENT);
         assert_eq!(headers[header::CONTENT_RANGE], "bytes 2-5/10");
         assert_eq!(headers[header::ACCEPT_RANGES], "bytes");
@@ -708,7 +707,10 @@ mod tests {
         ] {
             let (status, _, body) = get(&router, &uri, &[]).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "uri: {uri}");
-            assert!(!body.as_ref().windows(5).any(|w| w == b"fuera"), "uri: {uri}");
+            assert!(
+                !body.as_ref().windows(5).any(|w| w == b"fuera"),
+                "uri: {uri}"
+            );
         }
         let _ = fs::remove_dir_all(&base);
     }

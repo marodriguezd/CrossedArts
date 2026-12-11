@@ -397,12 +397,10 @@ pub fn db_reset(
             }
         }
     })();
-    if let Err(e) = result {
-        // Leave the (empty, schema-less) file behind; the next db_init
-        // treats a zero-statement file as fresh only if it is empty, so
-        // surface the error and let the caller retry the reset.
-        return Err(e);
-    }
+    // Leave the (empty, schema-less) file behind; the next db_init
+    // treats a zero-statement file as fresh only if it is empty, so
+    // surface the error and let the caller retry the reset.
+    result?;
     *guard = Some(conn);
     drop(guard);
     let revision = bump_revision(&hub)?;
