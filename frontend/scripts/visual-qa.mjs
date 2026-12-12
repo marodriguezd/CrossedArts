@@ -291,7 +291,7 @@ async function run() {
 
     await page.goto(BASE, { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(1200);
-    await checkView(page, `${vp}-dashboard`, { expectHeadings: ['Dashboard', 'Continúa aprendizaje', 'Accesos rápidos'] });
+    await checkView(page, `${vp}-dashboard`, { expectHeadings: ['Dashboard', 'Continúa aprendiendo', 'Accesos rápidos'] });
 
     await gotoTab(page, 'Hoy');
     await checkView(page, `${vp}-focus`, { expectHeadings: ['Hoy', 'Qué hacer ahora', 'Estudiado recientemente'] });
