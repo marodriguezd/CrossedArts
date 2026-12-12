@@ -1267,7 +1267,7 @@ export const es: Record<LocaleKey, string> = {
   'settings.llm.modelLlama1b': 'Llama 3.2 1B Instruct (Recomendado ES/Multilingüe · ~880 MB)',
   'settings.llm.modelLlama3b': 'Llama 3.2 3B Instruct (Alta precisión ES · ~2.1 GB)',
   'settings.llm.modelQwen': 'Qwen 2.5 1.5B Instruct (Razonamiento / Código · ~1.1 GB)',
-  'settings.llm.modelSmol': 'SmolLM2 360M (Ultrasónico · ~380 MB)',
+  'settings.llm.modelSmol': 'SmolLM2 360M (Ultraligero · ~380 MB)',
   'settings.llm.ollamaModel': 'Modelo de Ollama',
   'settings.llm.ollamaUrl': 'URL de Ollama',
   'settings.llm.openaiKeyLabel': 'Clave de API de OpenAI',
