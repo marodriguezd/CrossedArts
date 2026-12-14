@@ -26,26 +26,20 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: "pip"
-          cache-dependency-path: backend/requirements.lock
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install Backend Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements.lock
+        run: uv sync --locked --project backend --python 3.11
 
       - name: Lint Backend (Ruff)
-        run: python -m ruff check backend/app
+        run: uv run --project backend ruff check backend/app
 
       - name: Typecheck Backend (Mypy)
-        run: PYTHONPATH=. python -m mypy backend/app
+        run: PYTHONPATH=. uv run --project backend mypy backend/app
 
       - name: Run Backend Pytest Suite
-        run: PYTHONPATH=. pytest backend/tests -q
+        run: PYTHONPATH=. uv run --project backend pytest backend/tests -q
 
   build-frontend:
     name: Frontend Quality & Build

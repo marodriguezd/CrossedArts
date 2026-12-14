@@ -13,6 +13,7 @@
  *   - src-tauri/Cargo.lock               [[package]] crossedarts version
  *   - android/app/build.gradle           versionName
  *   - android/app/build.gradle           versionCode = 9000 + patch (serie 0.9.x)
+ *   - ../backend/pyproject.toml          [project] version
  *
  * Identidad (deben ser EXPECTED_ID):
  *   - src-tauri/tauri.conf.json          "identifier"
@@ -62,6 +63,10 @@ check('Cargo.lock [[package]] crossedarts version', lockBlock, version);
 const gradle = read('android/app/build.gradle');
 const versionName = gradle.match(/versionName\s+"([^"]+)"/)?.[1];
 check('build.gradle versionName', versionName, version);
+
+const backendPyproject = read('../backend/pyproject.toml');
+const backendVersion = backendPyproject.match(/\[project\][\s\S]*?^version\s*=\s*"([^"]+)"/m)?.[1];
+check('backend/pyproject.toml [project] version', backendVersion, version);
 
 // versionCode: regla documentada de la serie 0.9.x → 9000 + patch.
 const versionCode = gradle.match(/versionCode\s+(\d+)/)?.[1];
