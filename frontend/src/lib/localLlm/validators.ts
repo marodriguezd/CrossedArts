@@ -6,7 +6,11 @@ export interface StructuredValidationResult<T> {
 
 export function validateStructuredJson<T>(
   rawText: string,
-  schemaValidator: (parsed: any) => { valid: boolean; error?: string }
+  // A validator that NORMALIZES the parsed JSON (field aliases,
+  // deduplication, defaults) must return its normalized output as
+  // `data`: that is what the caller receives. Without `data`, the raw
+  // parse flows through untouched and the normalization is lost.
+  schemaValidator: (parsed: any) => { valid: boolean; error?: string; data?: T }
 ): StructuredValidationResult<T> {
   if (!rawText || !rawText.trim()) {
     return { valid: false, error: 'La respuesta del modelo está vacía.' };
@@ -50,7 +54,7 @@ export function validateStructuredJson<T>(
     return { valid: false, error: validation.error || 'La estructura no cumple con el esquema requerido.' };
   }
 
-  return { valid: true, data: parsed as T };
+  return { valid: true, data: validation.data !== undefined ? validation.data : (parsed as T) };
 }
 
 const UNCERTAINTY_SIGNALS = [

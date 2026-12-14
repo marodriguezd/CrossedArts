@@ -107,6 +107,41 @@ test('8.5 Structured Output Validation: Validates JSON schemas and rejects malfo
   assert.strictEqual(resEmpty.valid, false);
 });
 
+test('8.5b Structured Output Validation: la salida normalizada del validador es la que llega al llamante, no el JSON crudo', () => {
+  // Regresión de la auditoría 2026-12-14 (D-01): validateStructuredJson
+  // devolvía el parse crudo y descartaba la normalización del validador
+  // (alias de campos, deduplicación), así que la UI recibía tarjetas con
+  // front undefined y duplicados que el validador ya había eliminado.
+  const normalizingValidator = (parsed: any) => {
+    const rawList = Array.isArray(parsed) ? parsed : parsed.cards;
+    if (!Array.isArray(rawList)) return { valid: false, error: 'sin lista' };
+    const seen = new Set<string>();
+    const cards: Array<{ front: string; back: string }> = [];
+    for (const item of rawList) {
+      const front = (item.front || item.anverso || '').toString().trim();
+      const back = (item.back || item.reverso || '').toString().trim();
+      if (!front || seen.has(front.toLowerCase())) continue;
+      seen.add(front.toLowerCase());
+      cards.push({ front, back });
+    }
+    return { valid: true, data: { cards } };
+  };
+
+  const raw =
+    '{"cards":[' +
+    '{"anverso":"¿Qué es JSX?","reverso":"Sintaxis para React"},' +
+    '{"anverso":"¿Qué es JSX?","reverso":"Duplicada que el validador elimina"},' +
+    '{"front":"¿Qué es un hook?","back":"Función de React"}]}';
+  const res = validateStructuredJson<{ cards: Array<{ front: string; back: string }> }>(raw, normalizingValidator);
+
+  assert.strictEqual(res.valid, true);
+  // El alias anverso llega resuelto a front y la duplicada no vuelve.
+  assert.deepStrictEqual(res.data?.cards, [
+    { front: '¿Qué es JSX?', back: 'Sintaxis para React' },
+    { front: '¿Qué es un hook?', back: 'Función de React' }
+  ]);
+});
+
 test('8.6 Anti-hallucination gate: rejects fabricated source claims without retrieved context', () => {
   // CONTRATO ACTUALIZADO: el validador devuelve además el texto final permitido, porque la barrera sustituye la respuesta por un mensaje controlado en lugar de solo avisar.
   const withoutContext = 'Como vimos detalladamente en la página 45 del libro...';
