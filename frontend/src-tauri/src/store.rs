@@ -55,7 +55,9 @@ pub struct Hub {
     /// the revision bump, so the three are atomic among hub clients
     /// (two saves carrying the same base revision can no longer both
     /// pass the check and silently overwrite each other). The desktop's
-    /// own persist path (`commands.rs`) does not take this gate yet.
+    /// own whole-file writes (`db_import`, `db_reset` in `commands.rs`)
+    /// hold the same gate across their replace + bump, so a host write
+    /// and a client save can never interleave mid-section either.
     pub write_gate: Mutex<()>,
 }
 

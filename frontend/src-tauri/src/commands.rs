@@ -339,6 +339,12 @@ pub fn db_import(
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_b64)
         .map_err(|e| format!("invalid base64 database: {e}"))?;
+    // Inside the revision protocol: hold the hub write gate across
+    // replace + bump, so a hub client's POST cannot slip its own
+    // check/replace between the two and silently lose (or be lost to)
+    // this write. A poisoned gate degrades to the ungated behavior
+    // rather than failing the host's persist.
+    let _write_guard = hub.write_gate.lock().ok();
     replace_db_bytes(&db, &bytes)?;
     let revision = bump_revision(&hub)?;
     Ok(DbRevisionResult { revision })
@@ -366,6 +372,10 @@ pub fn db_reset(
     hub: State<'_, Arc<Hub>>,
     sql: String,
 ) -> Result<DbRevisionResult, String> {
+    // Same protocol as db_import: the whole destructive section
+    // (close, replace file, apply SQL, bump) runs under the hub write
+    // gate, atomic against hub client saves.
+    let _write_guard = hub.write_gate.lock().ok();
     let dir = crossedarts_dir()?;
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {dir:?}: {e}"))?;
     let path = db_path()?;
