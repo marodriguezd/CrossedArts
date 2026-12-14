@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, Optional, cast
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Integer, DateTime, Boolean, Float, Text, event
+from sqlalchemy import CheckConstraint, ColumnElement, ForeignKey, Index, String, Integer, DateTime, Boolean, Float, Text, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.database import Base, GUID
@@ -132,6 +132,22 @@ class LearningSession(Base):
 
     resource: Mapped[Optional["LearningResource"]] = relationship("LearningResource", back_populates="sessions")
     lesson: Mapped[Optional["Lesson"]] = relationship("Lesson")
+
+
+def finalized_session_conditions() -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    """Canonical «counts as study time» predicate (frontend contract F1,
+    `frontend/src/db/dao/sessionQueries.ts`): formally finalized AND with
+    an end timestamp. `ended_at` alone is not enough — the heartbeat
+    stamps it as last-activity on live sessions — and a cancelled session
+    keeps its `duration_minutes` as history without being study time.
+    Every study-time aggregate in the backend filters through this;
+    before, the session totals and the insights sums counted every
+    session ever started and disagreed with the dashboard.
+    """
+    return (
+        LearningSession.finalized.is_(True),
+        LearningSession.ended_at.is_not(None),
+    )
 
 
 @event.listens_for(LearningSession, "before_insert", propagate=True)
