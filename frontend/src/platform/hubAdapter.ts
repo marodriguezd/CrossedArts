@@ -6,6 +6,8 @@ import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 import { isValidSqliteBuffer } from '../db/sqliteBridge.ts';
+import { applyMigrationsAndCompleteSchema, validateDatabaseSchema } from '../db/schemaLifecycle.ts';
+import { buildPresetRowIdIndex } from '../db/demoManifest.ts';
 import { deployedSqliteWasmFilename, resolveSqliteWasmUrl } from '../db/sqliteWasmUrl.ts';
 import {
   DatabaseInitializationError,
@@ -193,6 +195,17 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
         detail
       });
     }
+    // El mismo ciclo de vida que el bridge web: una base del hub de una
+    // versión anterior se migra y se valida al abrir el espejo, no se
+    // arrastra con el esquema viejo. La migración vive en el espejo y
+    // aterriza en el hub con el siguiente persist (que exporta el espejo).
+    try {
+      applyMigrationsAndCompleteSchema(mirror, buildPresetRowIdIndex(SQL));
+      validateDatabaseSchema(mirror);
+    } catch (err) {
+      try { mirror.close(); } catch { /* already closed */ }
+      throw err;
+    }
     return mirror;
   }
 
@@ -287,7 +300,12 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     }
     const SQL = await this.loadSqlJs();
     const candidate = this.openMirror(SQL, bytes);
-    await this.postAndAdopt(candidate, token, bytes);
+    // openMirror ya migró el candidato si venía de una versión anterior:
+    // lo que se publica en el hub es la base migrada, no los bytes
+    // originales, o espejo y hub quedarían con esquemas distintos.
+    const migratedBytes = candidate.export();
+    candidate.run('PRAGMA foreign_keys = ON;');
+    await this.postAndAdopt(candidate, token, migratedBytes);
   }
 
 

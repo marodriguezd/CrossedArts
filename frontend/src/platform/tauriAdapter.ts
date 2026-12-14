@@ -8,12 +8,12 @@ import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL } from '../db/schema.ts';
 import { getDemoPresetSql } from '../db/demoPresets.ts';
 import {
-  backfillDemoManifest,
   buildPresetRowIdIndex,
   captureDemoManifest,
   deleteDemoDataRows
 } from '../db/demoManifest.ts';
 import { isValidSqliteBuffer } from '../db/sqliteBridge.ts';
+import { applyMigrationsAndCompleteSchema, validateDatabaseSchema } from '../db/schemaLifecycle.ts';
 import { deployedSqliteWasmFilename, resolveSqliteWasmUrl } from '../db/sqliteWasmUrl.ts';
 import { isSupportedMedia } from '../services/localMediaService.ts';
 import { matchMediaFile } from './mediaMatch.ts';
@@ -130,11 +130,12 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       this.persistedRevision = exported.revision;
       this.databaseSizeBytes = exported.size_bytes;
       const bytes = base64ToBytes(exported.data_b64);
-      this.db = this.openMirror(SQL, bytes);
-      // Retro-marca demo (bases anteriores a demo_manifest): el espejo marca
-      // las filas de preset presentes y el persist lo sincroniza con el
-      // archivo nativo. Con el manifiesto ya poblado es un no-op.
-      if (backfillDemoManifest(this.db, buildPresetRowIdIndex(SQL))) {
+      const opened = this.openMirror(SQL, bytes);
+      this.db = opened.db;
+      // Si la base venía de una versión anterior, openMirror la ha migrado
+      // (la retro-marca demo incluida) y validado, como hace el bridge web:
+      // el persist sincroniza la migración con el archivo nativo.
+      if (opened.migrated) {
         await this.persist();
       }
       this.initState = 'ready';
@@ -156,17 +157,27 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
   }
 
   // Un export de longitud cero (defensivo: db_init ya aplica el esquema en fresco) cae a
-  // una base local nueva construida con el mismo DDL.
-  private openMirror(SQL: SqlJsStatic, bytes: Uint8Array): Database {
+  // una base local nueva construida con el mismo DDL. Una base existente pasa el mismo
+  // ciclo de vida que en el bridge web: quick_check, migraciones + completar esquema
+  // (db/schemaLifecycle.ts) y validación estricta; `migrated` dice si hubo algo que
+  // sincronizar con el archivo nativo.
+  private openMirror(SQL: SqlJsStatic, bytes: Uint8Array): { db: Database; migrated: boolean } {
     if (bytes.byteLength > 0 && isValidSqliteBuffer(bytes)) {
       const mirror = new SQL.Database(bytes);
       mirror.run('PRAGMA foreign_keys = ON;');
-      return mirror;
+      const integrity = mirror.exec('PRAGMA quick_check;');
+      if (integrity.length && integrity[0].values.length && integrity[0].values[0][0] !== 'ok') {
+        try { mirror.close(); } catch { /* ya cerrada */ }
+        throw new Error(`Integridad SQLite comprometida: ${String(integrity[0].values[0][0])}`);
+      }
+      const migrated = applyMigrationsAndCompleteSchema(mirror, buildPresetRowIdIndex(SQL));
+      validateDatabaseSchema(mirror);
+      return { db: mirror, migrated };
     }
     const mirror = new SQL.Database();
     mirror.run('PRAGMA foreign_keys = ON;');
     mirror.run(TAURI_SCHEMA_SQL);
-    return mirror;
+    return { db: mirror, migrated: false };
   }
 
   public setLanguage(lang: LanguageCode): void {
@@ -215,17 +226,30 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       if (integrity.length && integrity[0].values.length && integrity[0].values[0][0] !== 'ok') {
         throw new Error(`Imported SQLite file failed quick_check: ${String(integrity[0].values[0][0])}`);
       }
+      // Mismo criterio que la importación del bridge web: sin ninguna tabla
+      // conocida no es una base antigua — las migraciones la crearían entera
+      // y la validación ya no la distinguiría de una legítima.
+      const markers = candidate.exec(`SELECT name FROM sqlite_master WHERE type='table' AND name IN ('learning_resource', 'learning_session', 'note', 'course', 'book', 'lesson')`);
+      if (!markers.length || markers[0].values.length === 0) {
+        throw new Error('Imported SQLite file does not contain CrossedArts tables (learning_resource missing).');
+      }
+      // Una copia de una versión anterior se migra y se valida ANTES de
+      // adoptarla, y lo que se importa es la base ya migrada.
+      applyMigrationsAndCompleteSchema(candidate, buildPresetRowIdIndex(SQL));
+      validateDatabaseSchema(candidate);
     } catch (err) {
       try { candidate.close(); } catch { /* already closed */ }
       throw err;
     }
-    const result = await this.invokeFn('db_import', { data_b64: bytesToBase64(bytes) }) as {
+    const migratedBytes = candidate.export();
+    candidate.run('PRAGMA foreign_keys = ON;');
+    const result = await this.invokeFn('db_import', { data_b64: bytesToBase64(migratedBytes) }) as {
       revision: number;
     };
     try { this.db?.close(); } catch { /* already closed */ }
     this.db = candidate;
     this.persistedRevision = result.revision;
-    this.databaseSizeBytes = bytes.byteLength;
+    this.databaseSizeBytes = migratedBytes.byteLength;
     this.dataRevision += 1;
     this.lastPersistedAt = Date.now();
     this.setStorageState('persisted');
@@ -269,7 +293,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     };
     const bytes = base64ToBytes(exported.data_b64);
     try { this.db?.close(); } catch { /* already closed */ }
-    this.db = this.openMirror(SQL, bytes);
+    this.db = this.openMirror(SQL, bytes).db;
     this.persistedRevision = result.revision;
     this.databaseSizeBytes = exported.size_bytes;
     this.dataRevision += 1;
@@ -428,12 +452,18 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
         size_bytes: number;
       };
       const bytes = base64ToBytes(exported.data_b64);
-      const reloaded = this.openMirror(SQL, bytes);
+      const opened = this.openMirror(SQL, bytes);
       try { this.db.close(); } catch { /* already closed */ }
-      this.db = reloaded;
+      this.db = opened.db;
       this.persistedRevision = exported.revision;
       this.databaseSizeBytes = exported.size_bytes;
       this.dataRevision += 1;
+      // Un cliente pudo guardar una base de esquema anterior: si el espejo
+      // recargado necesitó migración, el persist la aterriza en el archivo
+      // nativo (el anfitrión es su dueño).
+      if (opened.migrated) {
+        await this.persist();
+      }
       this.setStorageState('ready');
       this.emitExternalChange();
     } catch (err) {

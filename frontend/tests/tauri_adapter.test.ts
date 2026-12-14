@@ -7,6 +7,7 @@ import type { Database, SqlJsStatic } from 'sql.js';
 
 import { TauriAdapter } from '../src/platform/tauriAdapter.ts';
 import type { DatabaseHandle } from '../src/platform/platformAdapter.ts';
+import { KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL, SCHEMA_SQL } from '../src/db/schema.ts';
 
 const toB64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
 const fromB64 = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, 'base64'));
@@ -25,9 +26,9 @@ interface Harness {
   writeCalls: Array<{ name: string; bytes: Uint8Array }>;
 }
 
-async function createHarness(): Promise<Harness> {
+async function createHarness(seed?: (SQL: SqlJsStatic) => Database): Promise<Harness> {
   const SQL: SqlJsStatic = await initSqlJs();
-  let nativeDb: Database | null = null;
+  let nativeDb: Database | null = seed ? seed(SQL) : null;
   let revision = 0;
   const writeCalls: Array<{ name: string; bytes: Uint8Array }> = [];
   const dbPath = '/home/tester/CrossedArts/crossedarts.sqlite';
@@ -148,6 +149,34 @@ test('tauri adapter: revisions are monotone across a persist, and the native fil
   const native = h.nativeDb()!;
   const res = native.exec("SELECT name FROM concept WHERE id = 'tauri-rev'");
   assert.equal(res[0].values[0][0], 'Revision probe');
+});
+
+test('tauri adapter: open migrates a legacy-schema native database and lands the migration', async () => {
+  const h = await createHarness((SQL) => {
+    const legacy = new SQL.Database();
+    legacy.run(
+      [
+        SCHEMA_SQL,
+        KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL,
+        'CREATE INDEX IF NOT EXISTS idx_flashcard_lesson ON flashcard(lesson_id);'
+      ].join('\n')
+    );
+    // Una base anterior a la migración de source_path: la columna no existe.
+    legacy.run('ALTER TABLE learning_resource DROP COLUMN source_path;');
+    legacy.run("INSERT INTO learning_resource (id, title, type) VALUES ('legacy-1', 'Legacy', 'course');");
+    return legacy;
+  });
+  await h.adapter.openDatabase();
+  const mirror = h.adapter.getDatabase();
+  const mirrorCols = mirror.exec('PRAGMA table_info(learning_resource)')[0].values.map((r) => String(r[1]));
+  assert.ok(mirrorCols.includes('source_path'), 'El espejo abre con la base ya migrada');
+  const row = mirror.exec("SELECT title FROM learning_resource WHERE id = 'legacy-1'");
+  assert.equal(String(row[0].values[0][0]), 'Legacy', 'Los datos sobreviven a la migración');
+  const nativeCols = h
+    .nativeDb()!
+    .exec('PRAGMA table_info(learning_resource)')[0]
+    .values.map((r) => String(r[1]));
+  assert.ok(nativeCols.includes('source_path'), 'La migración aterriza en el archivo nativo con el persist de apertura');
 });
 
 test('tauri adapter: export/import round-trip and resetDemo loads the demo preset', async () => {
