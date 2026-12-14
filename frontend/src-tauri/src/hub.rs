@@ -41,7 +41,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{Path as AxumPath, Query, State};
+use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
 use axum::http::{header, HeaderMap, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -58,6 +58,14 @@ use tower_http::services::{ServeDir, ServeFile};
 use crate::store::*;
 
 const HUB_PORT: u16 = 18731;
+
+/// Body cap for `POST /api/database`. The client uploads the WHOLE
+/// database on every persist and the covers live inside it as base64,
+/// so axum's 2 MiB default silently turned the hub read-only (every
+/// save failed with HTTP 413) once a library grew past it. 256 MiB is
+/// years of courses on a token-guarded LAN route; a cap still
+/// applies because the handler holds the body in memory.
+const MAX_DATABASE_UPLOAD_BYTES: usize = 256 * 1024 * 1024;
 const TOKEN_BYTES: usize = 32;
 
 #[derive(Clone)]
@@ -174,7 +182,12 @@ fn build_router(state: ApiState, dist_dir: Option<PathBuf>) -> Router {
     let api = Router::new()
         .route("/status", get(api_status))
         .route("/pair", post(api_pair))
-        .route("/database", get(api_get_database).post(api_post_database))
+        .route(
+            "/database",
+            get(api_get_database).merge(
+                post(api_post_database).layer(DefaultBodyLimit::max(MAX_DATABASE_UPLOAD_BYTES)),
+            ),
+        )
         .route("/revision", get(api_revision));
     let mut router = Router::new().nest("/api", api);
     if let Some(dir) = dist_dir {
