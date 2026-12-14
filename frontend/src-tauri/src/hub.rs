@@ -371,6 +371,12 @@ async fn api_post_database(
         None => return error_json(StatusCode::BAD_REQUEST, "missing-revision"),
     };
     ensure_hub_loaded(&state.hub).ok();
+    // Hold the write gate across check → replace → bump: without it,
+    // two concurrent saves carrying the same base revision both passed
+    // the check and the later replace silently overwrote the earlier
+    // one (no 409, revision advanced by 2). A poisoned gate degrades
+    // to the pre-gate behavior rather than failing the save outright.
+    let _write_guard = state.hub.write_gate.lock().ok();
     let current = state.hub.inner.lock().map(|g| g.revision).unwrap_or(0);
     if base_revision != current {
         return (
@@ -582,6 +588,7 @@ mod tests {
     fn test_hub(media_dir: Option<PathBuf>) -> Arc<Hub> {
         let hub = Hub {
             inner: Mutex::new(HubState::default()),
+            write_gate: Mutex::new(()),
         };
         {
             let mut guard = hub.inner.lock().unwrap();
