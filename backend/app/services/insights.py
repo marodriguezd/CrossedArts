@@ -5,7 +5,7 @@ from datetime import timedelta
 from backend.app.core.utils import utc_now_naive
 
 from backend.app.models.resource import LearningResource
-from backend.app.models.activity import LearningSession, Note
+from backend.app.models.activity import LearningSession, Note, finalized_session_conditions
 from backend.app.models.base import ResourceStatus
 from backend.app.models.knowledge import Concept, KnowledgeConnection
 from backend.app.models.workflow import ReviewItem, ReviewHistory
@@ -61,7 +61,7 @@ class LearningInsightsService:
         all_notes_data = db.execute(select(Note.id, Note.resource_id)).all()
         note_id_to_resource_id = {nid: rid for nid, rid in all_notes_data}
 
-        stmt_sessions = select(LearningSession.resource_id, func.sum(LearningSession.duration_minutes)).group_by(LearningSession.resource_id)
+        stmt_sessions = select(LearningSession.resource_id, func.sum(LearningSession.duration_minutes)).where(*finalized_session_conditions()).group_by(LearningSession.resource_id)
         sessions_durations = {rid: (dur or 0) for rid, dur in db.execute(stmt_sessions).all()}
 
         stmt_reviews = (
@@ -240,7 +240,7 @@ class LearningInsightsService:
         seven_days_ago = utc_now_naive() - timedelta(days=7)
         stmt_sessions = (
             select(func.sum(LearningSession.duration_minutes))
-            .where(LearningSession.started_at >= seven_days_ago)
+            .where(LearningSession.started_at >= seven_days_ago, *finalized_session_conditions())
         )
         total_minutes = db.scalar(stmt_sessions) or 0
 
