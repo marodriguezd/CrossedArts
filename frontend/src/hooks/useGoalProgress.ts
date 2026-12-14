@@ -64,7 +64,6 @@ export function useGoalProgress(
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studyGoalKey, refreshSignal]);
 
   return useMemo(() => {

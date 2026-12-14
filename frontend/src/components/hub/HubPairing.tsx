@@ -127,7 +127,6 @@ export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair, scanne
     if (params.hubUrl && params.hubUrl !== window.location.origin) return;
     setCode(params.code);
     void runPair(params.code);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // QR escaneado desde dentro de la app: si es de este mismo hub, empareja aquí;
