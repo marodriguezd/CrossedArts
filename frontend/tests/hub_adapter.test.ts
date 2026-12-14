@@ -87,10 +87,10 @@ interface HubHarness {
   fetchFn: typeof fetch;
 }
 
-async function createHarness(SQL: SqlJsStatic, withToken: boolean): Promise<HubHarness> {
+async function createHarness(SQL: SqlJsStatic, withToken: boolean, seedBytes?: Uint8Array): Promise<HubHarness> {
   const fresh = new SQL.Database();
   fresh.run(FRESH_SQL);
-  let serverBytes = fresh.export();
+  let serverBytes = seedBytes ? seedBytes.slice() : fresh.export();
   fresh.close();
   let revision = 0;
   const storage = memoryStorage();
@@ -185,6 +185,35 @@ test('hub adapter: open + persist round-trips whole-database bytes with the serv
   try {
     const res = serverDb.exec("SELECT name FROM concept WHERE id = 'hub-probe'");
     assert.equal(res[0].values[0][0], 'Hub probe');
+  } finally {
+    serverDb.close();
+  }
+});
+
+test('hub adapter: open migrates a legacy-schema hub database in the mirror', async () => {
+  const SQL = await initSqlJs();
+  const legacy = new SQL.Database();
+  legacy.run(FRESH_SQL);
+  // Una base anterior a la migración de source_path: la columna no existe.
+  legacy.run('ALTER TABLE learning_resource DROP COLUMN source_path;');
+  legacy.run("INSERT INTO learning_resource (id, title, type) VALUES ('legacy-1', 'Legacy', 'course');");
+  const legacyBytes = legacy.export();
+  legacy.close();
+
+  const h = await createHarness(SQL, true, legacyBytes);
+  await h.adapter.openDatabase();
+  const mirror = h.adapter.getDatabase();
+  const mirrorCols = mirror.exec('PRAGMA table_info(learning_resource)')[0].values.map((r) => String(r[1]));
+  assert.ok(mirrorCols.includes('source_path'), 'El espejo abre con la base del hub ya migrada');
+  const row = mirror.exec("SELECT title FROM learning_resource WHERE id = 'legacy-1'");
+  assert.equal(String(row[0].values[0][0]), 'Legacy', 'Los datos sobreviven a la migración');
+
+  // La migración vive en el espejo y aterriza en el hub con el siguiente persist.
+  await h.adapter.persist();
+  const serverDb: Database = new SQL.Database(h.serverBytes());
+  try {
+    const serverCols = serverDb.exec('PRAGMA table_info(learning_resource)')[0].values.map((r) => String(r[1]));
+    assert.ok(serverCols.includes('source_path'), 'El persist publica la base migrada en el hub');
   } finally {
     serverDb.close();
   }
