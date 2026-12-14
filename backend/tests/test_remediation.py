@@ -214,12 +214,15 @@ def test_aggregations_ignore_null_resource_gracefully(db: Session):
     s1.started_at = datetime.combine(utc_now_naive().date(), time(12, 0))
     s1.ended_at = s1.started_at + timedelta(minutes=20)
     s1.duration_minutes = 20
+    s1.finalized = True
     s2 = SessionService.start_session(db, lesson_id=None, resource_id=book.id)
     s2.duration_minutes = 5
     db.add_all([s1, s2])
     db.commit()
 
-    assert SessionService.get_total_study_minutes(db) >= 25
+    # Solo cuenta la sesión finalizada (predicado canónico F1): la segunda,
+    # sin finalizar ni ended_at, es historia pero no estudio.
+    assert SessionService.get_total_study_minutes(db) == 20
 
 
 # F — Historia de migraciones coherente
