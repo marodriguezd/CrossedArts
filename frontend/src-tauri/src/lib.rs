@@ -25,6 +25,7 @@ pub fn run() {
         }))
         .manage(Arc::new(Hub {
             inner: Mutex::new(store::HubState::default()),
+            write_gate: Mutex::new(()),
         }))
         .invoke_handler(tauri::generate_handler![
             commands::db_init,
