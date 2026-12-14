@@ -46,7 +46,18 @@ def test_learning_insights(db: Session):
     db.commit()
 
     from backend.app.core.utils import utc_now_naive
-    session = LearningSession(id=uuid.uuid4(), resource_id=course.id, started_at=utc_now_naive(), duration_minutes=10)
+    from datetime import timedelta
+    started = utc_now_naive()
+    # Sesión de estudio cerrada esta semana (predicado canónico F1:
+    # finalized + ended_at); sin cerrar no contaría en los totales.
+    session = LearningSession(
+        id=uuid.uuid4(),
+        resource_id=course.id,
+        started_at=started,
+        ended_at=started + timedelta(minutes=10),
+        duration_minutes=10,
+        finalized=True,
+    )
     db.add(session)
     db.commit()
 

@@ -48,23 +48,37 @@ def test_session_aggregations(db: Session):
     today = now.date()
     yesterday = today - timedelta(days=1)
 
+    # Las tres sesiones son estudio cerrado (finalized + ended_at): el
+    # predicado canónico F1 solo cuenta esas.
     s1 = SessionService.start_session(db, r1_id)
     s1.started_at = datetime.combine(today, time(12, 0))
     s1.ended_at = s1.started_at + timedelta(minutes=20)
     s1.duration_minutes = 20
+    s1.finalized = True
     db.add(s1)
 
     s2 = SessionService.start_session(db, r1_id)
     s2.started_at = datetime.combine(yesterday, time(12, 0))
     s2.ended_at = s2.started_at + timedelta(minutes=30)
     s2.duration_minutes = 30
+    s2.finalized = True
     db.add(s2)
 
     s3 = SessionService.start_session(db, r2_id)
     s3.started_at = datetime.combine(today, time(13, 0))
     s3.ended_at = s3.started_at + timedelta(minutes=10)
     s3.duration_minutes = 10
+    s3.finalized = True
     db.add(s3)
+
+    # Una sesión viva/abandonada (duration y ended_at de heartbeat, sin
+    # finalizar) NO cuenta como estudio: si contara, los totales de abajo
+    # crecerían en 99 y el día de hoy sumaría de más.
+    s4 = SessionService.start_session(db, r1_id)
+    s4.started_at = datetime.combine(today, time(15, 0))
+    s4.ended_at = s4.started_at + timedelta(minutes=99)
+    s4.duration_minutes = 99
+    db.add(s4)
 
     db.commit()
 

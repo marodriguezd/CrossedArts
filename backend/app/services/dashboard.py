@@ -4,7 +4,7 @@ from sqlalchemy import select, func, desc
 
 from backend.app.models.resource import LearningResource, Course, Book
 from backend.app.models.course_structure import Task
-from backend.app.models.activity import LearningSession, Note, resolve_effective_session_scope
+from backend.app.models.activity import LearningSession, Note, finalized_session_conditions, resolve_effective_session_scope
 from backend.app.schemas.dashboard import (
     DashboardSummaryResponse, RecentActivityItem, StudyTimeReportResponse, StudyTimeDayReport
 )
@@ -57,7 +57,7 @@ class DashboardService:
 
         stmt_sessions = (
             select(LearningSession)
-            .where(LearningSession.finalized.is_(True), LearningSession.ended_at.is_not(None))
+            .where(*finalized_session_conditions())
             .options(
                 selectinload(LearningSession.resource),
                 selectinload(LearningSession.lesson),

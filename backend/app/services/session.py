@@ -5,7 +5,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from backend.app.core.errors import DomainError
-from backend.app.models.activity import LearningSession, resolve_session_scope, SESSION_SCOPES
+from backend.app.models.activity import LearningSession, finalized_session_conditions, resolve_session_scope, SESSION_SCOPES
 from backend.app.models.resource import LearningResource
 from backend.app.models.course_structure import Lesson
 
@@ -159,7 +159,9 @@ class SessionService:
         """
         Suma todos los minutos de estudio registrados.
         """
-        stmt = select(func.sum(LearningSession.duration_minutes))
+        stmt = select(func.sum(LearningSession.duration_minutes)).where(
+            *finalized_session_conditions()
+        )
         result = db.execute(stmt).scalar()
         return result if result is not None else 0
 
@@ -170,7 +172,7 @@ class SessionService:
         """
         stmt = (
             select(func.sum(LearningSession.duration_minutes))
-            .where(LearningSession.resource_id == resource_id)
+            .where(LearningSession.resource_id == resource_id, *finalized_session_conditions())
         )
         result = db.execute(stmt).scalar()
         return result if result is not None else 0
@@ -185,6 +187,7 @@ class SessionService:
                 func.date(LearningSession.started_at).label("study_date"),
                 func.sum(LearningSession.duration_minutes).label("total_mins")
             )
+            .where(*finalized_session_conditions())
             .group_by("study_date")
             .order_by("study_date")
         )
