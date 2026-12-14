@@ -419,7 +419,12 @@ export const aiService = {
 
     const validated = validateStructuredJson<{ cards: Array<{ front: string; back: string }> }>(
       rawOutput,
-      (parsed) => validateFlashcardBatch(parsed, contextSnippets)
+      (parsed) => {
+        const batch = validateFlashcardBatch(parsed, contextSnippets);
+        return batch.valid
+          ? { valid: true, data: { cards: batch.cards ?? [] } }
+          : { valid: false, error: batch.error };
+      }
     );
 
     if (!validated.valid || !validated.data) {
@@ -431,8 +436,7 @@ export const aiService = {
       };
     }
 
-    const validatedCards = (validated.data as any).cards || (Array.isArray(validated.data) ? validated.data : []);
-    const resultCards: import('../lib/studyGeneration/types.ts').GeneratedFlashcard[] = validatedCards.map((c: any, i: number) => ({
+    const resultCards: import('../lib/studyGeneration/types.ts').GeneratedFlashcard[] = validated.data.cards.map((c, i) => ({
       id: `gen_fc_${Date.now()}_${i}`,
       front: c.front,
       back: c.back,
@@ -536,9 +540,16 @@ export const aiService = {
       rawOutput = res.answer;
     }
 
-    const validated = validateStructuredJson<{ questions: Array<any> }>(
+    const validated = validateStructuredJson<{
+      questions: Array<{ question: string; options: string[]; correctIndex: number; explanation: string }>;
+    }>(
       rawOutput,
-      (parsed) => validateQuestionBatch(parsed, contextSnippets)
+      (parsed) => {
+        const batch = validateQuestionBatch(parsed, contextSnippets);
+        return batch.valid
+          ? { valid: true, data: { questions: batch.questions ?? [] } }
+          : { valid: false, error: batch.error };
+      }
     );
 
     if (!validated.valid || !validated.data) {
@@ -550,8 +561,7 @@ export const aiService = {
       };
     }
 
-    const validatedQuestions = (validated.data as any).questions || (Array.isArray(validated.data) ? validated.data : []);
-    const resultQuestions: import('../lib/studyGeneration/types.ts').GeneratedQuestion[] = validatedQuestions.map((q: any, i: number) => ({
+    const resultQuestions: import('../lib/studyGeneration/types.ts').GeneratedQuestion[] = validated.data.questions.map((q, i) => ({
       id: `gen_q_${Date.now()}_${i}`,
       question: q.question,
       options: q.options,
