@@ -30,10 +30,15 @@ remains **discipline only**. Product documentation lives in
 Run a subset with `npm run gauntlet -- lint test`; each frontend step is
 also an npm script of its own (`format:check`, `lint`, `typecheck`,
 `test`, `check:versions`). The backend has its own CI job (**Backend
-checks**): `python -m ruff check backend/app`,
-`PYTHONPATH=. python -m mypy backend/app`,
-`env -u PORT PYTHONPATH=. python -m pytest backend/tests -q` (the shell
-exports `PORT=0`, which the suite must not inherit).
+checks**) and is uv-only: dependencies are declared in
+`backend/pyproject.toml`, pinned in `backend/uv.lock` and installed
+with `uv sync --locked --project backend --python 3.11`; the checks
+run as `uv run --project backend ruff check backend/app`,
+`PYTHONPATH=. uv run --project backend mypy backend/app` and
+`env -u PORT PYTHONPATH=. uv run --project backend pytest
+backend/tests -q` (the shell exports `PORT=0`, which the suite must
+not inherit). A CI guardrail fails the job if a
+`backend/requirements*` file reappears: pip does not come back.
 
 Why oxlint and not ESLint: typescript-eslint supports TypeScript < 6.1
 and this project is on TypeScript 7, so ESLint cannot parse this codebase

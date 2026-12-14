@@ -62,26 +62,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: backend/requirements.lock
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Guardrail of the uv standard: the backend is managed ONLY by
+      # uv (backend/pyproject.toml + uv.lock). A requirements file
+      # coming back means someone reintroduced pip through the side
+      # door; fail loudly instead of drifting into two sources.
+      - name: Guardrail (no pip requirements)
+        run: |
+          if [ -e backend/requirements.txt ] || [ -e backend/requirements.lock ]; then
+            echo "::error::backend/requirements* reappeared: the backend is uv-only (pyproject.toml + uv.lock)."
+            exit 1
+          fi
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements.lock
+        run: uv sync --locked --project backend --python 3.11
 
       - name: Lint (Ruff)
-        run: python -m ruff check backend/app
+        run: uv run --project backend ruff check backend/app
 
       - name: Typecheck (Mypy)
-        run: PYTHONPATH=. python -m mypy backend/app
+        run: PYTHONPATH=. uv run --project backend mypy backend/app
 
       - name: Test
-        run: PYTHONPATH=. pytest backend/tests -q
+        run: PYTHONPATH=. uv run --project backend pytest backend/tests -q
 
   required:
     name: Required quality gate

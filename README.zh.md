@@ -167,11 +167,9 @@ CrossedArts 是 monorepo，含两个独立组件：
 配置：
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
-PYTHONPATH=. alembic -c backend/alembic.ini upgrade head
-python -m backend.app.main
+uv sync --project backend
+PYTHONPATH=. uv run --project backend alembic -c backend/alembic.ini upgrade head
+PYTHONPATH=. uv run --project backend python -m backend.app.main
 ```
 
 API 服务器运行于 `http://127.0.0.1:8080`，交互文档位于 `/docs`。

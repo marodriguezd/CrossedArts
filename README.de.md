@@ -167,11 +167,9 @@ Das optionale Python-Backend stellt bereit:
 Setup:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
-PYTHONPATH=. alembic -c backend/alembic.ini upgrade head
-python -m backend.app.main
+uv sync --project backend
+PYTHONPATH=. uv run --project backend alembic -c backend/alembic.ini upgrade head
+PYTHONPATH=. uv run --project backend python -m backend.app.main
 ```
 
 Der API-Server läuft unter `http://127.0.0.1:8080` mit interaktiver Dokumentation unter `/docs`.
