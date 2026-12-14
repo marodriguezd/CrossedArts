@@ -231,7 +231,6 @@ class LocalMediaService {
     currentPath: string,
     out: LocalDirectoryEntry[]
   ): Promise<void> {
-    // @ts-ignore
     for await (const entry of dirHandle.values()) {
       const entryPath = currentPath ? `${currentPath}/${entry.name}` : entry.name;
       if (entry.kind === 'file') {
@@ -447,7 +446,6 @@ class LocalMediaService {
     dirHandle: FileSystemDirectoryHandle,
     currentPath: string
   ): Promise<void> {
-    // @ts-ignore
     for await (const entry of dirHandle.values()) {
       const entryPath = currentPath ? `${currentPath}/${entry.name}` : entry.name;
       if (entry.kind === 'file') {

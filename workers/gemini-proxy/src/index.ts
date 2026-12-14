@@ -52,7 +52,7 @@ function sanitizeSecret(text: string, secret: string): string {
   return secret ? text.split(secret).join('[redacted]') : text;
 }
 
-export function resolveGoogleEndpoint(_apiKey: string, model: string): string {
+export function resolveGoogleEndpoint(model: string): string {
   const safeModel = encodeURIComponent(model);
   return `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent`;
 }
@@ -160,7 +160,7 @@ export default {
         body: JSON.stringify(upstreamPayload)
       };
 
-      let upstreamRes = await fetch(resolveGoogleEndpoint(apiKey, model), upstreamInit);
+      let upstreamRes = await fetch(resolveGoogleEndpoint(model), upstreamInit);
       if (apiKey.startsWith('AQ.') && (upstreamRes.status === 401 || upstreamRes.status === 403)) {
         upstreamRes = await fetch(resolveVertexExpressEndpoint(model), upstreamInit);
       }
