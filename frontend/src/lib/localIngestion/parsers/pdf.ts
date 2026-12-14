@@ -161,7 +161,6 @@ export async function parsePdfFile(
       page.cleanup?.();
     }
   } catch (err) {
-    await safeDestroy(loadingTask);
     throw mapPdfError(err, file.name);
   } finally {
     await safeDestroy(loadingTask);

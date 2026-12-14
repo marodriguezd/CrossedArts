@@ -91,7 +91,6 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
   useEffect(() => {
     const target = findLesson(initialLessonId);
     if (target) setSelectedLesson(target);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialLessonId]);
 
   useEffect(() => {
