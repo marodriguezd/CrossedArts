@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dbBridge } from '../src/db/sqliteBridge.ts';
+import { migrateLearningSession } from '../src/db/schemaLifecycle.ts';
 import { dao } from '../src/db/dao.ts';
 import { initialStudySessionState, studySessionReducer } from '../src/services/studySession.ts';
 import {
@@ -478,7 +479,7 @@ test('13.17 Rebuild migration preserves persisted session mode, counters and sta
     const snapshotBefore = db.exec('SELECT * FROM learning_session ORDER BY id')[0].values;
     const reloaded = new SQL.Database(dbBridge.exportDatabase());
     reloaded.run('PRAGMA foreign_keys = ON;');
-    (dbBridge as unknown as { migrateLearningSession: (db: unknown) => boolean }).migrateLearningSession(reloaded);
+    migrateLearningSession(reloaded);
     const snapshotAfter = reloaded.exec('SELECT * FROM learning_session ORDER BY id')[0].values;
     assert.deepEqual(snapshotAfter, snapshotBefore, 'La migración debe ser idempotente');
     reloaded.close();
