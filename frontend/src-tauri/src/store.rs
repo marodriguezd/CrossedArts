@@ -50,6 +50,13 @@ pub struct HubState {
 
 pub struct Hub {
     pub inner: Mutex<HubState>,
+    /// Serializes the hub's database write path: `POST /api/database`
+    /// holds this gate across its revision check, the file replace and
+    /// the revision bump, so the three are atomic among hub clients
+    /// (two saves carrying the same base revision can no longer both
+    /// pass the check and silently overwrite each other). The desktop's
+    /// own persist path (`commands.rs`) does not take this gate yet.
+    pub write_gate: Mutex<()>,
 }
 
 /// Meta sidecar JSON: `{ "revision": number, "pairing_code"?, "token_hash"?, "media_dir"? }`.
