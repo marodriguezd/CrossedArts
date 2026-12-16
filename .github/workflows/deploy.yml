@@ -30,7 +30,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install Backend Dependencies
-        run: uv sync --locked --project backend --python 3.11
+        run: uv sync --locked --project backend --python 3.14.11
 
       - name: Lint Backend (Ruff)
         run: uv run --project backend ruff check backend/app
