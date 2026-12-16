@@ -13,6 +13,18 @@ English · [Español](README_ES.md) · [Deutsch](README_DE.md) · [Français](RE
 
 ---
 
+## Screenshots
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+![Today / Focus view](docs/screenshots/today-focus.png)
+
+![Knowledge graph](docs/screenshots/knowledge-graph.png)
+
+![Mountain view](docs/screenshots/mountain.png)
+
+![Practice workspace](docs/screenshots/practice-workspace.png)
+
 ## What It Is
 
 CrossedArts is a personal, **local-first visual learning and knowledge platform**. It runs in the browser, as a desktop app and on mobile, always against a local SQLite database with no required backend server. It brings courses, books, imported documents, notes, concepts and the work you produce into one environment.

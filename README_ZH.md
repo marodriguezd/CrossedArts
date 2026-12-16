@@ -13,6 +13,18 @@
 
 ---
 
+## 截图
+
+![仪表盘](docs/screenshots/dashboard.png)
+
+![今日 / 专注视图](docs/screenshots/today-focus.png)
+
+![知识图谱](docs/screenshots/knowledge-graph.png)
+
+![Mountain 视图](docs/screenshots/mountain.png)
+
+![练习空间](docs/screenshots/practice-workspace.png)
+
 ## 是什么
 
 CrossedArts 是一个个人的、**本地优先的可视化学习与知识平台**。它在浏览器中、作为桌面应用以及在移动端运行，始终基于本地 SQLite 数据库，无需后端服务器。它将课程、书籍、导入文档、笔记、概念与你产出的作品汇于一个环境。

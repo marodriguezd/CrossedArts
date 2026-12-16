@@ -13,6 +13,18 @@
 
 ---
 
+## Captures d'écran
+
+![Tableau de bord](docs/screenshots/dashboard.png)
+
+![Vue Aujourd'hui / Focus](docs/screenshots/today-focus.png)
+
+![Graphe de connaissances](docs/screenshots/knowledge-graph.png)
+
+![Vue Mountain](docs/screenshots/mountain.png)
+
+![Espace de pratique](docs/screenshots/practice-workspace.png)
+
 ## Ce que c'est
 
 CrossedArts est une plateforme personnelle, **locale d'abord, visuelle, d'apprentissage et de connaissances**. Elle tourne dans le navigateur, comme application de bureau et sur mobile, toujours contre une base SQLite locale sans serveur backend requis. Elle réunit cours, livres, documents importés, notes, concepts et les travaux que vous produisez dans un seul environnement.
