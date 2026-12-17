@@ -4,6 +4,7 @@
   "description": "CrossedArts - Local-first Learning Operating System Web App",
   "scripts": {
     "gauntlet": "node scripts/gauntlet.mjs",
+    "generate:icons": "node scripts/generate-icons.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"scripts/**/*.{mjs,ts}\" vite.config.ts capacitor.config.ts tsconfig.json package.json .prettierrc.json .oxlintrc.json",
     "format:check": "node scripts/check-format.mjs",
     "lint": "oxlint src tests scripts --deny-warnings",
