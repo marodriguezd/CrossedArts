@@ -1,6 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"></path>
-  <path d="M6 6h10"></path>
-  <path d="M6 10h10"></path>
-  <path d="M6 14h7"></path>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- CrossedArts app icon, design B (chosen 2026-12-17): open book in
+       cream with the iris X floating over the spine, on flat indigo.
+       Hand-drawn paths; source for scripts/generate-icons.mjs. -->
+  <rect width="1024" height="1024" fill="#4338CA"/>
+  <g fill="none" stroke="#FFF8ED" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M512 618 C510 648 510 684 512 708"/>
+    <path d="M196 400 C300 402 395 440 512 614 C629 440 724 402 828 400 C796 425 777 460 776 505 C774 575 786 645 802 696 C762 683 762 676 719 675 C639 674 579 702 512 714 C445 702 385 674 305 675 C262 676 262 683 222 696 C238 645 250 575 248 505 C247 460 228 425 196 400 Z"/>
+    <path d="M256 476 C330 500 398 552 466 638"/>
+    <path d="M768 476 C694 500 626 552 558 638"/>
+  </g>
+  <g fill="none" stroke="#9397FF" stroke-width="25" stroke-linecap="round">
+    <path d="M437 294 C485 338 541 390 589 442"/>
+    <path d="M587 300 C543 342 489 392 443 438"/>
+  </g>
 </svg>

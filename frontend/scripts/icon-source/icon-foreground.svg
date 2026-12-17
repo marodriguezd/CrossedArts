@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080">
+  <!-- CrossedArts adaptive-icon foreground: book + X only, transparent,
+       scaled to 65.6% and centred so the art sits inside the safe zone.
+       Same hand-drawn paths as icon-master.svg. -->
+  <g transform="translate(204 207) scale(0.65625)">
+    <g fill="none" stroke="#FFF8ED" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M512 618 C510 648 510 684 512 708"/>
+    <path d="M196 400 C300 402 395 440 512 614 C629 440 724 402 828 400 C796 425 777 460 776 505 C774 575 786 645 802 696 C762 683 762 676 719 675 C639 674 579 702 512 714 C445 702 385 674 305 675 C262 676 262 683 222 696 C238 645 250 575 248 505 C247 460 228 425 196 400 Z"/>
+    <path d="M256 476 C330 500 398 552 466 638"/>
+    <path d="M768 476 C694 500 626 552 558 638"/>
+  </g>
+    <g fill="none" stroke="#9397FF" stroke-width="25" stroke-linecap="round">
+    <path d="M437 294 C485 338 541 390 589 442"/>
+    <path d="M587 300 C543 342 489 392 443 438"/>
+  </g>
+  </g>
+</svg>
