@@ -93,7 +93,6 @@
  "src/i18n/locales/it.ts",
  "src/i18n/locales/zh.ts",
  "src/i18n/resolveAppLanguage.ts",
- "src/index.css",
  "src/lib/localEmbeddings/cache.ts",
  "src/lib/localEmbeddings/chunking.ts",
  "src/lib/localEmbeddings/contentManifest.ts",
@@ -177,7 +176,6 @@
  "src/services/studySession.ts",
  "src/services/theme.ts",
  "src/types/models.ts",
- "tailwind.config.js",
  "tests/accessibility_hardening.test.ts",
  "tests/ai_service_offline.test.ts",
  "tests/analytics.test.ts",
@@ -256,7 +254,6 @@
  "tests/p1-worker-lifecycle.test.ts",
  "tests/p2-chat-context-budget.test.ts",
  "tests/p2-minor-debt.test.ts",
- "tests/p2-standards-debt.test.ts",
  "tests/p2_fusion_diversity_and_trim_order.test.ts",
  "tests/pdf_epub_extraction.test.ts",
  "tests/performance_optimizations.test.ts",
@@ -290,6 +287,5 @@
  "tests/tauri_adapter.test.ts",
  "tests/theme_contrast.test.ts",
  "tests/ui_contracts_block8.test.ts",
- "tests/webgpu_guide_and_registry.test.ts",
- "vite.config.ts"
+ "tests/webgpu_guide_and_registry.test.ts"
 ]
