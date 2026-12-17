@@ -30,7 +30,6 @@ export const FORMAT_GLOBS = [
   'tests/**/*.ts',
   'scripts/**/*.{mjs,ts}',
   'vite.config.ts',
-  'tailwind.config.js',
   'capacitor.config.ts',
   'tsconfig.json',
   'package.json',

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 /**
  * Directory (relative to `dist`) where the ONNX Runtime WASM artifacts are
@@ -19,20 +20,14 @@ const ORT_RUNTIME_DIRECTORY = 'ort';
  * Both keep their upstream filenames because ONNX Runtime derives the request
  * name from the build it was compiled with.
  */
-const ORT_RUNTIME_FILES = [
-  'ort-wasm-simd-threaded.jsep.wasm',
-  'ort-wasm-simd-threaded.wasm'
-];
+const ORT_RUNTIME_FILES = ['ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.wasm'];
 
 /**
  * JS glue that pairs with the binaries. `wasmPaths` is a DIRECTORY, so ONNX
  * Runtime `import()`s `<wasmPaths>ort-wasm-simd-threaded.jsep.mjs` at runtime;
  * unserved, neither the pipeline nor the `wasm.proxy` worker can start.
  */
-const ORT_RUNTIME_GLUE_FILES = [
-  'ort-wasm-simd-threaded.jsep.mjs',
-  'ort-wasm-simd-threaded.mjs'
-];
+const ORT_RUNTIME_GLUE_FILES = ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.mjs'];
 
 /** Everything the browser may request under `ort/`. */
 const ORT_RUNTIME_SERVED_FILES = [...ORT_RUNTIME_FILES, ...ORT_RUNTIME_GLUE_FILES];
@@ -58,10 +53,7 @@ function serveOrtRuntimeInDev(): Plugin {
 
         readFile(path.join(ORT_DIST_DIRECTORY, file))
           .then((body) => {
-            res.setHeader(
-              'Content-Type',
-              file.endsWith('.mjs') ? 'text/javascript' : 'application/wasm'
-            );
+            res.setHeader('Content-Type', file.endsWith('.mjs') ? 'text/javascript' : 'application/wasm');
             res.setHeader('Content-Length', String(body.byteLength));
             res.end(body);
           })
@@ -242,6 +234,7 @@ export default defineConfig({
   plugins: [
     browserLocaleSplitPlugin(),
     react(),
+    tailwindcss(),
     serveOrtRuntimeInDev(),
     emitOrtRuntime(),
     localizeTransformersArtifactBase(),

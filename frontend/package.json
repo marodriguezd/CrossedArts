@@ -5,7 +5,7 @@
   "scripts": {
     "gauntlet": "node scripts/gauntlet.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"scripts/**/*.{mjs,ts}\" vite.config.ts tailwind.config.js capacitor.config.ts tsconfig.json package.json .prettierrc.json .oxlintrc.json",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"scripts/**/*.{mjs,ts}\" vite.config.ts capacitor.config.ts tsconfig.json package.json .prettierrc.json .oxlintrc.json",
     "format:check": "node scripts/check-format.mjs",
     "lint": "oxlint src tests scripts --deny-warnings",
     "check:versions": "node scripts/check-versions.mjs",
@@ -63,6 +63,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2",
     "@types/canvas-confetti": "^1.9.0",
     "@types/qrcode": "^1.5.6",
@@ -70,13 +71,11 @@
     "@types/react-dom": "^19.3.0",
     "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^6.3.1",
-    "autoprefixer": "^10.6.1",
     "fake-indexeddb": "6.0.1",
     "oxlint": "^1.98.0",
     "playwright": "^1.66.0",
-    "postcss": "^8.5.28",
     "prettier": "^3.10.3",
-    "tailwindcss": "^3.4.19",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   }
