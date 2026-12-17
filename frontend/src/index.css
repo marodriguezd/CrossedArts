@@ -1,10 +1,75 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
-/** CrossedArts semantic design system: every color is a CSS variable (RGB triplets so
- * Tailwind opacity modifiers work). Light is the default; dark is defined explicitly,
- * never as an inversion. Components use only the semantic tokens. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/** CrossedArts semantic design system (Tailwind v4, CSS-first): every color is a CSS
+ * variable (RGB triplets so Tailwind opacity modifiers work). Light is the default;
+ * dark is defined explicitly, never as an inversion. Components use only the semantic
+ * tokens: the `@theme inline` bridge below exposes the `--c-*` variables as Tailwind
+ * colors, so utilities resolve the same per-theme values the variables hold. */
+
+@theme inline {
+  --color-canvas: rgb(var(--c-canvas));
+  --color-surface: rgb(var(--c-surface));
+  --color-raised: rgb(var(--c-raised));
+  --color-line: rgb(var(--c-line));
+  --color-line-strong: rgb(var(--c-line-strong));
+  --color-ink: rgb(var(--c-ink));
+  --color-muted: rgb(var(--c-muted));
+  --color-faint: rgb(var(--c-faint));
+  --color-accent: rgb(var(--c-accent));
+  --color-accent-soft: rgb(var(--c-accent-soft));
+  --color-on-accent: rgb(var(--c-on-accent));
+  --color-success: rgb(var(--c-success));
+  --color-success-soft: rgb(var(--c-success-soft));
+  --color-warning: rgb(var(--c-warning));
+  --color-warning-soft: rgb(var(--c-warning-soft));
+  --color-error: rgb(var(--c-error));
+  --color-error-soft: rgb(var(--c-error-soft));
+  --color-info: rgb(var(--c-info));
+  --color-info-soft: rgb(var(--c-info-soft));
+  --color-focus: rgb(var(--c-focus));
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-header: var(--shadow-header);
+}
+
+@theme {
+  --font-sans: system-ui, -apple-system, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, Cambria, 'Times New Roman', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+  /* Semantic type scale: display, page title, section, resource title, body,
+     secondary, metadata and micro-label. */
+  --text-display: 1.875rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-title--letter-spacing: -0.015em;
+  --text-section: 1.0625rem;
+  --text-section--line-height: 1.5rem;
+  --text-item: 0.9375rem;
+  --text-item--line-height: 1.375rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.65;
+  --text-secondary: 0.8125rem;
+  --text-secondary--line-height: 1.4;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.125rem;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-micro--letter-spacing: 0.08em;
+
+  --transition-duration-fast: 140ms;
+  --transition-duration-base: 220ms;
+
+  /* Tailwind v4 shifted these two defaults; the v3 values are pinned so the
+     migration changes no rendered shadow or blur. */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --blur-sm: 4px;
+}
 
 :root {
   color-scheme: light;
@@ -20,9 +85,9 @@
   --c-muted: 85 93 108;
   --c-faint: 105 114 130;
 
-  --c-accent: 67 56 202;        /* #4338CA: deep indigo with >=4.5:1 as text and link */
+  --c-accent: 67 56 202; /* #4338CA: deep indigo with >=4.5:1 as text and link */
   --c-accent-soft: 238 242 255; /* #EEF2FF: faint surface for chips and selections */
-  --c-on-accent: 255 255 255;   /* pure white on a solid accent button */
+  --c-on-accent: 255 255 255; /* pure white on a solid accent button */
 
   /* Semantics */
   --c-success: 22 101 52;
@@ -68,9 +133,9 @@
   --c-muted: 175 182 198;
   --c-faint: 150 158 175;
 
-  --c-accent: 147 151 255;      /* luminous electric iris for text and borders */
-  --c-accent-soft: 33 36 67;    /* subtle surface for chips */
-  --c-on-accent: 18 20 24;      /* dark text over the bright accent fill */
+  --c-accent: 147 151 255; /* luminous electric iris for text and borders */
+  --c-accent-soft: 33 36 67; /* subtle surface for chips */
+  --c-on-accent: 18 20 24; /* dark text over the bright accent fill */
 
   --c-success: 134 239 172;
   --c-success-soft: 20 45 30;
@@ -88,6 +153,27 @@
 }
 
 @layer base {
+  /* Preflight values Tailwind v3 shipped and v4 changed; pinned so the
+     migration alone changes no rendering (default border color, button
+     cursor, placeholder color). */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: rgb(229 231 235);
+  }
+
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+
+  ::placeholder {
+    color: rgb(156 163 175);
+    opacity: 1;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
   }
@@ -132,7 +218,9 @@
     background: transparent;
   }
 
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     font-family: var(--font-editorial);
     color: rgb(var(--c-ink));
     letter-spacing: -0.01em;
@@ -198,14 +286,35 @@
   }
 }
 
+/* Tailwind v3's `outline-none` (a transparent outline, still announced by
+   forced-colors modes); v4's same-named utility removes the outline style.
+   Declared in the utilities layer after the generated utilities so the plain
+   class keeps its v3 declarations. */
+@layer utilities {
+  .outline-none {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+}
+
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes slideLeft {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 .animate-fade-in {
