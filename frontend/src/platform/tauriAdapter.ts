@@ -93,11 +93,9 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
   private readonly listenFn: TauriListenFn;
 
   private persistedRevision = 0;
-  private dbPath: string | null = null;
   private mountedDirectory: { name: string; path: string } | null = null;
   private issuedMediaUrls = new Set<string>();
   private hubListenerInstalled = false;
-  private hubUnlisten: (() => void) | null = null;
 
   constructor(options: TauriAdapterOptions = {}) {
     super();
@@ -121,7 +119,6 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       };
       this.persistedRevision = init.revision;
       this.databaseSizeBytes = init.size_bytes;
-      this.dbPath = init.db_path;
       const exported = await this.invokeFn('db_export') as {
         data_b64: string;
         revision: number;
@@ -434,7 +431,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     if (this.hubListenerInstalled) return;
     this.hubListenerInstalled = true;
     try {
-      this.hubUnlisten = await this.listenFn(HUB_DATABASE_CHANGED_EVENT, () => {
+      await this.listenFn(HUB_DATABASE_CHANGED_EVENT, () => {
         void this.reloadFromHubChange();
       });
     } catch {
