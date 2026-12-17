@@ -241,6 +241,11 @@ export default defineConfig({
     injectServiceWorkerManifest()
   ],
   base: './', // Vital para GitHub Pages (rutas relativas)
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src')
+    }
+  },
   build: {
     outDir: 'dist',
     assetsDir: 'assets',

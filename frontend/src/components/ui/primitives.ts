@@ -1,45 +1,7 @@
 import { createElement, type ReactNode } from 'react';
-import { type ClassValue } from 'clsx';
-import clsx from 'clsx';
-import { extendTailwindMerge } from 'tailwind-merge';
+import { cn } from '../../lib/utils.ts';
 
-const customTwMerge = extendTailwindMerge({
-  extend: {
-    theme: {
-      color: [
-        'canvas',
-        'surface',
-        'raised',
-        'line',
-        'line-strong',
-        'ink',
-        'muted',
-        'faint',
-        'accent',
-        'accent-soft',
-        'on-accent',
-        'success',
-        'success-soft',
-        'warning',
-        'warning-soft',
-        'error',
-        'error-soft',
-        'info',
-        'info-soft',
-        'focus',
-      ],
-    },
-    classGroups: {
-      'font-size': [{ text: ['display', 'title', 'section', 'item', 'body', 'secondary', 'meta', 'micro'] }],
-      shadow: [{ shadow: ['card', 'pop', 'header'] }],
-      duration: [{ duration: ['fast', 'base'] }],
-    },
-  },
-});
-
-export function cn(...inputs: ClassValue[]): string {
-  return customTwMerge(clsx(inputs));
-}
+export { cn } from '../../lib/utils.ts';
 
 export interface ProgressBarProps {
   value: number;
