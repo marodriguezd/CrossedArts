@@ -68,6 +68,7 @@ dmypy.json
 node_modules/
 frontend/node_modules/
 frontend/dist/
+frontend/scripts/spike/dist-spike/
 frontend/.vite/
 pnpm-lock.yaml
 pnpm-workspace.yaml
