@@ -23,8 +23,23 @@ const emit = (path) => {
   console.log(`  ${path.replace(frontend, '.')}`);
 };
 
-function render(svg, size, out) {
-  execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), svg, '-o', out]);
+let rawSeq = 0;
+function renderPng(svg, size, out, forceRgba = false) {
+  if (!forceRgba) {
+    execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), svg, '-o', out]);
+    return;
+  }
+  // Tauri's codegen (CachedIcon::new_png) panics on non-RGBA icons
+  // ("icon … is not RGBA", cargo exit 101), and rsvg-convert flattens
+  // fully opaque renders to RGB: force an alpha channel (PNG32) so the
+  // whole src-tauri set stays RGBA, like the set it replaces.
+  const raw = join(tmp, `raw-${rawSeq++}.png`);
+  execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), svg, '-o', raw]);
+  execFileSync('convert', [raw, `PNG32:${out}`]);
+}
+
+function render(svg, size, out, forceRgba = false) {
+  renderPng(svg, size, out, forceRgba);
   emit(out);
 }
 
@@ -69,7 +84,7 @@ function solidSvg() {
 function buildIco(out) {
   const parts = [16, 24, 32, 48, 64, 256].map((size) => {
     const png = join(tmp, `ico-${size}.png`);
-    execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), masterSvg, '-o', png]);
+    renderPng(masterSvg, size, png, true);
     return png;
   });
   execFileSync('convert', [...parts, out]);
@@ -88,7 +103,7 @@ function buildIcns(out) {
   ];
   const chunks = types.map(([type, size]) => {
     const png = join(tmp, `icns-${size}.png`);
-    execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), masterSvg, '-o', png]);
+    renderPng(masterSvg, size, png, true);
     const data = readFileSync(png);
     const header = Buffer.alloc(8);
     header.write(type, 0, 'ascii');
@@ -114,18 +129,18 @@ const DENSITIES = [
   ['xxxhdpi', 4]
 ];
 
-function androidSet(resDir, densities, backgroundPng) {
+function androidSet(resDir, densities, backgroundPng, forceRgba = false) {
   const round = roundSvg();
   const solid = solidSvg();
   for (const [density, scale] of densities) {
     const dir = join(resDir, `mipmap-${density}`);
-    render(masterSvg, Math.round(48 * scale), join(dir, 'ic_launcher.png'));
-    render(round, Math.round(48 * scale), join(dir, 'ic_launcher_round.png'));
-    render(foregroundSvg, Math.round(108 * scale), join(dir, 'ic_launcher_foreground.png'));
+    render(masterSvg, Math.round(48 * scale), join(dir, 'ic_launcher.png'), forceRgba);
+    render(round, Math.round(48 * scale), join(dir, 'ic_launcher_round.png'), forceRgba);
+    render(foregroundSvg, Math.round(108 * scale), join(dir, 'ic_launcher_foreground.png'), forceRgba);
     if (backgroundPng) {
-      render(solid, Math.round(108 * scale), join(dir, 'ic_launcher_background.png'));
+      render(solid, Math.round(108 * scale), join(dir, 'ic_launcher_background.png'), forceRgba);
     }
-    render(monochromeSvg, Math.round(108 * scale), join(dir, 'ic_launcher_monochrome.png'));
+    render(monochromeSvg, Math.round(108 * scale), join(dir, 'ic_launcher_monochrome.png'), forceRgba);
   }
 }
 
@@ -147,15 +162,15 @@ render(maskableSvg(), 512, join(frontend, 'public', 'icons', 'icon-maskable-512.
 console.log('Tauri (src-tauri/icons/):');
 const tauri = join(frontend, 'src-tauri', 'icons');
 for (const size of [32, 64, 128, 256]) {
-  render(masterSvg, size, join(tauri, size === 256 ? '128x128@2x.png' : `${size}x${size}.png`));
+  render(masterSvg, size, join(tauri, size === 256 ? '128x128@2x.png' : `${size}x${size}.png`), true);
 }
-render(masterSvg, 512, join(tauri, 'icon.png'));
+render(masterSvg, 512, join(tauri, 'icon.png'), true);
 for (const size of [30, 44, 50, 71, 89, 107, 142, 150, 284, 310]) {
-  render(masterSvg, size, join(tauri, size === 50 ? 'StoreLogo.png' : `Square${size}x${size}Logo.png`));
+  render(masterSvg, size, join(tauri, size === 50 ? 'StoreLogo.png' : `Square${size}x${size}Logo.png`), true);
 }
 buildIco(join(tauri, 'icon.ico'));
 buildIcns(join(tauri, 'icon.icns'));
-androidSet(join(tauri, 'android'), DENSITIES.slice(1), false);
+androidSet(join(tauri, 'android'), DENSITIES.slice(1), false, true);
 for (const [name, px] of [
   ['AppIcon-20x20@1x.png', 20],
   ['AppIcon-20x20@2x.png', 40],
@@ -176,7 +191,7 @@ for (const [name, px] of [
   ['AppIcon-83.5x83.5@2x.png', 167],
   ['AppIcon-512@2x.png', 1024]
 ]) {
-  render(masterSvg, px, join(tauri, 'ios', name));
+  render(masterSvg, px, join(tauri, 'ios', name), true);
 }
 retint(join(tauri, 'android', 'values', 'ic_launcher_background.xml'), '#FFFFFF');
 
