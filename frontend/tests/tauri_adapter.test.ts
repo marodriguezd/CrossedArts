@@ -13,6 +13,22 @@ const toB64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64
 const fromB64 = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, 'base64'));
 const SQLITE_HEADER = 'SQLite format 3\0';
 
+// Tauri v2 resuelve cada argumento por el nombre del parámetro Rust convertido
+// a camelCase (schema_sql → schemaSql, data_b64 → dataB64): si la clave JS no
+// coincide, el comando ni se ejecuta y el runtime responde «command X missing
+// required key Y». Este fake reproduce ese comportamiento —exige las claves
+// camelCase y lanza el mismo error que el runtime— para que un renombre de
+// claves rompa el contrato aquí y no en la app empaquetada. (La 1.0.0 pasó
+// schema_sql/data_b64 en snake_case y la app de escritorio no arrancaba; el
+// escaneo estático que lo prohíbe vive en tauri_invoke_args.test.ts.)
+function requiredArg(cmd: string, args: Record<string, unknown> | undefined, key: string): string {
+  const value = args?.[key];
+  if (typeof value !== 'string') {
+    throw new Error(`invalid args \`${key}\` for command \`${cmd}\`: command ${cmd} missing required key ${key}`);
+  }
+  return value;
+}
+
 const MEDIA_ENTRIES = [
   { name: '01-numpy-vectors.mp4', relativePath: '01-numpy-vectors.mp4', kind: 'file' },
   { name: '02-embeddings-space.mp4', relativePath: '02-embeddings-space.mp4', kind: 'file' },
@@ -39,7 +55,7 @@ async function createHarness(seed?: (SQL: SqlJsStatic) => Database): Promise<Har
         const fresh = nativeDb === null;
         if (fresh) {
           nativeDb = new SQL.Database();
-          nativeDb.run(String(args?.schema_sql));
+          nativeDb.run(requiredArg(cmd, args, 'schemaSql'));
         }
         const bytes = nativeDb!.export();
         return { revision, size_bytes: bytes.byteLength, db_path: dbPath, fresh };
@@ -49,7 +65,7 @@ async function createHarness(seed?: (SQL: SqlJsStatic) => Database): Promise<Har
         return { data_b64: toB64(bytes), revision, size_bytes: bytes.byteLength };
       }
       case 'db_import': {
-        const bytes = fromB64(String(args?.data_b64));
+        const bytes = fromB64(requiredArg(cmd, args, 'dataB64'));
         if (String.fromCharCode(...bytes.slice(0, 16)) !== SQLITE_HEADER) {
           throw new Error('corrupt-storage: invalid SQLite header');
         }
@@ -59,7 +75,7 @@ async function createHarness(seed?: (SQL: SqlJsStatic) => Database): Promise<Har
       }
       case 'db_reset': {
         nativeDb = new SQL.Database();
-        nativeDb.run(String(args?.sql));
+        nativeDb.run(requiredArg(cmd, args, 'sql'));
         revision += 1;
         return { revision };
       }
@@ -78,9 +94,9 @@ async function createHarness(seed?: (SQL: SqlJsStatic) => Database): Promise<Har
       case 'fs_read_file':
         return { data_b64: toB64(new TextEncoder().encode('fake-video-bytes')) };
       case 'fs_write_file': {
-        const bytes = fromB64(String(args?.data_b64));
-        writeCalls.push({ name: String(args?.name), bytes });
-        return { path: `/home/tester/Media/${String(args?.name)}` };
+        const bytes = fromB64(requiredArg(cmd, args, 'dataB64'));
+        writeCalls.push({ name: requiredArg(cmd, args, 'name'), bytes });
+        return { path: `/home/tester/Media/${requiredArg(cmd, args, 'name')}` };
       }
       case 'hub_info':
         return { url: 'http://192.168.1.10:18731', pairing_code: '123456', port: 18731 };
@@ -176,7 +192,10 @@ test('tauri adapter: open migrates a legacy-schema native database and lands the
     .nativeDb()!
     .exec('PRAGMA table_info(learning_resource)')[0]
     .values.map((r) => String(r[1]));
-  assert.ok(nativeCols.includes('source_path'), 'La migración aterriza en el archivo nativo con el persist de apertura');
+  assert.ok(
+    nativeCols.includes('source_path'),
+    'La migración aterriza en el archivo nativo con el persist de apertura'
+  );
 });
 
 test('tauri adapter: export/import round-trip and resetDemo loads the demo preset', async () => {
@@ -193,9 +212,7 @@ test('tauri adapter: export/import round-trip and resetDemo loads the demo prese
   assert.equal(readConcept(adapter.getDatabase(), 'tauri-snap'), null);
 
   await adapter.resetDemo('ai_data');
-  const lessons = adapter
-    .getDatabase()
-    .exec("SELECT id, media_url FROM lesson WHERE id = 'l-py1'");
+  const lessons = adapter.getDatabase().exec("SELECT id, media_url FROM lesson WHERE id = 'l-py1'");
   assert.equal(lessons[0].values.length, 1);
   assert.equal(lessons[0].values[0][1], '01-numpy-vectors.mp4');
 });
