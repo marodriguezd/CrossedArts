@@ -21,7 +21,7 @@ remains **discipline only**. Product documentation lives in
 | 1 | format | Prettier + ratchet (`scripts/check-format.mjs`; baseline `scripts/format-baseline.json`) | New files are born formatted; the legacy debt list only shrinks |
 | 2 | lint | oxlint `--deny-warnings` (`.oxlintrc.json`) | Correctness rules for TS/TSX, incl. `react-hooks/rules-of-hooks` |
 | 3 | typecheck | `tsc --noEmit` (tsconfig `strict: true`) | Type safety |
-| 4 | test | `node --test tests/*.test.ts` — 1175 tests (1173 pass, 2 skipped) | Every contract in the map below |
+| 4 | test | `node --test tests/*.test.ts` — 1187 tests (1185 pass, 2 skipped) | Every contract in the map below |
 | 5 | versions | `scripts/check-versions.mjs` | One version and one identity in all their homes |
 | 6 | rustfmt | `cargo fmt --check` (`frontend/src-tauri/`) | Rust formatting |
 | 7 | clippy | `cargo clippy -- -D warnings` | Rust lints |
@@ -82,11 +82,23 @@ drop them from `scripts/format-baseline.json` in the same PR.
   `capacitor.config.ts` and the iOS bundle id all agree — version from
   package.json, identity `com.marodriguezd.crossedarts`: gauntlet step 5
   (`scripts/check-versions.mjs`).
-- **Styles**: no Tailwind palette literals anywhere in `src/`; colours
-  come from the semantic tokens in `src/index.css`; dark theme via
-  `[data-theme="dark"]`, never a `.dark` class:
-  `palette_literal_guard.test.ts`, `theme_contrast.test.ts`,
+- **Styles and presentation**: Tailwind v4, CSS-first — the design
+  tokens live in `src/index.css` (`@theme inline` over the `--c-*`
+  variables); there is no JS or PostCSS config. Components are shadcn
+  on Radix in `src/components/ui/`, themed through that semantic layer,
+  never factory greys. No Tailwind palette literals anywhere in `src/`;
+  colours come from the semantic tokens; dark theme via
+  `[data-theme="dark"]`, never a `.dark` class; no house class name may
+  collide with a token-generated utility (`theme_contrast.test.ts`
+  30.7): `palette_literal_guard.test.ts`, `theme_contrast.test.ts`,
   `minor_theme_color.test.ts`, `p2-standards-debt.test.ts`.
+- **Rendered UI contracts**: behaviour, not source — the navigation
+  drawer's focus trap, Escape and focus return, mounted in jsdom
+  (`accessibility_hardening.test.ts` 36.6); the progress bars' ARIA
+  value and visual fill from one clamped source (`resolveProgress`):
+  the gallery bar (`dashboard_gallery.test.ts` 27.19/27.20) and the
+  review session bar, which announces counts, not percents
+  (`review_center_render.test.ts` 12.9.2, 12.9.11–12.9.13).
 - **vis-network**: imported only as `vis-network/esnext` /
   `vis-data/esnext` (the peer/umd builds bundle a core-js `Set` without
   `Symbol.iterator` and break `new Network()`):
@@ -143,7 +155,11 @@ drop them from `scripts/format-baseline.json` in the same PR.
   `sqlite_wasm_url.test.ts`, `service_worker_cache.test.ts`. The CSP
   adopted with the shadcn migration is a single identical string in the
   web meta and in `tauri.conf.json` (`app.security.csp`), hash-pinned to
-  the inline theme script: `csp_policy.test.ts`.
+  the inline theme script: `csp_policy.test.ts`. Its only remote origin
+  beyond the AI endpoints is `https://raw.githubusercontent.com`, in
+  `connect-src` alone — WebLLM fetches its model-library WASM from
+  there — and the same test (CSP.5) pins that it enters no other
+  directive.
 - **Desktop hub (Rust)**: DB at the fixed path
   `~/CrossedArts/crossedarts.sqlite` (atomic replace, WAL, at most 5
   rotating backups, header validation); hub serves on `0.0.0.0:18731`,
