@@ -15,12 +15,12 @@ import {
   X,
   CalendarCheck,
   BarChart3,
-  Target,
+  Target
 } from 'lucide-react';
 import { exportSqliteFile } from '../../db/exportImport.ts';
 import { ThemeToggle } from '../common/ThemeToggle.tsx';
 import { PomodoroTimer } from '../common/PomodoroTimer.tsx';
-import { Kbd, cn } from '../ui/index.tsx';
+import { Button, Kbd, cn } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 interface ShellProps {
@@ -49,7 +49,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'analytics', labelKey: 'nav.analytics', icon: BarChart3 },
   { id: 'graph', labelKey: 'nav.graph', icon: Network },
   { id: 'notes', labelKey: 'nav.notes', icon: FileText },
-  { id: 'settings', labelKey: 'nav.settings', icon: Settings },
+  { id: 'settings', labelKey: 'nav.settings', icon: Settings }
 ];
 
 export const Shell: React.FC<ShellProps> = ({
@@ -58,7 +58,7 @@ export const Shell: React.FC<ShellProps> = ({
   onOpenAI,
   onOpenCommandPalette,
   paletteOpen,
-  children,
+  children
 }) => {
   const { t } = useLanguage();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -118,7 +118,11 @@ export const Shell: React.FC<ShellProps> = ({
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
-      try { previouslyFocused?.focus?.(); } catch { /* the origin may have disappeared */ }
+      try {
+        previouslyFocused?.focus?.();
+      } catch {
+        /* the origin may have disappeared */
+      }
     };
   }, [isMobileNavOpen]);
 
@@ -142,9 +146,7 @@ export const Shell: React.FC<ShellProps> = ({
             aria-current={active ? 'page' : undefined}
             className={cn(
               'relative flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-secondary transition-all duration-fast active:scale-[0.98]',
-              active
-                ? 'bg-accent-soft text-ink font-semibold'
-                : 'text-muted hover:text-ink hover:bg-accent-soft/50'
+              active ? 'bg-accent-soft text-ink font-semibold' : 'text-muted hover:text-ink hover:bg-accent-soft/50'
             )}
           >
             <span
@@ -179,25 +181,27 @@ export const Shell: React.FC<ShellProps> = ({
   );
 
   const backupButton = (
-    <button
+    <Button
+      variant="outline"
       onClick={() => exportSqliteFile()}
       title={t('shell.exportDb')}
       aria-label={t('shell.exportDb')}
-      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line text-muted hover:text-ink hover:bg-accent-soft/60 transition-all duration-fast active:scale-[0.96]"
+      className="h-11 w-11 px-0 bg-transparent border-line text-muted hover:text-ink active:scale-[0.96]"
     >
       <Download size={16} aria-hidden="true" />
-    </button>
+    </Button>
   );
 
   const aiButton = (
-    <button
+    <Button
+      variant="solid"
       onClick={onOpenAI}
-      className="inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-2.5 sm:px-3 text-on-accent text-secondary font-medium shadow-card hover:opacity-90 transition-all duration-fast active:scale-[0.97]"
+      className="h-11 px-2.5 sm:px-3 active:scale-[0.97]"
       aria-label={t('shell.aiTutor')}
     >
       <Bot size={16} aria-hidden="true" />
       <span className="hidden sm:inline">{t('shell.aiTutor')}</span>
-    </button>
+    </Button>
   );
 
   const paletteTrigger = (
@@ -230,19 +234,13 @@ export const Shell: React.FC<ShellProps> = ({
         <div className="flex-1 overflow-y-auto px-3 pb-4">{navList('side')}</div>
         <div className="border-t border-line px-4 py-4">
           <p className="type-micro">{t('shell.localBadge')}</p>
-          <p className="type-meta mt-1 leading-relaxed">
-            {t('shell.localDesc')}
-          </p>
+          <p className="type-meta mt-1 leading-relaxed">{t('shell.localDesc')}</p>
         </div>
       </aside>
 
       {isMobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="absolute inset-0 bg-ink/40"
-            onClick={() => setIsMobileNavOpen(false)}
-            aria-hidden="true"
-          />
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setIsMobileNavOpen(false)} aria-hidden="true" />
           <div
             id="mobile-nav"
             ref={mobileNavRef}
@@ -253,14 +251,15 @@ export const Shell: React.FC<ShellProps> = ({
           >
             <div className="flex items-center justify-between px-4 py-4">
               {brandButton}
-              <button
+              <Button
+                variant="quiet"
                 autoFocus
                 onClick={() => setIsMobileNavOpen(false)}
                 aria-label={t('shell.closeNav')}
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:text-ink"
+                className="h-11 w-11 px-0 hover:bg-transparent active:scale-100 transition-none"
               >
                 <X size={18} aria-hidden="true" />
-              </button>
+              </Button>
             </div>
             <div className="flex-1 overflow-y-auto px-3 pb-4">
               <div className="mb-3 block sm:hidden px-1">
