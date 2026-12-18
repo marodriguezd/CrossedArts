@@ -2,14 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Info, Wifi, WifiOff } from 'lucide-react';
 import type { PlatformAdapter } from '../../platform/platformAdapter.ts';
 import { platformAdapter } from '../../platform/index.ts';
-import {
-  CapacitorAdapter,
-  capacitorAdapter,
-} from '../../platform/capacitorAdapter.ts';
-import {
-  capacitorPlugins,
-  type CapacitorPlugins,
-} from '../../platform/capacitorPlugins.ts';
+import { CapacitorAdapter, capacitorAdapter } from '../../platform/capacitorAdapter.ts';
+import { capacitorPlugins, type CapacitorPlugins } from '../../platform/capacitorPlugins.ts';
 import { pairHub } from '../../platform/hubAdapter.ts';
 import type { HubPairingPayload } from '../../platform/hubQr.ts';
 import type { QrScannerBridge } from '../../platform/qrScanner.ts';
@@ -19,10 +13,17 @@ import {
   normalizeHubUrl,
   readHubToken,
   saveHubUrl,
-  type HubStatusProbe,
+  type HubStatusProbe
 } from '../../platform/hubConfig.ts';
-import { Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
+import { Button, InlineStatus, SectionHeading, cn } from '../ui/index.tsx';
+import { Input } from '../ui/input.tsx';
+import { Label } from '../ui/label.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
+
+/* The old INPUT_CLS metrics restored over the shadcn Input (same pattern
+   as CourseDetail and GoalsView in passes 2–3). */
+const FIELD_CLS =
+  'h-auto rounded-lg border-line bg-canvas px-3 py-2 text-body shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas';
 
 export interface MobileHubSectionProps {
   /** The SELECTED adapter (the section's gate); injectable in tests. */
@@ -34,11 +35,7 @@ export interface MobileHubSectionProps {
 }
 
 type ConnectionStatus =
-  | { kind: 'checking' }
-  | { kind: 'online' }
-  | { kind: 'unpaired' }
-  | { kind: 'offline' }
-  | { kind: 'no-network' };
+  { kind: 'checking' } | { kind: 'online' } | { kind: 'unpaired' } | { kind: 'offline' } | { kind: 'no-network' };
 
 /** Mobile-only hub section (Capacitor shell); renders nothing outside it (gate: adapter kind).
  * Local mode pairs FIRST (pairHub() against the typed address: a wrong code or unreachable
@@ -49,15 +46,13 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
   mobileAdapter = capacitorAdapter,
   plugins = capacitorPlugins,
   scanner,
-  onReload,
+  onReload
 }) => {
   const { t } = useLanguage();
   const [urlInput, setUrlInput] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<
-    { type: 'success' | 'error'; text: string } | null
-  >(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>({ kind: 'checking' });
 
   const mode = mobileAdapter.getMode();
@@ -120,8 +115,8 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
       setFeedback({
         type: 'error',
         text: t('hub.mobile.connectError', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown'),
-        }),
+          error: err instanceof Error ? err.message : t('settings.errUnknown')
+        })
       });
     } finally {
       setBusy(false);
@@ -152,46 +147,46 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
       setFeedback({
         type: 'error',
         text: t('hub.mobile.connectError', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown'),
-        }),
+          error: err instanceof Error ? err.message : t('settings.errUnknown')
+        })
       });
       setBusy(false);
     }
   };
 
   const statusView = (
-    value: ConnectionStatus,
+    value: ConnectionStatus
   ): { tone: 'success' | 'error' | 'info' | 'warning'; icon: React.ReactNode; text: string } => {
     switch (value.kind) {
       case 'online':
         return {
           tone: 'success',
           icon: <Wifi size={14} className="shrink-0" aria-hidden="true" />,
-          text: t('hub.mobile.statusOnline'),
+          text: t('hub.mobile.statusOnline')
         };
       case 'unpaired':
         return {
           tone: 'warning',
           icon: <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />,
-          text: t('hub.mobile.statusUnpaired'),
+          text: t('hub.mobile.statusUnpaired')
         };
       case 'no-network':
         return {
           tone: 'error',
           icon: <WifiOff size={14} className="shrink-0" aria-hidden="true" />,
-          text: t('hub.mobile.statusNoNetwork'),
+          text: t('hub.mobile.statusNoNetwork')
         };
       case 'offline':
         return {
           tone: 'error',
           icon: <WifiOff size={14} className="shrink-0" aria-hidden="true" />,
-          text: t('hub.mobile.statusOffline'),
+          text: t('hub.mobile.statusOffline')
         };
       default:
         return {
           tone: 'info',
           icon: <Info size={14} className="shrink-0" aria-hidden="true" />,
-          text: t('hub.mobile.statusChecking'),
+          text: t('hub.mobile.statusChecking')
         };
     }
   };
@@ -200,11 +195,7 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
 
   return (
     <section aria-labelledby="settings-mobile-hub" className="space-y-4">
-      <SectionHeading
-        id="settings-mobile-hub"
-        title={t('hub.mobile.title')}
-        description={t('hub.mobile.desc')}
-      />
+      <SectionHeading id="settings-mobile-hub" title={t('hub.mobile.title')} description={t('hub.mobile.desc')} />
 
       {mode === 'hub' && hubUrl ? (
         <div className="space-y-3 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
@@ -214,12 +205,7 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
             <span>{current.text}</span>
           </InlineStatus>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => void handleDisconnect()}
-              disabled={busy}
-              className="min-h-[44px]"
-            >
+            <Button variant="outline" onClick={() => void handleDisconnect()} disabled={busy} className="min-h-[44px]">
               {t('hub.mobile.disconnectButton')}
             </Button>
             <span className="text-meta text-muted">{t('hub.mobile.reloadNote')}</span>
@@ -244,30 +230,32 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
               void handleConnect();
             }}
           >
-            <label className="block">
+            <Label htmlFor="hub-url" className="block">
               <span className="type-micro">{t('hub.mobile.urlLabel')}</span>
-              <input
+              <Input
+                id="hub-url"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 inputMode="url"
                 autoComplete="off"
                 placeholder={t('hub.mobile.urlPlaceholder')}
                 aria-label={t('hub.mobile.urlLabel')}
-                className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
+                className={cn(FIELD_CLS, 'mt-1')}
               />
-            </label>
-            <label className="block">
+            </Label>
+            <Label htmlFor="hub-code" className="block">
               <span className="type-micro">{t('hub.pairing.codeLabel')}</span>
-              <input
+              <Input
+                id="hub-code"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder={t('hub.pairing.codePlaceholder')}
                 aria-label={t('hub.pairing.codeLabel')}
-                className="mt-1 w-full rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-item tracking-[0.3em] text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
+                className={cn(FIELD_CLS, 'mt-1 font-mono text-item tracking-[0.3em]')}
               />
-            </label>
+            </Label>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="solid" type="submit" disabled={busy} className="min-h-[44px]">
                 {busy ? t('hub.mobile.connecting') : t('hub.mobile.connectButton')}

@@ -2,12 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Info, Upload } from 'lucide-react';
 import type { PlatformAdapter } from '../../platform/platformAdapter.ts';
 import { platformAdapter } from '../../platform/index.ts';
-import {
-  importJsonBackup,
-  importSqliteFile,
-  parseJsonBackupText,
-  validateJsonBackup,
-} from '../../db/exportImport.ts';
+import { importJsonBackup, importSqliteFile, parseJsonBackupText, validateJsonBackup } from '../../db/exportImport.ts';
 import { Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { HubPanel } from '../hub/HubPanel.tsx';
@@ -30,16 +25,11 @@ type MigrationState = 'checking' | 'show' | 'done';
  * empty, decided by lesson count 0 + the localStorage flag (db_init.fresh never reaches
  * TS). Any action marks migration done, so it is asked exactly once. Imports reuse the
  * existing paths (.sqlite / JSON) — no logic is rewritten here. */
-export const HubSection: React.FC<HubSectionProps> = ({
-  adapter = platformAdapter,
-  onDataReset,
-}) => {
+export const HubSection: React.FC<HubSectionProps> = ({ adapter = platformAdapter, onDataReset }) => {
   const { t, effective } = useLanguage();
   const [migration, setMigration] = useState<MigrationState>('checking');
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<
-    { type: 'success' | 'error'; text: string } | null
-  >(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const sqliteInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
@@ -100,8 +90,8 @@ export const HubSection: React.FC<HubSectionProps> = ({
       setFeedback({
         type: 'error',
         text: t('hub.migration.error', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown'),
-        }),
+          error: err instanceof Error ? err.message : t('settings.errUnknown')
+        })
       });
     } finally {
       setBusy(false);
@@ -129,8 +119,8 @@ export const HubSection: React.FC<HubSectionProps> = ({
       setFeedback({
         type: 'error',
         text: t('hub.migration.error', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown'),
-        }),
+          error: err instanceof Error ? err.message : t('settings.errUnknown')
+        })
       });
     } finally {
       setBusy(false);
