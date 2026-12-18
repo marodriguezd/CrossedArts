@@ -31,15 +31,25 @@ import {
   filterNotesByQueryAndTag
 } from '../services/domainLogic.ts';
 import { Button, SearchInput, Badge, EmptyState, Chip, cn } from '../components/ui/index.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Textarea } from '../components/ui/textarea.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
 import { useLanguage } from '../hooks/useLanguage.ts';
 
+/* The old INPUT_CLS metrics restored over shadcn Input/Select/Textarea (same
+   pattern as CourseDetail and ReviewConfigPanel in passes 2–4). */
+const FIELD_CLS =
+  'h-auto rounded-lg border-line bg-canvas px-3 py-2 text-body shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas';
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-body shadow-none dark:bg-canvas';
+const LABEL_CLS = 'mb-1 block text-meta font-medium leading-normal text-muted';
 
-
-
-
-
-
-
+/** Sentinel values for the resource/lesson Selects: Radix rejects `value=""`,
+ * and the empty option (no resource / no lesson) must stay selectable to keep
+ * parity with the native <select> (same pattern as ReviewConfigPanel's
+ * RESOURCE_NONE). */
+const RESOURCE_NONE = '__none__';
+const LESSON_NONE = '__none__';
 
 interface NotesViewProps {
   notes: Note[];
@@ -89,7 +99,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
       const success = speechService.startDictation(
         (transcriptChunk: string, isFinal: boolean) => {
           if (!isFinal) return;
-          setFormData(prev => {
+          setFormData((prev) => {
             const textarea = textareaRef.current;
             if (!textarea) {
               return {
@@ -101,7 +111,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
             const end = textarea.selectionEnd ?? prev.content.length;
             const before = prev.content.substring(0, start);
             const after = prev.content.substring(end);
-            const separator = (before.length > 0 && !before.endsWith(' ') && !before.endsWith('\n')) ? ' ' : '';
+            const separator = before.length > 0 && !before.endsWith(' ') && !before.endsWith('\n') ? ' ' : '';
             const insertion = separator + transcriptChunk;
             const newContent = before + insertion + after;
             setTimeout(() => {
@@ -153,12 +163,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
         console.warn('No se pudieron cargar recursos para asociar notas:', err);
       }
     })();
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
     if (!initialNoteId) return;
-    const target = notes.find(n => n.id === initialNoteId);
+    const target = notes.find((n) => n.id === initialNoteId);
     if (target) {
       setSelectedNote(target);
       setIsCreating(false);
@@ -168,10 +180,10 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
 
   useEffect(() => {
     if (selectedNote) {
-      const updated = notes.find(n => n.id === selectedNote.id);
+      const updated = notes.find((n) => n.id === selectedNote.id);
       if (updated) {
         setSelectedNote(updated);
-      } else if (!notes.some(n => n.id === selectedNote.id)) {
+      } else if (!notes.some((n) => n.id === selectedNote.id)) {
         setSelectedNote(notes[0] || null);
       }
     } else if (notes.length > 0 && !isCreating) {
@@ -245,8 +257,8 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
     onRefresh();
   };
 
-  const resourceName = (id?: string) => resources.find(r => r.id === id)?.title;
-  const lessonName = (id?: string) => lessons.find(l => l.id === id)?.title;
+  const resourceName = (id?: string) => resources.find((r) => r.id === id)?.title;
+  const lessonName = (id?: string) => lessons.find((l) => l.id === id)?.title;
 
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
@@ -255,9 +267,6 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
   const filteredNotes = useMemo(() => {
     return filterNotesByQueryAndTag(notes, query, selectedTag);
   }, [notes, query, selectedTag]);
-
-  const INPUT_CLS = 'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
-  const LABEL_CLS = 'mb-1 block text-meta font-medium text-muted';
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -277,7 +286,8 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
               }}
               title={t('notes.exportAllTitle')}
             >
-              <Download size={14} aria-hidden="true" /> {t('notes.exportNotes', { n: filteredNotes.length > 0 ? filteredNotes.length : notes.length })}
+              <Download size={14} aria-hidden="true" />{' '}
+              {t('notes.exportNotes', { n: filteredNotes.length > 0 ? filteredNotes.length : notes.length })}
             </Button>
           )}
           <Button variant="solid" className="min-h-[44px] w-full sm:w-auto" onClick={handleStartCreate}>
@@ -299,17 +309,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
 
           {availableTags.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-1.5" role="toolbar" aria-label={t('notes.filterByTag')}>
-              <Chip
-                active={selectedTag === null}
-                onClick={() => setSelectedTag(null)}
-              >
+              <Chip active={selectedTag === null} onClick={() => setSelectedTag(null)}>
                 {t('notes.all', { n: notes.length })}
               </Chip>
               {availableTags.map(({ tag, count }) => (
                 <Chip
                   key={tag}
                   active={selectedTag === tag}
-                  onClick={() => setSelectedTag(prev => prev === tag ? null : tag)}
+                  onClick={() => setSelectedTag((prev) => (prev === tag ? null : tag))}
                 >
                   #{tag} ({count})
                 </Chip>
@@ -324,8 +331,8 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                   {notes.length === 0
                     ? t('notes.emptyNone')
                     : selectedTag
-                    ? t('notes.emptyTag', { tag: selectedTag, extra: query ? t('notes.emptyTagExtra') : '' })
-                    : t('notes.emptySearch')}
+                      ? t('notes.emptyTag', { tag: selectedTag, extra: query ? t('notes.emptyTagExtra') : '' })
+                      : t('notes.emptySearch')}
                 </p>
                 {(selectedTag || query) && (
                   <Button
@@ -342,7 +349,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                 )}
               </div>
             ) : (
-              filteredNotes.map(note => {
+              filteredNotes.map((note) => {
                 const isSelected = selectedNote?.id === note.id && !isCreating;
                 return (
                   <button
@@ -371,14 +378,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                           <Tag size={10} aria-hidden="true" />
                           {note.tags
                             .split(',')
-                            .map(tag => tag.trim())
-                            .filter(tag => tag && !tag.startsWith('sha256:'))
-                            .map(tag => (
+                            .map((tag) => tag.trim())
+                            .filter((tag) => tag && !tag.startsWith('sha256:'))
+                            .map((tag) => (
                               <span
                                 key={tag}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setSelectedTag(prev => prev === tag.toLowerCase() ? null : tag.toLowerCase());
+                                  setSelectedTag((prev) => (prev === tag.toLowerCase() ? null : tag.toLowerCase()));
                                 }}
                                 className="cursor-pointer hover:underline"
                                 title={t('notes.filterBy', { tag })}
@@ -404,7 +411,10 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                 <h3 className="type-section min-w-0 break-words text-ink">
                   {isCreating ? t('notes.createTitle') : t('notes.editTitle', { title: selectedNote?.title ?? '' })}
                 </h3>
-                <div className="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-canvas p-1" role="tablist">
+                <div
+                  className="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-canvas p-1"
+                  role="tablist"
+                >
                   <button
                     type="button"
                     role="tab"
@@ -433,72 +443,96 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
               </div>
 
               <div>
-                <label className={LABEL_CLS} htmlFor="note-title">{t('notes.titleLabel')}</label>
-                <input
+                <Label className={LABEL_CLS} htmlFor="note-title">
+                  {t('notes.titleLabel')}
+                </Label>
+                <Input
                   id="note-title"
                   type="text"
                   value={formData.title}
-                  onChange={e => setFormData(f => ({ ...f, title: e.target.value }))}
+                  onChange={(e) => setFormData((f) => ({ ...f, title: e.target.value }))}
                   placeholder={t('notes.titlePh')}
                   required
-                  className={INPUT_CLS}
+                  className={FIELD_CLS}
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className={LABEL_CLS} htmlFor="note-tags">{t('notes.tagsLabel')}</label>
-                  <input
+                  <Label className={LABEL_CLS} htmlFor="note-tags">
+                    {t('notes.tagsLabel')}
+                  </Label>
+                  <Input
                     id="note-tags"
                     type="text"
                     value={formData.tags}
-                    onChange={e => setFormData(f => ({ ...f, tags: e.target.value }))}
+                    onChange={(e) => setFormData((f) => ({ ...f, tags: e.target.value }))}
                     placeholder="react, hooks, architecture"
-                    className={INPUT_CLS}
+                    className={FIELD_CLS}
                   />
                 </div>
                 <div>
-                  <label className={LABEL_CLS} htmlFor="note-resource">{t('notes.resourceLabel')}</label>
-                  <select
-                    id="note-resource"
-                    value={formData.resource_id}
-                    onChange={e => setFormData(f => ({ ...f, resource_id: e.target.value }))}
-                    className={INPUT_CLS}
+                  <Label className={LABEL_CLS} htmlFor="note-resource">
+                    {t('notes.resourceLabel')}
+                  </Label>
+                  <Select
+                    value={formData.resource_id || RESOURCE_NONE}
+                    onValueChange={(value) =>
+                      setFormData((f) => ({ ...f, resource_id: value === RESOURCE_NONE ? '' : value }))
+                    }
                   >
-                    <option value="">{t('notes.noResource')}</option>
-                    {resources.map(r => (
-                      <option key={r.id} value={r.id}>{r.title}</option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="note-resource" className={SELECT_CLS}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={RESOURCE_NONE}>{t('notes.noResource')}</SelectItem>
+                      {resources.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
-                  <label className={LABEL_CLS} htmlFor="note-lesson">{t('notes.lessonLabel')}</label>
-                  <select
-                    id="note-lesson"
-                    value={formData.lesson_id}
-                    onChange={e => setFormData(f => ({ ...f, lesson_id: e.target.value }))}
-                    className={INPUT_CLS}
+                  <Label className={LABEL_CLS} htmlFor="note-lesson">
+                    {t('notes.lessonLabel')}
+                  </Label>
+                  <Select
+                    value={formData.lesson_id || LESSON_NONE}
+                    onValueChange={(value) =>
+                      setFormData((f) => ({ ...f, lesson_id: value === LESSON_NONE ? '' : value }))
+                    }
                   >
-                    <option value="">{t('notes.noLesson')}</option>
-                    {lessons.map(l => (
-                      <option key={l.id} value={l.id}>{l.courseTitle} › {l.title}</option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="note-lesson" className={SELECT_CLS}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={LESSON_NONE}>{t('notes.noLesson')}</SelectItem>
+                      {lessons.map((l) => (
+                        <SelectItem key={l.id} value={l.id}>
+                          {l.courseTitle} › {l.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
               {activeTab === 'write' ? (
                 <div>
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                    <label className={LABEL_CLS} htmlFor="note-content">{t('notes.contentLabel')}</label>
+                    <Label className={LABEL_CLS} htmlFor="note-content">
+                      {t('notes.contentLabel')}
+                    </Label>
                     <button
                       type="button"
                       onClick={handleToggleDictation}
                       className={cn(
-                        "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-meta font-medium border transition-colors cursor-pointer",
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-meta font-medium border transition-colors cursor-pointer',
                         isDictating
-                          ? "border-accent bg-accent-soft text-accent animate-pulse font-semibold"
-                          : "border-line bg-surface text-muted hover:text-ink hover:bg-canvas"
+                          ? 'border-accent bg-accent-soft text-accent animate-pulse font-semibold'
+                          : 'border-line bg-surface text-muted hover:text-ink hover:bg-canvas'
                       )}
                       title={isDictating ? t('notes.dictStop') : t('notes.dictStart')}
                     >
@@ -506,17 +540,18 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                       <span>{isDictating ? t('notes.listening') : t('notes.dictate')}</span>
                     </button>
                   </div>
-                  {dictationError && (
-                    <p className="text-meta text-error mb-1.5">{dictationError}</p>
-                  )}
-                  <textarea
+                  {dictationError && <p className="text-meta text-error mb-1.5">{dictationError}</p>}
+                  <Textarea
                     ref={textareaRef}
                     id="note-content"
                     value={formData.content}
-                    onChange={e => setFormData(f => ({ ...f, content: e.target.value }))}
+                    onChange={(e) => setFormData((f) => ({ ...f, content: e.target.value }))}
                     placeholder={t('notes.contentPh')}
                     rows={12}
-                    className={cn(INPUT_CLS, 'resize-y font-mono text-secondary')}
+                    className={cn(
+                      FIELD_CLS,
+                      'field-sizing-fixed min-h-0 resize-y font-mono text-secondary md:text-secondary'
+                    )}
                   />
                 </div>
               ) : (
@@ -544,25 +579,29 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                 <div className="min-w-0">
                   <h2 className="type-title text-ink break-words">{selectedNote.title}</h2>
                   <div className="mt-2 flex flex-wrap items-center gap-3">
-                    <span className="text-meta">{t('notes.date', { date: selectedNote.created_at?.slice(0, 10) ?? '' })}</span>
+                    <span className="text-meta">
+                      {t('notes.date', { date: selectedNote.created_at?.slice(0, 10) ?? '' })}
+                    </span>
                     {selectedNote.tags && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         {selectedNote.tags
                           .split(',')
-                          .map(tag => tag.trim())
-                          .filter(tag => tag && !tag.startsWith('sha256:'))
-                          .map(tag => {
+                          .map((tag) => tag.trim())
+                          .filter((tag) => tag && !tag.startsWith('sha256:'))
+                          .map((tag) => {
                             const isCurrentTag = selectedTag === tag.toLowerCase();
                             return (
                               <button
                                 key={tag}
                                 type="button"
-                                onClick={() => setSelectedTag(prev => prev === tag.toLowerCase() ? null : tag.toLowerCase())}
+                                onClick={() =>
+                                  setSelectedTag((prev) => (prev === tag.toLowerCase() ? null : tag.toLowerCase()))
+                                }
                                 className={cn(
-                                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-medium transition-colors cursor-pointer",
+                                  'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-medium transition-colors cursor-pointer',
                                   isCurrentTag
-                                    ? "bg-accent text-on-accent shadow-sm"
-                                    : "bg-surface text-muted border border-line hover:text-ink hover:border-line-strong"
+                                    ? 'bg-accent text-on-accent shadow-sm'
+                                    : 'bg-surface text-muted border border-line hover:text-ink hover:border-line-strong'
                                 )}
                                 title={t('notes.filterListBy', { tag })}
                               >
@@ -599,7 +638,11 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                     onClick={handleToggleNoteSpeech}
                     title={isPlayingNoteAudio ? t('notes.stopReading') : t('notes.readAloud')}
                   >
-                    {isPlayingNoteAudio ? <VolumeX size={13} className="text-accent animate-pulse" /> : <Volume2 size={13} />}
+                    {isPlayingNoteAudio ? (
+                      <VolumeX size={13} className="text-accent animate-pulse" />
+                    ) : (
+                      <Volume2 size={13} />
+                    )}
                     {isPlayingNoteAudio ? t('notes.stop') : t('notes.listen')}
                   </Button>
                   <Button
@@ -607,11 +650,18 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                     variant="outline"
                     className="min-h-[40px]"
                     onClick={() => {
-                      const md = exportNoteToMarkdown(selectedNote, {
-                        resourceTitle: resourceName(selectedNote.resource_id),
-                        lessonTitle: lessonName(selectedNote.lesson_id)
-                      }, effective);
-                      const safeTitle = selectedNote.title.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 30);
+                      const md = exportNoteToMarkdown(
+                        selectedNote,
+                        {
+                          resourceTitle: resourceName(selectedNote.resource_id),
+                          lessonTitle: lessonName(selectedNote.lesson_id)
+                        },
+                        effective
+                      );
+                      const safeTitle = selectedNote.title
+                        .toLowerCase()
+                        .replace(/[^a-z0-9_-]/g, '_')
+                        .slice(0, 30);
                       triggerTextDownload(md, `${safeTitle || 'nota'}.md`);
                     }}
                     title={t('notes.exportOneTitle')}
@@ -621,7 +671,12 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                   <Button size="sm" variant="outline" className="min-h-[40px]" onClick={handleStartEdit}>
                     <Edit3 size={13} aria-hidden="true" /> {t('notes.edit')}
                   </Button>
-                  <Button size="sm" variant="danger" className="min-h-[40px]" onClick={() => setDeleteConfirmOpen(true)}>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    className="min-h-[40px]"
+                    onClick={() => setDeleteConfirmOpen(true)}
+                  >
                     <Trash2 size={13} aria-hidden="true" /> {t('notes.delete')}
                   </Button>
                 </div>
