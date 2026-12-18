@@ -5,6 +5,11 @@ All notable changes to CrossedArts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-18
+
+### Fixed
+- **Desktop Hub Served No Web Interface**: In the packaged desktop app, the hub answered its API but returned 404 to every web client, so a phone or tablet opening the hub address — by QR code or by hand — got an error page instead of CrossedArts. The compiled frontend reaches the installed package only as files on disk, but `frontendDist` alone is embedded in the binary for the webview and never lands on disk; the hub's `resolve_dist_dir` therefore found no `dist/` directory to serve. `tauri.conf.json` now declares `bundle.resources` mapping `../dist` to `dist`, a guardrail test (`hub_bundle_dist.test.ts`) pins that declaration, and the release workflow verifies `dist/index.html` inside the built artifacts on every platform before the updater manifest is composed.
+
 ## [1.0.1] - 2026-12-18
 
 ### Fixed
