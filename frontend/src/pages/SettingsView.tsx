@@ -1,6 +1,31 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Download, Upload, RotateCcw, Database, Check, Cpu, AlertTriangle, RefreshCw, Trash2, Info, Palette, Volume2, VolumeX, Mic } from 'lucide-react';
-import { exportSqliteFile, importSqliteFile, exportJsonBackup, importJsonBackup, importJsonBackupMerge, generateJsonBackup, getDatabaseTables, parseJsonBackupText, validateJsonBackup } from '../db/exportImport.ts';
+import {
+  Download,
+  Upload,
+  RotateCcw,
+  Database,
+  Check,
+  Cpu,
+  AlertTriangle,
+  RefreshCw,
+  Trash2,
+  Info,
+  Palette,
+  Volume2,
+  VolumeX,
+  Mic
+} from 'lucide-react';
+import {
+  exportSqliteFile,
+  importSqliteFile,
+  exportJsonBackup,
+  importJsonBackup,
+  importJsonBackupMerge,
+  generateJsonBackup,
+  getDatabaseTables,
+  parseJsonBackupText,
+  validateJsonBackup
+} from '../db/exportImport.ts';
 import { describeImportResult, describeConflicts, validateCoursePackage } from '../services/coursePackage.ts';
 import { describeMergeResult, planMergeBackup, toMergePreview, type MergeImportMode } from '../services/mergeImport.ts';
 import { assessMediaRelink, collectLessonCandidates, describeMediaRelink } from '../services/mediaRelink.ts';
@@ -21,7 +46,7 @@ import { formatLocalClockTime } from '../services/localDate.ts';
 import { assessImportCapacity, formatBytes } from '../services/storageGuards.ts';
 import { getTheme, setTheme } from '../services/theme.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
-import { Button, Badge, InlineStatus, ProgressBar, SectionHeading, cn } from '../components/ui/index.tsx';
+import { Button, Badge, InlineStatus, SectionHeading, cn } from '../components/ui/index.tsx';
 import { WebGpuDiagnosticGuide } from '../components/ai/WebGpuDiagnosticGuide.tsx';
 import {
   AppearanceSection,
@@ -30,7 +55,7 @@ import {
   HubSection,
   MobileHubSection,
   LLMConfigSection,
-  SemanticIndexSection,
+  SemanticIndexSection
 } from '../components/settings/index.ts';
 
 interface SettingsViewProps {
@@ -46,7 +71,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
   const [gpuReport, setGpuReport] = useState<WebGPUCapabilityReport>({
     state: 'checking',
     runtimeBackend: 'none',
-    hasWasmFallback: typeof WebAssembly !== 'undefined',
+    hasWasmFallback: typeof WebAssembly !== 'undefined'
   });
   const [engineStatus, setEngineStatus] = useState<EngineStatus>(localLlmEngine.getStatus());
   const [engineProgress, setEngineProgress] = useState<ModelLoadingProgress>(localLlmEngine.getProgress());
@@ -90,7 +115,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
 
   const refreshEmbeddingCount = async (modelIdToCount?: string) => {
     try {
-      const activeModel = modelIdToCount || localEmbeddingEngine.getLoadedModelId() || selectedEmbeddingModelId || EMBEDDING_MODELS_REGISTRY[0].id;
+      const activeModel =
+        modelIdToCount ||
+        localEmbeddingEngine.getLoadedModelId() ||
+        selectedEmbeddingModelId ||
+        EMBEDDING_MODELS_REGISTRY[0].id;
       const entries = await embeddingCache.getAllEntriesForModel(activeModel);
       setEmbCount(entries.length);
     } catch {}
@@ -126,7 +155,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
 
     const unsubscribeRuntime = localAiRuntime.subscribe((status) => {
       setRuntimeStatus(status);
-      if (status.modelId && (status.stage === 'ready' || status.stage === 'downloading' || status.stage === 'compiling')) {
+      if (
+        status.modelId &&
+        (status.stage === 'ready' || status.stage === 'downloading' || status.stage === 'compiling')
+      ) {
         setAiConfig((prev) => {
           if (prev.localModelId !== status.modelId) {
             return { ...prev, localModelId: status.modelId! };
@@ -167,7 +199,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     setEmbError(null);
     setIndexingText(t('settings.embedLoading'));
     try {
-      if (localEmbeddingEngine.getStatus() !== 'ready' || localEmbeddingEngine.getLoadedModelId() !== selectedEmbeddingModelId) {
+      if (
+        localEmbeddingEngine.getStatus() !== 'ready' ||
+        localEmbeddingEngine.getLoadedModelId() !== selectedEmbeddingModelId
+      ) {
         await localEmbeddingEngine.loadModel(selectedEmbeddingModelId);
       }
       setIndexingText(t('settings.embedHashing'));
@@ -308,20 +343,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
   const mergePreview = useMemo(() => {
     if (!pendingMergeFile) return null;
     const localDump = generateJsonBackup();
-    const plan = planMergeBackup(
-      pendingMergeFile.parsed,
-      localDump,
-      {
-        mode: mergeMode === 'replace' ? 'add-only' : mergeMode,
-        copyConflicts: mergeCopyConflicts
-      }
-    );
+    const plan = planMergeBackup(pendingMergeFile.parsed, localDump, {
+      mode: mergeMode === 'replace' ? 'add-only' : mergeMode,
+      copyConflicts: mergeCopyConflicts
+    });
     // A replace restore is TOTAL: tables the backup does not carry are emptied, so the
     // ones actually holding rows are named here before the user confirms.
     const replaceClearsTables = getDatabaseTables().filter(
-      (table) =>
-        !Array.isArray(pendingMergeFile.parsed[table]) &&
-        (localDump[table]?.length ?? 0) > 0
+      (table) => !Array.isArray(pendingMergeFile.parsed[table]) && (localDump[table]?.length ?? 0) > 0
     );
     return toMergePreview(plan, pendingMergeFile.fileName, mergeMode, replaceClearsTables);
   }, [pendingMergeFile, mergeMode, mergeCopyConflicts]);
@@ -456,7 +485,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       const conflictNote = describeConflicts(conflicts, effective);
       setPackageFeedback({
         type: 'success',
-        text: conflictNote ? `${describeImportResult(created, skipped, effective)} ${conflictNote}` : describeImportResult(created, skipped, effective)
+        text: conflictNote
+          ? `${describeImportResult(created, skipped, effective)} ${conflictNote}`
+          : describeImportResult(created, skipped, effective)
       });
       onDataReset();
     } catch (err: any) {
@@ -567,7 +598,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
 
   const selectedModelDef = getLocalModelById(aiConfig.localModelId);
 
-  const INPUT_CLS = 'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none disabled:opacity-50';
   const lastPersistedFormatted = storageReport.lastPersistedTimestamp
     ? formatLocalClockTime(storageReport.lastPersistedTimestamp)
     : t('settings.db.persistedAtStart');
@@ -576,9 +606,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     <div className="mx-auto max-w-4xl animate-fade-in space-y-8 sm:space-y-10">
       <header className="border-b border-line pb-5">
         <h1 className="type-display text-ink">{t('settings.page.title')}</h1>
-        <p className="type-secondary mt-1">
-          {t('settings.page.desc')}
-        </p>
+        <p className="type-secondary mt-1">{t('settings.page.desc')}</p>
       </header>
 
       <DatabaseSection
@@ -589,7 +617,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         onRequestPersistence={handleRequestPersistence}
         persistFeedback={persistFeedback}
         onExportSqlite={handleExport}
-        onExportJson={async () => { await exportJsonBackup({ includeEmbeddings }); }}
+        onExportJson={async () => {
+          await exportJsonBackup({ includeEmbeddings });
+        }}
         onImportBackup={handleFileUpload}
         onImportPackage={handlePackageUpload}
         packageFeedback={packageFeedback}
@@ -610,17 +640,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
         onMergeModeChange={setMergeMode}
         onMergeCopyConflictsChange={setMergeCopyConflicts}
         onCloseMergePreview={() => setPendingMergeFile(null)}
-        onExecuteMerge={() => { void executeMerge(); }}
+        onExecuteMerge={() => {
+          void executeMerge();
+        }}
       />
 
       <HubSection onDataReset={onDataReset} />
 
       <MobileHubSection />
 
-      <AppearanceSection
-        theme={getTheme()}
-        onThemeChange={setTheme}
-      />
+      <AppearanceSection theme={getTheme()} onThemeChange={setTheme} />
 
       <VoiceSection
         speechConfig={speechConfig}
@@ -655,10 +684,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
           loadedModel={localLlmEngine.getLoadedModelId()}
           onReleaseMemory={handleUnloadLocalModel}
           onTryLlama={() => {
-            void handleSwitchAndLoadModel("Llama-3.2-1B-Instruct-q4f16_1-MLC");
+            void handleSwitchAndLoadModel('Llama-3.2-1B-Instruct-q4f16_1-MLC');
           }}
           onSwitchToWasm={() => {
-            void handleSwitchAndLoadModel("onnx-community/Qwen2.5-0.5B-Instruct");
+            void handleSwitchAndLoadModel('onnx-community/Qwen2.5-0.5B-Instruct');
           }}
         />
 

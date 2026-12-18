@@ -1,10 +1,21 @@
 import React from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import type { SpeechSettings } from '../../services/speechService.ts';
-import { Button, SectionHeading, cn, INPUT_CLS } from '../ui/index.tsx';
+import { Button, SectionHeading, cn } from '../ui/index.tsx';
+import { Label } from '../ui/label.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Switch } from '../ui/switch.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
-const LABEL_CLS = 'block text-meta font-medium text-ink mb-1';
+/* The old INPUT_CLS metrics restored over the shadcn Select (same pattern
+   as CourseDetail and GoalsView in passes 2–3). */
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-body shadow-none dark:bg-canvas';
+const LABEL_CLS = 'mb-1 block text-meta font-medium leading-normal text-ink';
+
+/** Sentinel value for the voice Select: Radix rejects `value=""`, and the
+ * empty option (automatic voice) must stay selectable to keep parity with
+ * the native <select> (same pattern as ReviewConfigPanel in pass 4). */
+const VOICE_AUTO = '__none__';
 
 export interface VoiceSectionProps {
   speechConfig: SpeechSettings;
@@ -19,24 +30,20 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
   availableVoices,
   onUpdateSpeech,
   onTestVoice,
-  isTestingVoice,
+  isTestingVoice
 }) => {
   const { t } = useLanguage();
 
   return (
     <section aria-labelledby="settings-speech" className="space-y-4">
-      <SectionHeading
-        id="settings-speech"
-        title={t('settings.voice.title')}
-        description={t('settings.voice.desc')}
-      />
+      <SectionHeading id="settings-speech" title={t('settings.voice.title')} description={t('settings.voice.desc')} />
 
       <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className={LABEL_CLS} htmlFor="speech-rate">
+            <Label className={LABEL_CLS} htmlFor="speech-rate">
               {t('settings.voice.rateLabel', { rate: speechConfig.rate })}
-            </label>
+            </Label>
             <div className="flex items-center gap-2">
               {[0.8, 1.0, 1.25, 1.5].map((r) => (
                 <button
@@ -57,37 +64,42 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
           </div>
 
           <div>
-            <label className={LABEL_CLS} htmlFor="speech-voice">
+            <Label className={LABEL_CLS} htmlFor="speech-voice">
               {t('settings.voice.voiceLabel')}
-            </label>
-            <select
-              id="speech-voice"
-              value={speechConfig.voiceUri || ''}
-              onChange={(e) => onUpdateSpeech({ voiceUri: e.target.value })}
-              className={`${INPUT_CLS} min-h-[44px]`}
+            </Label>
+            <Select
+              value={speechConfig.voiceUri || VOICE_AUTO}
+              onValueChange={(value) => onUpdateSpeech({ voiceUri: value === VOICE_AUTO ? '' : value })}
             >
-              <option value="">{t('settings.voice.autoVoice')}</option>
-              {availableVoices.map((v) => (
-                <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="speech-voice" className={cn(SELECT_CLS, 'min-h-[44px]')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={VOICE_AUTO}>{t('settings.voice.autoVoice')}</SelectItem>
+                {availableVoices.map((v) => (
+                  <SelectItem key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-3">
+            <Switch
+              id="speech-auto-read"
               checked={speechConfig.autoReadFlashcards}
-              onChange={(e) => onUpdateSpeech({ autoReadFlashcards: e.target.checked })}
-              className="w-4 h-4 rounded border-line accent-accent"
+              onCheckedChange={(checked) => onUpdateSpeech({ autoReadFlashcards: checked })}
             />
-            <span className="text-secondary text-ink">
+            <Label
+              htmlFor="speech-auto-read"
+              className="cursor-pointer text-secondary font-normal leading-normal text-ink"
+            >
               {t('settings.voice.autoReadFlashcards')}
-            </span>
-          </label>
+            </Label>
+          </div>
 
           <Button
             size="sm"
@@ -97,14 +109,8 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
             disabled={isTestingVoice}
             className="min-h-[44px]"
           >
-            {isTestingVoice ? (
-              <VolumeX size={14} className="text-accent animate-pulse" />
-            ) : (
-              <Volume2 size={14} />
-            )}
-            <span>
-              {isTestingVoice ? t('settings.voice.testing') : t('settings.voice.testVoice')}
-            </span>
+            {isTestingVoice ? <VolumeX size={14} className="text-accent animate-pulse" /> : <Volume2 size={14} />}
+            <span>{isTestingVoice ? t('settings.voice.testing') : t('settings.voice.testVoice')}</span>
           </Button>
         </div>
       </div>
