@@ -99,8 +99,6 @@
   "src/platform/adapterShared.ts",
   "src/platform/capacitorAdapter.ts",
   "src/platform/capacitorPlugins.ts",
-  "src/platform/hubAdapter.ts",
-  "src/platform/hubConfig.ts",
   "src/platform/hubQr.ts",
   "src/platform/index.ts",
   "src/platform/mirrorAdapterBase.ts",

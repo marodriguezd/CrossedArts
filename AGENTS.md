@@ -21,7 +21,7 @@ remains **discipline only**. Product documentation lives in
 | 1 | format | Prettier + ratchet (`scripts/check-format.mjs`; baseline `scripts/format-baseline.json`) | New files are born formatted; the legacy debt list only shrinks |
 | 2 | lint | oxlint `--deny-warnings` (`.oxlintrc.json`) | Correctness rules for TS/TSX, incl. `react-hooks/rules-of-hooks` |
 | 3 | typecheck | `tsc --noEmit` (tsconfig `strict: true`) | Type safety |
-| 4 | test | `node --test tests/*.test.ts` — 1192 tests (1192 pass) | Every contract in the map below |
+| 4 | test | `node --test tests/*.test.ts` — 1195 tests (1195 pass) | Every contract in the map below |
 | 5 | versions | `scripts/check-versions.mjs` | One version and one identity in all their homes |
 | 6 | rustfmt | `cargo fmt --check` (`frontend/src-tauri/`) | Rust formatting |
 | 7 | clippy | `cargo clippy -- -D warnings` | Rust lints |
@@ -72,7 +72,11 @@ drop them from `scripts/format-baseline.json` in the same PR.
   `platform_adapter_smoke.test.ts`, `platform_selector.test.ts`,
   `tauri_adapter.test.ts`, `capacitor_adapter.test.ts`,
   `hub_adapter.test.ts`, `hub_config.test.ts`, `hub_qr.test.ts`,
-  `demo_data_lifecycle.test.ts`. Tauri invoke argument keys are the
+  `demo_data_lifecycle.test.ts`. The hub client's default fetch stays
+  bound to the window — an unbound native `fetch` is rejected with
+  «Illegal invocation» by real browsers — so the default path (no
+  injected `fetchFn`) is exercised against a browser-strict global
+  fetch: `hub_fetch_binding.test.ts`. Tauri invoke argument keys are the
   camelCase of the Rust parameter names (the runtime resolves them that
   way; a snake_case key means the command never runs):
   `tauri_invoke_args.test.ts`, cross-checked against
