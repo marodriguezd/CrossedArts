@@ -26,13 +26,21 @@ import {
   Trash2
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
-import { GRAPH_RELATION_LABELS, graphNodeLabel, graphRelationLabel, describeDestructiveAction, type DestructiveAction } from '../services/domainLogic.ts';
+import {
+  GRAPH_RELATION_LABELS,
+  graphNodeLabel,
+  graphRelationLabel,
+  describeDestructiveAction,
+  type DestructiveAction
+} from '../services/domainLogic.ts';
 import type { GraphRelationType } from '../types/models.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { FlashcardGenerationModal } from '../components/study/FlashcardGenerationModal.tsx';
 import { PracticeWorkPanel } from '../components/practice/PracticeWorkPanel.tsx';
 import { downloadJsonFile, slugifyForFilename } from '../db/exportImport.ts';
 import { Button, Badge, InlineStatus, cn, ENTITY_ICONS } from '../components/ui/index.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 
 interface ResourceDetailProps {
@@ -64,7 +72,11 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [expandedFragment, setExpandedFragment] = useState<string | null>(null);
   const [isGenOpen, setIsGenOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<{ action: DestructiveAction; label: string; impact?: { flashcards: number } } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    action: DestructiveAction;
+    label: string;
+    impact?: { flashcards: number };
+  } | null>(null);
 
   const [isEditingBook, setIsEditingBook] = useState(false);
   const [bookForm, setBookForm] = useState({ author: '', pageCount: '', currentPage: '' });
@@ -83,9 +95,7 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
         return;
       }
       downloadJsonFile(pkg, `crossedarts-paquete-${slugifyForFilename(pkg.resource.title)}.json`);
-      setPackageFeedback(
-        t('res.exportOk')
-      );
+      setPackageFeedback(t('res.exportOk'));
     } catch (err) {
       console.warn('No se pudo exportar el paquete:', err);
       setPackageFeedback(t('res.exportFail'));
@@ -100,7 +110,8 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
    */
   const handleDeleteClick = async () => {
     if (!detail) return;
-    const action: DestructiveAction = detail.kind === 'book' ? 'delete-book' : detail.kind === 'concept' ? 'delete-concept' : 'delete-resource';
+    const action: DestructiveAction =
+      detail.kind === 'book' ? 'delete-book' : detail.kind === 'concept' ? 'delete-concept' : 'delete-resource';
     if (action === 'delete-concept') {
       setPendingDelete({ action, label: detail.resource.title });
       return;
@@ -197,7 +208,10 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
   if (error || !detail) {
     return (
       <div className="space-y-4">
-        <button onClick={onBack} className="flex items-center gap-2 text-meta font-medium text-muted transition hover:text-ink">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-2 text-meta font-medium text-muted transition hover:text-ink"
+        >
           <ArrowLeft size={15} aria-hidden="true" /> {t('res.back')}
         </button>
         <InlineStatus tone="error" className="text-body">
@@ -212,20 +226,22 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
   const isConcept = kind === 'concept';
   const canStudy = !isConcept;
 
-  const INPUT_CLS = 'rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-meta text-ink focus:border-accent/50 focus:outline-none';
+  const FIELD_CLS =
+    'h-auto rounded-lg border-line bg-canvas px-2.5 py-1.5 text-meta shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-meta dark:bg-canvas';
 
   return (
     <div className="animate-fade-in space-y-6">
-      <button onClick={onBack} className="flex items-center gap-2 text-meta font-medium text-muted transition hover:text-ink">
+      <button
+        onClick={onBack}
+        className="flex items-center gap-2 text-meta font-medium text-muted transition hover:text-ink"
+      >
         <ArrowLeft size={15} aria-hidden="true" /> {t('res.back')}
       </button>
 
       <header className="border-b border-line pb-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
-            <Badge tone="accent">
-              {graphNodeLabel(kind === 'resource' ? 'resource' : kind, effective)}
-            </Badge>
+            <Badge tone="accent">{graphNodeLabel(kind === 'resource' ? 'resource' : kind, effective)}</Badge>
             <h1 className="type-display mt-2 break-words text-ink">{resource.title}</h1>
             {resource.description && <p className="type-secondary mt-1">{resource.description}</p>}
           </div>
@@ -233,13 +249,28 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
             {canStudy && (
               <>
-                <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => onStudyResource(resource.id, 'mixed')}>
+                <Button
+                  size="sm"
+                  variant="solid"
+                  className="min-h-[44px]"
+                  onClick={() => onStudyResource(resource.id, 'mixed')}
+                >
                   <Play size={13} aria-hidden="true" /> {t('res.study')}
                 </Button>
-                <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource(resource.id, 'flashcards')}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-[44px]"
+                  onClick={() => onStudyResource(resource.id, 'flashcards')}
+                >
                   <Brain size={13} aria-hidden="true" /> {t('res.review')}
                 </Button>
-                <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource(resource.id, 'practice')}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-[44px]"
+                  onClick={() => onStudyResource(resource.id, 'practice')}
+                >
                   <ListChecks size={13} aria-hidden="true" /> {t('res.practice')}
                 </Button>
                 <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => setIsGenOpen(true)}>
@@ -247,7 +278,12 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
                 </Button>
               </>
             )}
-            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onExplainResource(resource.id, resource.title)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-[44px]"
+              onClick={() => onExplainResource(resource.id, resource.title)}
+            >
               <Sparkles size={13} aria-hidden="true" /> {t('res.explain')}
             </Button>
             {/*
@@ -262,7 +298,8 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
               onClick={handleExportPackage}
               title={t('res.packageTitle')}
             >
-              <Download size={13} aria-hidden="true" /> {t('res.material')}</Button>
+              <Download size={13} aria-hidden="true" /> {t('res.material')}
+            </Button>
             {kind !== 'course' && (
               <Button
                 size="sm"
@@ -272,7 +309,8 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
                 title={t('res.deleteSr', { title: resource.title })}
                 aria-label={t('res.deleteSr', { title: resource.title })}
               >
-                <Trash2 size={13} aria-hidden="true" /> {t('res.delete')}</Button>
+                <Trash2 size={13} aria-hidden="true" /> {t('res.delete')}
+              </Button>
             )}
           </div>
         </div>
@@ -293,12 +331,20 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           {book && (
             <>
               <div>
-                <dt className="flex items-center gap-1 text-faint"><User size={11} aria-hidden="true" /> {t('res.author')}</dt>
+                <dt className="flex items-center gap-1 text-faint">
+                  <User size={11} aria-hidden="true" /> {t('res.author')}
+                </dt>
                 <dd className="text-ink">{book.author || t('dashboard.authorUnknown')}</dd>
               </div>
               <div>
                 <dt className="text-faint">{t('res.reading')}</dt>
-                <dd className="text-ink">{t('res.pagesOf', { cur: book.current_page || 0, total: book.page_count, pct: book.reading_percentage })}</dd>
+                <dd className="text-ink">
+                  {t('res.pagesOf', {
+                    cur: book.current_page || 0,
+                    total: book.page_count,
+                    pct: book.reading_percentage
+                  })}
+                </dd>
               </div>
             </>
           )}
@@ -310,7 +356,9 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           )}
           {resource.created_at && (
             <div>
-              <dt className="flex items-center gap-1 text-faint"><Calendar size={11} aria-hidden="true" /> {t('res.imported')}</dt>
+              <dt className="flex items-center gap-1 text-faint">
+                <Calendar size={11} aria-hidden="true" /> {t('res.imported')}
+              </dt>
               <dd className="text-ink">{resource.created_at.slice(0, 10)}</dd>
             </div>
           )}
@@ -321,11 +369,10 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
             <span className="flex items-center gap-1 text-muted">
               <Database size={12} className="text-accent" aria-hidden="true" />
-              {t('res.indexed', { n: fragments.length }).split('{n}')[0]}<strong className="text-ink">{fragments.length}</strong>
+              {t('res.indexed', { n: fragments.length }).split('{n}')[0]}
+              <strong className="text-ink">{fragments.length}</strong>
             </span>
-            <span className="text-faint">
-              {t('res.semanticNote')}
-            </span>
+            <span className="text-faint">{t('res.semanticNote')}</span>
           </p>
           {source?.fileName && (
             <p className="text-meta">
@@ -348,41 +395,52 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
             {isEditingBook ? (
               <div className="space-y-2 rounded-lg border border-line bg-canvas p-3">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <label className="sr-only" htmlFor="rd-author">{t('res.authorSr')}</label>
-                  <input
+                  <Label className="sr-only" htmlFor="rd-author">
+                    {t('res.authorSr')}
+                  </Label>
+                  <Input
                     id="rd-author"
                     type="text"
                     value={bookForm.author}
-                    onChange={e => setBookForm(f => ({ ...f, author: e.target.value }))}
+                    onChange={(e) => setBookForm((f) => ({ ...f, author: e.target.value }))}
                     placeholder={t('res.authorPh')}
                     aria-label={t('res.authorSr')}
-                    className={INPUT_CLS}
+                    className={FIELD_CLS}
                   />
-                  <label className="sr-only" htmlFor="rd-pages">{t('res.pagesTotal')}</label>
-                  <input
+                  <Label className="sr-only" htmlFor="rd-pages">
+                    {t('res.pagesTotal')}
+                  </Label>
+                  <Input
                     id="rd-pages"
                     type="number"
                     min="1"
                     value={bookForm.pageCount}
-                    onChange={e => setBookForm(f => ({ ...f, pageCount: e.target.value }))}
+                    onChange={(e) => setBookForm((f) => ({ ...f, pageCount: e.target.value }))}
                     placeholder={t('res.pagesTotal')}
                     aria-label={t('res.pagesTotal')}
-                    className={INPUT_CLS}
+                    className={FIELD_CLS}
                   />
-                  <label className="sr-only" htmlFor="rd-current">{t('res.currentPage')}</label>
-                  <input
+                  <Label className="sr-only" htmlFor="rd-current">
+                    {t('res.currentPage')}
+                  </Label>
+                  <Input
                     id="rd-current"
                     type="number"
                     min="0"
                     value={bookForm.currentPage}
-                    onChange={e => setBookForm(f => ({ ...f, currentPage: e.target.value }))}
+                    onChange={(e) => setBookForm((f) => ({ ...f, currentPage: e.target.value }))}
                     placeholder={t('res.currentPage')}
                     aria-label={t('res.currentPage')}
-                    className={INPUT_CLS}
+                    className={FIELD_CLS}
                   />
                 </div>
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                  <Button size="sm" variant="quiet" className="w-full sm:w-auto" onClick={() => setIsEditingBook(false)}>
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    className="w-full sm:w-auto"
+                    onClick={() => setIsEditingBook(false)}
+                  >
                     {t('res.cancel')}
                   </Button>
                   <Button size="sm" variant="solid" className="min-h-[44px] w-full sm:w-auto" onClick={handleSaveBook}>
@@ -396,7 +454,11 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
                 variant="outline"
                 className="min-h-[44px] w-full sm:w-auto"
                 onClick={() => {
-                  setBookForm({ author: book.author || '', pageCount: String(book.page_count || ''), currentPage: String(book.current_page || '') });
+                  setBookForm({
+                    author: book.author || '',
+                    pageCount: String(book.page_count || ''),
+                    currentPage: String(book.current_page || '')
+                  });
                   setIsEditingBook(true);
                 }}
               >
@@ -404,8 +466,17 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
               </Button>
             )}
             {metaFeedback && (
-              <div className={cn('mt-2 flex items-center gap-1 text-meta', metaFeedback.isError ? 'text-error' : 'text-success')}>
-                {metaFeedback.isError ? <AlertTriangle size={12} aria-hidden="true" /> : <CheckCircle size={12} aria-hidden="true" />}
+              <div
+                className={cn(
+                  'mt-2 flex items-center gap-1 text-meta',
+                  metaFeedback.isError ? 'text-error' : 'text-success'
+                )}
+              >
+                {metaFeedback.isError ? (
+                  <AlertTriangle size={12} aria-hidden="true" />
+                ) : (
+                  <CheckCircle size={12} aria-hidden="true" />
+                )}
                 {metaFeedback.text}
               </div>
             )}
@@ -421,12 +492,15 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
 
       {/* Extracted content (treated as data): the page's centerpiece */}
       {fragments.length > 0 && (
-        <section className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5" aria-label={t('res.indexedLabel')}>
+        <section
+          className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5"
+          aria-label={t('res.indexedLabel')}
+        >
           <h2 className="type-section mb-3 border-b border-line pb-2 text-ink">
             {t('res.indexedCount', { n: fragments.length })}
           </h2>
           <ul className="space-y-1.5">
-            {fragments.map(frag => {
+            {fragments.map((frag) => {
               const isOpen = expandedFragment === frag.id;
               return (
                 <li key={frag.id} className="overflow-hidden rounded-lg border border-line bg-canvas">
@@ -436,9 +510,11 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
                     className="flex w-full items-center justify-between gap-2 p-2.5 text-left transition hover:bg-accent-soft/40"
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      {isOpen
-                        ? <ChevronDown size={14} className="shrink-0 text-accent" aria-hidden="true" />
-                        : <ChevronRight size={14} className="shrink-0 text-faint" aria-hidden="true" />}
+                      {isOpen ? (
+                        <ChevronDown size={14} className="shrink-0 text-accent" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={14} className="shrink-0 text-faint" aria-hidden="true" />
+                      )}
                       <span className="truncate text-meta font-semibold text-ink">{frag.title}</span>
                     </span>
                   </button>
@@ -455,14 +531,13 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
       )}
 
       {/* Practice work: learner-produced artifacts linked to the resource */}
-      <PracticeWorkPanel
-        resourceId={resource.id}
-        onChanged={onRefresh}
-        onOpenResource={onOpenResource}
-      />
+      <PracticeWorkPanel resourceId={resource.id} onChanged={onRefresh} onOpenResource={onOpenResource} />
 
       {/* Related (canonical relations only) */}
-      <section className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5" aria-label={t('res.relatedLabel')}>
+      <section
+        className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5"
+        aria-label={t('res.relatedLabel')}
+      >
         <h2 className="type-section mb-3 border-b border-line pb-2 text-ink">
           {t('res.relatedCount', { n: related.length })}
         </h2>
@@ -470,9 +545,12 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
           <p className="type-meta">{t('res.noRelations')}</p>
         ) : (
           <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {related.map(item => {
+            {related.map((item) => {
               const Icon = RELATED_ICONS[item.type] || FileText;
-              const relationLabel = item.relation in GRAPH_RELATION_LABELS ? graphRelationLabel(item.relation as GraphRelationType, effective) : item.relation;
+              const relationLabel =
+                item.relation in GRAPH_RELATION_LABELS
+                  ? graphRelationLabel(item.relation as GraphRelationType, effective)
+                  : item.relation;
               return (
                 <li key={`${item.id}-${item.relation}`}>
                   <button
@@ -487,7 +565,8 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
                     <span className="min-w-0">
                       <span className="block truncate text-meta font-semibold text-ink">{item.title}</span>
                       <span className="block text-micro">
-                        {graphNodeLabel(item.type, effective)} · {relationLabel}{item.derived ? t('res.structural') : ''}
+                        {graphNodeLabel(item.type, effective)} · {relationLabel}
+                        {item.derived ? t('res.structural') : ''}
                       </span>
                     </span>
                   </button>
@@ -512,9 +591,24 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
       {/* Accessible confirmation for deleting this book, resource or concept */}
       <ConfirmDialog
         isOpen={!!pendingDelete}
-        title={pendingDelete ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact).title : ''}
-        consequence={pendingDelete ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact).consequence : ''}
-        confirmLabel={pendingDelete ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact).confirmLabel : t('res.delete')}
+        title={
+          pendingDelete
+            ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact)
+                .title
+            : ''
+        }
+        consequence={
+          pendingDelete
+            ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact)
+                .consequence
+            : ''
+        }
+        confirmLabel={
+          pendingDelete
+            ? describeDestructiveAction(pendingDelete.action, pendingDelete.label, effective, pendingDelete.impact)
+                .confirmLabel
+            : t('res.delete')
+        }
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => void executePendingDelete()}
       />
