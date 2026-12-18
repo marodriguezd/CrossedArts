@@ -20,18 +20,50 @@
  *   8. rusttest   cargo test (frontend/src-tauri; los 13 tests del hub —
  *                 su enforcement citado en el manual no tenía job de CI)
  *
+ * Andamiaje previo a los pasos que compilan Rust: si el directorio
+ * dist/ no existe (clon limpio; es salida de build gitignoreada), se
+ * crea vacío — el build script de Tauri rechaza el recurso declarado
+ * en bundle.resources si la ruta «../dist» no existe, y clippy y
+ * rusttest morirían antes de compilar nada. Se crea vacío y solo al
+ * llegar a esos pasos, nunca antes del paso test: la suite decide si
+ * sus tests de artefacto corren mirando dist/index.html y dist/sw.js,
+ * y un marcador con ficheros le haría creer que hay un build real. El
+ * build de verdad (beforeBuildCommand → npm run build) rellena dist/
+ * y sustituye el andamiaje.
+ *
  * Por partes: `npm run gauntlet -- lint test` ejecuta solo esos pasos
  * (en el orden canónico). Cada paso es además un script npm propio
  * (format:check, lint, typecheck, test, check:versions) salvo los de
  * Rust, que son los comandos cargo literales.
  */
 import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC_TAURI = join(FRONTEND, 'src-tauri');
 const IS_WINDOWS = process.platform === 'win32';
+
+/**
+ * Crea el directorio dist/ vacío si falta (ver la nota en la cabecera).
+ * Se invoca dentro del bucle, al llegar a cada paso: solo clippy y
+ * rusttest ejecutan el build script de Tauri (rustfmt no compila), y
+ * para entonces el paso test ya ha corrido sin ver andamiaje alguno.
+ */
+let distScaffoldDone = false;
+function ensureDistScaffold(step) {
+  if (distScaffoldDone) return;
+  if (step.id !== 'clippy' && step.id !== 'rusttest') return;
+  distScaffoldDone = true;
+  const distDir = join(FRONTEND, 'dist');
+  if (existsSync(distDir)) return;
+  mkdirSync(distDir, { recursive: true });
+  console.log(
+    '· Andamiaje: frontend/dist no existía (clon limpio); creado el directorio vacío' +
+      '\n  para que el build script de Tauri acepte el recurso declarado. El build real lo rellena.'
+  );
+}
 
 const STEPS = [
   { id: 'format', label: 'Formato (prettier --check)', cmd: 'npm', args: ['run', 'format:check'], cwd: FRONTEND },
@@ -67,6 +99,7 @@ for (const id of wanted) {
 const selected = wanted.length > 0 ? STEPS.filter((s) => wanted.includes(s.id)) : STEPS;
 
 for (const step of selected) {
+  ensureDistScaffold(step);
   console.log(`\n=== GUANTELETE [${step.id}] ${step.label} ===`);
   const result = spawnSync(step.cmd, step.args, {
     cwd: step.cwd,
