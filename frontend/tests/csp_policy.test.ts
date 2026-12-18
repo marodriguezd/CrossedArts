@@ -10,6 +10,16 @@ import path from 'node:path';
 // ampliarla o tocar el script en línea del tema sin actualizar su hash rompe
 // la suite. Cada directiva está justificada en el informe del spike
 // (hidden_files/shadcn-1.0/spike-radix-csp.md, fuera del repo).
+//
+// Ampliación de la pasada 6 (una sola fuente, solo connect-src):
+// `https://raw.githubusercontent.com` es el origen del WASM «model lib» de
+// WebLLM. La app crea el motor con el appConfig predefinido de
+// @mlc-ai/web-llm, cuyos registros fijan model_lib bajo
+// raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/… y el motor lo trae
+// con fetch(...).arrayBuffer() antes de compilarlo — la compilación la sigue
+// cubriendo 'wasm-unsafe-eval' de script-src, y ningún JS se carga ni se
+// evalúa desde ese origen: por eso entra SOLO en connect-src (CSP.5 lo
+// pinea). Evidencia completa en el informe de la pieza P6.2 (fuera del repo).
 
 const EXPECTED_POLICY =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-n+G7tG3MrqwN0ozwIu/2UemkdbWI37OCtuuNKAlIgCY='; " +
@@ -20,7 +30,8 @@ const EXPECTED_POLICY =
   "connect-src 'self' ipc: http://ipc.localhost https://generativelanguage.googleapis.com " +
   'https://aiplatform.googleapis.com https://api.openai.com ' +
   'https://crossedarts-gemini-proxy.marodriguezd.workers.dev https://huggingface.co ' +
-  'https://*.huggingface.co https://*.hf.co http://localhost:11434 http://*:18731; ' +
+  'https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com ' +
+  'http://localhost:11434 http://*:18731; ' +
   "worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'";
 
 const html = readFileSync(path.resolve('index.html'), 'utf8');
@@ -50,4 +61,24 @@ test('CSP.4 la política no contiene comodines desnudos ni eval de JavaScript', 
   const tokens = EXPECTED_POLICY.split(/[;\s]+/).filter(Boolean);
   assert.ok(!tokens.includes('*'), 'Sin comodín * desnudo en ninguna directiva');
   assert.ok(!tokens.includes("'unsafe-eval'"), "Sin 'unsafe-eval': solo se permite compilar WebAssembly");
+});
+
+test('CSP.5 el origen del model lib de WebLLM entra solo en connect-src', () => {
+  const directives = new Map(
+    EXPECTED_POLICY.split(';').map((part) => {
+      const tokens = part.trim().split(/\s+/).filter(Boolean);
+      return [tokens[0], tokens.slice(1)] as const;
+    })
+  );
+  const origin = 'https://raw.githubusercontent.com';
+  assert.ok(
+    directives.get('connect-src')?.includes(origin),
+    'connect-src debe permitir el fetch del WASM model lib de WebLLM'
+  );
+  for (const name of ['script-src', 'worker-src', 'img-src', 'media-src', 'font-src', 'default-src']) {
+    assert.ok(
+      !directives.get(name)?.includes(origin),
+      `${name} no debe abrirse al origen del model lib: no se carga código ni media desde él`
+    );
+  }
 });
