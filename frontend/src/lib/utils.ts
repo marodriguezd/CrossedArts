@@ -12,8 +12,11 @@ import { extendTailwindMerge } from 'tailwind-merge';
  * semantic type scale), a meaning hundreds of components and a pinned test
  * rely on; registering it as a color would make tailwind-merge treat
  * `text-secondary` as a text color and eat real text colors next to it.
- * The shadcn `--color-secondary` utility classes are still generated from
- * the theme; they simply take no part in `cn` color conflicts.
+ * The theme defines no `--color-secondary` token at all: the name would
+ * make Tailwind generate `.text-secondary` as a color and swallow the
+ * font size (theme_contrast 30.7 pins the collision rule), and nothing
+ * consumed the color binding, so there are no secondary color utilities
+ * to register here either.
  */
 const customTwMerge = extendTailwindMerge({
   extend: {
@@ -47,7 +50,6 @@ const customTwMerge = extendTailwindMerge({
         'popover-foreground',
         'primary',
         'primary-foreground',
-        'secondary-foreground',
         'muted-foreground',
         'accent-foreground',
         'destructive',
