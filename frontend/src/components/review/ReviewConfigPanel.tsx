@@ -13,7 +13,22 @@ import {
 import type { Flashcard, LearningResource, StudySessionMode } from '../../types/models.ts';
 import type { StudyDifficulty } from '../../lib/studyGeneration/types.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
-import { Button, InlineStatus, Chip, INPUT_CLS, cn } from '../ui/index.tsx';
+import { Button, InlineStatus, Chip, cn } from '../ui/index.tsx';
+import { Input } from '../ui/input.tsx';
+import { Label } from '../ui/label.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+
+/* The old INPUT_CLS metrics restored over shadcn Input/Select (same pattern
+   as CourseDetail and GoalsView in passes 2–3). */
+const FIELD_CLS =
+  'h-auto rounded-lg border-line bg-canvas px-3 py-2 text-body shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas';
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-body shadow-none dark:bg-canvas';
+const LABEL_CLS = 'mb-1 block text-meta font-medium leading-normal text-muted';
+
+/** Sentinel value for the resource Select: Radix rejects `value=""`, and the
+ * empty option (all resources) must stay selectable to keep parity with the
+ * native <select> (same pattern as GoalsView's RESOURCE_NONE). */
+const RESOURCE_NONE = '__none__';
 
 function isDue(dueDate: string): boolean {
   if (!dueDate) return true;
@@ -75,15 +90,30 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
   const { t } = useLanguage();
 
   return (
-    <section className="space-y-5 rounded-xl border border-line bg-surface p-5 shadow-card sm:p-6" aria-label={t('review.sessionConfigLabel')}>
+    <section
+      className="space-y-5 rounded-xl border border-line bg-surface p-5 shadow-card sm:p-6"
+      aria-label={t('review.sessionConfigLabel')}
+    >
       <div className="space-y-2">
         <span className="type-micro">Modalidad</span>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {([
-            { id: 'flashcards', label: t('review.mode.flashcards'), icon: Layers, desc: t('review.modeDesc.flashcards', { n: dueCount }) },
-            { id: 'practice', label: t('review.modeShort.practice'), icon: ListChecks, desc: t('review.modeDesc.practice') },
-            { id: 'mixed', label: t('review.modeShort.mixed'), icon: Shuffle, desc: t('review.modeDesc.mixed') }
-          ] as Array<{ id: StudySessionMode; label: string; icon: any; desc: string }>).map(opt => {
+          {(
+            [
+              {
+                id: 'flashcards',
+                label: t('review.mode.flashcards'),
+                icon: Layers,
+                desc: t('review.modeDesc.flashcards', { n: dueCount })
+              },
+              {
+                id: 'practice',
+                label: t('review.modeShort.practice'),
+                icon: ListChecks,
+                desc: t('review.modeDesc.practice')
+              },
+              { id: 'mixed', label: t('review.modeShort.mixed'), icon: Shuffle, desc: t('review.modeDesc.mixed') }
+            ] as Array<{ id: StudySessionMode; label: string; icon: any; desc: string }>
+          ).map((opt) => {
             const Icon = opt.icon;
             const active = mode === opt.id;
             return (
@@ -126,7 +156,7 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por origen">
           <Chip active={originFilter === 'all'} onClick={() => onOriginFilterChange('all')}>
-            Todo ({flashcards.filter(f => isDue(f.due_date)).length})
+            Todo ({flashcards.filter((f) => isDue(f.due_date)).length})
           </Chip>
           <Chip active={originFilter === 'course'} onClick={() => onOriginFilterChange('course')}>
             <GraduationCap size={13} aria-hidden="true" className="mr-1 inline" /> Cursos
@@ -142,24 +172,29 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-meta font-medium text-muted" htmlFor="study-resource">Recurso específico (opcional)</label>
-          <select
-            id="study-resource"
-            value={selectedResourceId}
-            onChange={e => onSelectedResourceChange(e.target.value)}
-            className={INPUT_CLS}
+          <Label className={LABEL_CLS} htmlFor="study-resource">
+            Recurso específico (opcional)
+          </Label>
+          <Select
+            value={selectedResourceId || RESOURCE_NONE}
+            onValueChange={(value) => onSelectedResourceChange(value === RESOURCE_NONE ? '' : value)}
           >
-            <option value="">Todos los recursos</option>
-            {resources.map(r => (
-              <option key={r.id} value={r.id}>{r.title}</option>
-            ))}
-          </select>
+            <SelectTrigger id="study-resource" className={SELECT_CLS}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={RESOURCE_NONE}>Todos los recursos</SelectItem>
+              {resources.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {selectedLessonId && (
             <p className="mt-1.5 flex items-center gap-1 text-meta text-accent">
               {t('review.lessonScope', {
-                title:
-                  lessonOptions.find(l => l.id === selectedLessonId)?.title ||
-                  t('review.lessonFallback')
+                title: lessonOptions.find((l) => l.id === selectedLessonId)?.title || t('review.lessonFallback')
               })}
               <button type="button" onClick={onClearSelectedLesson} className="underline text-muted hover:text-ink">
                 quitar
@@ -170,14 +205,16 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
 
         {(mode === 'practice' || mode === 'mixed') && (
           <div>
-            <label className="mb-1 block text-meta font-medium text-muted" htmlFor="study-topic">Tema o consulta guía</label>
-            <input
+            <Label className={LABEL_CLS} htmlFor="study-topic">
+              Tema o consulta guía
+            </Label>
+            <Input
               id="study-topic"
               type="text"
               value={topic}
-              onChange={e => onTopicChange(e.target.value)}
+              onChange={(e) => onTopicChange(e.target.value)}
               placeholder={t('review.tagPlaceholder')}
-              className={INPUT_CLS}
+              className={FIELD_CLS}
             />
           </div>
         )}
@@ -186,13 +223,34 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
       {(mode === 'practice' || mode === 'mixed') && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-meta font-medium text-muted" htmlFor="study-count">Número de preguntas ({count})</label>
-            <input id="study-count" type="range" min="3" max="6" value={count} onChange={e => onCountChange(parseInt(e.target.value, 10))} className="w-full cursor-pointer accent-accent" />
+            <label className="mb-1 block text-meta font-medium text-muted" htmlFor="study-count">
+              Número de preguntas ({count})
+            </label>
+            {/* Native range on purpose: the catalog Slider cannot carry this
+                control's accessible name to its thumb (Radix leaves
+                aria-labelledby on the root span), and the native input is
+                named by its label. Measured in the P4.1 probe; same wall as
+                the reading slider in pass 2. */}
+            <input
+              id="study-count"
+              type="range"
+              min="3"
+              max="6"
+              value={count}
+              onChange={(e) => onCountChange(parseInt(e.target.value, 10))}
+              className="w-full cursor-pointer accent-accent"
+            />
           </div>
           <div>
-            <span className="mb-1 block text-meta font-medium text-muted" id="study-difficulty-label">Dificultad</span>
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-canvas p-1" role="group" aria-labelledby="study-difficulty-label">
-              {(['easy', 'medium', 'hard'] as StudyDifficulty[]).map(d => (
+            <span className="mb-1 block text-meta font-medium text-muted" id="study-difficulty-label">
+              Dificultad
+            </span>
+            <div
+              className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-canvas p-1"
+              role="group"
+              aria-labelledby="study-difficulty-label"
+            >
+              {(['easy', 'medium', 'hard'] as StudyDifficulty[]).map((d) => (
                 <button
                   key={d}
                   type="button"
