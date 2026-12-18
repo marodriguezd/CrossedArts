@@ -27,7 +27,6 @@
   "src/components/lesson/LessonNotesAndRelations.tsx",
   "src/components/lesson/LessonVideoPlayer.tsx",
   "src/components/lesson/LessonWorkspace.tsx",
-  "src/components/practice/PracticeWorkPanel.tsx",
   "src/components/review/RatingBar.tsx",
   "src/components/review/ReviewCard.tsx",
   "src/components/review/ReviewConfigPanel.tsx",
