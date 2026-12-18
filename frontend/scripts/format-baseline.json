@@ -171,7 +171,6 @@
  "src/services/studySession.ts",
  "src/services/theme.ts",
  "src/types/models.ts",
- "tests/accessibility_hardening.test.ts",
  "tests/ai_service_offline.test.ts",
  "tests/analytics.test.ts",
  "tests/anti_hallucination_gate.test.ts",
