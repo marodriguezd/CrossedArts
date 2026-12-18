@@ -1,4 +1,3 @@
-
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsStatic } from 'sql.js';
 
@@ -52,6 +51,17 @@ function defaultTokenStorage(): HubTokenStorage {
   };
 }
 
+// El fetch por defecto NO puede ser `globalThis.fetch` a secas: guardado
+// en una variable o en un campo y llamado después despegado de `window`,
+// Chrome/WebKit lo rechazan con «Illegal invocation», porque el fetch
+// nativo exige la ventana como receptor (defecto A3: el cliente hub
+// moría en su primera petición en navegadores reales). Esta función
+// delega en el momento de cada llamada, con el receptor correcto; quien
+// inyecta el suyo por `fetchFn` no pasa por aquí.
+export function defaultHubFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return globalThis.fetch(input, init);
+}
+
 let adapterLang: LanguageCode = resolveAppLanguage();
 
 function hubPairingFailure(detail?: string): DbInitFailure {
@@ -75,7 +85,7 @@ export interface HubPairOptions {
 }
 
 export async function pairHub(code: string, options: HubPairOptions = {}): Promise<string | null> {
-  const fetchFn = options.fetchFn ?? globalThis.fetch;
+  const fetchFn = options.fetchFn ?? defaultHubFetch;
   const baseUrl = options.baseUrl ?? defaultBaseUrl();
   const storage = options.storage ?? defaultTokenStorage();
   const res = await fetchFn(`${baseUrl}/api/pair`, {
@@ -126,11 +136,10 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
 
   constructor(options: HubAdapterOptions = {}) {
     super();
-    this.fetchFn = options.fetchFn ?? globalThis.fetch;
+    this.fetchFn = options.fetchFn ?? defaultHubFetch;
     this.baseUrl = options.baseUrl ?? defaultBaseUrl();
     this.storage = options.storage ?? defaultTokenStorage();
   }
-
 
   protected async runOpen(): Promise<void> {
     this.initState = 'initializing';
@@ -154,24 +163,20 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
       this.hasUnsavedStaleEditFlag = false;
       try {
         this.serverRevision = await this.fetchRevision(token);
-      // Un fallo al leer la revisión se autocura en el siguiente persist: una base stale da
-      // un 409 con la revisión real del servidor.
-      } catch {
-      }
+        // Un fallo al leer la revisión se autocura en el siguiente persist: una base stale da
+        // un 409 con la revisión real del servidor.
+      } catch {}
       this.initState = 'ready';
       this.setStorageState('ready');
     } catch (err) {
       this.db = null;
       this.initState = 'failed';
-      this.initFailure =
-        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err, adapterLang);
+      this.initFailure = err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err, adapterLang);
       this.setStorageState(
         this.initFailure.code === 'corrupt-storage' ? 'corrupt-storage' : 'storage-unavailable',
         this.initFailure.detail || this.initFailure.message
       );
-      throw err instanceof DatabaseInitializationError
-        ? err
-        : new DatabaseInitializationError(this.initFailure);
+      throw err instanceof DatabaseInitializationError ? err : new DatabaseInitializationError(this.initFailure);
     }
   }
 
@@ -188,7 +193,11 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     const integrity = mirror.exec('PRAGMA quick_check;');
     if (integrity.length && integrity[0].values.length && integrity[0].values[0][0] !== 'ok') {
       const detail = `Hub database failed quick_check: ${String(integrity[0].values[0][0])}`;
-      try { mirror.close(); } catch { /* already closed */ }
+      try {
+        mirror.close();
+      } catch {
+        /* already closed */
+      }
       throw new DatabaseInitializationError({
         ...initFailureMessages(adapterLang)['corrupt-storage'],
         code: 'corrupt-storage',
@@ -203,7 +212,11 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
       applyMigrationsAndCompleteSchema(mirror, buildPresetRowIdIndex(SQL));
       validateDatabaseSchema(mirror);
     } catch (err) {
-      try { mirror.close(); } catch { /* already closed */ }
+      try {
+        mirror.close();
+      } catch {
+        /* already closed */
+      }
       throw err;
     }
     return mirror;
@@ -245,7 +258,11 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
       const bytes = await this.fetchDatabase(token);
       const SQL = await this.loadSqlJs();
       const reloaded = this.openMirror(SQL, bytes);
-      try { this.db.close(); } catch { /* already closed */ }
+      try {
+        this.db.close();
+      } catch {
+        /* already closed */
+      }
       this.db = reloaded;
       this.serverRevision = serverRevision;
       this.databaseSizeBytes = bytes.byteLength;
@@ -281,10 +298,7 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
         this.hasUnsavedStaleEditFlag = true;
         this.setStorageState('stale-other-tab', err.message);
       } else {
-        this.setStorageState(
-          'persistence-error',
-          err instanceof Error ? err.message : String(err)
-        );
+        this.setStorageState('persistence-error', err instanceof Error ? err.message : String(err));
       }
       throw err;
     }
@@ -308,11 +322,14 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     await this.postAndAdopt(candidate, token, migratedBytes);
   }
 
-
   private async postAndAdopt(candidate: Database, token: string, bytes: Uint8Array): Promise<void> {
     try {
       const revision = await this.postDatabase(token, bytes, this.serverRevision);
-      try { this.db?.close(); } catch { /* already closed */ }
+      try {
+        this.db?.close();
+      } catch {
+        /* already closed */
+      }
       this.db = candidate;
       this.serverRevision = revision;
       this.databaseSizeBytes = bytes.byteLength;
@@ -322,7 +339,11 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
       this.hasUnsavedStaleEditFlag = false;
       this.setStorageState('persisted');
     } catch (err) {
-      try { candidate.close(); } catch { /* already closed */ }
+      try {
+        candidate.close();
+      } catch {
+        /* already closed */
+      }
       if (err instanceof StaleWriteError) {
         this.stale = true;
         this.hasUnsavedStaleEditFlag = true;
@@ -396,7 +417,6 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     return this.db;
   }
 
-
   public supportsDirectoryPick(): boolean {
     return false;
   }
@@ -430,7 +450,6 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     URL.revokeObjectURL(url);
   }
 
-
   // Los medios viven en la carpeta del PC: la lista llega de GET /api/media y el
   // archivo se reproduce en streaming desde GET /api/media/file/<ruta>?token=…
   // Mismo flujo que el TauriAdapter (lección → matcher compartido → URL), cambiando
@@ -447,9 +466,7 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
       }
       const wanted = ref.path.replace(/^\/+/, '');
       const entries = await this.fetchHubMediaList(token);
-      const found = entries.some(
-        (entry) => entry.kind === 'file' && entry.relativePath === wanted
-      );
+      const found = entries.some((entry) => entry.kind === 'file' && entry.relativePath === wanted);
       if (!found) {
         throw new Error(`No file at "${ref.path}" inside the hub media folder.`);
       }
@@ -460,9 +477,7 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
       throw new Error(`No playable local file is linked to lesson ${ref.lessonId}.`);
     }
     const entries = await this.fetchHubMediaList(token);
-    const files = entries.filter(
-      (entry) => entry.kind === 'file' && isSupportedMedia(entry.name)
-    );
+    const files = entries.filter((entry) => entry.kind === 'file' && isSupportedMedia(entry.name));
     const matched = matchMediaFile(files, lesson);
     if (!matched) {
       throw new Error(`No playable local file is linked to lesson ${ref.lessonId}.`);
@@ -514,9 +529,7 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     return url;
   }
 
-  private findLessonMedia(
-    lessonId: string
-  ): { id: string; title: string; mediaUrl: string | null } | null {
+  private findLessonMedia(lessonId: string): { id: string; title: string; mediaUrl: string | null } | null {
     if (!this.db) return null;
     const res = this.db.exec('SELECT id, title, media_url FROM lesson WHERE id = ?', [lessonId]);
     if (!res.length || !res[0].values.length) return null;
@@ -528,11 +541,9 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     };
   }
 
-
   public async getHubLanUrl(): Promise<{ url: string; pairingCode: string } | null> {
     return null;
   }
-
 
   private authHeaders(token: string): Record<string, string> {
     return { Authorization: `Bearer ${token}` };
@@ -595,8 +606,7 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
       try {
         const body = (await res.json()) as { revision: number };
         serverRevision = body.revision;
-      } catch {
-      }
+      } catch {}
       throw new StaleWriteError(serverRevision);
     }
     if (!res.ok) {
@@ -605,7 +615,6 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
     const body = (await res.json()) as { revision: number };
     return body.revision;
   }
-
 }
 
 export const hubAdapter = new HubAdapter();
