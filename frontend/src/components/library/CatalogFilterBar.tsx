@@ -30,7 +30,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
   isImporting,
   fileInputRef,
   onFilesSelected,
-  children,
+  children
 }) => {
   const { t } = useLanguage();
 
@@ -39,9 +39,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="type-display text-ink">Biblioteca</h1>
-          <p className="type-secondary mt-1">
-            Explora y organiza todos tus recursos de aprendizaje.
-          </p>
+          <p className="type-secondary mt-1">Explora y organiza todos tus recursos de aprendizaje.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
