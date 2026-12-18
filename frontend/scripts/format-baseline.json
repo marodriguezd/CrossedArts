@@ -106,7 +106,6 @@
   "src/platform/mirrorAdapterBase.ts",
   "src/platform/platformAdapter.ts",
   "src/platform/qrScanner.ts",
-  "src/platform/tauriAdapter.ts",
   "src/platform/tauriInvoke.ts",
   "src/platform/webAdapter.ts",
   "src/services/analytics.ts",
@@ -239,7 +238,6 @@
   "tests/study_generation.test.ts",
   "tests/study_session.test.ts",
   "tests/task_aware_model_selection.test.ts",
-  "tests/tauri_adapter.test.ts",
   "tests/ui_contracts_block8.test.ts",
   "tests/webgpu_guide_and_registry.test.ts"
 ]

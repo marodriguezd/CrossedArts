@@ -1,4 +1,3 @@
-
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsStatic } from 'sql.js';
 
@@ -7,11 +6,7 @@ import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL } from '../db/schema.ts';
 import { getDemoPresetSql } from '../db/demoPresets.ts';
-import {
-  buildPresetRowIdIndex,
-  captureDemoManifest,
-  deleteDemoDataRows
-} from '../db/demoManifest.ts';
+import { buildPresetRowIdIndex, captureDemoManifest, deleteDemoDataRows } from '../db/demoManifest.ts';
 import { isValidSqliteBuffer } from '../db/sqliteBridge.ts';
 import { applyMigrationsAndCompleteSchema, validateDatabaseSchema } from '../db/schemaLifecycle.ts';
 import { deployedSqliteWasmFilename, resolveSqliteWasmUrl } from '../db/sqliteWasmUrl.ts';
@@ -35,7 +30,14 @@ import {
   type StorageStatusReport
 } from './platformAdapter.ts';
 import { MirrorAdapterBase } from './mirrorAdapterBase.ts';
-import { base64ToBytes, bytesToBase64, classifyInitError, initFailureMessages, isSafeRelativePath, joinMountedPath } from './adapterShared.ts';
+import {
+  base64ToBytes,
+  bytesToBase64,
+  classifyInitError,
+  initFailureMessages,
+  isSafeRelativePath,
+  joinMountedPath
+} from './adapterShared.ts';
 import {
   convertFileSrcTauri,
   invokeTauri,
@@ -104,14 +106,13 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     this.listenFn = options.listen ?? listenTauri;
   }
 
-
   protected async runOpen(): Promise<void> {
     this.initState = 'initializing';
     this.initFailure = null;
     this.setStorageState('loading');
     try {
       const SQL = await this.loadSqlJs();
-      const init = await this.invokeFn('db_init', { schema_sql: TAURI_SCHEMA_SQL }) as {
+      const init = (await this.invokeFn('db_init', { schemaSql: TAURI_SCHEMA_SQL })) as {
         revision: number;
         size_bytes: number;
         db_path: string;
@@ -119,7 +120,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       };
       this.persistedRevision = init.revision;
       this.databaseSizeBytes = init.size_bytes;
-      const exported = await this.invokeFn('db_export') as {
+      const exported = (await this.invokeFn('db_export')) as {
         data_b64: string;
         revision: number;
         size_bytes: number;
@@ -141,15 +142,12 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     } catch (err) {
       this.db = null;
       this.initState = 'failed';
-      this.initFailure =
-        err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err, adapterLang);
+      this.initFailure = err instanceof DatabaseInitializationError ? err.failure : classifyInitError(err, adapterLang);
       this.setStorageState(
         this.initFailure.code === 'corrupt-storage' ? 'corrupt-storage' : 'storage-unavailable',
         this.initFailure.detail || this.initFailure.message
       );
-      throw err instanceof DatabaseInitializationError
-        ? err
-        : new DatabaseInitializationError(this.initFailure);
+      throw err instanceof DatabaseInitializationError ? err : new DatabaseInitializationError(this.initFailure);
     }
   }
 
@@ -164,7 +162,11 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       mirror.run('PRAGMA foreign_keys = ON;');
       const integrity = mirror.exec('PRAGMA quick_check;');
       if (integrity.length && integrity[0].values.length && integrity[0].values[0][0] !== 'ok') {
-        try { mirror.close(); } catch { /* ya cerrada */ }
+        try {
+          mirror.close();
+        } catch {
+          /* ya cerrada */
+        }
         throw new Error(`Integridad SQLite comprometida: ${String(integrity[0].values[0][0])}`);
       }
       const migrated = applyMigrationsAndCompleteSchema(mirror, buildPresetRowIdIndex(SQL));
@@ -184,8 +186,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
   }
 
   // No-op por diseño: el archivo nativo es la verdad y esta instancia lo posee.
-  public async ensureFresh(): Promise<void> {
-  }
+  public async ensureFresh(): Promise<void> {}
 
   public async persist(): Promise<void> {
     if (!this.db) return;
@@ -195,7 +196,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     try {
       const bytes = this.db.export();
       this.db.run('PRAGMA foreign_keys = ON;');
-      const result = await this.invokeFn('db_import', { data_b64: bytesToBase64(bytes) }) as {
+      const result = (await this.invokeFn('db_import', { dataB64: bytesToBase64(bytes) })) as {
         revision: number;
       };
       this.persistedRevision = result.revision;
@@ -203,10 +204,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       this.lastPersistedAt = Date.now();
       this.setStorageState('persisted');
     } catch (err) {
-      this.setStorageState(
-        'persistence-error',
-        err instanceof Error ? err.message : String(err)
-      );
+      this.setStorageState('persistence-error', err instanceof Error ? err.message : String(err));
       throw err;
     }
   }
@@ -226,7 +224,9 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       // Mismo criterio que la importación del bridge web: sin ninguna tabla
       // conocida no es una base antigua — las migraciones la crearían entera
       // y la validación ya no la distinguiría de una legítima.
-      const markers = candidate.exec(`SELECT name FROM sqlite_master WHERE type='table' AND name IN ('learning_resource', 'learning_session', 'note', 'course', 'book', 'lesson')`);
+      const markers = candidate.exec(
+        `SELECT name FROM sqlite_master WHERE type='table' AND name IN ('learning_resource', 'learning_session', 'note', 'course', 'book', 'lesson')`
+      );
       if (!markers.length || markers[0].values.length === 0) {
         throw new Error('Imported SQLite file does not contain CrossedArts tables (learning_resource missing).');
       }
@@ -235,15 +235,23 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       applyMigrationsAndCompleteSchema(candidate, buildPresetRowIdIndex(SQL));
       validateDatabaseSchema(candidate);
     } catch (err) {
-      try { candidate.close(); } catch { /* already closed */ }
+      try {
+        candidate.close();
+      } catch {
+        /* already closed */
+      }
       throw err;
     }
     const migratedBytes = candidate.export();
     candidate.run('PRAGMA foreign_keys = ON;');
-    const result = await this.invokeFn('db_import', { data_b64: bytesToBase64(migratedBytes) }) as {
+    const result = (await this.invokeFn('db_import', { dataB64: bytesToBase64(migratedBytes) })) as {
       revision: number;
     };
-    try { this.db?.close(); } catch { /* already closed */ }
+    try {
+      this.db?.close();
+    } catch {
+      /* already closed */
+    }
     this.db = candidate;
     this.persistedRevision = result.revision;
     this.databaseSizeBytes = migratedBytes.byteLength;
@@ -282,14 +290,18 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
 
   private async resetWithSql(sql: string, captureDemo: boolean): Promise<void> {
     const SQL = await this.loadSqlJs();
-    const result = await this.invokeFn('db_reset', { sql }) as { revision: number };
-    const exported = await this.invokeFn('db_export') as {
+    const result = (await this.invokeFn('db_reset', { sql })) as { revision: number };
+    const exported = (await this.invokeFn('db_export')) as {
       data_b64: string;
       revision: number;
       size_bytes: number;
     };
     const bytes = base64ToBytes(exported.data_b64);
-    try { this.db?.close(); } catch { /* already closed */ }
+    try {
+      this.db?.close();
+    } catch {
+      /* already closed */
+    }
     this.db = this.openMirror(SQL, bytes).db;
     this.persistedRevision = result.revision;
     this.databaseSizeBytes = exported.size_bytes;
@@ -311,10 +323,10 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     const bytes = this.db.export();
     this.db.run('PRAGMA foreign_keys = ON;');
     const name = recoveryFileName(new Date());
-    const result = await this.invokeFn('fs_write_file', {
+    const result = (await this.invokeFn('fs_write_file', {
       name,
-      data_b64: bytesToBase64(bytes)
-    }) as { path: string | null };
+      dataB64: bytesToBase64(bytes)
+    })) as { path: string | null };
     if (!result.path) return null;
     return name;
   }
@@ -323,13 +335,12 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     return this.db;
   }
 
-
   public supportsDirectoryPick(): boolean {
     return true;
   }
 
   public async pickDirectory(): Promise<DirectoryRef | null> {
-    const result = await this.invokeFn('fs_pick_directory') as {
+    const result = (await this.invokeFn('fs_pick_directory')) as {
       name: string;
       path: string;
     } | null;
@@ -342,7 +353,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     if (dir.kind !== 'path') {
       throw new Error('TauriAdapter cannot list a browser directory handle: native directories are paths.');
     }
-    const entries = await this.invokeFn('fs_list_directory', { path: dir.path }) as FileEntry[];
+    const entries = (await this.invokeFn('fs_list_directory', { path: dir.path })) as FileEntry[];
     return entries.map((entry) => ({
       name: entry.name,
       relativePath: entry.relativePath,
@@ -357,16 +368,15 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     if (!isSafeRelativePath(entry.relativePath)) {
       throw new Error(`Refusing to read "${entry.relativePath}": it escapes the mounted directory.`);
     }
-    const result = await this.invokeFn('fs_read_file', {
+    const result = (await this.invokeFn('fs_read_file', {
       path: joinMountedPath(this.mountedDirectory.path, entry.relativePath)
-    }) as { data_b64: string };
+    })) as { data_b64: string };
     return base64ToBytes(result.data_b64);
   }
 
   public async writeFile(name: string, bytes: Uint8Array): Promise<void> {
-    await this.invokeFn('fs_write_file', { name, data_b64: bytesToBase64(bytes) });
+    await this.invokeFn('fs_write_file', { name, dataB64: bytesToBase64(bytes) });
   }
-
 
   public async mediaUrl(ref: MediaRef): Promise<string> {
     if (!this.mountedDirectory) {
@@ -378,9 +388,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       }
       const files = await this.listMountedFiles();
       const wanted = ref.path.replace(/^\/+/, '');
-      const found = files.some(
-        (entry) => entry.kind === 'file' && entry.relativePath === wanted
-      );
+      const found = files.some((entry) => entry.kind === 'file' && entry.relativePath === wanted);
       if (!found) {
         throw new Error(`No file at "${ref.path}" inside the mounted media directory.`);
       }
@@ -397,9 +405,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     if (!matched) {
       throw new Error(`No playable local file is linked to lesson ${ref.lessonId}.`);
     }
-    const url = this.convertFileSrcFn(
-      joinMountedPath(this.mountedDirectory.path, matched.relativePath)
-    );
+    const url = this.convertFileSrcFn(joinMountedPath(this.mountedDirectory.path, matched.relativePath));
     this.issuedMediaUrls.add(url);
     return url;
   }
@@ -416,16 +422,14 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     return this.mountedDirectory ? this.mountedDirectory.name : null;
   }
 
-
   public async getHubLanUrl(): Promise<{ url: string; pairingCode: string } | null> {
-    const info = await this.invokeFn('hub_info') as {
+    const info = (await this.invokeFn('hub_info')) as {
       url: string;
       pairing_code: string;
       port: number;
     };
     return { url: info.url, pairingCode: info.pairing_code };
   }
-
 
   private async installHubListener(): Promise<void> {
     if (this.hubListenerInstalled) return;
@@ -443,14 +447,18 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
     if (!this.db) return;
     try {
       const SQL = await this.loadSqlJs();
-      const exported = await this.invokeFn('db_export') as {
+      const exported = (await this.invokeFn('db_export')) as {
         data_b64: string;
         revision: number;
         size_bytes: number;
       };
       const bytes = base64ToBytes(exported.data_b64);
       const opened = this.openMirror(SQL, bytes);
-      try { this.db.close(); } catch { /* already closed */ }
+      try {
+        this.db.close();
+      } catch {
+        /* already closed */
+      }
       this.db = opened.db;
       this.persistedRevision = exported.revision;
       this.databaseSizeBytes = exported.size_bytes;
@@ -470,9 +478,9 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
 
   private async listMountedFiles(): Promise<FileEntry[]> {
     if (!this.mountedDirectory) return [];
-    const entries = await this.invokeFn('fs_list_directory', {
+    const entries = (await this.invokeFn('fs_list_directory', {
       path: this.mountedDirectory.path
-    }) as FileEntry[];
+    })) as FileEntry[];
     return entries.filter((entry) => entry.kind === 'file' && isSupportedMedia(entry.name));
   }
 
