@@ -6,7 +6,7 @@ a knowledge graph and an on-device AI tutor. It is built for one learner who
 wants to own their study data outright — no account, no subscription, no
 server that has to exist for the app to work.
 
-Current version: **1.0.2** (published as a pre-release).
+Current version: **1.0.3** (published as a pre-release).
 
 ## Where it runs
 
