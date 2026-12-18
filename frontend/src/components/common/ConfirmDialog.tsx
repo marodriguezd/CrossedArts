@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
+import { Dialog, DialogContent } from '../ui/dialog.tsx';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -14,13 +15,21 @@ interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
+/** The confirmation layer, restated for the overlay it renders with: above
+ * every page dialog and below the command palette (layering contract 37.3b).
+ * The content takes the same layer with `z-[60]` in its className below. */
+const CONFIRM_OVERLAY_LAYER = 'fixed inset-0 z-[60]';
+
 /**
- * Accessible reusable confirmation dialog for destructive actions. Not a
- * dialog framework: it only covers safe confirmation.
+ * Accessible reusable confirmation dialog for destructive actions, built on
+ * the shadcn Dialog (Radix). Not a dialog framework: it only covers safe
+ * confirmation.
  *
  * Accessibility:
  * - `role="dialog"` + `aria-modal` with title and consequence linked.
- * - Escape cancels.
+ * - Escape cancels, but only while this is the topmost overlay: a keypress
+ *   meant for an overlay above (e.g. the command palette) must not cancel
+ *   the confirmation underneath.
  * - Initial focus goes to the Cancel button, so Enter never confirms by
  *   accident.
  * - On close, focus returns to the element that opened it.
@@ -45,48 +54,55 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     previouslyFocused.current = (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
 
     pushOverlay('confirm-dialog');
-    const onKeyDown = (e: KeyboardEvent) => {
-      // Only the topmost overlay consumes Escape: the drawer underneath (or a
-      // dialog) must survive a keypress meant for this confirmation.
-      if (e.key === 'Escape' && isTopOverlay('confirm-dialog')) {
-        e.preventDefault();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-
-    const focusTimer = setTimeout(() => cancelRef.current?.focus(), 20);
-
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       removeOverlay('confirm-dialog');
-      clearTimeout(focusTimer);
-      previouslyFocused.current?.focus?.();
     };
-  }, [isOpen, onCancel]);
-
-  if (!isOpen) return null;
+  }, [isOpen]);
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex animate-fade-in items-center justify-center bg-ink/40 p-4 backdrop-blur-sm"
-      onClick={onCancel}
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
     >
-      <div
+      <DialogContent
+        overlayClassName={CONFIRM_OVERLAY_LAYER}
+        showCloseButton={false}
         role="dialog"
-        aria-modal="true"
+        aria-modal={true}
         aria-labelledby={titleId}
         aria-describedby={descId}
-        onClick={e => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-5 shadow-pop"
+        onEscapeKeyDown={(e) => {
+          // Only the topmost overlay consumes Escape: the drawer underneath (or a
+          // dialog) must survive a keypress meant for this confirmation.
+          if (e.key === 'Escape' && !isTopOverlay('confirm-dialog')) {
+            e.preventDefault();
+          }
+        }}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          cancelRef.current?.focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          previouslyFocused.current?.focus?.();
+        }}
+        className="z-[60] max-h-[90dvh] w-full max-w-md gap-0 space-y-4 overflow-y-auto rounded-xl border-line bg-raised p-5 shadow-pop sm:max-w-md"
       >
         <div className="flex items-start gap-3">
-          <div className={`shrink-0 rounded-lg border p-2 ${tone === 'danger' ? 'border-error/30 bg-error-soft text-error' : 'border-accent/30 bg-accent-soft text-accent'}`}>
+          <div
+            className={`shrink-0 rounded-lg border p-2 ${tone === 'danger' ? 'border-error/30 bg-error-soft text-error' : 'border-accent/30 bg-accent-soft text-accent'}`}
+          >
             <AlertTriangle size={18} aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 id={titleId} className="type-section text-ink">{title}</h2>
-            <p id={descId} className="mt-1.5 text-body leading-relaxed text-muted">{consequence}</p>
+            <h2 id={titleId} className="type-section text-ink">
+              {title}
+            </h2>
+            <p id={descId} className="mt-1.5 text-body leading-relaxed text-muted">
+              {consequence}
+            </p>
           </div>
         </div>
 
@@ -107,7 +123,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {confirmLabel}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };
