@@ -53,10 +53,19 @@ import {
 import { practiceWorkKindLabel } from '../services/practiceWork.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 
-
-
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 import { Button, Chip } from '../components/ui/index.tsx';
+import { Dialog, DialogClose, DialogContent } from '../components/ui/dialog.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
+
+/** The connection dialog's modal layer, declared here like ConfirmDialog
+ * declares its own: above the AI drawer (45), below the confirmation layer
+ * (60) — layering contract 37.3/37.3b. */
+const CONNECTION_OVERLAY_LAYER = 'fixed inset-0 z-50';
+const LABEL_CLS = 'mb-1 block text-meta font-medium leading-normal text-muted';
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-body shadow-none dark:bg-canvas';
 
 interface KnowledgeGraphProps {
   version?: number;
@@ -98,11 +107,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   // DataSet (deterministic; replaces the old setTimeout).
   const pendingFocusRef = useRef<string | null>(null);
   const themeRef = useRef<ThemeMode>('light');
+  // Element that opened the connection dialog; focus returns to it on close
+  // (Radix's default return does not survive this page's re-renders, so the
+  // dialog restores it explicitly — ConfirmDialog pattern).
+  const connectionTriggerRef = useRef<HTMLElement | null>(null);
 
   const [graphData, setGraphData] = useState<{ nodes: ConceptNode[]; edges: ConceptEdge[] }>({ nodes: [], edges: [] });
   const { t: tr, effective } = useLanguage();
-
-
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -146,10 +157,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       // Only known failure classes show, with their controlled message: raw internal
       // exception text is never rendered.
       const failure: DbInitFailure | undefined = err?.failure;
-      setLoadError(
-        failure?.message ||
-          tr('graph.loadFail')
-      );
+      setLoadError(failure?.message || tr('graph.loadFail'));
     } finally {
       setIsLoading(false);
     }
@@ -187,25 +195,16 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
 
   // Render cap: at most DEFAULT_GRAPH_RENDER_LIMIT nodes reach the canvas, best-connected
   // first. Analytics/connectivity/detail keep using the FULL graph; only drawing is capped.
-  const renderedGraph = useMemo(
-    () => capGraphForRendering(visibleGraph.nodes, visibleGraph.edges),
-    [visibleGraph]
-  );
+  const renderedGraph = useMemo(() => capGraphForRendering(visibleGraph.nodes, visibleGraph.edges), [visibleGraph]);
 
-  const connectivity = useMemo(
-    () => computeConnectivityStats(graphData.nodes, graphData.edges),
-    [graphData]
-  );
+  const connectivity = useMemo(() => computeConnectivityStats(graphData.nodes, graphData.edges), [graphData]);
 
   const isolation = useMemo(
     () => explainIsolation(graphData.nodes, graphData.edges, visibleGraph.nodes, visibleGraph.edges),
     [graphData, visibleGraph]
   );
 
-  const analytics = useMemo(
-    () => computeGraphAnalytics(graphData.nodes, graphData.edges),
-    [graphData]
-  );
+  const analytics = useMemo(() => computeGraphAnalytics(graphData.nodes, graphData.edges), [graphData]);
   const insights = useMemo(() => buildGraphInsights(analytics, effective), [analytics, effective]);
 
   /** Centers an analytics node: filters reset first (analytics uses the complete graph),
@@ -246,7 +245,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
 
     const t = resolveGraphTokens(theme);
 
-    const visNodes: Array<Node & { id: string }> = renderedGraph.nodes.map(n => {
+    const visNodes: Array<Node & { id: string }> = renderedGraph.nodes.map((n) => {
       const type = n.node_type || 'resource';
       const colors = nodeColors(type, theme);
       return {
@@ -261,11 +260,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         font: { color: t.ink }
       };
     });
-    const visEdges: Array<Edge & { id: string }> = renderedGraph.edges.map(e => ({
+    const visEdges: Array<Edge & { id: string }> = renderedGraph.edges.map((e) => ({
       id: e.id,
       from: e.source_id,
       to: e.target_id,
-      label: e.connection_type in GRAPH_RELATION_LABELS ? graphRelationLabel(e.connection_type as GraphRelationType, effective) : e.connection_type,
+      label:
+        e.connection_type in GRAPH_RELATION_LABELS
+          ? graphRelationLabel(e.connection_type as GraphRelationType, effective)
+          : e.connection_type,
       dashes: !!e.derived,
       arrows: 'to',
       color: { color: e.derived ? t.derived : t.accent },
@@ -291,10 +293,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       prevVisEdgesRef.current = visEdges;
       const network = new Network(containerRef.current, { nodes: nodesDs, edges: edgesDs }, options);
       networkRef.current = network;
-      network.on('selectNode', params => setSelectedNodeId(params.nodes[0] ? String(params.nodes[0]) : null));
+      network.on('selectNode', (params) => setSelectedNodeId(params.nodes[0] ? String(params.nodes[0]) : null));
       network.on('deselectNode', () => setSelectedNodeId(null));
       network.once('stabilized', () => {
-        try { network.setOptions({ physics: { enabled: false } }); } catch { /* noop */ }
+        try {
+          network.setOptions({ physics: { enabled: false } });
+        } catch {
+          /* noop */
+        }
       });
     } else {
       // Incremental DataSet update: add/update/remove only what changed instead of
@@ -309,7 +315,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       if (edgeDiff.added.length > 0) edgesDsRef.current!.add(edgeDiff.added);
       prevVisNodesRef.current = visNodes;
       prevVisEdgesRef.current = visEdges;
-      try { networkRef.current.setOptions(options); } catch { /* noop */ }
+      try {
+        networkRef.current.setOptions(options);
+      } catch {
+        /* noop */
+      }
     }
 
     // Deterministic focus for a pending analytics click, consumed either way so a node
@@ -321,8 +331,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         try {
           networkRef.current.selectNodes([pending]);
           networkRef.current.focus(pending, { scale: 1.1, animation: false });
-        } catch {
-        }
+        } catch {}
       }
     }
   }, [renderedGraph, theme, effective]);
@@ -339,19 +348,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   useEffect(() => {
     if (!isConnectionDialogOpen) return;
     pushOverlay('graph-connection-dialog');
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !isTopOverlay('graph-connection-dialog')) return;
-      setIsConnectionDialogOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('keydown', onKey);
       removeOverlay('graph-connection-dialog');
     };
   }, [isConnectionDialogOpen]);
 
   const toggleType = (type: GraphNodeType) => {
-    setActiveTypes(prev => {
+    setActiveTypes((prev) => {
       const next = new Set(prev);
       if (next.has(type)) next.delete(type);
       else next.add(type);
@@ -360,7 +363,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   };
 
   const toggleRelation = (relation: string) => {
-    setHiddenRelations(prev => {
+    setHiddenRelations((prev) => {
       const next = new Set(prev);
       if (next.has(relation)) next.delete(relation);
       else next.add(relation);
@@ -372,7 +375,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
 
   const relatedEdges = useMemo(() => {
     if (!selectedNodeId) return [];
-    return graphData.edges.filter(e => e.source_id === selectedNodeId || e.target_id === selectedNodeId);
+    return graphData.edges.filter((e) => e.source_id === selectedNodeId || e.target_id === selectedNodeId);
   }, [graphData.edges, selectedNodeId]);
 
   const handleSelectNodeClick = (nodeId: string) => {
@@ -441,11 +444,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
   };
 
   const sortedNodes = useMemo(
-    () => [...graphData.nodes].sort((a, b) => (a.node_type || '').localeCompare(b.node_type || '') || a.name.localeCompare(b.name)),
+    () =>
+      [...graphData.nodes].sort(
+        (a, b) => (a.node_type || '').localeCompare(b.node_type || '') || a.name.localeCompare(b.name)
+      ),
     [graphData.nodes]
   );
 
-  const relatedList = relatedEdges.map(edge => {
+  const relatedList = relatedEdges.map((edge) => {
     const isOutgoing = edge.source_id === selectedNodeId;
     const counterpartId = isOutgoing ? edge.target_id : edge.source_id;
     const counterpart = nodesById.get(counterpartId);
@@ -455,7 +461,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       counterpartId,
       counterpartName: counterpart?.name || counterpartId,
       counterpartType: (counterpart?.node_type || 'resource') as GraphNodeType,
-      relationLabel: edge.connection_type in GRAPH_RELATION_LABELS ? graphRelationLabel(edge.connection_type as GraphRelationType, effective) : edge.connection_type
+      relationLabel:
+        edge.connection_type in GRAPH_RELATION_LABELS
+          ? graphRelationLabel(edge.connection_type as GraphRelationType, effective)
+          : edge.connection_type
     };
   });
 
@@ -471,7 +480,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
 
     const type = (node.node_type || 'resource') as GraphNodeType;
     if (!activeTypes.has(type)) {
-      setActiveTypes(prev => new Set([...prev, type]));
+      setActiveTypes((prev) => new Set([...prev, type]));
     }
 
     if (networkRef.current) {
@@ -494,17 +503,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
     exportCanvasAsImage(canvas, bgColor, `crossedarts-grafo-${new Date().toISOString().slice(0, 10)}.png`);
   };
 
-  const SelectedIcon = selectedNode ? NODE_ICONS[(selectedNode.node_type || 'resource')] : Share2;
-  const INPUT_CLS = 'w-full min-h-[44px] rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink focus:border-accent/50 focus:outline-none';
+  const SelectedIcon = selectedNode ? NODE_ICONS[selectedNode.node_type || 'resource'] : Share2;
 
   return (
     <div className="animate-fade-in space-y-5">
       <div className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="type-display text-ink">{tr('graph.title')}</h1>
-          <p className="type-secondary mt-1 max-w-2xl">
-            {tr('graph.subtitle')}
-          </p>
+          <p className="type-secondary mt-1 max-w-2xl">{tr('graph.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <Button
@@ -518,14 +524,18 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           </Button>
           <Button
             variant="outline"
-            onClick={() => { setConnectionError(null); setIsConnectionDialogOpen(true); }}
+            onClick={(e) => {
+              connectionTriggerRef.current = e.currentTarget;
+              setConnectionError(null);
+              setIsConnectionDialogOpen(true);
+            }}
             className="min-h-[44px] w-full sm:w-auto"
           >
             <Plus size={15} aria-hidden="true" /> {tr('graph.addConn')}
           </Button>
           <Button
             variant="outline"
-            onClick={() => setIsStatsOpen(value => !value)}
+            onClick={() => setIsStatsOpen((value) => !value)}
             aria-expanded={isStatsOpen}
             aria-controls="graph-analytics-panel"
             className="min-h-[44px] w-full sm:w-auto"
@@ -545,7 +555,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             >
               {tr('graph.all')}
             </Chip>
-            {FILTER_ORDER.map(type => {
+            {FILTER_ORDER.map((type) => {
               const Icon = NODE_ICONS[type];
               const active = activeTypes.has(type);
               return (
@@ -559,17 +569,23 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           {relationTypes.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr('graph.relFilters')}>
               <span className="type-micro text-faint">{tr('graph.rels')}</span>
-              <Chip active={hiddenRelations.size === 0} onClick={() => setHiddenRelations(new Set())} className="min-h-[44px]">
+              <Chip
+                active={hiddenRelations.size === 0}
+                onClick={() => setHiddenRelations(new Set())}
+                className="min-h-[44px]"
+              >
                 {tr('graph.allF')}
               </Chip>
-              {relationTypes.map(relation => (
+              {relationTypes.map((relation) => (
                 <Chip
                   key={relation}
                   active={!hiddenRelations.has(relation)}
                   onClick={() => toggleRelation(relation)}
                   className="min-h-[44px]"
                 >
-                  {relation in GRAPH_RELATION_LABELS ? graphRelationLabel(relation as GraphRelationType, effective) : relation}
+                  {relation in GRAPH_RELATION_LABELS
+                    ? graphRelationLabel(relation as GraphRelationType, effective)
+                    : relation}
                 </Chip>
               ))}
             </div>
@@ -578,16 +594,16 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
 
         <div className="relative w-full sm:w-72 shrink-0">
           <div className="relative">
-            <input
+            <Input
               type="search"
               value={nodeSearchQuery}
-              onChange={e => {
+              onChange={(e) => {
                 setNodeSearchQuery(e.target.value);
                 setIsSearchOpen(true);
               }}
               onFocus={() => setIsSearchOpen(true)}
               placeholder={tr('graph.searchPh')}
-              className="w-full min-h-[44px] rounded-lg border border-line bg-canvas pl-8 pr-3 py-1.5 text-meta text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
+              className="h-auto min-h-[44px] rounded-lg border-line bg-canvas py-1.5 pr-3 pl-8 text-meta text-ink shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-meta dark:bg-canvas"
               aria-label={tr('graph.searchPh')}
             />
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
@@ -598,7 +614,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               {searchResults.length === 0 ? (
                 <p className="px-3 py-2 text-meta text-muted">{tr('graph.noMatch')}</p>
               ) : (
-                searchResults.map(node => {
+                searchResults.map((node) => {
                   const type = (node.node_type || 'resource') as GraphNodeType;
                   const Icon = NODE_ICONS[type] || Lightbulb;
                   return (
@@ -636,9 +652,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-muted">
               <Share2 size={32} className="text-faint" aria-hidden="true" />
               <p className="type-section text-ink">{tr('graph.emptyTitle')}</p>
-              <p className="type-meta max-w-xs">
-                {tr('graph.emptyHint')}
-              </p>
+              <p className="type-meta max-w-xs">{tr('graph.emptyHint')}</p>
             </div>
           ) : visibleGraph.nodes.length === 0 ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-muted">
@@ -653,9 +667,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-start gap-2 rounded-lg border border-line bg-raised/95 px-2.5 py-1.5 text-meta text-muted backdrop-blur-sm sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-[26rem] sm:px-3 sm:py-2">
             <Info size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="leading-snug">
-                {tr('graph.legendMain')}
-              </p>
+              <p className="leading-snug">{tr('graph.legendMain')}</p>
               <p className="mt-0.5 text-micro leading-snug text-faint">
                 {tr('graph.legendConn', { a: connectivity.connected, b: connectivity.total })}
                 {connectivity.isolated > 0 ? tr('graph.legendIso', { n: connectivity.isolated }) : ''}
@@ -667,14 +679,20 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               )}
               {isolation.apparentlyIsolated > 0 && (
                 <p className="mt-0.5 text-micro leading-snug text-faint">
-                  {isolation.apparentlyIsolated === 1 ? tr('graph.legendViewOne', { n: isolation.apparentlyIsolated }) : tr('graph.legendViewOther', { n: isolation.apparentlyIsolated })}{tr('graph.legendViewWhy')}
+                  {isolation.apparentlyIsolated === 1
+                    ? tr('graph.legendViewOne', { n: isolation.apparentlyIsolated })
+                    : tr('graph.legendViewOther', { n: isolation.apparentlyIsolated })}
+                  {tr('graph.legendViewWhy')}
                 </p>
               )}
             </div>
           </div>
         </div>
 
-        <div className="max-h-[420px] space-y-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card sm:max-h-[500px] lg:max-h-[560px]" aria-live="polite">
+        <div
+          className="max-h-[420px] space-y-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-card sm:max-h-[500px] lg:max-h-[560px]"
+          aria-live="polite"
+        >
           {selectedNode ? (
             <>
               <div className="flex items-start gap-2.5">
@@ -683,15 +701,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h2 className="type-item break-words text-ink">{selectedNode.name}</h2>
-                  <p className="type-meta">{graphNodeLabel((selectedNode.node_type || 'resource') as GraphNodeType, effective)}</p>
+                  <p className="type-meta">
+                    {graphNodeLabel((selectedNode.node_type || 'resource') as GraphNodeType, effective)}
+                  </p>
                 </div>
               </div>
 
-              <div
-                className="flex flex-wrap items-center gap-1.5"
-                role="group"
-                aria-label={tr('graph.focusSr')}
-              >
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr('graph.focusSr')}>
                 <Chip active={focusDepth === 0} onClick={() => setFocusDepth(0)} className="min-h-[44px]">
                   {tr('graph.fullGraph')}
                 </Chip>
@@ -708,20 +724,56 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               )}
 
               <dl className="grid grid-cols-2 gap-2 break-words text-meta">
-                {selectedNode.meta?.category && (<><dt className="text-faint">{tr('graph.metaCat')}</dt><dd className="text-ink">{selectedNode.meta.category}</dd></>)}
-                {selectedNode.meta?.status && (<><dt className="text-faint">{tr('graph.metaStatus')}</dt><dd className="text-ink">{selectedNode.meta.status}</dd></>)}
-                {selectedNode.meta?.author && (<><dt className="text-faint">{tr('graph.metaAuthor')}</dt><dd className="text-ink">{selectedNode.meta.author}</dd></>)}
-                {selectedNode.meta?.instructor && (<><dt className="text-faint">{tr('graph.metaInstructor')}</dt><dd className="text-ink">{selectedNode.meta.instructor}</dd></>)}
+                {selectedNode.meta?.category && (
+                  <>
+                    <dt className="text-faint">{tr('graph.metaCat')}</dt>
+                    <dd className="text-ink">{selectedNode.meta.category}</dd>
+                  </>
+                )}
+                {selectedNode.meta?.status && (
+                  <>
+                    <dt className="text-faint">{tr('graph.metaStatus')}</dt>
+                    <dd className="text-ink">{selectedNode.meta.status}</dd>
+                  </>
+                )}
+                {selectedNode.meta?.author && (
+                  <>
+                    <dt className="text-faint">{tr('graph.metaAuthor')}</dt>
+                    <dd className="text-ink">{selectedNode.meta.author}</dd>
+                  </>
+                )}
+                {selectedNode.meta?.instructor && (
+                  <>
+                    <dt className="text-faint">{tr('graph.metaInstructor')}</dt>
+                    <dd className="text-ink">{selectedNode.meta.instructor}</dd>
+                  </>
+                )}
                 {typeof selectedNode.meta?.page_count === 'number' && (
-                  <><dt className="text-faint">{tr('graph.metaPages')}</dt><dd className="text-ink">{selectedNode.meta.current_page ?? 0} / {selectedNode.meta.page_count}</dd></>
+                  <>
+                    <dt className="text-faint">{tr('graph.metaPages')}</dt>
+                    <dd className="text-ink">
+                      {selectedNode.meta.current_page ?? 0} / {selectedNode.meta.page_count}
+                    </dd>
+                  </>
                 )}
                 {typeof selectedNode.meta?.duration_minutes === 'number' && !selectedNode.meta?.page_count && (
-                  <><dt className="text-faint">{tr('graph.metaDur')}</dt><dd className="text-ink">{tr('graph.minShort', { n: selectedNode.meta.duration_minutes })}</dd></>
+                  <>
+                    <dt className="text-faint">{tr('graph.metaDur')}</dt>
+                    <dd className="text-ink">{tr('graph.minShort', { n: selectedNode.meta.duration_minutes })}</dd>
+                  </>
                 )}
                 {selectedNode.meta?.practice_kind && (
-                  <><dt className="text-faint">{tr('graph.metaType')}</dt><dd className="text-ink">{practiceWorkKindLabel(selectedNode.meta.practice_kind, effective)}</dd></>
+                  <>
+                    <dt className="text-faint">{tr('graph.metaType')}</dt>
+                    <dd className="text-ink">{practiceWorkKindLabel(selectedNode.meta.practice_kind, effective)}</dd>
+                  </>
                 )}
-                {selectedNode.meta?.tags && (<><dt className="text-faint">{tr('graph.metaTags')}</dt><dd className="col-span-1 text-ink">{selectedNode.meta.tags}</dd></>)}
+                {selectedNode.meta?.tags && (
+                  <>
+                    <dt className="text-faint">{tr('graph.metaTags')}</dt>
+                    <dd className="col-span-1 text-ink">{selectedNode.meta.tags}</dd>
+                  </>
+                )}
               </dl>
 
               <div>
@@ -730,31 +782,41 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                   <p className="type-meta">{tr('graph.noRels')}</p>
                 ) : (
                   <ul className="space-y-1.5">
-                    {relatedList.map(({ edge, isOutgoing, counterpartId, counterpartName, counterpartType, relationLabel }) => (
-                      <li key={edge.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-canvas p-2">
-                        <div className="min-w-0">
-                          <span className="text-micro">
-                            {isOutgoing ? '→' : '←'} {relationLabel} · {graphNodeLabel(counterpartType, effective)}
-                          </span>
-                          <button
-                            onClick={() => handleSelectNodeClick(counterpartId)}
-                            className="block min-h-[44px] w-full truncate py-1 text-left text-meta text-accent hover:underline"
-                          >
-                            {counterpartName}
-                          </button>
-                        </div>
-                        {!edge.derived && (
-                          <button
-                            onClick={() => setPendingDeleteEdge({ id: edge.id, label: tr('graph.connWith', { rel: relationLabel, name: counterpartName }) })}
-                            title={tr('graph.deleteConn')}
-                            aria-label={tr('graph.deleteConnSr', { rel: relationLabel, name: counterpartName })}
-                            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded p-1 text-faint transition hover:text-error"
-                          >
-                            <Trash2 size={12} aria-hidden="true" />
-                          </button>
-                        )}
-                      </li>
-                    ))}
+                    {relatedList.map(
+                      ({ edge, isOutgoing, counterpartId, counterpartName, counterpartType, relationLabel }) => (
+                        <li
+                          key={edge.id}
+                          className="flex items-start justify-between gap-2 rounded-lg border border-line bg-canvas p-2"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-micro">
+                              {isOutgoing ? '→' : '←'} {relationLabel} · {graphNodeLabel(counterpartType, effective)}
+                            </span>
+                            <button
+                              onClick={() => handleSelectNodeClick(counterpartId)}
+                              className="block min-h-[44px] w-full truncate py-1 text-left text-meta text-accent hover:underline"
+                            >
+                              {counterpartName}
+                            </button>
+                          </div>
+                          {!edge.derived && (
+                            <button
+                              onClick={() =>
+                                setPendingDeleteEdge({
+                                  id: edge.id,
+                                  label: tr('graph.connWith', { rel: relationLabel, name: counterpartName })
+                                })
+                              }
+                              title={tr('graph.deleteConn')}
+                              aria-label={tr('graph.deleteConnSr', { rel: relationLabel, name: counterpartName })}
+                              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded p-1 text-faint transition hover:text-error"
+                            >
+                              <Trash2 size={12} aria-hidden="true" />
+                            </button>
+                          )}
+                        </li>
+                      )
+                    )}
                   </ul>
                 )}
               </div>
@@ -763,8 +825,15 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 <Button size="sm" variant="outline" onClick={handleSelectedNodeNavigation} className="min-h-[44px]">
                   <ArrowUpRight size={13} aria-hidden="true" /> {tr('graph.open', { label: navigationLabel })}
                 </Button>
-                {(selectedNode.node_type === 'course' || selectedNode.node_type === 'book' || selectedNode.node_type === 'resource') && (
-                  <Button size="sm" variant="solid" onClick={() => onStudyResource(selectedNode.id)} className="min-h-[44px]">
+                {(selectedNode.node_type === 'course' ||
+                  selectedNode.node_type === 'book' ||
+                  selectedNode.node_type === 'resource') && (
+                  <Button
+                    size="sm"
+                    variant="solid"
+                    onClick={() => onStudyResource(selectedNode.id)}
+                    className="min-h-[44px]"
+                  >
                     <Lightbulb size={13} aria-hidden="true" /> {tr('graph.study')}
                   </Button>
                 )}
@@ -786,9 +855,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center text-muted">
               <Link2 size={26} className="text-faint" aria-hidden="true" />
               <p className="text-meta">{tr('graph.selectNode')}</p>
-              <p className="text-micro max-w-[16rem]">
-                {tr('graph.srList')}
-              </p>
+              <p className="text-micro max-w-[16rem]">{tr('graph.srList')}</p>
             </div>
           )}
         </div>
@@ -802,9 +869,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         >
           <div className="mb-4 border-b border-line pb-3">
             <h2 className="type-section text-ink">{tr('graph.statsTitle')}</h2>
-            <p className="type-meta mt-0.5">
-              {tr('graph.statsSub')}
-            </p>
+            <p className="type-meta mt-0.5">{tr('graph.statsSub')}</p>
           </div>
 
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -849,7 +914,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 <p className="mt-1.5 type-meta text-muted">{tr('graph.topEmpty')}</p>
               ) : (
                 <ul className="mt-1.5 space-y-1">
-                  {analytics.topConnected.map(entry => (
+                  {analytics.topConnected.map((entry) => (
                     <li key={entry.id}>
                       <button
                         type="button"
@@ -873,7 +938,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 <p className="mt-1.5 type-meta text-muted">{tr('graph.weakEmpty')}</p>
               ) : (
                 <ul className="mt-1.5 space-y-1">
-                  {analytics.weakResources.map(entry => (
+                  {analytics.weakResources.map((entry) => (
                     <li key={entry.id}>
                       <button
                         type="button"
@@ -882,7 +947,9 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                       >
                         <span className="min-w-0 truncate text-meta text-ink">{entry.name}</span>
                         <span className="shrink-0 text-micro text-muted">
-                          {entry.degree === 1 ? tr('graph.weakOne', { n: entry.degree }) : tr('graph.weakOther', { n: entry.degree })}
+                          {entry.degree === 1
+                            ? tr('graph.weakOne', { n: entry.degree })
+                            : tr('graph.weakOther', { n: entry.degree })}
                         </span>
                       </button>
                     </li>
@@ -894,14 +961,12 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
             <div>
               <h3 className="type-micro text-muted">{tr('graph.recentK')}</h3>
               {!analytics.hasDateInfo ? (
-                <p className="mt-1.5 type-meta text-muted">
-                  {tr('graph.recentNoDates')}
-                </p>
+                <p className="mt-1.5 type-meta text-muted">{tr('graph.recentNoDates')}</p>
               ) : analytics.recent.length === 0 ? (
                 <p className="mt-1.5 type-meta text-muted">{tr('graph.recentEmpty')}</p>
               ) : (
                 <ul className="mt-1.5 space-y-1">
-                  {analytics.recent.map(entry => (
+                  {analytics.recent.map((entry) => (
                     <li key={entry.id}>
                       <button
                         type="button"
@@ -925,8 +990,12 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       <ConfirmDialog
         isOpen={!!pendingDeleteEdge}
         title={describeDestructiveAction('delete-connection', pendingDeleteEdge?.label || '', effective).title}
-        consequence={describeDestructiveAction('delete-connection', pendingDeleteEdge?.label || '', effective).consequence}
-        confirmLabel={describeDestructiveAction('delete-connection', pendingDeleteEdge?.label || '', effective).confirmLabel}
+        consequence={
+          describeDestructiveAction('delete-connection', pendingDeleteEdge?.label || '', effective).consequence
+        }
+        confirmLabel={
+          describeDestructiveAction('delete-connection', pendingDeleteEdge?.label || '', effective).confirmLabel
+        }
         onCancel={() => setPendingDeleteEdge(null)}
         onConfirm={async () => {
           const target = pendingDeleteEdge;
@@ -938,8 +1007,12 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
       <ConfirmDialog
         isOpen={!!pendingDeleteConcept}
         title={describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).title}
-        consequence={describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).consequence}
-        confirmLabel={describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).confirmLabel}
+        consequence={
+          describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).consequence
+        }
+        confirmLabel={
+          describeDestructiveAction('delete-concept', pendingDeleteConcept?.label || '', effective).confirmLabel
+        }
         onCancel={() => setPendingDeleteConcept(null)}
         onConfirm={async () => {
           const target = pendingDeleteConcept;
@@ -948,72 +1021,113 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
         }}
       />
 
-      {isConnectionDialogOpen && (
-        <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={handleSaveConnection}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="conn-title"
-            className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-line bg-raised p-5 shadow-pop"
-          >
+      <Dialog
+        open={isConnectionDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) setIsConnectionDialogOpen(false);
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          overlayClassName={CONNECTION_OVERLAY_LAYER}
+          aria-labelledby="conn-title"
+          onEscapeKeyDown={(e) => {
+            // Only the topmost overlay consumes Escape: a keypress meant for an
+            // overlay above must not close this dialog (ConfirmDialog pattern).
+            if (e.key === 'Escape' && !isTopOverlay('graph-connection-dialog')) {
+              e.preventDefault();
+            }
+          }}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            connectionTriggerRef.current?.focus?.();
+          }}
+          className="max-h-[90dvh] w-full max-w-md gap-0 overflow-y-auto rounded-xl border-line bg-raised p-5 shadow-pop sm:max-w-md"
+        >
+          <form onSubmit={handleSaveConnection} className="space-y-4">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 id="conn-title" className="type-section flex items-center gap-2 text-ink">
                 <Link2 size={16} className="text-accent" aria-hidden="true" /> {tr('graph.connTitle')}
               </h3>
-              <button type="button" onClick={() => setIsConnectionDialogOpen(false)} aria-label={tr('graph.closeDialog')} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1 text-faint hover:text-ink">
-                <X size={18} aria-hidden="true" />
-              </button>
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  aria-label={tr('graph.closeDialog')}
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1 text-faint hover:text-ink"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </DialogClose>
             </div>
 
             <div className="space-y-1">
-              <label className="mb-1 block text-meta font-medium text-muted" htmlFor="conn-source">{tr('graph.from')}</label>
-              <select
-                id="conn-source"
-                value={connectionForm.sourceId}
-                onChange={e => setConnectionForm(f => ({ ...f, sourceId: e.target.value }))}
-                className={INPUT_CLS}
-                required
+              <Label className={LABEL_CLS} htmlFor="conn-source">
+                {tr('graph.from')}
+              </Label>
+              <Select
+                value={connectionForm.sourceId || undefined}
+                onValueChange={(value) => setConnectionForm((f) => ({ ...f, sourceId: value }))}
               >
-                <option value="">{tr('graph.chooseNode')}</option>
-                {sortedNodes.map(n => (
-                  <option key={n.id} value={n.id}>{graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}</option>
-                ))}
-              </select>
+                <SelectTrigger id="conn-source" className={SELECT_CLS}>
+                  <SelectValue placeholder={tr('graph.chooseNode')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sortedNodes.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">
-              <label className="mb-1 block text-meta font-medium text-muted" htmlFor="conn-relation">{tr('graph.relation')}</label>
-              <select
-                id="conn-relation"
+              <Label className={LABEL_CLS} htmlFor="conn-relation">
+                {tr('graph.relation')}
+              </Label>
+              <Select
                 value={connectionForm.relationType}
-                onChange={e => setConnectionForm(f => ({ ...f, relationType: e.target.value }))}
-                className={INPUT_CLS}
+                onValueChange={(value) => setConnectionForm((f) => ({ ...f, relationType: value }))}
               >
-                {GRAPH_RELATION_TYPES.map(r => (
-                  <option key={r} value={r}>{graphRelationLabel(r, effective)}</option>
-                ))}
-              </select>
+                <SelectTrigger id="conn-relation" className={SELECT_CLS}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {GRAPH_RELATION_TYPES.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {graphRelationLabel(r, effective)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">
-              <label className="mb-1 block text-meta font-medium text-muted" htmlFor="conn-target">{tr('graph.to')}</label>
-              <select
-                id="conn-target"
-                value={connectionForm.targetId}
-                onChange={e => setConnectionForm(f => ({ ...f, targetId: e.target.value }))}
-                className={INPUT_CLS}
-                required
+              <Label className={LABEL_CLS} htmlFor="conn-target">
+                {tr('graph.to')}
+              </Label>
+              <Select
+                value={connectionForm.targetId || undefined}
+                onValueChange={(value) => setConnectionForm((f) => ({ ...f, targetId: value }))}
               >
-                <option value="">{tr('graph.chooseNode')}</option>
-                {sortedNodes.map(n => (
-                  <option key={n.id} value={n.id}>{graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}</option>
-                ))}
-              </select>
+                <SelectTrigger id="conn-target" className={SELECT_CLS}>
+                  <SelectValue placeholder={tr('graph.chooseNode')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sortedNodes.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {connectionError && (
-              <div className="flex items-start gap-2 rounded-lg border border-error/30 bg-error-soft px-3 py-2 text-meta text-error" role="alert">
+              <div
+                className="flex items-start gap-2 rounded-lg border border-error/30 bg-error-soft px-3 py-2 text-meta text-error"
+                role="alert"
+              >
                 <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>{connectionError}</span>
               </div>
@@ -1026,15 +1140,20 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
               <Button
                 variant="solid"
                 type="submit"
-                disabled={isSavingConnection || !connectionForm.sourceId || !connectionForm.targetId || connectionForm.sourceId === connectionForm.targetId}
+                disabled={
+                  isSavingConnection ||
+                  !connectionForm.sourceId ||
+                  !connectionForm.targetId ||
+                  connectionForm.sourceId === connectionForm.targetId
+                }
                 className="min-h-[44px]"
               >
                 {isSavingConnection ? tr('graph.saving') : tr('graph.saveConn')}
               </Button>
             </div>
           </form>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
