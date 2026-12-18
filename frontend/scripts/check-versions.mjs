@@ -12,7 +12,7 @@
  *   - src-tauri/Cargo.toml               [package] version
  *   - src-tauri/Cargo.lock               [[package]] crossedarts version
  *   - android/app/build.gradle           versionName
- *   - android/app/build.gradle           versionCode = 9000 + patch (serie 0.9.x)
+ *   - android/app/build.gradle           versionCode = major*10000 + minor*100 + patch
  *   - ../backend/pyproject.toml          [project] version
  *
  * Identidad (deben ser EXPECTED_ID):
@@ -68,15 +68,17 @@ const backendPyproject = read('../backend/pyproject.toml');
 const backendVersion = backendPyproject.match(/\[project\][\s\S]*?^version\s*=\s*"([^"]+)"/m)?.[1];
 check('backend/pyproject.toml [project] version', backendVersion, version);
 
-// versionCode: regla documentada de la serie 0.9.x → 9000 + patch.
+// versionCode: regla general desde la serie 1.x → major*10000 + minor*100 + patch
+// (la serie 0.9.x usaba 9000 + patch; 1.0.0 = 10000 mantiene la secuencia creciente).
 const versionCode = gradle.match(/versionCode\s+(\d+)/)?.[1];
-const patchMatch = version.match(/^0\.9\.(\d+)$/);
-if (patchMatch) {
-  check('build.gradle versionCode (9000 + patch)', versionCode, String(9000 + Number(patchMatch[1])));
+const semverMatch = version.match(/^(\d+)\.(\d+)\.(\d+)$/);
+if (semverMatch && Number(semverMatch[2]) < 100 && Number(semverMatch[3]) < 100) {
+  const expectedCode = String(Number(semverMatch[1]) * 10000 + Number(semverMatch[2]) * 100 + Number(semverMatch[3]));
+  check('build.gradle versionCode (major*10000 + minor*100 + patch)', versionCode, expectedCode);
 } else {
   failures.push(
-    `build.gradle versionCode: la regla 9000+patch solo cubre la serie 0.9.x y la versión es ${version}; ` +
-      'actualiza la regla en scripts/check-versions.mjs y en AGENTS.md al cambiar de serie.'
+    `build.gradle versionCode: la fórmula major*10000 + minor*100 + patch exige minor y patch < 100 y la versión es ${version}; ` +
+      'actualiza la regla en scripts/check-versions.mjs y en AGENTS.md al cambiar de esquema.'
   );
 }
 
