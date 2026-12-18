@@ -40,7 +40,9 @@ export const MountainProgress: React.FC<MountainProgressProps> = ({
 }) => {
   const { t } = useLanguage();
   const progress =
-    typeof progressOverride === 'number' ? clampPercent(Math.round(progressOverride)) : computeOverallProgress(resources);
+    typeof progressOverride === 'number'
+      ? clampPercent(Math.round(progressOverride))
+      : computeOverallProgress(resources);
   const hasCustomStages = Array.isArray(stages) && stages.length > 0;
   const milestones = resolveMilestones(progress, hasCustomStages ? stages : undefined);
   const marker = pointAtPercent(MOUNTAIN_TRAIL, progress);
@@ -52,9 +54,7 @@ export const MountainProgress: React.FC<MountainProgressProps> = ({
         <Mountain size={16} className="text-accent" aria-hidden="true" />
         <h2 className="type-title text-ink">{title}</h2>
       </div>
-      <p className="type-secondary mt-1">
-        {subtitle ?? 'Progreso medio de tu biblioteca, de la base a la cumbre.'}
-      </p>
+      <p className="type-secondary mt-1">{subtitle ?? 'Progreso medio de tu biblioteca, de la base a la cumbre.'}</p>
 
       <div className="mt-4 flex items-center justify-between">
         <span className="text-2xl font-semibold text-ink">{progress}%</span>
@@ -77,7 +77,10 @@ export const MountainProgress: React.FC<MountainProgressProps> = ({
         />
 
         <polyline
-          points={toPolylinePoints([{ x: 82, y: 12 }, { x: 74, y: 32 }])}
+          points={toPolylinePoints([
+            { x: 82, y: 12 },
+            { x: 74, y: 32 }
+          ])}
           className="stroke-line"
           fill="none"
           strokeWidth="1.2"
@@ -98,15 +101,7 @@ export const MountainProgress: React.FC<MountainProgressProps> = ({
           .filter((milestone) => milestone.reached && milestone.percent > 0)
           .map((milestone) => {
             const point = pointAtPercent(MOUNTAIN_TRAIL, milestone.percent);
-            return (
-              <circle
-                key={milestone.percent}
-                cx={point.x}
-                cy={point.y}
-                r="1.8"
-                className="fill-success"
-              />
-            );
+            return <circle key={milestone.percent} cx={point.x} cy={point.y} r="1.8" className="fill-success" />;
           })}
 
         <circle cx={marker.x} cy={marker.y} r="3.4" className="fill-accent" />
@@ -120,16 +115,10 @@ export const MountainProgress: React.FC<MountainProgressProps> = ({
             <div className="flex min-w-0 items-start gap-2">
               <span
                 aria-hidden="true"
-                className={cn(
-                  'mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full',
-                  milestone.reached ? 'bg-success' : 'bg-line'
-                )}
+                className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', milestone.reached ? 'bg-success' : 'bg-line')}
               />
               <span
-                className={cn(
-                  'type-meta break-words',
-                  milestone.reached ? 'font-semibold text-ink' : 'text-muted'
-                )}
+                className={cn('type-meta break-words', milestone.reached ? 'font-semibold text-ink' : 'text-muted')}
               >
                 {milestone.label}
               </span>
