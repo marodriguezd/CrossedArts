@@ -5,8 +5,8 @@ import { useLanguage } from '../../hooks/useLanguage.ts';
 
 /** `cn` and `Kbd` live in primitives.ts because a .tsx cannot be imported from the test
  * runner; re-exported here so existing consumers keep working. */
-export { cn, Kbd, ProgressBar, resolveProgress, SectionHeading } from './primitives.ts';
-export type { KbdProps, ProgressBarProps, ResolvedProgress, SectionHeadingProps } from './primitives.ts';
+export { cn, Kbd, resolveProgress, SectionHeading } from './primitives.ts';
+export type { KbdProps, ResolvedProgress, SectionHeadingProps } from './primitives.ts';
 export { INPUT_CLS } from './InputField.tsx';
 export { EntityIcon, ENTITY_ICONS } from './EntityIcon.tsx';
 export type { EntityIconProps } from './EntityIcon.tsx';
@@ -97,7 +97,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   );
 };
 
-/* ProgressBar and SectionHeading live in ./primitives.ts so their ARIA can be asserted
+/* SectionHeading lives in ./primitives.ts so its ARIA can be asserted
  * against HTML rendered by the test runner, which cannot import .tsx. Re-exported above. */
 
 interface EmptyStateProps {

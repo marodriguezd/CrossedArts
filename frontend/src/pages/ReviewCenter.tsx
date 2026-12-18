@@ -30,12 +30,7 @@ import { FlashcardGenerationModal } from '../components/study/FlashcardGeneratio
 import { ImageOcclusionEditor } from '../components/study/ImageOcclusionEditor.tsx';
 import { ImageOcclusionViewer } from '../components/study/ImageOcclusionViewer.tsx';
 import { PracticeQuestion } from '../components/study/PracticeQuestion.tsx';
-import {
-  ReviewConfigPanel,
-  ReviewCard,
-  RatingBar,
-  ReviewSummary
-} from '../components/review/index.ts';
+import { ReviewConfigPanel, ReviewCard, RatingBar, ReviewSummary } from '../components/review/index.ts';
 import { aiService } from '../ai/aiService.ts';
 import type { GeneratedQuestion, StudyDifficulty } from '../lib/studyGeneration/types.ts';
 import { initialStudySessionState, studySessionReducer } from '../services/studySession.ts';
@@ -46,7 +41,8 @@ import {
   resolveShortcutOptionIndex,
   filterFlashcardsByOrigin
 } from '../services/domainLogic.ts';
-import { Button, InlineStatus, ProgressBar, Kbd, Chip, cn } from '../components/ui/index.tsx';
+import { Button, InlineStatus, Kbd, Chip, cn } from '../components/ui/index.tsx';
+import { SessionProgress } from '../components/review/SessionProgress.ts';
 
 interface ReviewCenterProps {
   flashcards: Flashcard[];
@@ -57,17 +53,46 @@ interface ReviewCenterProps {
 }
 
 type StudyItem =
-  | { key: string; kind: 'flashcard'; card: Flashcard }
-  | { key: string; kind: 'practice'; question: GeneratedQuestion };
+  { key: string; kind: 'flashcard'; card: Flashcard } | { key: string; kind: 'practice'; question: GeneratedQuestion };
 
 /** SM-2 grade tones. Color never stands alone: each button shows grade, label and description. */
 const GRADE_OPTIONS: Array<{ grade: number; labelKey: string; hintKey: string; tone: string }> = [
-  { grade: 0, labelKey: 'review.grade.0.label', hintKey: 'review.grade.0.hint', tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70' },
-  { grade: 1, labelKey: 'review.grade.1.label', hintKey: 'review.grade.1.hint', tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70' },
-  { grade: 2, labelKey: 'review.grade.2.label', hintKey: 'review.grade.2.hint', tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70' },
-  { grade: 3, labelKey: 'review.grade.3.label', hintKey: 'review.grade.3.hint', tone: 'border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft/70' },
-  { grade: 4, labelKey: 'review.grade.4.label', hintKey: 'review.grade.4.hint', tone: 'border-info/30 bg-info-soft text-info hover:bg-info-soft/70' },
-  { grade: 5, labelKey: 'review.grade.5.label', hintKey: 'review.grade.5.hint', tone: 'border-success/30 bg-success-soft text-success hover:bg-success-soft/70' }
+  {
+    grade: 0,
+    labelKey: 'review.grade.0.label',
+    hintKey: 'review.grade.0.hint',
+    tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70'
+  },
+  {
+    grade: 1,
+    labelKey: 'review.grade.1.label',
+    hintKey: 'review.grade.1.hint',
+    tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70'
+  },
+  {
+    grade: 2,
+    labelKey: 'review.grade.2.label',
+    hintKey: 'review.grade.2.hint',
+    tone: 'border-error/30 bg-error-soft text-error hover:bg-error-soft/70'
+  },
+  {
+    grade: 3,
+    labelKey: 'review.grade.3.label',
+    hintKey: 'review.grade.3.hint',
+    tone: 'border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft/70'
+  },
+  {
+    grade: 4,
+    labelKey: 'review.grade.4.label',
+    hintKey: 'review.grade.4.hint',
+    tone: 'border-info/30 bg-info-soft text-info hover:bg-info-soft/70'
+  },
+  {
+    grade: 5,
+    labelKey: 'review.grade.5.label',
+    hintKey: 'review.grade.5.hint',
+    tone: 'border-success/30 bg-success-soft text-success hover:bg-success-soft/70'
+  }
 ];
 
 const MODE_KEYS: Record<StudySessionMode, string> = {
@@ -90,7 +115,13 @@ function parseSqliteUtc(value: string): number {
   return Number.isFinite(parsed) ? parsed : Date.now();
 }
 
-export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefresh, initialResourceId, initialLessonId, initialMode }) => {
+export const ReviewCenter: React.FC<ReviewCenterProps> = ({
+  flashcards,
+  onRefresh,
+  initialResourceId,
+  initialLessonId,
+  initialMode
+}) => {
   const { t } = useLanguage();
   const [state, dispatch] = useReducer(studySessionReducer, initialStudySessionState);
   const [resources, setResources] = useState<LearningResource[]>([]);
@@ -139,13 +170,15 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
         ]);
         if (!mounted) return;
         setResources(res);
-        setLessonOptions(lessons.map(l => ({ id: l.id, title: l.title, courseTitle: l.courseTitle })));
+        setLessonOptions(lessons.map((l) => ({ id: l.id, title: l.title, courseTitle: l.courseTitle })));
         setPendingResume(active);
       } catch (err) {
         console.warn('No se pudo cargar el estado de estudio local:', err);
       }
     })();
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -167,85 +200,97 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
   }, [flashcards, originFilter, resourceKindMap]);
 
   const selectedResource = useMemo(
-    () => resources.find(r => r.id === selectedResourceId) || null,
+    () => resources.find((r) => r.id === selectedResourceId) || null,
     [resources, selectedResourceId]
   );
 
   const dueCount = useMemo(
-    () => filteredFlashcards.filter(f => isDue(f.due_date) && (!selectedResourceId || f.resource_id === selectedResourceId) && (!selectedLessonId || f.lesson_id === selectedLessonId)).length,
+    () =>
+      filteredFlashcards.filter(
+        (f) =>
+          isDue(f.due_date) &&
+          (!selectedResourceId || f.resource_id === selectedResourceId) &&
+          (!selectedLessonId || f.lesson_id === selectedLessonId)
+      ).length,
     [filteredFlashcards, selectedResourceId, selectedLessonId]
   );
 
   const currentItem = items[itemIndex];
   const currentCard = currentItem?.kind === 'flashcard' ? currentItem.card : null;
   const currentQuestion = currentItem?.kind === 'practice' ? currentItem.question : null;
+  // One text for the visible counter and for the progress bar's announced
+  // value: what is seen and what a screen reader hears cannot drift apart.
+  const sessionCounterText = `Ítem ${itemIndex + 1} de ${items.length}`;
 
-  const prepareItems = useCallback(async (
-    sessionMode: StudySessionMode,
-    resourceId: string | undefined,
-    resourceTitle: string | undefined,
-    lessonId?: string
-  ) => {
-    setIsPreparing(true);
-    setPrepareError(null);
-    setItems([]);
-    setItemIndex(0);
-    setShowAnswer(false);
-    setGradeFeedback(null);
-    setSelectedOption(null);
-    setIsAnswerSubmitted(false);
+  const prepareItems = useCallback(
+    async (
+      sessionMode: StudySessionMode,
+      resourceId: string | undefined,
+      resourceTitle: string | undefined,
+      lessonId?: string
+    ) => {
+      setIsPreparing(true);
+      setPrepareError(null);
+      setItems([]);
+      setItemIndex(0);
+      setShowAnswer(false);
+      setGradeFeedback(null);
+      setSelectedOption(null);
+      setIsAnswerSubmitted(false);
 
-    try {
-      let dueCards: Flashcard[] = [];
-      let questions: GeneratedQuestion[] = [];
+      try {
+        let dueCards: Flashcard[] = [];
+        let questions: GeneratedQuestion[] = [];
 
-      if (sessionMode === 'flashcards' || sessionMode === 'mixed') {
-        // Lesson scope reaches the DAO: a lesson session reviews only that lesson's due cards.
-        const rawDue = await dao.getDueFlashcards(resourceId, lessonId);
-        dueCards = filterFlashcardsByOrigin(rawDue, originFilter, resourceKindMap);
-      }
+        if (sessionMode === 'flashcards' || sessionMode === 'mixed') {
+          // Lesson scope reaches the DAO: a lesson session reviews only that lesson's due cards.
+          const rawDue = await dao.getDueFlashcards(resourceId, lessonId);
+          dueCards = filterFlashcardsByOrigin(rawDue, originFilter, resourceKindMap);
+        }
 
-      if (sessionMode === 'practice' || sessionMode === 'mixed') {
-        try {
-          const res = await aiService.generatePracticeQuestions({
-            count,
-            difficulty,
-            topic: topic.trim() || undefined,
-            resourceId,
-            lessonId,
-            resourceTitle
-          });
-          if (res.error) {
-            setPrepareError(res.error);
-          } else {
-            questions = res.questions;
+        if (sessionMode === 'practice' || sessionMode === 'mixed') {
+          try {
+            const res = await aiService.generatePracticeQuestions({
+              count,
+              difficulty,
+              topic: topic.trim() || undefined,
+              resourceId,
+              lessonId,
+              resourceTitle
+            });
+            if (res.error) {
+              setPrepareError(res.error);
+            } else {
+              questions = res.questions;
+            }
+          } catch (err: any) {
+            // A local generation failure must not invalidate the session.
+            setPrepareError(err?.message || t('review.err.generate'));
           }
-        } catch (err: any) {
-          // A local generation failure must not invalidate the session.
-          setPrepareError(err?.message || t('review.err.generate'));
         }
-      }
 
-      const plan = buildMixedStudyPlan(dueCards.length, questions.length);
-      const built: StudyItem[] = [];
-      let cardCursor = 0;
-      let questionCursor = 0;
-      for (let i = 0; i < plan.length; i++) {
-        if (plan[i] === 'flashcard') {
-          const card = dueCards[cardCursor++];
-          built.push({ key: `fc-${card.id}-${i}`, kind: 'flashcard', card });
-        } else {
-          const question = questions[questionCursor++];
-          built.push({ key: `q-${question.id}-${i}`, kind: 'practice', question });
+        const plan = buildMixedStudyPlan(dueCards.length, questions.length);
+        const built: StudyItem[] = [];
+        let cardCursor = 0;
+        let questionCursor = 0;
+        for (let i = 0; i < plan.length; i++) {
+          if (plan[i] === 'flashcard') {
+            const card = dueCards[cardCursor++];
+            built.push({ key: `fc-${card.id}-${i}`, kind: 'flashcard', card });
+          } else {
+            const question = questions[questionCursor++];
+            built.push({ key: `q-${question.id}-${i}`, kind: 'practice', question });
+          }
         }
+        setItems(built);
+      } catch (err: any) {
+        setPrepareError(err?.message || t('review.err.prepare'));
+      } finally {
+        setIsPreparing(false);
       }
-      setItems(built);
-    } catch (err: any) {
-      setPrepareError(err?.message || t('review.err.prepare'));
-    } finally {
-      setIsPreparing(false);
-    }
-  }, [count, difficulty, topic, t, originFilter, resourceKindMap]);
+    },
+    [count, difficulty, topic, t, originFilter, resourceKindMap]
+  );
 
   const handleStart = async () => {
     const resourceId = selectedResourceId || undefined;
@@ -331,9 +376,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
       speechService.stopSpeaking();
       setIsPlayingAudio(false);
     } else {
-      const textToRead = showAnswer
-        ? `${currentCard.front}. ${currentCard.back}`
-        : currentCard.front;
+      const textToRead = showAnswer ? `${currentCard.front}. ${currentCard.back}` : currentCard.front;
       setIsPlayingAudio(true);
       speechService.speak(
         textToRead,
@@ -351,9 +394,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
 
   useEffect(() => {
     if (state.phase === 'active' && currentCard && speechService.getSettings().autoReadFlashcards) {
-      const textToRead = showAnswer
-        ? `${currentCard.front}. ${currentCard.back}`
-        : currentCard.front;
+      const textToRead = showAnswer ? `${currentCard.front}. ${currentCard.back}` : currentCard.front;
       setIsPlayingAudio(true);
       speechService.speak(
         textToRead,
@@ -363,33 +404,32 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
     }
   }, [currentCard, showAnswer, state.phase]);
 
-  const handleGrade = useCallback(async (grade: number) => {
-    if (!currentCard || !state.sessionId || gradingRef.current) return;
-    gradingRef.current = true;
-    setIsGrading(true);
-    setActionError(null);
-    try {
-      // One compound write: SM-2 schedule and session counter share a single snapshot export.
-      const { result, sessionUpdated } = await dao.reviewFlashcardInSession(
-        currentCard.id,
-        grade,
-        state.sessionId
-      );
-      if (!sessionUpdated) {
-        setActionError(t('review.err.counter'));
+  const handleGrade = useCallback(
+    async (grade: number) => {
+      if (!currentCard || !state.sessionId || gradingRef.current) return;
+      gradingRef.current = true;
+      setIsGrading(true);
+      setActionError(null);
+      try {
+        // One compound write: SM-2 schedule and session counter share a single snapshot export.
+        const { result, sessionUpdated } = await dao.reviewFlashcardInSession(currentCard.id, grade, state.sessionId);
+        if (!sessionUpdated) {
+          setActionError(t('review.err.counter'));
+        }
+        const option = GRADE_OPTIONS.find((o) => o.grade === grade);
+        setGradeFeedback({
+          label: option ? t(option.labelKey) : t('review.gradeFallback', { grade }),
+          nextReview: result ? formatNextReviewInterval(result.intervalDays) : 'actualizado'
+        });
+      } catch (err: any) {
+        setActionError(err?.message || 'No se pudo guardar el repaso SM-2 en el almacenamiento local.');
+      } finally {
+        gradingRef.current = false;
+        setIsGrading(false);
       }
-      const option = GRADE_OPTIONS.find(o => o.grade === grade);
-      setGradeFeedback({
-        label: option ? t(option.labelKey) : t('review.gradeFallback', { grade }),
-        nextReview: result ? formatNextReviewInterval(result.intervalDays) : 'actualizado'
-      });
-    } catch (err: any) {
-      setActionError(err?.message || 'No se pudo guardar el repaso SM-2 en el almacenamiento local.');
-    } finally {
-      gradingRef.current = false;
-      setIsGrading(false);
-    }
-  }, [currentCard, state.sessionId, t]);
+    },
+    [currentCard, state.sessionId, t]
+  );
 
   const handleSubmitAnswer = useCallback(async () => {
     if (selectedOption === null || !currentQuestion || submittingRef.current) return;
@@ -560,15 +600,16 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
 
   const isActive = state.phase === 'active' || state.phase === 'paused';
 
-  const INPUT_CLS = 'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
+  const INPUT_CLS =
+    'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
 
   return (
     <div className="mx-auto max-w-3xl animate-fade-in space-y-6">
       <header className="border-b border-line pb-5 text-center">
         <h1 className="type-display text-ink">Centro de repaso</h1>
         <p className="type-secondary mx-auto mt-2 max-w-xl">
-          Repasa tarjetas con intervalos SM-2, practica con preguntas fundamentadas y conserva un
-          historial local de tu progreso.
+          Repasa tarjetas con intervalos SM-2, practica con preguntas fundamentadas y conserva un historial local de tu
+          progreso.
         </p>
       </header>
 
@@ -579,7 +620,8 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
             <span>
               <strong>Tienes una sesión de estudio sin finalizar</strong>
               <span className="mt-0.5 block">
-                {t(MODE_KEYS[pendingResume.mode])} · {pendingResume.cards_reviewed} tarjetas · {pendingResume.questions_answered} preguntas registradas
+                {t(MODE_KEYS[pendingResume.mode])} · {pendingResume.cards_reviewed} tarjetas ·{' '}
+                {pendingResume.questions_answered} preguntas registradas
               </span>
             </span>
           </span>
@@ -640,15 +682,27 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
                 <span className="truncate">
                   {t('review.lessonScopeBar', {
                     title:
-                      lessonOptions.find(l => l.id === selectedLessonId)?.title ||
-                      t('review.lessonScopeFallback')
+                      lessonOptions.find((l) => l.id === selectedLessonId)?.title || t('review.lessonScopeFallback')
                   })}
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => dispatch({ type: state.phase === 'paused' ? 'RESUME' : 'PAUSE' })}>
-                {state.phase === 'paused' ? <><Play size={12} aria-hidden="true" /> Reanudar</> : <><Pause size={12} aria-hidden="true" /> Pausar</>}
+              <Button
+                size="sm"
+                variant="quiet"
+                className="min-h-[44px]"
+                onClick={() => dispatch({ type: state.phase === 'paused' ? 'RESUME' : 'PAUSE' })}
+              >
+                {state.phase === 'paused' ? (
+                  <>
+                    <Play size={12} aria-hidden="true" /> Reanudar
+                  </>
+                ) : (
+                  <>
+                    <Pause size={12} aria-hidden="true" /> Pausar
+                  </>
+                )}
               </Button>
               <Button size="sm" variant="danger" className="min-h-[44px]" onClick={handleCancel}>
                 <X size={12} aria-hidden="true" /> Cancelar sesión
@@ -667,17 +721,16 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
           ) : currentItem ? (
             <>
               <div className="flex items-center justify-between text-meta text-muted">
-                <span>Ítem {itemIndex + 1} de {items.length}</span>
+                <span>{sessionCounterText}</span>
                 <span>
-                  {currentCard
-                    ? t('review.easeFactor', { value: currentCard.ease_factor })
-                    : t('review.ephemeral')}
+                  {currentCard ? t('review.easeFactor', { value: currentCard.ease_factor }) : t('review.ephemeral')}
                 </span>
               </div>
-              <ProgressBar
+              <SessionProgress
                 value={itemIndex + 1}
                 max={items.length}
                 label={t('review.sessionProgress')}
+                valueText={sessionCounterText}
               />
 
               {currentCard && (
@@ -685,7 +738,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
                   <ReviewCard
                     card={currentCard}
                     showAnswer={showAnswer}
-                    onToggleAnswer={() => setShowAnswer(v => !v)}
+                    onToggleAnswer={() => setShowAnswer((v) => !v)}
                     isPlayingAudio={isPlayingAudio}
                     onToggleAudio={handleToggleAudio}
                     activeMaskIndex={activeMaskIndex}
@@ -723,22 +776,35 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
                 </span>
                 <div className="flex flex-wrap items-center gap-3">
                   {currentCard && !showAnswer && !gradeFeedback && (
-                    <span><Kbd>Espacio</Kbd> o <Kbd>Enter</Kbd> Revelar respuesta</span>
+                    <span>
+                      <Kbd>Espacio</Kbd> o <Kbd>Enter</Kbd> Revelar respuesta
+                    </span>
                   )}
                   {currentCard && showAnswer && !gradeFeedback && (
-                    <span><Kbd>0</Kbd> al <Kbd>5</Kbd> Calificar SM-2</span>
+                    <span>
+                      <Kbd>0</Kbd> al <Kbd>5</Kbd> Calificar SM-2
+                    </span>
                   )}
                   {currentCard && gradeFeedback && (
-                    <span><Kbd>Espacio</Kbd> o <Kbd>Enter</Kbd> Siguiente tarjeta</span>
+                    <span>
+                      <Kbd>Espacio</Kbd> o <Kbd>Enter</Kbd> Siguiente tarjeta
+                    </span>
                   )}
                   {currentQuestion && !isAnswerSubmitted && (
                     <>
-                      <span><Kbd>1</Kbd>-<Kbd>{currentQuestion.options.length}</Kbd> o <Kbd>A</Kbd>-<Kbd>{String.fromCharCode(64 + currentQuestion.options.length)}</Kbd> Seleccionar</span>
-                      <span><Kbd>Enter</Kbd> Comprobar</span>
+                      <span>
+                        <Kbd>1</Kbd>-<Kbd>{currentQuestion.options.length}</Kbd> o <Kbd>A</Kbd>-
+                        <Kbd>{String.fromCharCode(64 + currentQuestion.options.length)}</Kbd> Seleccionar
+                      </span>
+                      <span>
+                        <Kbd>Enter</Kbd> Comprobar
+                      </span>
                     </>
                   )}
                   {currentQuestion && isAnswerSubmitted && (
-                    <span><Kbd>Enter</Kbd> o <Kbd>Espacio</Kbd> Siguiente pregunta</span>
+                    <span>
+                      <Kbd>Enter</Kbd> o <Kbd>Espacio</Kbd> Siguiente pregunta
+                    </span>
                   )}
                 </div>
               </div>
@@ -747,11 +813,13 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
             <div className="space-y-4 rounded-xl border border-line bg-surface p-8 text-center shadow-card">
               <AlertCircle size={26} className="mx-auto text-warning" aria-hidden="true" />
               <h2 className="type-section text-ink">No hay ítems para esta sesión</h2>
-              <p className="type-secondary mx-auto max-w-md">
-                {prepareError || t('review.emptyItems')}
-              </p>
+              <p className="type-secondary mx-auto max-w-md">{prepareError || t('review.emptyItems')}</p>
               <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" className="min-h-[44px]" onClick={() => prepareItems(state.mode, state.resourceId, selectedResource?.title, state.lessonId)}>
+                <Button
+                  variant="outline"
+                  className="min-h-[44px]"
+                  onClick={() => prepareItems(state.mode, state.resourceId, selectedResource?.title, state.lessonId)}
+                >
                   Reintentar preparación
                 </Button>
                 <Button variant="solid" className="min-h-[44px]" onClick={handleFinishPartial}>
@@ -777,11 +845,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({ flashcards, onRefres
       )}
 
       {(state.phase === 'completed' || state.phase === 'cancelled') && (
-        <ReviewSummary
-          phase={state.phase}
-          sessionSummary={sessionSummary}
-          onReset={resetToIdle}
-        />
+        <ReviewSummary phase={state.phase} sessionSummary={sessionSummary} onReset={resetToIdle} />
       )}
 
       <FlashcardGenerationModal
