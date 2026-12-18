@@ -32,7 +32,7 @@ also an npm script of its own (`format:check`, `lint`, `typecheck`,
 `test`, `check:versions`). The backend has its own CI job (**Backend
 checks**) and is uv-only: dependencies are declared in
 `backend/pyproject.toml`, pinned in `backend/uv.lock` and installed
-with `uv sync --locked --project backend --python 3.11`; the checks
+with `uv sync --locked --project backend --python 3.14.11`; the checks
 run as `uv run --project backend ruff check backend/app`,
 `PYTHONPATH=. uv run --project backend mypy backend/app` and
 `env -u PORT PYTHONPATH=. uv run --project backend pytest
@@ -140,7 +140,10 @@ drop them from `scripts/format-baseline.json` in the same PR.
   local `frontend/public/sql-wasm.wasm` is never modified nor loaded from
   a CDN; `index.html` loads no external scripts or fonts; Vite `base`
   stays `'./'`: `offline_security_audit.test.ts`,
-  `sqlite_wasm_url.test.ts`, `service_worker_cache.test.ts`.
+  `sqlite_wasm_url.test.ts`, `service_worker_cache.test.ts`. The CSP
+  adopted with the shadcn migration is a single identical string in the
+  web meta and in `tauri.conf.json` (`app.security.csp`), hash-pinned to
+  the inline theme script: `csp_policy.test.ts`.
 - **Desktop hub (Rust)**: DB at the fixed path
   `~/CrossedArts/crossedarts.sqlite` (atomic replace, WAL, at most 5
   rotating backups, header validation); hub serves on `0.0.0.0:18731`,

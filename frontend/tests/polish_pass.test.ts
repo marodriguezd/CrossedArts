@@ -7,26 +7,20 @@ import { dbBridge } from '../src/db/sqliteBridge.ts';
 import { dao } from '../src/db/dao.ts';
 import { GRAPH_NODE_LABELS, resolveSearchResultDestination } from '../src/services/domainLogic.ts';
 import { es } from '../src/i18n/locales/es.ts';
-import {
-  PALETTE_GROUP_LABELS,
-  buildPaletteCatalog,
-  type PaletteCatalogInput
-} from '../src/services/commandPalette.ts';
+import { PALETTE_GROUP_LABELS, buildPaletteCatalog, type PaletteCatalogInput } from '../src/services/commandPalette.ts';
 
-const readSource = (relative: string): string =>
-  readFileSync(new URL(relative, import.meta.url), 'utf8');
+const readSource = (relative: string): string => readFileSync(new URL(relative, import.meta.url), 'utf8');
 
 /* -------------------------------------------------------------------------- */
 /* 35.x — Estado deshabilitado de los controles sólidos                        */
 /* -------------------------------------------------------------------------- */
 
 test('35.1 the Button primitive resolves disabled state per variant instead of fading the text', () => {
-  const source = readSource('../src/components/ui/index.tsx');
+  // El primitivo vive en su propio fichero desde la pieza P0.4 (shadcn); las
+  // aserciones son las mismas, solo cambia el hogar que se lee.
+  const source = readSource('../src/components/ui/button.tsx');
 
-  assert.ok(
-    source.includes('BUTTON_DISABLED'),
-    'Debe existir un tratamiento deshabilitado por variante'
-  );
+  assert.ok(source.includes('BUTTON_DISABLED'), 'Debe existir un tratamiento deshabilitado por variante');
   assert.ok(
     !/disabled:opacity-\d/.test(source),
     'El primitivo no debe atenuar TODO el elemento con opacity en estado deshabilitado'
@@ -40,7 +34,7 @@ test('35.1 the Button primitive resolves disabled state per variant instead of f
 
   // El estado HABILITADO no cambia: el relleno de acento usa el token de tinta.
   assert.ok(
-    source.includes('solid: \'bg-accent text-on-accent'),
+    source.includes("solid: 'bg-accent text-on-accent"),
     'El texto sobre el relleno de acento debe usar el token semántico on-accent'
   );
   assert.ok(!/text-white/.test(source), 'Sin colores literales en el primitivo');
@@ -61,10 +55,7 @@ test('35.2 no solid accent control keeps the old faint disabled opacity', () => 
       `${file}: un control sólido de acento no debe seguir usando disabled:opacity-*`
     );
     // Y su tinta debe salir del token, nunca de un literal claro.
-    assert.ok(
-      !/bg-accent[^"']*text-white/.test(source),
-      `${file}: sin colores literales sobre el relleno de acento`
-    );
+    assert.ok(!/bg-accent[^"']*text-white/.test(source), `${file}: sin colores literales sobre el relleno de acento`);
   }
 
   // Los dos botones sólidos inline conservan un estado deshabilitado legible.
@@ -117,10 +108,7 @@ test('35.4 metadata shapes are declared per node kind and cover every kind', () 
   ]) {
     assert.ok(models.includes(shape), `Falta la forma de metadatos ${shape}`);
   }
-  assert.ok(
-    models.includes('practice: PracticeNodeMeta'),
-    'El mapa por tipo debe incluir el trabajo práctico'
-  );
+  assert.ok(models.includes('practice: PracticeNodeMeta'), 'El mapa por tipo debe incluir el trabajo práctico');
 
   // Ancla en tiempo de ejecución: la lista de tipos con etiqueta debe coincidir con los tipos que `GraphNodeMetaByKind` declara (si se añade un tipo al grafo sin su forma de metadatos, TypeScript ya falla).
   assert.deepEqual(Object.keys(GRAPH_NODE_LABELS).sort(), [
@@ -204,14 +192,11 @@ test('35.7 local search returns practice work and resolves it to its learning co
   );
 
   // Un trabajo sin recurso pero con lección se abre por su lección.
-  assert.deepEqual(
-    resolveSearchResultDestination({ id: 'x', type: 'practice', title: 'X', lessonId: 'l1' }),
-    { tab: 'course', resourceId: 'l1' }
-  );
-  assert.deepEqual(
-    resolveSearchResultDestination({ id: 'y', type: 'practice', title: 'Y' }),
-    { tab: 'library' }
-  );
+  assert.deepEqual(resolveSearchResultDestination({ id: 'x', type: 'practice', title: 'X', lessonId: 'l1' }), {
+    tab: 'course',
+    resourceId: 'l1'
+  });
+  assert.deepEqual(resolveSearchResultDestination({ id: 'y', type: 'practice', title: 'Y' }), { tab: 'library' });
 });
 
 test('35.8 the practice-work index is a single deterministic query with its context', async () => {
@@ -231,8 +216,13 @@ test('35.8 the practice-work index is a single deterministic query with its cont
   );
 
   // Orden determinista por título e id.
-  const sorted = [...rows].sort((a, b) => a.practiceTitle.localeCompare(b.practiceTitle) || a.practiceId.localeCompare(b.practiceId));
-  assert.deepEqual(rows.map((r) => r.practiceId), sorted.map((r) => r.practiceId));
+  const sorted = [...rows].sort(
+    (a, b) => a.practiceTitle.localeCompare(b.practiceTitle) || a.practiceId.localeCompare(b.practiceId)
+  );
+  assert.deepEqual(
+    rows.map((r) => r.practiceId),
+    sorted.map((r) => r.practiceId)
+  );
 
   // Todo artefacto del seed está vinculado: no hay filas sin contexto.
   for (const item of rows) {
