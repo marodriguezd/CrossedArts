@@ -24,7 +24,7 @@ import {
   type LessonIndexRow,
   type ResourceIndexRow,
   type PracticeWorkIndexRow,
-  type PaletteItem,
+  type PaletteItem
 } from './services/commandPalette.ts';
 import { downloadJsonFile, exportSqliteFile, generateStaleBackupJson } from './db/exportImport.ts';
 import {
@@ -42,22 +42,27 @@ import { Loader2, AlertTriangle, X, RotateCcw, RefreshCw, ArrowDownToLine } from
 import { ConfirmDialog } from './components/common/ConfirmDialog.tsx';
 import { Button } from './components/ui/index.tsx';
 
-const Library = lazy(() => import('./pages/Library.tsx').then(m => ({ default: m.Library })));
-const CourseDetail = lazy(() => import('./pages/CourseDetail.tsx').then(m => ({ default: m.CourseDetail })));
-const ReviewCenter = lazy(() => import('./pages/ReviewCenter.tsx').then(m => ({ default: m.ReviewCenter })));
-const NotesView = lazy(() => import('./pages/NotesView.tsx').then(m => ({ default: m.NotesView })));
-const ResourceDetail = lazy(() => import('./pages/ResourceDetail.tsx').then(m => ({ default: m.ResourceDetail })));
-const SettingsView = lazy(() => import('./pages/SettingsView.tsx').then(m => ({ default: m.SettingsView })));
-const FocusToday = lazy(() => import('./pages/FocusToday.tsx').then(m => ({ default: m.FocusToday })));
-const AnalyticsView = lazy(() => import('./pages/AnalyticsView.tsx').then(m => ({ default: m.AnalyticsView })));
-const GoalsView = lazy(() => import('./pages/GoalsView.tsx').then(m => ({ default: m.GoalsView })));
-const KnowledgeGraph = lazy(() => import('./pages/KnowledgeGraph.tsx').then(m => ({ default: m.KnowledgeGraph })));
-const AIAssistantDrawer = lazy(() => import('./components/ai/AIAssistantDrawer.tsx').then(m => ({ default: m.AIAssistantDrawer })));
+const Library = lazy(() => import('./pages/Library.tsx').then((m) => ({ default: m.Library })));
+const CourseDetail = lazy(() => import('./pages/CourseDetail.tsx').then((m) => ({ default: m.CourseDetail })));
+const ReviewCenter = lazy(() => import('./pages/ReviewCenter.tsx').then((m) => ({ default: m.ReviewCenter })));
+const NotesView = lazy(() => import('./pages/NotesView.tsx').then((m) => ({ default: m.NotesView })));
+const ResourceDetail = lazy(() => import('./pages/ResourceDetail.tsx').then((m) => ({ default: m.ResourceDetail })));
+const SettingsView = lazy(() => import('./pages/SettingsView.tsx').then((m) => ({ default: m.SettingsView })));
+const FocusToday = lazy(() => import('./pages/FocusToday.tsx').then((m) => ({ default: m.FocusToday })));
+const AnalyticsView = lazy(() => import('./pages/AnalyticsView.tsx').then((m) => ({ default: m.AnalyticsView })));
+const GoalsView = lazy(() => import('./pages/GoalsView.tsx').then((m) => ({ default: m.GoalsView })));
+const KnowledgeGraph = lazy(() => import('./pages/KnowledgeGraph.tsx').then((m) => ({ default: m.KnowledgeGraph })));
+const AIAssistantDrawer = lazy(() =>
+  import('./components/ai/AIAssistantDrawer.tsx').then((m) => ({ default: m.AIAssistantDrawer }))
+);
 
 const TabLoadingFallback: React.FC = () => {
   const { t } = useLanguage();
   return (
-    <div className="flex flex-col items-center justify-center min-h-[300px] py-16 text-muted animate-fade-in" aria-live="polite">
+    <div
+      className="flex flex-col items-center justify-center min-h-[300px] py-16 text-muted animate-fade-in"
+      aria-live="polite"
+    >
       <Loader2 className="w-7 h-7 animate-spin text-accent mb-2.5" aria-hidden="true" />
       <p className="text-secondary text-ink">{t('app.loadingView')}</p>
     </div>
@@ -65,9 +70,10 @@ const TabLoadingFallback: React.FC = () => {
 };
 
 export const App: React.FC = () => {
-  const initialUrlState = typeof window !== 'undefined'
-    ? parseUrlState(window.location.hash || window.location.search)
-    : { tab: 'dashboard' };
+  const initialUrlState =
+    typeof window !== 'undefined'
+      ? parseUrlState(window.location.hash || window.location.search)
+      : { tab: 'dashboard' };
 
   const [currentTab, setCurrentTab] = useState(initialUrlState.tab);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(initialUrlState.courseId ?? null);
@@ -77,7 +83,9 @@ export const App: React.FC = () => {
   const [selectedResourceId, setSelectedResourceId] = useState<string | null>(initialUrlState.resourceId ?? null);
   const [studyResourceId, setStudyResourceId] = useState<string | null>(initialUrlState.studyResourceId ?? null);
   const [studyLessonId, setStudyLessonId] = useState<string | null>(initialUrlState.studyLessonId ?? null);
-  const [studyMode, setStudyMode] = useState<'flashcards' | 'practice' | 'mixed' | undefined>(initialUrlState.studyMode ?? undefined);
+  const [studyMode, setStudyMode] = useState<'flashcards' | 'practice' | 'mixed' | undefined>(
+    initialUrlState.studyMode ?? undefined
+  );
   const [aiResource, setAiResource] = useState<{ id?: string; label: string; lessonId?: string } | null>(null);
   const [isAIOpen, setIsAIOpen] = useState(false);
   const [scanReport, setScanReport] = useState<any>(null);
@@ -89,8 +97,28 @@ export const App: React.FC = () => {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isDemoSelectorOpen, setIsDemoSelectorOpen] = useState(false);
 
-  const { loading, initError, kpis, courses, books, flashcards, notes, resources, practiceWork, recentSessions, goals, demoResourceIds, demoItemIds, hasDemoData, hasAnyData, dataVersion, selectedCourse, refreshData, selectCourse, retryInit } =
-    useAppData(selectedCourseId);
+  const {
+    loading,
+    initError,
+    kpis,
+    courses,
+    books,
+    flashcards,
+    notes,
+    resources,
+    practiceWork,
+    recentSessions,
+    goals,
+    demoResourceIds,
+    demoItemIds,
+    hasDemoData,
+    hasAnyData,
+    dataVersion,
+    selectedCourse,
+    refreshData,
+    selectCourse,
+    retryInit
+  } = useAppData(selectedCourseId);
 
   // Capacidad del adapter activo, no detección de plataforma: un cliente hub
   // emparejado no puede reemplazar ni vaciar la base del anfitrión, así que
@@ -141,12 +169,22 @@ export const App: React.FC = () => {
       goalId: selectedGoalId,
       studyResourceId,
       studyLessonId,
-      studyMode,
+      studyMode
     });
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash || window.location.pathname);
     }
-  }, [currentTab, selectedCourseId, initialLessonId, selectedResourceId, selectedNoteId, selectedGoalId, studyResourceId, studyLessonId, studyMode]);
+  }, [
+    currentTab,
+    selectedCourseId,
+    initialLessonId,
+    selectedResourceId,
+    selectedNoteId,
+    selectedGoalId,
+    studyResourceId,
+    studyLessonId,
+    studyMode
+  ]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -249,10 +287,7 @@ export const App: React.FC = () => {
 
   const handleOpenLesson = async (lessonId: string) => {
     try {
-      const courseId = await runWithStaleRetry(
-        () => dao.getCourseIdForLesson(lessonId),
-        refreshAfterStale
-      );
+      const courseId = await runWithStaleRetry(() => dao.getCourseIdForLesson(lessonId), refreshAfterStale);
       if (courseId) {
         setInitialLessonId(lessonId);
         await handleSelectCourse(courseId);
@@ -278,10 +313,7 @@ export const App: React.FC = () => {
 
   const handleStudyLesson = async (lessonId: string, mode?: 'flashcards' | 'practice' | 'mixed') => {
     try {
-      const courseId = await runWithStaleRetry(
-        () => dao.getCourseIdForLesson(lessonId),
-        refreshAfterStale
-      );
+      const courseId = await runWithStaleRetry(() => dao.getCourseIdForLesson(lessonId), refreshAfterStale);
       setStudyResourceId(courseId);
       setStudyLessonId(lessonId);
       setStudyMode(mode);
@@ -328,18 +360,13 @@ export const App: React.FC = () => {
   const { state: swUpdate, acceptUpdate } = useServiceWorkerUpdate();
   // Actualización de escritorio (Tauri): el hook dispara el chequeo silencioso
   // de arranque; el banner solo aparece si hay algo que ofrecer o ya instalado.
-  const {
-    state: appUpdate,
-    install: installAppUpdate,
-    restart: restartAppUpdate
-  } = useAppUpdate();
+  const { state: appUpdate, install: installAppUpdate, restart: restartAppUpdate } = useAppUpdate();
   const [updateBannerDismissedVersion, setUpdateBannerDismissedVersion] = useState<string | null>(null);
   const [confirmingAppRestart, setConfirmingAppRestart] = useState(false);
   const showAppUpdateBanner =
     appUpdate.status === 'installing' ||
     appUpdate.status === 'installed' ||
-    (appUpdate.status === 'available' &&
-      appUpdate.availableVersion !== updateBannerDismissedVersion);
+    (appUpdate.status === 'available' && appUpdate.availableVersion !== updateBannerDismissedVersion);
   const appUpdatePercent =
     appUpdate.progress && appUpdate.progress.total !== null && appUpdate.progress.total > 0
       ? Math.floor((appUpdate.progress.downloaded / appUpdate.progress.total) * 100)
@@ -449,7 +476,7 @@ export const App: React.FC = () => {
   };
 
   const handleGraphMutated = () => {
-    setGraphVersion(v => v + 1);
+    setGraphVersion((v) => v + 1);
     // open reads it again.
     paletteLoadRef.current = null;
     // After content changes, the semantic index regenerates in the background, deduplicated.
@@ -525,8 +552,8 @@ export const App: React.FC = () => {
     let cancelled = false;
 
     const candidate =
-      courses.find(course => course.status === 'IN_PROGRESS') ??
-      courses.find(course => course.status === 'NOT_STARTED');
+      courses.find((course) => course.status === 'IN_PROGRESS') ??
+      courses.find((course) => course.status === 'NOT_STARTED');
     if (!candidate) {
       setContinueTarget(null);
       return;
@@ -534,7 +561,7 @@ export const App: React.FC = () => {
 
     dao
       .getNextLessonForCourse(candidate.id)
-      .then(result => {
+      .then((result) => {
         if (cancelled || !result) return;
         setContinueTarget({
           courseId: candidate.id,
@@ -554,38 +581,54 @@ export const App: React.FC = () => {
 
   const paletteItems = useMemo(
     () =>
-      buildPaletteCatalog({
-        courses,
-        books,
-        notes,
-        lessons: lessonIndex,
-        concepts: conceptIndex,
-        resources: resourceIndex,
-        practiceWork: practiceIndex,
-        goals,
-        pendingReviews: kpis?.pending_reviews ?? 0,
-        continueTarget,
-        isDarkTheme: theme === 'dark'
-      }, effective),
-    [courses, books, notes, lessonIndex, conceptIndex, resourceIndex, practiceIndex, goals, kpis, continueTarget, theme, effective]
+      buildPaletteCatalog(
+        {
+          courses,
+          books,
+          notes,
+          lessons: lessonIndex,
+          concepts: conceptIndex,
+          resources: resourceIndex,
+          practiceWork: practiceIndex,
+          goals,
+          pendingReviews: kpis?.pending_reviews ?? 0,
+          continueTarget,
+          isDarkTheme: theme === 'dark'
+        },
+        effective
+      ),
+    [
+      courses,
+      books,
+      notes,
+      lessonIndex,
+      conceptIndex,
+      resourceIndex,
+      practiceIndex,
+      goals,
+      kpis,
+      continueTarget,
+      theme,
+      effective
+    ]
   );
 
   const handlePaletteExecute = (item: PaletteItem) => {
     if (item.destination) {
       navigateToDestination(item.destination, {
-        openCourse: id => {
+        openCourse: (id) => {
           if (id) void handleSelectCourse(id);
         },
-        openLesson: id => {
+        openLesson: (id) => {
           void handleOpenLesson(id);
         },
         openNote: handleOpenNote,
         openConcept: handleOpenConcept,
-        openResource: id => {
+        openResource: (id) => {
           void handleOpenResource(id);
         },
         openLibrary: () => handleNavigateTab('library'),
-        openGoals: goalId => {
+        openGoals: (goalId) => {
           handleNavigateTab('goals');
           setSelectedGoalId(goalId ?? null);
         }
@@ -629,7 +672,11 @@ export const App: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-canvas text-ink gap-3" role="status" aria-live="polite">
+      <div
+        className="h-screen w-screen flex flex-col items-center justify-center bg-canvas text-ink gap-3"
+        role="status"
+        aria-live="polite"
+      >
         <Loader2 className="animate-spin text-accent" size={36} />
         <p className="text-secondary font-semibold tracking-wide">{t('app.dbLoading')}</p>
         <span className="text-meta">{t('app.dbLoadingSub')}</span>
@@ -675,17 +722,12 @@ export const App: React.FC = () => {
               {t('app.reloadApp')}
             </Button>
             {initError.code === 'corrupt-storage' && (
-              <Button
-                variant="outline"
-                onClick={() => void platformAdapter.exportPersistedRecovery()}
-              >
+              <Button variant="outline" onClick={() => void platformAdapter.exportPersistedRecovery()}>
                 {t('app.saveRecovery')}
               </Button>
             )}
           </div>
-          <p className="text-micro text-faint">
-            {t('app.dbPersistNote')}
-          </p>
+          <p className="text-micro text-faint">{t('app.dbPersistNote')}</p>
         </div>
       </div>
     );
@@ -693,292 +735,300 @@ export const App: React.FC = () => {
 
   return (
     <>
-    <Shell
-      currentTab={currentTab}
-      onNavigate={handleNavigateTab}
-      onOpenAI={() => { setAiResource(null); setIsAIOpen(true); }}
-      onOpenCommandPalette={openPalette}
-      paletteOpen={isPaletteOpen}
-    >
-      <>
-        {showAppUpdateBanner && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2.5 text-secondary text-ink"
-          >
-            <ArrowDownToLine size={15} className="shrink-0 text-accent" aria-hidden="true" />
-            <span className="flex-1 min-w-[12rem]">
+      <Shell
+        currentTab={currentTab}
+        onNavigate={handleNavigateTab}
+        onOpenAI={() => {
+          setAiResource(null);
+          setIsAIOpen(true);
+        }}
+        onOpenCommandPalette={openPalette}
+        paletteOpen={isPaletteOpen}
+      >
+        <>
+          {showAppUpdateBanner && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2.5 text-secondary text-ink"
+            >
+              <ArrowDownToLine size={15} className="shrink-0 text-accent" aria-hidden="true" />
+              <span className="flex-1 min-w-[12rem]">
+                {appUpdate.status === 'available' && (
+                  <>
+                    <strong className="font-semibold">{t('update.bannerTitle')}</strong>{' '}
+                    {t('update.bannerBody', { version: appUpdate.availableVersion ?? '' })}
+                  </>
+                )}
+                {appUpdate.status === 'installing' && (
+                  <>
+                    {t('update.installing')}
+                    {appUpdatePercent !== null ? ` ${t('update.progress', { percent: appUpdatePercent })}` : ''}
+                  </>
+                )}
+                {appUpdate.status === 'installed' && <>{t('update.installed')}</>}
+              </span>
               {appUpdate.status === 'available' && (
                 <>
-                  <strong className="font-semibold">{t('update.bannerTitle')}</strong>{' '}
-                  {t('update.bannerBody', { version: appUpdate.availableVersion ?? '' })}
+                  <Button variant="solid" onClick={installAppUpdate}>
+                    {t('update.installButton')}
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    onClick={() => setUpdateBannerDismissedVersion(appUpdate.availableVersion)}
+                    aria-label={t('update.bannerDismiss')}
+                    className="min-h-[44px] min-w-[44px] px-0 shrink-0 text-faint hover:bg-transparent active:scale-100 transition-none"
+                  >
+                    <X size={14} />
+                  </Button>
                 </>
               )}
               {appUpdate.status === 'installing' && (
-                <>
+                <Button variant="solid" disabled>
                   {t('update.installing')}
-                  {appUpdatePercent !== null
-                    ? ` ${t('update.progress', { percent: appUpdatePercent })}`
-                    : ''}
-                </>
-              )}
-              {appUpdate.status === 'installed' && <>{t('update.installed')}</>}
-            </span>
-            {appUpdate.status === 'available' && (
-              <>
-                <Button variant="solid" onClick={installAppUpdate}>
-                  {t('update.installButton')}
                 </Button>
-                <button
-                  onClick={() => setUpdateBannerDismissedVersion(appUpdate.availableVersion)}
-                  aria-label={t('update.bannerDismiss')}
-                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-faint hover:text-ink"
-                >
-                  <X size={14} />
-                </button>
-              </>
-            )}
-            {appUpdate.status === 'installing' && (
-              <Button variant="solid" disabled>
-                {t('update.installing')}
-              </Button>
-            )}
-            {appUpdate.status === 'installed' && (
-              <Button variant="solid" onClick={() => setConfirmingAppRestart(true)}>
-                {t('update.restartButton')}
-              </Button>
-            )}
-          </div>
-        )}
+              )}
+              {appUpdate.status === 'installed' && (
+                <Button variant="solid" onClick={() => setConfirmingAppRestart(true)}>
+                  {t('update.restartButton')}
+                </Button>
+              )}
+            </div>
+          )}
 
-        <ConfirmDialog
-          isOpen={confirmingAppRestart}
-          title={t('update.restartConfirmTitle')}
-          consequence={t('update.restartConfirmBody')}
-          confirmLabel={t('update.restartButton')}
-          tone="default"
-          onConfirm={() => {
-            setConfirmingAppRestart(false);
-            restartAppUpdate();
-          }}
-          onCancel={() => setConfirmingAppRestart(false)}
-        />
-
-        {swUpdate.hasUpdate && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2.5 text-secondary text-ink"
-          >
-            <RefreshCw size={15} className="shrink-0 text-accent" aria-hidden="true" />
-            <span className="flex-1 min-w-[12rem]">
-              <strong className="font-semibold">{t('app.updateTitle')}</strong> {t('app.updateBody')}
-            </span>
-            <Button variant="solid" onClick={acceptUpdate} disabled={swUpdate.status === 'activating'}>
-              {swUpdate.status === 'activating' ? t('app.updating') : t('app.updateNow')}
-            </Button>
-          </div>
-        )}
-
-        {showStaleBanner && (
-          <div
-            role="alert"
-            className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-secondary text-ink"
-          >
-            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-            <span className="flex-1 min-w-[12rem]">
-              {t('app.staleBanner')}
-              {storageReport.hasUnsavedStaleEdit ? ` ${t('app.staleBannerUnsaved')}` : ''}
-            </span>
-            <Button variant="solid" onClick={() => void handleStaleReload()} className="min-h-[44px]">
-              {t('app.staleReload')}
-            </Button>
-            {storageReport.hasUnsavedStaleEdit && (
-              <Button variant="outline" onClick={handleStaleBackup} className="min-h-[44px]">
-                {t('app.staleBackup')}
-              </Button>
-            )}
-            <button
-              onClick={() => setStaleBannerDismissed(true)}
-              aria-label={t('app.staleBannerDismiss')}
-              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-faint hover:text-ink"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-
-        {appNotice && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-6 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-secondary text-ink"
-          >
-            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" />
-            <span className="flex-1">{appNotice}</span>
-            <button
-              onClick={() => setAppNotice(null)}
-              aria-label={t('app.dismissNotice')}
-              className="shrink-0 text-faint hover:text-ink"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-
-        {currentTab === 'dashboard' && (
-          <Dashboard
-            kpis={kpis}
-            courses={courses}
-            books={books}
-            resources={resources}
-            practiceWork={practiceWork}
-            recentSessions={recentSessions}
-            onSelectCourse={handleSelectCourse}
-            onOpenLesson={handleOpenLesson}
-            onOpenResource={handleOpenResource}
-            onNavigate={handleNavigateTab}
-            onOpenDemoSelector={openDemoSelector}
-            demoItemIds={demoItemIds}
+          <ConfirmDialog
+            isOpen={confirmingAppRestart}
+            title={t('update.restartConfirmTitle')}
+            consequence={t('update.restartConfirmBody')}
+            confirmLabel={t('update.restartButton')}
+            tone="default"
+            onConfirm={() => {
+              setConfirmingAppRestart(false);
+              restartAppUpdate();
+            }}
+            onCancel={() => setConfirmingAppRestart(false)}
           />
-        )}
 
-        <LazyViewBoundary resetKey={currentTab}>
-        <Suspense fallback={<TabLoadingFallback />}>
-          {currentTab === 'focus' && (
-            <FocusToday
+          {swUpdate.hasUpdate && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2.5 text-secondary text-ink"
+            >
+              <RefreshCw size={15} className="shrink-0 text-accent" aria-hidden="true" />
+              <span className="flex-1 min-w-[12rem]">
+                <strong className="font-semibold">{t('app.updateTitle')}</strong> {t('app.updateBody')}
+              </span>
+              <Button variant="solid" onClick={acceptUpdate} disabled={swUpdate.status === 'activating'}>
+                {swUpdate.status === 'activating' ? t('app.updating') : t('app.updateNow')}
+              </Button>
+            </div>
+          )}
+
+          {showStaleBanner && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-secondary text-ink"
+            >
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+              <span className="flex-1 min-w-[12rem]">
+                {t('app.staleBanner')}
+                {storageReport.hasUnsavedStaleEdit ? ` ${t('app.staleBannerUnsaved')}` : ''}
+              </span>
+              <Button variant="solid" onClick={() => void handleStaleReload()} className="min-h-[44px]">
+                {t('app.staleReload')}
+              </Button>
+              {storageReport.hasUnsavedStaleEdit && (
+                <Button variant="outline" onClick={handleStaleBackup} className="min-h-[44px]">
+                  {t('app.staleBackup')}
+                </Button>
+              )}
+              <Button
+                variant="quiet"
+                onClick={() => setStaleBannerDismissed(true)}
+                aria-label={t('app.staleBannerDismiss')}
+                className="min-h-[44px] min-w-[44px] px-0 shrink-0 text-faint hover:bg-transparent active:scale-100 transition-none"
+              >
+                <X size={14} />
+              </Button>
+            </div>
+          )}
+
+          {appNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-6 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-secondary text-ink"
+            >
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" />
+              <span className="flex-1">{appNotice}</span>
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => setAppNotice(null)}
+                aria-label={t('app.dismissNotice')}
+                className="h-auto px-0 shrink-0 text-faint hover:bg-transparent active:scale-100 transition-none"
+              >
+                <X size={14} />
+              </Button>
+            </div>
+          )}
+
+          {currentTab === 'dashboard' && (
+            <Dashboard
               kpis={kpis}
               courses={courses}
               books={books}
+              resources={resources}
               practiceWork={practiceWork}
-              goals={goals}
               recentSessions={recentSessions}
-              refreshSignal={dataVersion}
-              onNavigate={handleNavigateTab}
-              onOpenDestination={handleOpenDestination}
-            />
-          )}
-
-          {currentTab === 'analytics' && (
-            <AnalyticsView
-              courses={courses}
-              books={books}
-              practiceWork={practiceWork}
-            />
-          )}
-
-          {currentTab === 'goals' && (
-            <GoalsView
-              goals={goals}
-              courses={courses}
-              books={books}
-              practiceWork={practiceWork}
-              initialGoalId={selectedGoalId}
-              refreshSignal={dataVersion}
-              onRefresh={refreshData}
-            />
-          )}
-
-          {currentTab === 'library' && (
-            <Library
-              courses={courses}
-              books={books}
-              initialQuery={globalQuery}
               onSelectCourse={handleSelectCourse}
-              onMountLocalFolder={handleMountLocalFolder}
-              scanReport={scanReport}
-              onDismissReport={() => setScanReport(null)}
-              onUpdateBookProgress={refreshData}
-              onDocumentImported={handleGraphMutated}
-              onStudyResource={handleStudyResource}
-              onExplainResource={handleExplainResource}
-              onOpenResource={handleOpenResource}
-              onOpenNote={handleOpenNote}
-              onOpenConcept={handleOpenConcept}
-              onOpenGoals={goalId => {
-                handleNavigateTab('goals');
-                setSelectedGoalId(goalId ?? null);
-              }}
-              onOpenDemoSelector={openDemoSelector}
-              demoResourceIds={demoResourceIds}
-            />
-          )}
-
-          {currentTab === 'course_detail' && selectedCourse && (
-            <CourseDetail
-              course={selectedCourse}
-              initialLessonId={initialLessonId}
-              onBack={() => { setSelectedCourseId(null); setInitialLessonId(null); setCurrentTab('library'); }}
-              onRefresh={refreshData}
-              onStudyResource={handleStudyResource}
-              onStudyLesson={handleStudyLesson}
-              onExplainResource={handleExplainResource}
-              onOpenNote={handleOpenNote}
-              onOpenResource={handleOpenResource}
-              onOpenConcept={handleOpenConcept}
-            />
-          )}
-
-          {currentTab === 'resource_detail' && selectedResourceId && (
-            <ResourceDetail
-              resourceId={selectedResourceId}
-              onBack={() => { setSelectedResourceId(null); setCurrentTab('library'); }}
-              onRefresh={refreshData}
-              onOpenResource={handleOpenResource}
-              onOpenNote={handleOpenNote}
-              onOpenConcept={handleOpenConcept}
-              onStudyResource={handleStudyResource}
-              onExplainResource={handleExplainResource}
-            />
-          )}
-
-          {currentTab === 'review' && (
-            <ReviewCenter
-              flashcards={flashcards}
-              initialResourceId={studyResourceId}
-              initialLessonId={studyLessonId}
-              initialMode={studyMode}
-              onRefresh={refreshData}
-            />
-          )}
-
-          {currentTab === 'graph' && (
-            <KnowledgeGraph
-              version={graphVersion}
-              onOpenResource={handleOpenResource}
               onOpenLesson={handleOpenLesson}
-              onOpenNote={handleOpenNote}
-              onOpenConcept={handleOpenConcept}
-              onStudyResource={handleStudyResource}
+              onOpenResource={handleOpenResource}
               onNavigate={handleNavigateTab}
-              onGraphMutated={handleGraphMutated}
-            />
-          )}
-
-          {currentTab === 'notes' && (
-            <NotesView notes={notes} initialNoteId={selectedNoteId} onRefresh={refreshData} />
-          )}
-
-          {currentTab === 'settings' && (
-            <SettingsView
-              onDataReset={refreshData}
               onOpenDemoSelector={openDemoSelector}
+              demoItemIds={demoItemIds}
             />
           )}
-        </Suspense>
-        </LazyViewBoundary>
-      </>
-    </Shell>
+
+          <LazyViewBoundary resetKey={currentTab}>
+            <Suspense fallback={<TabLoadingFallback />}>
+              {currentTab === 'focus' && (
+                <FocusToday
+                  kpis={kpis}
+                  courses={courses}
+                  books={books}
+                  practiceWork={practiceWork}
+                  goals={goals}
+                  recentSessions={recentSessions}
+                  refreshSignal={dataVersion}
+                  onNavigate={handleNavigateTab}
+                  onOpenDestination={handleOpenDestination}
+                />
+              )}
+
+              {currentTab === 'analytics' && (
+                <AnalyticsView courses={courses} books={books} practiceWork={practiceWork} />
+              )}
+
+              {currentTab === 'goals' && (
+                <GoalsView
+                  goals={goals}
+                  courses={courses}
+                  books={books}
+                  practiceWork={practiceWork}
+                  initialGoalId={selectedGoalId}
+                  refreshSignal={dataVersion}
+                  onRefresh={refreshData}
+                />
+              )}
+
+              {currentTab === 'library' && (
+                <Library
+                  courses={courses}
+                  books={books}
+                  initialQuery={globalQuery}
+                  onSelectCourse={handleSelectCourse}
+                  onMountLocalFolder={handleMountLocalFolder}
+                  scanReport={scanReport}
+                  onDismissReport={() => setScanReport(null)}
+                  onUpdateBookProgress={refreshData}
+                  onDocumentImported={handleGraphMutated}
+                  onStudyResource={handleStudyResource}
+                  onExplainResource={handleExplainResource}
+                  onOpenResource={handleOpenResource}
+                  onOpenNote={handleOpenNote}
+                  onOpenConcept={handleOpenConcept}
+                  onOpenGoals={(goalId) => {
+                    handleNavigateTab('goals');
+                    setSelectedGoalId(goalId ?? null);
+                  }}
+                  onOpenDemoSelector={openDemoSelector}
+                  demoResourceIds={demoResourceIds}
+                />
+              )}
+
+              {currentTab === 'course_detail' && selectedCourse && (
+                <CourseDetail
+                  course={selectedCourse}
+                  initialLessonId={initialLessonId}
+                  onBack={() => {
+                    setSelectedCourseId(null);
+                    setInitialLessonId(null);
+                    setCurrentTab('library');
+                  }}
+                  onRefresh={refreshData}
+                  onStudyResource={handleStudyResource}
+                  onStudyLesson={handleStudyLesson}
+                  onExplainResource={handleExplainResource}
+                  onOpenNote={handleOpenNote}
+                  onOpenResource={handleOpenResource}
+                  onOpenConcept={handleOpenConcept}
+                />
+              )}
+
+              {currentTab === 'resource_detail' && selectedResourceId && (
+                <ResourceDetail
+                  resourceId={selectedResourceId}
+                  onBack={() => {
+                    setSelectedResourceId(null);
+                    setCurrentTab('library');
+                  }}
+                  onRefresh={refreshData}
+                  onOpenResource={handleOpenResource}
+                  onOpenNote={handleOpenNote}
+                  onOpenConcept={handleOpenConcept}
+                  onStudyResource={handleStudyResource}
+                  onExplainResource={handleExplainResource}
+                />
+              )}
+
+              {currentTab === 'review' && (
+                <ReviewCenter
+                  flashcards={flashcards}
+                  initialResourceId={studyResourceId}
+                  initialLessonId={studyLessonId}
+                  initialMode={studyMode}
+                  onRefresh={refreshData}
+                />
+              )}
+
+              {currentTab === 'graph' && (
+                <KnowledgeGraph
+                  version={graphVersion}
+                  onOpenResource={handleOpenResource}
+                  onOpenLesson={handleOpenLesson}
+                  onOpenNote={handleOpenNote}
+                  onOpenConcept={handleOpenConcept}
+                  onStudyResource={handleStudyResource}
+                  onNavigate={handleNavigateTab}
+                  onGraphMutated={handleGraphMutated}
+                />
+              )}
+
+              {currentTab === 'notes' && (
+                <NotesView notes={notes} initialNoteId={selectedNoteId} onRefresh={refreshData} />
+              )}
+
+              {currentTab === 'settings' && (
+                <SettingsView onDataReset={refreshData} onOpenDemoSelector={openDemoSelector} />
+              )}
+            </Suspense>
+          </LazyViewBoundary>
+        </>
+      </Shell>
 
       <Suspense fallback={null}>
         <AIAssistantDrawer
           isOpen={isAIOpen}
-          onClose={() => { setIsAIOpen(false); setAiResource(null); }}
+          onClose={() => {
+            setIsAIOpen(false);
+            setAiResource(null);
+          }}
           activeContext={aiResource?.label || (selectedCourse ? selectedCourse.title : currentTab)}
           activeResourceId={aiResource?.id || selectedCourse?.id}
           activeLessonId={aiResource?.lessonId}
-          onOpenCitation={citation => {
+          onOpenCitation={(citation) => {
             // Citation targets resolve through handleOpenResource, like graph and palette.
             if (citation.navigate) void handleOpenResource(citation.navigate.id);
           }}
