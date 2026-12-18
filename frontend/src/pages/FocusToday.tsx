@@ -8,16 +8,11 @@ import {
   History,
   ListTodo,
   Sparkles,
-  type LucideIcon,
+  type LucideIcon
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
 import { resolveLocalDay } from '../services/localDate.ts';
-import {
-  buildFocusPlan,
-  buildFocusSummary,
-  deriveRecentResources,
-  type FocusItem
-} from '../services/focus.ts';
+import { buildFocusPlan, buildFocusSummary, deriveRecentResources, type FocusItem } from '../services/focus.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { goalDeadlineLabel } from '../services/goals.ts';
 import { useGoalProgress } from '../hooks/useGoalProgress.ts';
@@ -104,15 +99,16 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
   useEffect(() => {
     let cancelled = false;
     const target =
-      courses.find(course => course.status === 'IN_PROGRESS' && (course.completed_lessons ?? 0) < (course.total_lessons ?? 0)) ||
-      courses.find(course => course.status !== 'COMPLETED' && (course.total_lessons ?? 0) > 0);
+      courses.find(
+        (course) => course.status === 'IN_PROGRESS' && (course.completed_lessons ?? 0) < (course.total_lessons ?? 0)
+      ) || courses.find((course) => course.status !== 'COMPLETED' && (course.total_lessons ?? 0) > 0);
     if (!target) {
       setContinueTarget(null);
       return;
     }
     dao
       .getNextLessonForCourse(target.id)
-      .then(result => {
+      .then((result) => {
         if (cancelled) return;
         setContinueTarget({
           courseId: target.id,
@@ -124,7 +120,13 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
       })
       .catch(() => {
         if (!cancelled) {
-          setContinueTarget({ courseId: target.id, lessonId: null, courseTitle: target.title, lessonTitle: null, moduleTitle: null });
+          setContinueTarget({
+            courseId: target.id,
+            lessonId: null,
+            courseTitle: target.title,
+            lessonTitle: null,
+            moduleTitle: null
+          });
         }
       });
     return () => {
@@ -137,9 +139,9 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
     let cancelled = false;
     dao
       .getDailyActivitySeries('7d')
-      .then(points => {
+      .then((points) => {
         if (cancelled) return;
-        const todayPoint = points.find(point => point.date === localDay);
+        const todayPoint = points.find((point) => point.date === localDay);
         setMinutesToday(todayPoint?.minutes ?? 0);
       })
       .catch(() => {
@@ -152,21 +154,41 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
 
   const plan = useMemo(
     () =>
-      buildFocusPlan({
-        today: kpis?.today ?? { items_reviewed: 0, flashcards_reviewed: 0, questions_answered: 0, correct_answers: 0 },
-        localDay,
-        minutesToday,
-        streakDays: kpis?.active_streak_days ?? 0,
-        pendingReviews: kpis?.pending_reviews ?? 0,
-        continueTarget,
-        courses,
-        books,
-        practiceWork,
-        goals,
-        goalProgress: progressByGoal,
-        recentSessions
-      }, effective),
-    [kpis, localDay, minutesToday, continueTarget, courses, books, practiceWork, goals, progressByGoal, recentSessions, effective]
+      buildFocusPlan(
+        {
+          today: kpis?.today ?? {
+            items_reviewed: 0,
+            flashcards_reviewed: 0,
+            questions_answered: 0,
+            correct_answers: 0
+          },
+          localDay,
+          minutesToday,
+          streakDays: kpis?.active_streak_days ?? 0,
+          pendingReviews: kpis?.pending_reviews ?? 0,
+          continueTarget,
+          courses,
+          books,
+          practiceWork,
+          goals,
+          goalProgress: progressByGoal,
+          recentSessions
+        },
+        effective
+      ),
+    [
+      kpis,
+      localDay,
+      minutesToday,
+      continueTarget,
+      courses,
+      books,
+      practiceWork,
+      goals,
+      progressByGoal,
+      recentSessions,
+      effective
+    ]
   );
 
   const summary = useMemo(
@@ -220,7 +242,9 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
         <Panel className="p-4">
           <p className="type-micro">{t('focus.todayStudy')}</p>
           <p className="mt-1 text-xl font-mono font-semibold text-ink">{minutesToday} min</p>
-          <p className="text-micro text-faint"><span className="font-mono">{summary.reviewsToday}</span> {t('dashboard.itemsReviewed')}</p>
+          <p className="text-micro text-faint">
+            <span className="font-mono">{summary.reviewsToday}</span> {t('dashboard.itemsReviewed')}
+          </p>
         </Panel>
         <Panel className="p-4">
           <p className="type-micro">{t('focus.streak')}</p>
@@ -326,12 +350,10 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
           </div>
         </div>
         {recentResources.length === 0 ? (
-          <p className={cn('type-meta text-muted')}>
-            {t('focus.noRecent')}
-          </p>
+          <p className={cn('type-meta text-muted')}>{t('focus.noRecent')}</p>
         ) : (
           <ul className="space-y-2">
-            {recentResources.map(entry => (
+            {recentResources.map((entry) => (
               <li key={`${entry.resourceId ?? entry.lessonId}`}>
                 <button
                   type="button"
@@ -341,7 +363,8 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
                   <span className="min-w-0">
                     <span className="block truncate text-item font-medium text-ink">{entry.label}</span>
                     <span className="text-micro text-faint">
-                      {entry.lastDay ? t('focus.lastSession', { day: entry.lastDay }) : t('focus.noDate')} · {t('focus.minTotal', { n: entry.minutes })}
+                      {entry.lastDay ? t('focus.lastSession', { day: entry.lastDay }) : t('focus.noDate')} ·{' '}
+                      {t('focus.minTotal', { n: entry.minutes })}
                     </span>
                   </span>
                   <ArrowRight size={14} className="shrink-0 text-faint" aria-hidden="true" />
