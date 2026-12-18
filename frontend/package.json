@@ -1,6 +1,6 @@
 {
   "name": "crossedarts-frontend",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "CrossedArts - Local-first Learning Operating System Web App",
   "scripts": {
     "gauntlet": "node scripts/gauntlet.mjs",

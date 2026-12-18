@@ -5,6 +5,11 @@ All notable changes to CrossedArts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-12-18
+
+### Fixed
+- **Hub Client Could Not Pair in Real Browsers**: The web client served by the desktop hub (fixed in 1.0.2) loaded, but pairing died on its first request and no hub call ever reached the desktop app. The hub adapter captured the browser's native `fetch` unbound — as `globalThis.fetch`, detached from `window` — and real browsers reject an unbound native `fetch` with "Illegal invocation", so the pairing request, the status check and every synchronisation call threw before any network traffic. In production the adapter is constructed without an injected `fetchFn`, so the broken default was the only path; the contract tests always injected a fake and never exercised it. The three capture sites (the pairing helper in `hubAdapter.ts`, the `HubAdapter` constructor and the status helper in `hubConfig.ts`) now share one default that delegates to `globalThis.fetch` at call time with the correct receiver, and a new guardrail test (`hub_fetch_binding.test.ts`) exercises that default path against a browser-strict global fetch.
+
 ## [1.0.2] - 2026-12-18
 
 ### Fixed
