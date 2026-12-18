@@ -3,7 +3,12 @@ import { Check, Edit3, Sparkles } from 'lucide-react';
 import type { Book } from '../../types/models.ts';
 import { adjustBookPage } from '../../services/domainLogic.ts';
 import { Button } from '../ui/index.tsx';
+import { Input } from '../ui/input.tsx';
+import { Label } from '../ui/label.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
+
+const META_FIELD_CLS =
+  'h-auto rounded-md border-line bg-surface px-2 py-1 text-meta shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-meta dark:bg-surface';
 
 export interface BookMetaFormData {
   author: string;
@@ -37,7 +42,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
   inputPage,
   onInputPageChange,
   onSaveProgress,
-  onExplain,
+  onExplain
 }) => {
   const { t } = useLanguage();
 
@@ -64,29 +69,29 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
 
       {isEditingMeta && (
         <div className="mt-2 space-y-1.5 rounded-lg border border-line bg-canvas p-2">
-          <label className="sr-only" htmlFor={`meta-author-${book.id}`}>
+          <Label className="sr-only" htmlFor={`meta-author-${book.id}`}>
             Autor del libro
-          </label>
-          <input
+          </Label>
+          <Input
             id={`meta-author-${book.id}`}
             type="text"
             value={metaForm.author}
             onChange={(e) => onMetaFormChange((f) => ({ ...f, author: e.target.value }))}
             placeholder="Autor"
-            className="w-full rounded-md border border-line bg-surface px-2 py-1 text-meta text-ink focus:border-accent/50 focus:outline-none"
+            className={META_FIELD_CLS}
           />
           <div className="flex flex-wrap items-center gap-1.5">
-            <label className="sr-only" htmlFor={`meta-pages-${book.id}`}>
+            <Label className="sr-only" htmlFor={`meta-pages-${book.id}`}>
               Páginas totales
-            </label>
-            <input
+            </Label>
+            <Input
               id={`meta-pages-${book.id}`}
               type="number"
               min="1"
               value={metaForm.pageCount}
               onChange={(e) => onMetaFormChange((f) => ({ ...f, pageCount: e.target.value }))}
               placeholder={t('library.pagesPlaceholder')}
-              className="w-20 rounded-md border border-line bg-surface px-2 py-1.5 text-right text-meta text-ink focus:border-accent/50 focus:outline-none"
+              className={`${META_FIELD_CLS} w-20 px-2 py-1.5 text-right`}
             />
             <span className="whitespace-nowrap text-meta">páginas totales</span>
             <Button size="sm" variant="solid" className="ml-auto min-h-[40px]" onClick={() => onSaveMeta(book)}>
@@ -128,9 +133,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
             <button
               type="button"
               onClick={() =>
-                onInputPageChange(
-                  String(adjustBookPage(parseInt(inputPage, 10) || 0, 10, book.page_count ?? 0))
-                )
+                onInputPageChange(String(adjustBookPage(parseInt(inputPage, 10) || 0, 10, book.page_count ?? 0)))
               }
               className="min-h-[36px] rounded-md border border-line bg-surface px-2.5 py-1.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
               title={t('library.advance10')}
@@ -140,9 +143,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
             <button
               type="button"
               onClick={() =>
-                onInputPageChange(
-                  String(adjustBookPage(parseInt(inputPage, 10) || 0, 25, book.page_count ?? 0))
-                )
+                onInputPageChange(String(adjustBookPage(parseInt(inputPage, 10) || 0, 25, book.page_count ?? 0)))
               }
               className="min-h-[36px] rounded-md border border-line bg-surface px-2.5 py-1.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
               title={t('library.advance25')}
@@ -152,9 +153,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
             <button
               type="button"
               onClick={() =>
-                onInputPageChange(
-                  String(adjustBookPage(parseInt(inputPage, 10) || 0, 50, book.page_count ?? 0))
-                )
+                onInputPageChange(String(adjustBookPage(parseInt(inputPage, 10) || 0, 50, book.page_count ?? 0)))
               }
               className="min-h-[36px] rounded-md border border-line bg-surface px-2.5 py-1.5 text-micro font-medium text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
               title={t('library.advance50')}
@@ -173,17 +172,17 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <label htmlFor={`page-input-${book.id}`} className="text-micro text-muted">
+              <Label htmlFor={`page-input-${book.id}`} className="text-micro font-normal text-muted">
                 Pág:
-              </label>
-              <input
+              </Label>
+              <Input
                 id={`page-input-${book.id}`}
                 type="number"
                 min="0"
                 max={book.page_count}
                 value={inputPage}
                 onChange={(e) => onInputPageChange(e.target.value)}
-                className="w-16 rounded-md border border-line bg-surface px-2 py-1.5 text-right text-meta text-ink focus:border-accent/50 focus:outline-none"
+                className={`${META_FIELD_CLS} w-16 px-2 py-1.5 text-right`}
               />
               <span className="whitespace-nowrap text-meta text-muted">/ {book.page_count}</span>
             </div>
