@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { AlertTriangle, ArrowDownToLine, Check, RefreshCw, RotateCcw } from 'lucide-react';
 import { getSharedAppUpdater, useAppUpdate } from '../../hooks/useAppUpdate.ts';
 import type { AppUpdater } from '../../services/appUpdate.ts';
-import { Button, InlineStatus, ProgressBar } from '../ui/index.tsx';
+import { Button, InlineStatus, resolveProgress } from '../ui/index.tsx';
+import { Progress } from '../ui/progress.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 
@@ -79,10 +80,10 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({ updater }) => {
             {percent !== null ? ` ${t('update.progress', { percent })}` : ''}
           </p>
           {state.progress && state.progress.total !== null && (
-            <ProgressBar
-              value={state.progress.downloaded}
-              max={state.progress.total}
-              label={t('update.installing')}
+            <Progress
+              value={resolveProgress(state.progress.downloaded, state.progress.total).percent}
+              aria-label={t('update.installing')}
+              className="h-1.5"
             />
           )}
         </div>
@@ -111,14 +112,8 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({ updater }) => {
       )}
 
       <div className="flex flex-wrap gap-2">
-        {(state.status === 'idle' ||
-          state.status === 'up-to-date' ||
-          state.status === 'available') && (
-          <Button
-            variant="outline"
-            onClick={checkNow}
-            className="min-h-[44px]"
-          >
+        {(state.status === 'idle' || state.status === 'up-to-date' || state.status === 'available') && (
+          <Button variant="outline" onClick={checkNow} className="min-h-[44px]">
             <RefreshCw size={15} aria-hidden="true" /> {t('update.checkButton')}
           </Button>
         )}
@@ -155,11 +150,7 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({ updater }) => {
         )}
 
         {state.status === 'installed' && (
-          <Button
-            variant="solid"
-            onClick={() => setConfirmingRestart(true)}
-            className="min-h-[44px]"
-          >
+          <Button variant="solid" onClick={() => setConfirmingRestart(true)} className="min-h-[44px]">
             <RotateCcw size={15} aria-hidden="true" /> {t('update.restartButton')}
           </Button>
         )}
