@@ -24,11 +24,21 @@ import {
   Clock,
   CalendarCheck,
   Target,
-  Sparkles,
+  Sparkles
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
 import { getStoredPlaybackSeconds, formatPlaybackTime } from '../services/domainLogic.ts';
-import { Button, ProgressBar, Panel, SectionHeading, EmptyState, Chip, Badge, cn } from '../components/ui/index.tsx';
+import {
+  Button,
+  Panel,
+  SectionHeading,
+  EmptyState,
+  Chip,
+  Badge,
+  cn,
+  resolveProgress
+} from '../components/ui/index.tsx';
+import { Progress } from '../components/ui/progress.tsx';
 import { ResourceGallery, type GalleryEntry } from '../components/dashboard/ResourceGallery.tsx';
 import { MountainProgress } from '../components/dashboard/MountainProgress.tsx';
 import {
@@ -80,7 +90,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onOpenResource,
   onNavigate,
   onOpenDemoSelector,
-  demoItemIds = [],
+  demoItemIds = []
 }) => {
   const { t, effective } = useLanguage();
   const today = kpis?.today;
@@ -192,7 +202,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     { tab: 'goals', labelKey: 'nav.goals', hintKey: 'qnav.goalsHint', icon: Target },
     { tab: 'analytics', labelKey: 'nav.analytics', hintKey: 'qnav.analyticsHint', icon: BarChart3 },
     { tab: 'graph', labelKey: 'nav.graph', hintKey: 'qnav.graphHint', icon: Network },
-    { tab: 'notes', labelKey: 'nav.notes', hintKey: 'qnav.notesHint', icon: FileText },
+    { tab: 'notes', labelKey: 'nav.notes', hintKey: 'qnav.notesHint', icon: FileText }
   ];
 
   return (
@@ -226,13 +236,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <div className="flex items-center justify-between text-meta font-mono text-muted">
                     <span className="font-semibold text-ink">{coursePct(continueTarget.course)}%</span>
                     <span>
-                      {t('dashboard.lessonsCount', { done: String(continueTarget.course.completed_lessons || 0), total: String(continueTarget.course.total_lessons) })}
+                      {t('dashboard.lessonsCount', {
+                        done: String(continueTarget.course.completed_lessons || 0),
+                        total: String(continueTarget.course.total_lessons)
+                      })}
                     </span>
                   </div>
-                  <ProgressBar
-                    value={coursePct(continueTarget.course)}
-                    label={t('dashboard.progressOf', { title: continueTarget.course.title })}
-                    className="w-full"
+                  <Progress
+                    value={resolveProgress(coursePct(continueTarget.course)).percent}
+                    aria-label={t('dashboard.progressOf', { title: continueTarget.course.title })}
+                    className="h-1.5 w-full"
                   />
                 </div>
               </div>
@@ -254,7 +267,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   }
                 >
                   <Play size={14} aria-hidden="true" />
-                  {continueTarget.savedSeconds && continueTarget.savedSeconds > 5 ? t('dashboard.resumeLesson') : t('dashboard.continueLesson')}
+                  {continueTarget.savedSeconds && continueTarget.savedSeconds > 5
+                    ? t('dashboard.resumeLesson')
+                    : t('dashboard.continueLesson')}
                 </Button>
                 <Button
                   variant="outline"
@@ -303,7 +318,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
             <Flame size={15} className="text-warning" aria-hidden="true" />
             <span className="text-meta text-muted">
-              {t('dashboard.activeStreak')}: <strong className="text-ink font-mono">{t('dashboard.streakDays', { n: kpis?.active_streak_days ?? 0 })}</strong>
+              {t('dashboard.activeStreak')}:{' '}
+              <strong className="text-ink font-mono">
+                {t('dashboard.streakDays', { n: kpis?.active_streak_days ?? 0 })}
+              </strong>
             </span>
           </div>
         </Panel>
@@ -318,11 +336,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             onSeeAll={() => onNavigate('library')}
             seeAllLabel={t('dashboard.seeAllLibrary')}
             limit={6}
-            emptyHint={
-              hasOnlyCompleted
-                ? t('dashboard.allDone')
-                : t('dashboard.emptyCoursesBooks')
-            }
+            emptyHint={hasOnlyCompleted ? t('dashboard.allDone') : t('dashboard.emptyCoursesBooks')}
           />
 
           {resourceEntries.length > 0 && (
@@ -385,7 +399,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
         <div className="border-l border-t border-line px-5 py-4 md:border-0">
           <p className="type-micro">{t('dashboard.activeStreak')}</p>
-          <p className="mt-1 text-xl font-mono font-semibold text-ink">{t('dashboard.streakDays', { n: kpis?.active_streak_days ?? 0 })}</p>
+          <p className="mt-1 text-xl font-mono font-semibold text-ink">
+            {t('dashboard.streakDays', { n: kpis?.active_streak_days ?? 0 })}
+          </p>
         </div>
       </div>
 
@@ -397,12 +413,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <h2 className="type-title text-ink">{t('dashboard.studyHistory')}</h2>
             </div>
             <p className="type-secondary mt-1">
-              {t('dashboard.chartDesc', { metric: chartMetric === 'minutes' ? t('dashboard.minutesStudied') : t('dashboard.itemsReviewed') })}
+              {t('dashboard.chartDesc', {
+                metric: chartMetric === 'minutes' ? t('dashboard.minutesStudied') : t('dashboard.itemsReviewed')
+              })}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-line bg-canvas p-0.5" role="group" aria-label={t('dashboard.metricLabel')}>
+            <div
+              className="flex items-center gap-1 rounded-lg border border-line bg-canvas p-0.5"
+              role="group"
+              aria-label={t('dashboard.metricLabel')}
+            >
               <button
                 type="button"
                 onClick={() => setChartMetric('minutes')}
@@ -427,12 +449,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
             <div className="flex items-center gap-1" role="group" aria-label={t('dashboard.rangeLabel')}>
               {(['7d', '30d', 'all'] as const).map((r) => (
-                <Chip
-                  key={r}
-                  active={timeRange === r}
-                  className="min-h-[44px]"
-                  onClick={() => setTimeRange(r)}
-                >
+                <Chip key={r} active={timeRange === r} className="min-h-[44px]" onClick={() => setTimeRange(r)}>
                   {r === '7d' ? t('dashboard.range7') : r === '30d' ? t('dashboard.range30') : t('dashboard.rangeAll')}
                 </Chip>
               ))}
@@ -450,7 +467,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div>
                 <div className="mb-3 flex items-center justify-between text-meta text-muted">
                   <span>
-                    {t('dashboard.periodTotal', { total: totalValue, unit: chartMetric === 'minutes' ? t('dashboard.minutes') : t('dashboard.reviews') })}
+                    {t('dashboard.periodTotal', {
+                      total: totalValue,
+                      unit: chartMetric === 'minutes' ? t('dashboard.minutes') : t('dashboard.reviews')
+                    })}
                   </span>
                   <span>{t('dashboard.dailyMax', { n: Math.max(...values, 0) })}</span>
                 </div>
@@ -458,7 +478,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <div className="flex h-44 items-end gap-1 sm:gap-2 overflow-x-auto pb-6 pt-2">
                   {activityPoints.map((point) => {
                     const val = chartMetric === 'minutes' ? point.minutes : point.reviews;
-                    const heightPct = maxValue > 0 ? Math.min(100, Math.max(val > 0 ? 8 : 2, Math.round((val / maxValue) * 100))) : 2;
+                    const heightPct =
+                      maxValue > 0 ? Math.min(100, Math.max(val > 0 ? 8 : 2, Math.round((val / maxValue) * 100))) : 2;
 
                     return (
                       <div
@@ -469,7 +490,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           className="pointer-events-none absolute bottom-full mb-2 hidden -translate-x-1/2 left-1/2 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1.5 text-micro shadow-overlay group-hover:block group-focus-within:block z-20"
                           role="tooltip"
                         >
-                          <p className="font-semibold text-ink">{point.label} ({point.date})</p>
+                          <p className="font-semibold text-ink">
+                            {point.label} ({point.date})
+                          </p>
                           <p className="text-accent">{t('dashboard.minStudy', { n: point.minutes })}</p>
                           <p className="text-muted">{t('dashboard.itemsReviewedN', { n: point.reviews })}</p>
                         </div>
@@ -542,17 +565,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </span>
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="type-item block truncate text-ink group-hover:text-accent">
-                        {course.title}
-                      </span>
+                      <span className="type-item block truncate text-ink group-hover:text-accent">{course.title}</span>
                       <span className="type-meta mt-0.5 block truncate">
-                        {course.instructor || course.category} · {t('dashboard.lessonsCount', { done: course.completed_lessons || 0, total: course.total_lessons })}
+                        {course.instructor || course.category} ·{' '}
+                        {t('dashboard.lessonsCount', {
+                          done: course.completed_lessons || 0,
+                          total: course.total_lessons
+                        })}
                       </span>
                     </span>
                     <span className="hidden w-32 shrink-0 sm:block">
-                      <ProgressBar
-                        value={coursePct(course)}
-                        label={t('dashboard.progressOf', { title: course.title })}
+                      <Progress
+                        value={resolveProgress(coursePct(course)).percent}
+                        aria-label={t('dashboard.progressOf', { title: course.title })}
+                        className="h-1.5"
                       />
                     </span>
                     <span className="text-meta font-mono font-semibold text-muted w-10 text-right">
@@ -571,20 +597,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="mt-8">
             <SectionHeading title={t('dashboard.recentActivity')} />
             {recentSessions.length === 0 ? (
-              <p className="type-secondary">
-                {t('dashboard.noSessions')}
-              </p>
+              <p className="type-secondary">{t('dashboard.noSessions')}</p>
             ) : (
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
                 {recentSessions.map((session) => (
                   <li key={session.id} className="flex items-center justify-between gap-3 px-4 py-3">
                     <div className="min-w-0">
                       <p className="type-item truncate text-ink">
-                        {describeStudySessionScope({
-                          scope: session.scope,
-                          resourceTitle: session.resource_title,
-                          lessonTitle: session.lesson_title
-                        }, effective)}
+                        {describeStudySessionScope(
+                          {
+                            scope: session.scope,
+                            resourceTitle: session.resource_title,
+                            lessonTitle: session.lesson_title
+                          },
+                          effective
+                        )}
                       </p>
                       {session.lesson_id && (
                         <div className="flex items-center gap-2">
@@ -664,10 +691,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <p className="type-item truncate text-ink">{book.title}</p>
                       <p className="type-meta truncate">{book.author || t('dashboard.authorUnknown')}</p>
                       <div className="mt-2 flex items-center gap-2">
-                        <ProgressBar
-                          value={book.reading_percentage || 0}
-                          label={t('dashboard.readingOf', { title: book.title })}
-                          className="flex-1"
+                        <Progress
+                          value={resolveProgress(book.reading_percentage || 0).percent}
+                          aria-label={t('dashboard.readingOf', { title: book.title })}
+                          className="h-1.5 flex-1"
                         />
                         <span className="text-meta font-mono font-semibold text-muted">
                           {book.reading_percentage || 0}%
@@ -685,9 +712,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           <div className="flex items-start gap-2 rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
             <History size={15} className="mt-0.5 shrink-0 text-faint" aria-hidden="true" />
-            <p className="type-meta">
-              {t('dashboard.localNote')}
-            </p>
+            <p className="type-meta">{t('dashboard.localNote')}</p>
           </div>
         </div>
       </div>
