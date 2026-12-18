@@ -34,7 +34,9 @@
 //! 3. `<cwd>/dist`
 //! 4. `<exe-dir>/../dist`, `<exe-dir>/dist`
 //! 5. `<resource-dir>/dist`, `<resource-dir>/_up_/dist` (bundled app:
-//!    Tauri copies `frontendDist` under the resource dir)
+//!    the dist arrives as a declared bundle resource —
+//!    `bundle.resources` in `tauri.conf.json`; `frontendDist` alone is
+//!    only embedded for the webview and never lands on disk)
 
 use std::fs;
 use std::path::{Path, PathBuf};
