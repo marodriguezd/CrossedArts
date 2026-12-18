@@ -13,7 +13,7 @@ import {
   Pencil,
   Save,
   Star,
-  ListChecks,
+  ListChecks
 } from 'lucide-react';
 import { dao } from '../../db/dao.ts';
 import { PracticeWorkValidationError } from '../../db/dao/practiceWork.ts';
@@ -33,7 +33,12 @@ import {
   summarizePracticeWork,
   validatePracticeWorkDraft
 } from '../../services/practiceWork.ts';
-import { Badge, Button, ProgressBar, cn } from '../ui/index.tsx';
+import { Badge, Button, cn, resolveProgress } from '../ui/index.tsx';
+import { Input } from '../ui/input.tsx';
+import { Label } from '../ui/label.tsx';
+import { Progress } from '../ui/progress.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Textarea } from '../ui/textarea.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { MessageBody } from '../ai/MarkdownMessage.ts';
 
@@ -46,8 +51,12 @@ interface PracticeWorkPanelProps {
   className?: string;
 }
 
-const INPUT_CLS =
-  'w-full min-w-0 rounded-lg border border-line bg-canvas px-3 py-2 text-meta text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
+/* The old INPUT_CLS metrics restored over shadcn Input/Textarea/Select (same
+   pattern as CourseCreationModal in pass 2 and GoalsView in pass 3). */
+const FIELD_CLS =
+  'h-auto rounded-lg border-line bg-canvas px-3 py-2 text-meta shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-meta dark:bg-canvas';
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-meta shadow-none dark:bg-canvas';
+const LABEL_CLS = 'type-micro text-micro text-muted';
 
 const STATUS_ICONS = {
   PLANNED: Circle,
@@ -105,12 +114,12 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
   }, [load]);
 
   const summary = summarizePracticeWork(items);
-  const openItem = useMemo(() => items.find(item => item.id === openId) ?? null, [items, openId]);
+  const openItem = useMemo(() => items.find((item) => item.id === openId) ?? null, [items, openId]);
 
   useEffect(() => {
     if (!openItem) return;
-    const ids = [openItem.resource_id, openItem.lesson_id, openItem.concept_id].filter(
-      (id): id is string => Boolean(id)
+    const ids = [openItem.resource_id, openItem.lesson_id, openItem.concept_id].filter((id): id is string =>
+      Boolean(id)
     );
     if (ids.length === 0) {
       setContextTitles(new Map());
@@ -119,7 +128,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
     let cancelled = false;
     dao
       .getNodeSummaries(ids)
-      .then(map => {
+      .then((map) => {
         if (!cancelled) setContextTitles(map);
       })
       .catch(() => {
@@ -138,7 +147,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
     }
     setOpenId(item.id);
     setWsContent(item.content || '');
-    setWsChecklist(item.checklist ? item.checklist.map(entry => ({ ...entry })) : []);
+    setWsChecklist(item.checklist ? item.checklist.map((entry) => ({ ...entry })) : []);
     setWsRating(typeof item.self_rating === 'number' ? item.self_rating : null);
     setWsPreview(false);
     setWsError(null);
@@ -177,9 +186,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
       onChanged?.();
     } catch (err) {
       console.warn('Failed to save practice work:', err);
-      setFormError(
-        err instanceof PracticeWorkValidationError ? err.message : t('practice.errSave')
-      );
+      setFormError(err instanceof PracticeWorkValidationError ? err.message : t('practice.errSave'));
     }
   };
 
@@ -194,7 +201,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
     }
   };
 
-/** Saves workspace Markdown content and self-rating. */
+  /** Saves workspace Markdown content and self-rating. */
   const handleSaveWorkspace = async () => {
     if (!openItem) return;
     const validation = validatePracticeWorkDraft(
@@ -226,11 +233,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
       await load();
       onChanged?.();
     } catch (err) {
-      setWsError(
-        err instanceof PracticeWorkValidationError
-          ? err.message
-          : 'No se pudo guardar en tu base local.'
-      );
+      setWsError(err instanceof PracticeWorkValidationError ? err.message : 'No se pudo guardar en tu base local.');
     }
   };
 
@@ -240,21 +243,15 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
     setWsChecklist(next);
     try {
       await dao.updatePracticeWork(openItem.id, { checklist: next });
-      setItems(current =>
-        current.map(item => (item.id === openItem.id ? { ...item, checklist: next } : item))
-      );
+      setItems((current) => current.map((item) => (item.id === openItem.id ? { ...item, checklist: next } : item)));
       onChanged?.();
     } catch (err) {
-      setWsError(
-        err instanceof PracticeWorkValidationError ? err.message : t('practice.errChecklist')
-      );
+      setWsError(err instanceof PracticeWorkValidationError ? err.message : t('practice.errChecklist'));
     }
   };
 
   const toggleCheckItem = (itemId: string) => {
-    persistChecklist(
-      wsChecklist.map(entry => (entry.id === itemId ? { ...entry, done: !entry.done } : entry))
-    );
+    persistChecklist(wsChecklist.map((entry) => (entry.id === itemId ? { ...entry, done: !entry.done } : entry)));
   };
 
   const addCheckItem = () => {
@@ -264,15 +261,12 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
       setWsError(`La lista no puede superar ${MAX_CHECKLIST_ITEMS} elementos.`);
       return;
     }
-    persistChecklist([
-      ...wsChecklist,
-      { id: nextChecklistItemId(wsChecklist, text), text, done: false }
-    ]);
+    persistChecklist([...wsChecklist, { id: nextChecklistItemId(wsChecklist, text), text, done: false }]);
     setNewCheckText('');
   };
 
   const removeCheckItem = (itemId: string) => {
-    persistChecklist(wsChecklist.filter(entry => entry.id !== itemId));
+    persistChecklist(wsChecklist.filter((entry) => entry.id !== itemId));
   };
 
   const handleConfirmDelete = async () => {
@@ -301,64 +295,93 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
           <ClipboardList size={16} className="text-accent" aria-hidden="true" />
           Espacio de trabajo práctico ({items.length})
         </h2>
-        <Button size="sm" variant="outline" onClick={() => { setFormError(null); setIsAdding(v => !v); }}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setFormError(null);
+            setIsAdding((v) => !v);
+          }}
+        >
           <Plus size={13} aria-hidden="true" /> Nuevo trabajo
         </Button>
       </div>
 
       {summary.total > 0 && (
         <div className="mb-4">
-          <ProgressBar
-            value={summary.completionPercent}
-            label={`Trabajo práctico terminado: ${summary.done} de ${summary.total}`}
+          <Progress
+            value={resolveProgress(summary.completionPercent).percent}
+            aria-label={`Trabajo práctico terminado: ${summary.done} de ${summary.total}`}
+            className="h-1.5"
           />
           <p className="type-meta mt-1.5">
-            {summary.done} terminado{summary.done === 1 ? '' : 's'} · {summary.inProgress} en marcha ·{' '}
-            {summary.planned} planificado{summary.planned === 1 ? '' : 's'}
+            {summary.done} terminado{summary.done === 1 ? '' : 's'} · {summary.inProgress} en marcha · {summary.planned}{' '}
+            planificado{summary.planned === 1 ? '' : 's'}
           </p>
         </div>
       )}
 
       {isAdding && (
         <div className="mb-4 space-y-2 rounded-lg border border-line bg-canvas p-3">
-          <label className="block">
-            <span className="type-micro text-muted">Título</span>
-            <input
+          <div>
+            <Label htmlFor="pw-new-title" className={LABEL_CLS}>
+              Título
+            </Label>
+            <Input
+              id="pw-new-title"
               type="text"
               value={draft.title}
-              onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}
+              onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
               placeholder="p. ej. Resolver la hoja de ejercicios 3"
-              className={INPUT_CLS}
+              className={FIELD_CLS}
               aria-label={t('practice.titleLabel')}
             />
-          </label>
-          <label className="block">
-            <span className="type-micro text-muted">Tipo</span>
-            <select
+          </div>
+          <div>
+            <Label htmlFor="pw-new-kind" className={LABEL_CLS}>
+              Tipo
+            </Label>
+            <Select
               value={draft.kind}
-              onChange={e => setDraft(d => ({ ...d, kind: e.target.value as PracticeWorkKind }))}
-              className={INPUT_CLS}
-              aria-label={t('practice.typeLabel')}
+              onValueChange={(value) => setDraft((d) => ({ ...d, kind: value as PracticeWorkKind }))}
             >
-              {PRACTICE_WORK_KINDS.map(kind => (
-                <option key={kind} value={kind}>{PRACTICE_WORK_KIND_LABELS[kind]}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="type-micro text-muted">Descripción (opcional)</span>
-            <textarea
+              <SelectTrigger id="pw-new-kind" className={SELECT_CLS} aria-label={t('practice.typeLabel')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRACTICE_WORK_KINDS.map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {PRACTICE_WORK_KIND_LABELS[kind]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="pw-new-description" className={LABEL_CLS}>
+              Descripción (opcional)
+            </Label>
+            <Textarea
+              id="pw-new-description"
               value={draft.description}
-              onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
+              onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
               rows={2}
-              className={INPUT_CLS}
+              className={`${FIELD_CLS} field-sizing-fixed min-h-0`}
               aria-label={t('practice.descriptionLabel')}
             />
-          </label>
-          {formError && <p className="text-meta text-error" role="alert">{formError}</p>}
+          </div>
+          {formError && (
+            <p className="text-meta text-error" role="alert">
+              {formError}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => setIsAdding(false)}>Cancelar</Button>
-            <Button size="sm" variant="solid" className="min-h-[44px]" onClick={handleAdd}>Guardar</Button>
+            <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => setIsAdding(false)}>
+              Cancelar
+            </Button>
+            <Button size="sm" variant="solid" className="min-h-[44px]" onClick={handleAdd}>
+              Guardar
+            </Button>
           </div>
         </div>
       )}
@@ -367,22 +390,19 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
         <p className="type-meta">Cargando trabajo práctico…</p>
       ) : items.length === 0 ? (
         <p className="type-meta">
-          Aún no hay trabajo práctico vinculado. Registra un ejercicio, un proyecto o un ensayo para
-          convertir el estudio en algo que puedas producir y revisar.
+          Aún no hay trabajo práctico vinculado. Registra un ejercicio, un proyecto o un ensayo para convertir el
+          estudio en algo que puedas producir y revisar.
         </p>
       ) : (
         <ul className="space-y-2">
-          {items.map(item => {
+          {items.map((item) => {
             const status = item.status in PRACTICE_WORK_STATUS_LABELS ? item.status : 'PLANNED';
             const StatusIcon = STATUS_ICONS[status];
             const itemChecklist = summarizeChecklist(item.checklist);
             const isOpen = openId === item.id;
 
             return (
-              <li
-                key={item.id}
-                className="rounded-lg border border-line bg-canvas"
-              >
+              <li key={item.id} className="rounded-lg border border-line bg-canvas">
                 <div className="flex flex-wrap items-start gap-3 p-2.5">
                   <StatusIcon
                     size={16}
@@ -393,7 +413,12 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className={cn('type-item break-words text-ink', status === 'DONE' && 'line-through decoration-faint')}>
+                    <p
+                      className={cn(
+                        'type-item break-words text-ink',
+                        status === 'DONE' && 'line-through decoration-faint'
+                      )}
+                    >
                       {item.title}
                     </p>
                     <p className="type-meta mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -406,13 +431,13 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                         <span className="text-faint">· autoevaluación {item.self_rating}/5</span>
                       )}
                       {itemChecklist.total > 0 && (
-                        <span className="text-faint">· {itemChecklist.done}/{itemChecklist.total} pasos</span>
+                        <span className="text-faint">
+                          · {itemChecklist.done}/{itemChecklist.total} pasos
+                        </span>
                       )}
                       {Boolean(item.content) && <span className="text-faint">· con contenido</span>}
                     </p>
-                    {item.description && (
-                      <p className="type-meta mt-1 break-words text-muted">{item.description}</p>
-                    )}
+                    {item.description && <p className="type-meta mt-1 break-words text-muted">{item.description}</p>}
                   </div>
                   <div className="flex flex-wrap items-center gap-1 sm:shrink-0">
                     <Button
@@ -424,7 +449,11 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                       aria-controls={`workspace-${item.id}`}
                       title={isOpen ? 'Cerrar el espacio de trabajo' : 'Abrir el espacio de trabajo'}
                     >
-                      {isOpen ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+                      {isOpen ? (
+                        <ChevronDown size={13} aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={13} aria-hidden="true" />
+                      )}
                       {isOpen ? 'Cerrar' : 'Trabajar'}
                     </Button>
                     <Button
@@ -487,7 +516,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                           if (links.length === 0) {
                             return <li className="type-meta text-muted">Sin vínculos de contexto.</li>;
                           }
-                          return links.map(link =>
+                          return links.map((link) =>
                             link.onClick ? (
                               <li key={link.key}>
                                 <button
@@ -507,7 +536,8 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                         })()}
                       </ul>
                       <p className="mt-2 text-micro text-faint">
-                        Tipo: {practiceWorkKindLabel(openItem.kind)} · Estado: {practiceWorkStatusLabel(openItem.status)}
+                        Tipo: {practiceWorkKindLabel(openItem.kind)} · Estado:{' '}
+                        {practiceWorkStatusLabel(openItem.status)}
                         {openItem.completed_at ? ` · Completado: ${openItem.completed_at.slice(0, 10)}` : ''}
                       </p>
                     </div>
@@ -516,10 +546,14 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                       <p className="type-micro text-muted">Lista de verificación</p>
                       {wsChecklist.length > 0 && (
                         <>
-                          <ProgressBar
-                            value={checklistSummary.percent}
-                            label={`Pasos completados: ${checklistSummary.done} de ${checklistSummary.total}`}
-                            tone={checklistSummary.done === checklistSummary.total ? 'success' : 'accent'}
+                          <Progress
+                            value={resolveProgress(checklistSummary.percent).percent}
+                            aria-label={`Pasos completados: ${checklistSummary.done} de ${checklistSummary.total}`}
+                            className={cn(
+                              'h-1.5',
+                              checklistSummary.done === checklistSummary.total &&
+                                '[&_[data-slot=progress-indicator]]:bg-success'
+                            )}
                           />
                           <p className="text-micro text-faint mt-1">
                             {checklistSummary.done}/{checklistSummary.total} pasos
@@ -527,7 +561,7 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                         </>
                       )}
                       <ul className="mt-2 space-y-1">
-                        {wsChecklist.map(entry => (
+                        {wsChecklist.map((entry) => (
                           <li key={entry.id} className="flex items-center gap-2">
                             <input
                               type="checkbox"
@@ -557,11 +591,11 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                         ))}
                       </ul>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <input
+                        <Input
                           type="text"
                           value={newCheckText}
-                          onChange={e => setNewCheckText(e.target.value)}
-                          onKeyDown={e => {
+                          onChange={(e) => setNewCheckText(e.target.value)}
+                          onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
                               addCheckItem();
@@ -569,9 +603,15 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                           }}
                           placeholder={t('practice.stepPlaceholder')}
                           aria-label={t('practice.stepLabel')}
-                          className={cn(INPUT_CLS, 'flex-1')}
+                          className={cn(FIELD_CLS, 'flex-1')}
                         />
-                        <Button size="sm" variant="outline" className="min-h-[44px]" onClick={addCheckItem} disabled={!newCheckText.trim()}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="min-h-[44px]"
+                          onClick={addCheckItem}
+                          disabled={!newCheckText.trim()}
+                        >
                           <Plus size={13} aria-hidden="true" /> Añadir
                         </Button>
                       </div>
@@ -579,13 +619,13 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
 
                     <div className="mb-3">
                       <div className="flex items-center justify-between gap-2">
-                        <label className="type-micro text-muted" htmlFor={`content-${item.id}`}>
+                        <Label className={LABEL_CLS} htmlFor={`content-${item.id}`}>
                           Contenido de trabajo (Markdown)
-                        </label>
+                        </Label>
                         <Button
                           size="sm"
                           variant="quiet"
-                          onClick={() => setWsPreview(value => !value)}
+                          onClick={() => setWsPreview((value) => !value)}
                           aria-pressed={wsPreview}
                         >
                           {wsPreview ? <Pencil size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />}
@@ -601,13 +641,13 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                           )}
                         </div>
                       ) : (
-                        <textarea
+                        <Textarea
                           id={`content-${item.id}`}
                           value={wsContent}
-                          onChange={e => setWsContent(e.target.value)}
+                          onChange={(e) => setWsContent(e.target.value)}
                           rows={7}
                           placeholder={t('practice.contentPlaceholder')}
-                          className={cn(INPUT_CLS, 'mt-1 font-mono text-meta')}
+                          className={cn(FIELD_CLS, 'mt-1 font-mono field-sizing-fixed')}
                         />
                       )}
                     </div>
@@ -621,19 +661,17 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                         role="group"
                         aria-labelledby={`rating-label-${item.id}`}
                       >
-                        {[1, 2, 3, 4, 5].map(value => (
+                        {[1, 2, 3, 4, 5].map((value) => (
                           <button
                             key={value}
                             type="button"
-                            onClick={() => setWsRating(current => (current === value ? null : value))}
+                            onClick={() => setWsRating((current) => (current === value ? null : value))}
                             aria-pressed={wsRating !== null && wsRating >= value}
                             aria-label={`Valorar con ${value} de 5`}
                             title={`${value} de 5`}
                             className={cn(
                               'flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1 transition',
-                              wsRating !== null && wsRating >= value
-                                ? 'text-warning'
-                                : 'text-faint hover:text-muted'
+                              wsRating !== null && wsRating >= value ? 'text-warning' : 'text-faint hover:text-muted'
                             )}
                           >
                             <Star
@@ -643,20 +681,27 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                             />
                           </button>
                         ))}
-                        {wsRating !== null && (
-                          <span className="ml-1 text-meta text-muted">{wsRating}/5</span>
-                        )}
+                        {wsRating !== null && <span className="ml-1 text-meta text-muted">{wsRating}/5</span>}
                       </div>
                     </div>
 
-                    {wsError && <p role="alert" className="mb-2 text-meta text-error">{wsError}</p>}
+                    {wsError && (
+                      <p role="alert" className="mb-2 text-meta text-error">
+                        {wsError}
+                      </p>
+                    )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
                       <p className="text-micro text-faint">
-                        Creado: {openItem.created_at?.slice(0, 10) || '-'} ·
-                        Actualizado: {openItem.updated_at?.slice(0, 10) || '-'}
+                        Creado: {openItem.created_at?.slice(0, 10) || '-'} · Actualizado:{' '}
+                        {openItem.updated_at?.slice(0, 10) || '-'}
                       </p>
-                      <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => void handleSaveWorkspace()}>
+                      <Button
+                        size="sm"
+                        variant="solid"
+                        className="min-h-[44px]"
+                        onClick={() => void handleSaveWorkspace()}
+                      >
                         <Save size={13} aria-hidden="true" /> Guardar
                       </Button>
                     </div>
