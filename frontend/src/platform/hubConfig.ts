@@ -1,6 +1,5 @@
-
 import type { CapacitorPlugins } from './capacitorPlugins.ts';
-import { HUB_TOKEN_STORAGE_KEY } from './hubAdapter.ts';
+import { HUB_TOKEN_STORAGE_KEY, defaultHubFetch } from './hubAdapter.ts';
 
 // La URL del hub vive en Capacitor Preferences (almacén nativo, no localStorage) y su
 // mera presencia es el interruptor de modo: configurada → CapacitorAdapter contra el hub;
@@ -20,9 +19,7 @@ export interface HubConfig {
 export function normalizeHubUrl(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
-  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
-    ? trimmed
-    : `http://${trimmed}`;
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed) ? trimmed : `http://${trimmed}`;
   let url: URL;
   try {
     url = new URL(withScheme);
@@ -62,7 +59,7 @@ export interface HubStatusProbe {
 export async function fetchHubStatus(
   baseUrl: string,
   token: string | null,
-  fetchFn: typeof fetch = globalThis.fetch
+  fetchFn: typeof fetch = defaultHubFetch
 ): Promise<HubStatusProbe> {
   let res: Response;
   try {
@@ -87,9 +84,7 @@ export async function fetchHubStatus(
 }
 
 export function readHubToken(
-  storage: Pick<Storage, 'getItem'> | null = typeof localStorage !== 'undefined'
-    ? localStorage
-    : null
+  storage: Pick<Storage, 'getItem'> | null = typeof localStorage !== 'undefined' ? localStorage : null
 ): string | null {
   if (!storage) return null;
   try {
@@ -100,13 +95,10 @@ export function readHubToken(
 }
 
 export function clearHubToken(
-  storage: Pick<Storage, 'removeItem'> | null = typeof localStorage !== 'undefined'
-    ? localStorage
-    : null
+  storage: Pick<Storage, 'removeItem'> | null = typeof localStorage !== 'undefined' ? localStorage : null
 ): void {
   if (!storage) return;
   try {
     storage.removeItem(HUB_TOKEN_STORAGE_KEY);
-  } catch {
-  }
+  } catch {}
 }
