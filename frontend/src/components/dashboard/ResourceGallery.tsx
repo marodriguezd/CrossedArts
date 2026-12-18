@@ -99,9 +99,7 @@ export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
                       {status && <Badge tone={status.tone}>{status.text}</Badge>}
                       {item.isDemo && <Badge tone="accent">{t('demo.badge')}</Badge>}
                     </span>
-                    <span className="type-item line-clamp-3 text-ink group-hover:text-accent">
-                      {item.title}
-                    </span>
+                    <span className="type-item line-clamp-3 text-ink group-hover:text-accent">{item.title}</span>
                     <span className="type-meta mt-auto truncate text-muted">{item.meta ?? item.kindLabel}</span>
                   </button>
                 </li>
@@ -142,9 +140,7 @@ export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
                   </span>
 
                   <span className="flex flex-1 flex-col gap-1.5 p-3">
-                    <span className="type-item line-clamp-2 text-ink group-hover:text-accent">
-                      {item.title}
-                    </span>
+                    <span className="type-item line-clamp-2 text-ink group-hover:text-accent">{item.title}</span>
                     <span className="type-meta truncate text-muted">
                       {item.kindLabel}
                       {item.category ? ` · ${item.category}` : ''}
@@ -161,9 +157,7 @@ export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
                       ) : (
                         <span className="flex items-center justify-between gap-2">
                           <span className="type-meta truncate text-faint">{item.meta ?? ''}</span>
-                          <span className="type-meta shrink-0 text-muted">
-                            {status ? status.text : 'Sin estado'}
-                          </span>
+                          <span className="type-meta shrink-0 text-muted">{status ? status.text : 'Sin estado'}</span>
                         </span>
                       )}
                     </span>
