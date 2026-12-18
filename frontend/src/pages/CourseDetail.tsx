@@ -28,7 +28,11 @@ import { describeDestructiveAction, filterCourseLessons } from '../services/doma
 import { deriveStagesFromModules } from '../services/mountainPath.ts';
 import { MountainProgress } from '../components/dashboard/MountainProgress.tsx';
 import { LessonWorkspace } from '../components/lesson/LessonWorkspace.tsx';
-import { Button, Badge, InlineStatus, ProgressBar, EmptyState, SearchInput, cn } from '../components/ui/index.tsx';
+import { Button, Badge, InlineStatus, EmptyState, SearchInput, cn, resolveProgress } from '../components/ui/index.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Progress } from '../components/ui/progress.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
 
 interface CourseDetailProps {
   course: Course;
@@ -59,7 +63,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
   const findLesson = (lessonId?: string | null): Lesson | null => {
     if (!lessonId) return null;
     for (const mod of course.modules || []) {
-      const found = mod.lessons?.find(l => l.id === lessonId);
+      const found = mod.lessons?.find((l) => l.id === lessonId);
       if (found) return found;
     }
     return null;
@@ -67,7 +71,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
 
   const findModuleTitle = (lessonId: string): string => {
     for (const mod of course.modules || []) {
-      if (mod.lessons?.some(l => l.id === lessonId)) return mod.title;
+      if (mod.lessons?.some((l) => l.id === lessonId)) return mod.title;
     }
     return '';
   };
@@ -76,8 +80,18 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     findLesson(initialLessonId) || course.modules?.[0]?.lessons?.[0] || null
   );
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [pendingConfirm, setPendingConfirm] = useState<{ action: 'delete-course' | 'delete-module' | 'delete-lesson'; targetId: string; label: string; impact?: { flashcards: number } } | null>(null);
-  const [nextLesson, setNextLesson] = useState<{ id: string; title: string; moduleTitle: string; allCompleted: boolean } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    action: 'delete-course' | 'delete-module' | 'delete-lesson';
+    targetId: string;
+    label: string;
+    impact?: { flashcards: number };
+  } | null>(null);
+  const [nextLesson, setNextLesson] = useState<{
+    id: string;
+    title: string;
+    moduleTitle: string;
+    allCompleted: boolean;
+  } | null>(null);
 
   // Lightweight organization forms
   const [newModuleTitle, setNewModuleTitle] = useState('');
@@ -95,9 +109,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
 
   useEffect(() => {
     if (selectedLesson) {
-      const refreshed = course.modules
-        ?.flatMap(m => m.lessons || [])
-        .find(l => l.id === selectedLesson.id);
+      const refreshed = course.modules?.flatMap((m) => m.lessons || []).find((l) => l.id === selectedLesson.id);
       if (refreshed) {
         setSelectedLesson(refreshed);
       } else {
@@ -111,7 +123,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
       await dao.toggleLessonCompleted(lessonId, completed);
       onRefresh();
       if (selectedLesson && selectedLesson.id === lessonId) {
-        setSelectedLesson(prev => prev ? { ...prev, is_completed: completed } : null);
+        setSelectedLesson((prev) => (prev ? { ...prev, is_completed: completed } : null));
       }
       setFeedbackMsg({
         type: 'success',
@@ -144,7 +156,12 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     try {
       const next = await dao.getNextLessonForCourse(course.id);
       if (next) {
-        setNextLesson({ id: next.lesson.id, title: next.lesson.title, moduleTitle: next.moduleTitle, allCompleted: next.allCompleted });
+        setNextLesson({
+          id: next.lesson.id,
+          title: next.lesson.title,
+          moduleTitle: next.moduleTitle,
+          allCompleted: next.allCompleted
+        });
       } else {
         setNextLesson(null);
       }
@@ -185,7 +202,16 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     setNewLessonTitle('');
     setFeedbackMsg({ type: 'success', text: t('courseDetail.lessonCreated') });
     onRefresh();
-    if (res.id) setSelectedLesson({ id: res.id, module_id: newLessonModuleId, title: newLessonTitle.trim(), order_index: 0, duration_minutes: 0, lesson_type: 'VIDEO', is_completed: false });
+    if (res.id)
+      setSelectedLesson({
+        id: res.id,
+        module_id: newLessonModuleId,
+        title: newLessonTitle.trim(),
+        order_index: 0,
+        duration_minutes: 0,
+        lesson_type: 'VIDEO',
+        is_completed: false
+      });
   };
 
   const handleMoveLesson = async (lessonId: string, direction: 'up' | 'down') => {
@@ -212,7 +238,12 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     // exact number of flashcards (with their SM-2 progress) that deleting
     // the course destroys.
     const impact = await dao.getCourseDeletionImpact(course.id);
-    setPendingConfirm({ action: 'delete-course', targetId: course.id, label: course.title, impact: { flashcards: impact.flashcards } });
+    setPendingConfirm({
+      action: 'delete-course',
+      targetId: course.id,
+      label: course.title,
+      impact: { flashcards: impact.flashcards }
+    });
   };
 
   const executePendingConfirm = async () => {
@@ -230,14 +261,14 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
     onRefresh();
   };
 
-  const INPUT_CLS = 'rounded-lg border border-line bg-canvas px-2.5 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
+  const FIELD_CLS =
+    'h-auto rounded-lg border-line bg-canvas px-2.5 py-2 text-body shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas';
 
   // Course-scoped "Mountain": the SAME view as the dashboard, but with the real
   // modules as milestones. If the course has no modules with lessons, [] is
   // returned and the view keeps its generic milestones instead of inventing stages.
   const courseStages = deriveStagesFromModules(course.modules || []);
-  const coursePercentValue =
-    course.total_lessons ? ((course.completed_lessons || 0) / course.total_lessons) * 100 : 0;
+  const coursePercentValue = course.total_lessons ? ((course.completed_lessons || 0) / course.total_lessons) * 100 : 0;
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -268,25 +299,45 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                 </span>
               )}
             </div>
-            <ProgressBar
-              value={course.total_lessons ? ((course.completed_lessons || 0) / course.total_lessons) * 100 : 0}
-              label={`Progreso del curso ${course.title}`}
-              className="mt-3 max-w-xs"
+            <Progress
+              value={resolveProgress(coursePercentValue).percent}
+              aria-label={`Progreso del curso ${course.title}`}
+              className="mt-3 h-1.5 max-w-xs"
             />
           </div>
 
           {/* Study actions reusing the existing flow */}
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
-            <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => onStudyResource?.(course.id, 'mixed')}>
+            <Button
+              size="sm"
+              variant="solid"
+              className="min-h-[44px]"
+              onClick={() => onStudyResource?.(course.id, 'mixed')}
+            >
               <Play size={13} aria-hidden="true" /> Estudiar
             </Button>
-            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource?.(course.id, 'flashcards')}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-[44px]"
+              onClick={() => onStudyResource?.(course.id, 'flashcards')}
+            >
               <Brain size={13} aria-hidden="true" /> Repasar
             </Button>
-            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onStudyResource?.(course.id, 'practice')}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-[44px]"
+              onClick={() => onStudyResource?.(course.id, 'practice')}
+            >
               <ListChecks size={13} aria-hidden="true" /> Practicar
             </Button>
-            <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => onExplainResource?.(course.id, course.title)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-[44px]"
+              onClick={() => onExplainResource?.(course.id, course.title)}
+            >
               <Sparkles size={13} aria-hidden="true" /> Explicar
             </Button>
             <Button
@@ -309,9 +360,16 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
             <p className="type-item text-ink">
               {nextLesson.allCompleted ? t('courseDetail.courseDone') : t('courseDetail.continue')}
             </p>
-            <p className="type-meta mt-0.5 truncate">{nextLesson.moduleTitle} › {nextLesson.title}</p>
+            <p className="type-meta mt-0.5 truncate">
+              {nextLesson.moduleTitle} › {nextLesson.title}
+            </p>
           </div>
-          <Button size="sm" variant="solid" className="min-h-[44px] w-full sm:w-auto" onClick={() => handleSelectLesson(nextLesson.id)}>
+          <Button
+            size="sm"
+            variant="solid"
+            className="min-h-[44px] w-full sm:w-auto"
+            onClick={() => handleSelectLesson(nextLesson.id)}
+          >
             <ArrowRight size={13} aria-hidden="true" /> Continuar
           </Button>
         </div>
@@ -319,7 +377,11 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
 
       {feedbackMsg && (
         <InlineStatus tone={feedbackMsg.type === 'success' ? 'success' : 'error'}>
-          {feedbackMsg.type === 'success' ? <CheckCircle size={14} className="shrink-0" aria-hidden="true" /> : <AlertCircle size={14} className="shrink-0" aria-hidden="true" />}
+          {feedbackMsg.type === 'success' ? (
+            <CheckCircle size={14} className="shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+          )}
           <span>{feedbackMsg.text}</span>
         </InlineStatus>
       )}
@@ -351,7 +413,9 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
               />
               {lessonQuery.trim() && (
                 <div className="flex items-center justify-between px-1 text-meta text-muted">
-                  <span>Coincidencias: <strong className="text-ink">{totalMatchingLessons}</strong></span>
+                  <span>
+                    Coincidencias: <strong className="text-ink">{totalMatchingLessons}</strong>
+                  </span>
                   <button
                     type="button"
                     onClick={() => setLessonQuery('')}
@@ -364,15 +428,17 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <label htmlFor="new-module-title" className="sr-only">Título del nuevo módulo</label>
-              <input
+              <Label htmlFor="new-module-title" className="sr-only">
+                Título del nuevo módulo
+              </Label>
+              <Input
                 id="new-module-title"
                 type="text"
                 value={newModuleTitle}
-                onChange={e => setNewModuleTitle(e.target.value)}
+                onChange={(e) => setNewModuleTitle(e.target.value)}
                 placeholder={t('courseDetail.newModulePlaceholder')}
                 aria-label={t('courseDetail.newModuleTitleLabel')}
-                className={cn(INPUT_CLS, 'min-w-0 flex-1')}
+                className={cn(FIELD_CLS, 'min-w-0 flex-1')}
               />
               <button
                 onClick={handleCreateModule}
@@ -387,9 +453,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
 
             {filteredModules.length === 0 ? (
               <p className="type-meta px-1 text-muted">
-                {course.modules?.length === 0
-                  ? t('courseDetail.noModules')
-                  : t('courseDetail.noLessonMatches')}
+                {course.modules?.length === 0 ? t('courseDetail.noModules') : t('courseDetail.noLessonMatches')}
               </p>
             ) : (
               filteredModules.map((mod) => (
@@ -399,7 +463,7 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                       <h4 className="text-meta font-semibold text-ink truncate">{mod.title}</h4>
                       {mod.lessons && mod.lessons.length > 0 && (
                         <span className="text-micro font-medium text-muted">
-                          ({mod.lessons.filter(l => l.is_completed).length}/{mod.lessons.length})
+                          ({mod.lessons.filter((l) => l.is_completed).length}/{mod.lessons.length})
                         </span>
                       )}
                     </div>
@@ -407,16 +471,16 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                       {mod.lessons && mod.lessons.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => handleToggleModuleLessons(mod.id, !mod.lessons?.every(l => l.is_completed))}
+                          onClick={() => handleToggleModuleLessons(mod.id, !mod.lessons?.every((l) => l.is_completed))}
                           className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint hover:text-accent text-micro transition-colors cursor-pointer"
                           title={
-                            mod.lessons.every(l => l.is_completed)
+                            mod.lessons.every((l) => l.is_completed)
                               ? t('courseDetail.markModulePending')
                               : t('courseDetail.markModuleDone')
                           }
-                          aria-label={`Marcar todas las lecciones del módulo ${mod.title} como ${mod.lessons.every(l => l.is_completed) ? 'pendientes' : 'completadas'}`}
+                          aria-label={`Marcar todas las lecciones del módulo ${mod.title} como ${mod.lessons.every((l) => l.is_completed) ? 'pendientes' : 'completadas'}`}
                         >
-                          {mod.lessons.every(l => l.is_completed) ? (
+                          {mod.lessons.every((l) => l.is_completed) ? (
                             <CheckCircle size={13} className="text-success" aria-hidden="true" />
                           ) : (
                             <Check size={13} aria-hidden="true" />
@@ -433,114 +497,125 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                       </button>
                     </div>
                   </div>
-                <div className="space-y-1">
-                  {mod.lessons?.map((les) => {
-                    const isSelected = selectedLesson?.id === les.id;
-                    return (
-                      // Lesson row: NON-interactive container with independent
-                      // controls (select, complete, move, delete). Nesting
-                      // interactive controls is invalid HTML and breaks focus,
-                      // keyboard, and screen readers.
-                      <div
-                        key={les.id}
-                        aria-current={isSelected ? 'true' : undefined}
-                        className={cn(
-                          'group flex w-full items-center justify-between rounded-lg border p-2.5 text-left text-meta transition-colors duration-fast',
-                          isSelected
-                            ? 'border-accent/40 bg-accent-soft font-semibold text-ink'
-                            : 'border-transparent text-muted hover:bg-canvas'
-                        )}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleToggleLessonCompletion(les.id, !les.is_completed);
-                            }}
-                            aria-pressed={les.is_completed}
-                            aria-label={les.is_completed ? `Lección «${les.title}» completada. Marcar como pendiente` : `Marcar lección «${les.title}» como completada`}
-                            title={les.is_completed ? 'Marcar como pendiente' : 'Marcar como completada'}
-                            className="rounded p-1.5 text-faint hover:text-success transition-colors cursor-pointer"
-                          >
-                            {les.is_completed ? (
-                              <CheckCircle size={15} className="shrink-0 text-success" aria-hidden="true" />
-                            ) : (
-                              <Circle size={15} className="shrink-0 text-faint hover:text-success" aria-hidden="true" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSelectLesson(les.id)}
-                            className="truncate rounded text-left hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-                            title={`Abrir la lección ${les.title}`}
-                          >
-                            {les.title}
-                          </button>
-                        </span>
-                        <span className="ml-2 flex shrink-0 items-center gap-1">
-                          <span className="text-micro">{les.duration_minutes}m</span>
-                          <button
-                            type="button"
-                            onClick={() => handleMoveLesson(les.id, 'up')}
-                            className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-accent focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
-                            title="Mover arriba"
-                            aria-label={`Mover la lección ${les.title} hacia arriba`}
-                          >
-                            <ArrowUp size={11} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMoveLesson(les.id, 'down')}
-                            className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-accent focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
-                            title="Mover abajo"
-                            aria-label={`Mover la lección ${les.title} hacia abajo`}
-                          >
-                            <ArrowDown size={11} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLesson(les.id, les.title)}
-                            className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-error focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
-                            title={t('courseDetail.deleteLesson')}
-                            aria-label={`Eliminar lección ${les.title}`}
-                          >
-                            <Trash2 size={11} aria-hidden="true" />
-                          </button>
-                        </span>
-                      </div>
-                    );
-                  })}
+                  <div className="space-y-1">
+                    {mod.lessons?.map((les) => {
+                      const isSelected = selectedLesson?.id === les.id;
+                      return (
+                        // Lesson row: NON-interactive container with independent
+                        // controls (select, complete, move, delete). Nesting
+                        // interactive controls is invalid HTML and breaks focus,
+                        // keyboard, and screen readers.
+                        <div
+                          key={les.id}
+                          aria-current={isSelected ? 'true' : undefined}
+                          className={cn(
+                            'group flex w-full items-center justify-between rounded-lg border p-2.5 text-left text-meta transition-colors duration-fast',
+                            isSelected
+                              ? 'border-accent/40 bg-accent-soft font-semibold text-ink'
+                              : 'border-transparent text-muted hover:bg-canvas'
+                          )}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            {/* prettier-ignore */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleToggleLessonCompletion(les.id, !les.is_completed);
+                              }}
+                              aria-pressed={les.is_completed}
+                              aria-label={les.is_completed ? `Lección «${les.title}» completada. Marcar como pendiente` : `Marcar lección «${les.title}» como completada`}
+                              title={les.is_completed ? 'Marcar como pendiente' : 'Marcar como completada'}
+                              className="rounded p-1.5 text-faint hover:text-success transition-colors cursor-pointer"
+                            >
+                              {les.is_completed ? (
+                                <CheckCircle size={15} className="shrink-0 text-success" aria-hidden="true" />
+                              ) : (
+                                <Circle size={15} className="shrink-0 text-faint hover:text-success" aria-hidden="true" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectLesson(les.id)}
+                              className="truncate rounded text-left hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                              title={`Abrir la lección ${les.title}`}
+                            >
+                              {les.title}
+                            </button>
+                          </span>
+                          <span className="ml-2 flex shrink-0 items-center gap-1">
+                            <span className="text-micro">{les.duration_minutes}m</span>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveLesson(les.id, 'up')}
+                              className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-accent focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
+                              title="Mover arriba"
+                              aria-label={`Mover la lección ${les.title} hacia arriba`}
+                            >
+                              <ArrowUp size={11} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveLesson(les.id, 'down')}
+                              className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-accent focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
+                              title="Mover abajo"
+                              aria-label={`Mover la lección ${les.title} hacia abajo`}
+                            >
+                              <ArrowDown size={11} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLesson(les.id, les.title)}
+                              className="flex min-h-[32px] min-w-[32px] items-center justify-center p-1.5 text-faint opacity-100 transition hover:text-error focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
+                              title={t('courseDetail.deleteLesson')}
+                              aria-label={`Eliminar lección ${les.title}`}
+                            >
+                              <Trash2 size={11} aria-hidden="true" />
+                            </button>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )))}
+              ))
+            )}
 
             {(course.modules || []).length > 0 && (
               <div className="space-y-2 border-t border-line pt-3">
                 <span className="type-micro flex items-center gap-1">
                   <Layers size={11} aria-hidden="true" /> Nueva lección
                 </span>
-                <label htmlFor="new-lesson-module" className="sr-only">Módulo de la nueva lección</label>
-                <select
-                  id="new-lesson-module"
-                  value={newLessonModuleId}
-                  onChange={e => setNewLessonModuleId(e.target.value)}
-                  aria-label={t('courseDetail.newLessonModuleLabel')}
-                  className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-meta text-ink focus:border-accent/50 focus:outline-none"
-                >
-                  {(course.modules || []).map(m => (
-                    <option key={m.id} value={m.id}>{m.title}</option>
-                  ))}
-                </select>
+                <Label htmlFor="new-lesson-module" className="sr-only">
+                  Módulo de la nueva lección
+                </Label>
+                <Select value={newLessonModuleId} onValueChange={setNewLessonModuleId}>
+                  <SelectTrigger
+                    id="new-lesson-module"
+                    aria-label={t('courseDetail.newLessonModuleLabel')}
+                    className="w-full rounded-lg border-line bg-canvas text-meta shadow-none dark:bg-canvas"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(course.modules || []).map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="new-lesson-title" className="sr-only">Título de la nueva lección</label>
-                  <input
+                  <Label htmlFor="new-lesson-title" className="sr-only">
+                    Título de la nueva lección
+                  </Label>
+                  <Input
                     id="new-lesson-title"
                     type="text"
                     value={newLessonTitle}
-                    onChange={e => setNewLessonTitle(e.target.value)}
+                    onChange={(e) => setNewLessonTitle(e.target.value)}
                     placeholder={t('courseDetail.lessonTitlePlaceholder')}
                     aria-label={t('courseDetail.newLessonTitleLabel')}
-                    className={cn(INPUT_CLS, 'min-w-0 flex-1')}
+                    className={cn(FIELD_CLS, 'min-w-0 flex-1')}
                   />
                   <button
                     onClick={handleCreateLesson}
@@ -571,9 +646,9 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
               onStudyLesson={(id, mode) => onStudyLesson?.(id, mode)}
               onStudyResource={(rid, mode) => onStudyResource?.(rid, mode)}
               onExplainResource={(rid, label, lid) => onExplainResource?.(rid, label, lid)}
-              onOpenNote={id => onOpenNote?.(id)}
-              onOpenResource={id => onOpenResource?.(id)}
-              onOpenConcept={id => onOpenConcept?.(id)}
+              onOpenNote={(id) => onOpenNote?.(id)}
+              onOpenResource={(id) => onOpenResource?.(id)}
+              onOpenConcept={(id) => onOpenConcept?.(id)}
             />
           ) : (
             <EmptyState
@@ -588,9 +663,24 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
       {/* Accessible confirmation for destructive actions (replaces the native dialog) */}
       <ConfirmDialog
         isOpen={!!pendingConfirm}
-        title={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact).title : ''}
-        consequence={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact).consequence : ''}
-        confirmLabel={pendingConfirm ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact).confirmLabel : 'Eliminar'}
+        title={
+          pendingConfirm
+            ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact)
+                .title
+            : ''
+        }
+        consequence={
+          pendingConfirm
+            ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact)
+                .consequence
+            : ''
+        }
+        confirmLabel={
+          pendingConfirm
+            ? describeDestructiveAction(pendingConfirm.action, pendingConfirm.label, effective, pendingConfirm.impact)
+                .confirmLabel
+            : 'Eliminar'
+        }
         onCancel={() => setPendingConfirm(null)}
         onConfirm={executePendingConfirm}
       />
