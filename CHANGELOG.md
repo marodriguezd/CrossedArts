@@ -5,6 +5,24 @@ All notable changes to CrossedArts will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-18
+
+### Added
+- **New App Icon**: The CrossedArts icon — an open book in cream with the iris X over the spine, on indigo — now ships on every platform: favicon and PWA icons on the web, the full Tauri desktop set, Android adaptive and monochrome icons, and the iOS app icon, all generated from hand-drawn SVG masters by `scripts/generate-icons.mjs`.
+
+### Changed
+- **Interface Rebuilt on shadcn and Radix**: Every view with a real correspondence now runs on shadcn components over Radix primitives, themed through the house semantic tokens: Library and the course/resource detail pages, Dashboard, Today, Goals, Analytics, the review centre, study sessions and the practice panel, Notes, the knowledge graph, the lesson workspace, Settings, the AI drawer and the hub surfaces. Behaviour, wording and data are unchanged. The hand-rolled `ModalShell` and `ProgressBar` are retired, and dialogs, the navigation drawer, selects and form controls gained Radix focus trapping and focus return.
+- **Tailwind CSS v4, CSS-First**: The design tokens live in `@theme` in `src/index.css` with their values unchanged; the v3 JavaScript config and the PostCSS setup are gone.
+- **Latest Stable Stack**: Vite 8.4, React 19.3, TypeScript 7, Capacitor 9.2, sql.js 1.17 (JavaScript glue and the vendored WebAssembly binary upgraded together), pdfjs-dist 6.5 and oxlint 1.98, in the frontend and in every workflow.
+
+### Fixed
+- **Secondary Text Restored**: A token collision introduced with the new foundation made Tailwind resolve the house size class `text-secondary` as a colour, so navigation labels, the study timer and several buttons rendered oversized in a pale tint. The unused colour token is removed, the size intent renders as designed, and a guardrail test now fails if a house class name ever collides with a token-generated utility again.
+- **Progress Bars Announce Their Value**: The shared catalog `Progress` component did not forward its value to the Radix root, so every migrated bar reported itself as indeterminate to assistive technology. It forwards the value now, and the review session bar announces its counts ("Item N of M") through `aria-valuetext` instead of a percentage.
+- **Graph Dialog Focus Return**: Closing the knowledge graph's connection dialog left focus on the document body; focus now returns to the control that opened it.
+
+### Security
+- **Content Security Policy Adopted**: One minimal CSP, identical in the web build's meta tag and in the Tauri configuration, justified directive by directive and pinned by tests. Its only remote origin beyond the AI provider endpoints is `https://raw.githubusercontent.com`, in `connect-src` alone, where WebLLM fetches its model-library WebAssembly.
+
 ## [0.9.3] - 2026-12-11
 
 ### Added
