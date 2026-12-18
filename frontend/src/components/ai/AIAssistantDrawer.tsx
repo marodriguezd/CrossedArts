@@ -2,12 +2,27 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { translateKey } from '../../i18n/dictionaries.ts';
 import type { LanguageCode } from '../../i18n/languages.ts';
-import { X, Send, Bot, Sparkles, User, RefreshCw, Cpu, Database, AlertCircle, ArrowUpRight, Settings } from 'lucide-react';
+import {
+  X,
+  Send,
+  Bot,
+  Sparkles,
+  User,
+  RefreshCw,
+  Cpu,
+  Database,
+  AlertCircle,
+  ArrowUpRight,
+  Settings
+} from 'lucide-react';
 import { aiService, AIChatMessage, AssistantResponse, type AISettings, type AIProvider } from '../../ai/aiService.ts';
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
 import type { RagSourceCitation } from '../../lib/localRag/contextBuilder.ts';
 import { localLlmEngine } from '../../lib/localLlm/engine.ts';
-import { cn, Button, ProgressBar } from '../ui/index.tsx';
+import { cn, Button, resolveProgress } from '../ui/index.tsx';
+import { Progress } from '../ui/progress.tsx';
+import { Input } from '../ui/input.tsx';
+import { Dialog, DialogContent } from '../ui/dialog.tsx';
 import { MessageBody, SourceTitle } from './MarkdownMessage.ts';
 import { localAiRuntime, type LocalAiStatus } from '../../services/localAiRuntime.ts';
 import { detectWebGPUCapability, type WebGPUCapabilityReport } from '../../lib/localLlm/capabilities.ts';
@@ -57,9 +72,8 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   onOpenSettings
 }) => {
   const { t, effective } = useLanguage();
-  const retrievalScope = (activeResourceId || activeLessonId)
-    ? { resourceId: activeResourceId, lessonId: activeLessonId }
-    : undefined;
+  const retrievalScope =
+    activeResourceId || activeLessonId ? { resourceId: activeResourceId, lessonId: activeLessonId } : undefined;
   const [messages, setMessages] = useState<MessageItem[]>([
     {
       role: 'assistant',
@@ -119,24 +133,20 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   }, [isOpen, handleClose]);
 
   // The first-download consent dialog registers as 'confirm-dialog' (z-[60]) so Escape
-  // dismisses consent first without closing the conversation underneath.
+  // dismisses consent first without closing the conversation underneath. The dialog
+  // itself is the shadcn Dialog (see the render below): it owns the Escape key with
+  // the same topmost guard, so this effect only registers the overlay and remembers
+  // where focus must return to.
   const isConsentModalOpen =
-    isOpen &&
-    currentSettings.provider === 'local' &&
-    runtimeStatus.stage === 'consent-required' &&
-    !consentDismissed;
+    isOpen && currentSettings.provider === 'local' && runtimeStatus.stage === 'consent-required' && !consentDismissed;
+  const consentPreviouslyFocused = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!isConsentModalOpen) return;
+    consentPreviouslyFocused.current = (
+      typeof document !== 'undefined' ? document.activeElement : null
+    ) as HTMLElement | null;
     pushOverlay('confirm-dialog');
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopOverlay('confirm-dialog')) {
-        e.preventDefault();
-        setConsentDismissed(true);
-      }
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('keydown', onKey);
       removeOverlay('confirm-dialog');
     };
   }, [isConsentModalOpen]);
@@ -157,12 +167,10 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   const isLocalServer = currentSettings.provider === 'ollama';
 
   const isLocalProvider = currentSettings.provider === 'local';
-  const preparingLocal =
-    isLocalProvider && ['preparing', 'downloading', 'compiling'].includes(runtimeStatus.stage);
+  const preparingLocal = isLocalProvider && ['preparing', 'downloading', 'compiling'].includes(runtimeStatus.stage);
   const needsConsent = isLocalProvider && runtimeStatus.stage === 'consent-required';
   const localUnavailable = isLocalProvider && runtimeStatus.stage === 'unsupported';
   const sendBlocked = needsConsent;
-
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,7 +184,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
     // CONTEXT BUDGET: the local window is 2k-4k tokens; the whole conversation silently
     // overflowed it, so the oldest turns are dropped here and the UI says so.
-    let outgoing = newHistory.map(m => ({ role: m.role, content: m.content }));
+    let outgoing = newHistory.map((m) => ({ role: m.role, content: m.content }));
     if (isLocalProvider) {
       const fitted = trimChatHistory(
         outgoing,
@@ -275,14 +283,13 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
               <h3 className="type-section text-ink">Tutor pedagógico</h3>
               {currentSettings.provider === 'local' ? (
                 <span className="flex items-center gap-1 rounded-full border border-success/30 bg-success-soft px-1.5 py-0.5 text-micro font-semibold text-success">
-                  <Cpu size={10} aria-hidden="true" /> {
-                    localLlmEngine.getLoadedModelId()?.includes('onnx') ||
-                    localLlmEngine.getLoadedModelId()?.includes('SmolLM2-360M') ||
-                    currentSettings.localModelId?.includes('onnx') ||
-                    currentSettings.localModelId?.includes('SmolLM2-360M')
-                      ? 'On-Device CPU (WASM)'
-                      : 'On-Device WebLLM'
-                  }
+                  <Cpu size={10} aria-hidden="true" />{' '}
+                  {localLlmEngine.getLoadedModelId()?.includes('onnx') ||
+                  localLlmEngine.getLoadedModelId()?.includes('SmolLM2-360M') ||
+                  currentSettings.localModelId?.includes('onnx') ||
+                  currentSettings.localModelId?.includes('SmolLM2-360M')
+                    ? 'On-Device CPU (WASM)'
+                    : 'On-Device WebLLM'}
                 </span>
               ) : currentSettings.provider === 'demo' ? (
                 <span className="rounded-full border border-line bg-canvas px-1.5 py-0.5 text-micro font-semibold text-muted">
@@ -376,10 +383,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {messages.map((m, idx) => (
-          <div
-            key={idx}
-            className={cn('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}
-          >
+          <div key={idx} className={cn('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
             <div className={cn('flex max-w-[90%] gap-2.5', m.role === 'user' ? 'justify-end' : 'justify-start')}>
               {m.role === 'assistant' && (
                 <div className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
@@ -425,15 +429,15 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                     </span>
                     {m.citations.length === 0 ? (
                       <p className="text-muted">
-                        Esta respuesta no se apoyó en material recuperado de tu biblioteca: no hay
-                        fuentes que citar.
+                        Esta respuesta no se apoyó en material recuperado de tu biblioteca: no hay fuentes que citar.
                       </p>
                     ) : (
                       <ul className="space-y-1">
-                        {m.citations.map(citation => {
-                          const breadcrumb = citation.path && citation.path.length > 0
-                            ? citation.path.join(' › ')
-                            : citationTypeLabel(citation.sourceType, effective);
+                        {m.citations.map((citation) => {
+                          const breadcrumb =
+                            citation.path && citation.path.length > 0
+                              ? citation.path.join(' › ')
+                              : citationTypeLabel(citation.sourceType, effective);
                           const canNavigate = Boolean(citation.navigate) && Boolean(onOpenCitation);
                           return (
                             <li key={citation.key} className="flex flex-col gap-0.5">
@@ -527,10 +531,10 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
             )}
           </div>
           {runtimeStatus.stage === 'downloading' && (
-            <ProgressBar
-              className="mt-1.5"
-              value={runtimeStatus.progress}
-              label={t('ai.localPrepProgress')}
+            <Progress
+              value={resolveProgress(runtimeStatus.progress).percent}
+              aria-label={t('ai.localPrepProgress')}
+              className="mt-1.5 h-1.5"
             />
           )}
           {localUnavailable && runtimeStatus.errorAction && (
@@ -539,17 +543,48 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </div>
       )}
 
-      {needsConsent && !consentDismissed && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/20 px-4 backdrop-blur-[2px]"
-          role="presentation"
+      {isConsentModalOpen && (
+        <Dialog
+          open={isConsentModalOpen}
+          onOpenChange={(open) => {
+            if (!open) setConsentDismissed(true);
+          }}
         >
-          <div
+          <DialogContent
+            overlayClassName="fixed inset-0 z-[60] bg-ink/20 backdrop-blur-[2px]"
+            showCloseButton={false}
             role="dialog"
-            aria-modal="true"
+            aria-modal={true}
             aria-labelledby="local-ai-consent-title"
             aria-describedby="local-ai-consent-description"
-            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-pop"
+            onPointerDownOutside={(e) => e.preventDefault()}
+            onInteractOutside={(e) => e.preventDefault()}
+            onEscapeKeyDown={(e) => {
+              // Only the topmost overlay consumes Escape (same guard the hand-rolled
+              // dialog applied): a keypress meant for an overlay above must not
+              // dismiss the consent underneath. When this dialog DOES consume it,
+              // the event must not travel further: Radix flushes the dismissal
+              // before the keydown reaches window, where the drawer's own Escape
+              // listener would otherwise see the stack already popped and close
+              // the drawer with the same keypress.
+              if (!isTopOverlay('confirm-dialog')) {
+                e.preventDefault();
+              } else {
+                e.stopPropagation();
+              }
+            }}
+            onOpenAutoFocus={(e) => {
+              // The hand-rolled dialog focused «Activar IA local» (autoFocus); the
+              // house Button takes no ref, so the control opts in by data attribute
+              // (the DrawerContent pattern in ui/drawer.ts).
+              e.preventDefault();
+              (e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-consent-confirm]')?.focus();
+            }}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              consentPreviouslyFocused.current?.focus?.();
+            }}
+            className="z-[60] max-h-[90dvh] w-[calc(100%-2rem)] max-w-md gap-0 overflow-y-auto rounded-2xl border-line bg-surface p-5 shadow-pop sm:max-w-md"
           >
             <div className="flex items-start gap-3">
               <div className="shrink-0 rounded-xl border border-accent/25 bg-accent-soft p-2.5 text-accent">
@@ -562,28 +597,24 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                 <p id="local-ai-consent-description" className="mt-1.5 text-secondary leading-relaxed text-muted">
                   {runtimeStatus.downloadSize
                     ? 'La primera vez necesitamos descargar aproximadamente ' + runtimeStatus.downloadSize + '.'
-                    : 'La primera vez necesitamos descargar los recursos de la IA.'}
-                  {' '}Después podrás usarla sin conexión.
+                    : 'La primera vez necesitamos descargar los recursos de la IA.'}{' '}
+                  Después podrás usarla sin conexión.
                 </p>
                 <p className="mt-2 text-micro leading-relaxed text-muted">
-                  Las respuestas se generan en tu dispositivo. No se envían tus preguntas a servidores externos mediante este modo.
+                  Las respuestas se generan en tu dispositivo. No se envían tus preguntas a servidores externos mediante
+                  este modo.
                 </p>
               </div>
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
-              <Button
-                size="sm"
-                variant="quiet"
-                onClick={() => setConsentDismissed(true)}
-                className="min-h-[44px]"
-              >
+              <Button size="sm" variant="quiet" onClick={() => setConsentDismissed(true)} className="min-h-[44px]">
                 Ahora no
               </Button>
               <Button
                 size="sm"
                 variant="solid"
-                autoFocus
+                data-consent-confirm=""
                 onClick={() => {
                   localAiRuntime.grantConsent();
                   void localAiRuntime.prepareForTutor('local');
@@ -593,8 +624,8 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
                 Activar IA local
               </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {needsConsent && consentDismissed && (
@@ -618,66 +649,69 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         </div>
       )}
 
-      {activeContext && activeContext !== 'General' && activeContext !== 'dashboard' && activeContext !== 'settings' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-3 pb-2 pt-2">
-          <button
-            type="button"
-            onClick={async () => {
-              if (loading) return;
-              const userMsg: MessageItem = { role: 'user', content: `📖 Explicar este recurso: "${activeContext}"` };
-              const newHistory = [...messages, userMsg];
-              setMessages(newHistory);
-              setLoading(true);
-              try {
-                const response = await aiService.explainResource(activeContext, undefined, retrievalScope);
-                setMessages([
-                  ...newHistory,
-                  {
-                    role: 'assistant',
-                    content: response.answer,
-                    sources: response.sources,
-                    isLocalOnDevice: response.isLocalOnDevice,
-                    retrievalMode: response.retrievalMode,
-          hasSubstantiveContext: response.hasSubstantiveContext,
-                    citations: response.citations,
-                    modelUsed: response.modelUsed,
-                    provider: response.providerUsed
-                  }
-                ]);
-              } catch (err: any) {
-                setMessages([
-                  ...newHistory,
-                  {
-                    role: 'assistant',
-                    content: `Error al explicar recurso: ${err?.message || 'Error desconocido'}`
-                  }
-                ]);
-              } finally {
-                setLoading(false);
-              }
-            }}
-            disabled={loading}
-            className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-meta font-medium text-muted transition hover:bg-accent-soft/60 hover:text-ink disabled:pointer-events-none disabled:bg-surface disabled:border-line disabled:text-faint"
-          >
-            <Sparkles size={12} className="text-accent" aria-hidden="true" />
-            <span>Explicar este recurso</span>
-          </button>
-          <span className="max-w-[160px] truncate text-micro">{activeContext}</span>
-        </div>
-      )}
+      {activeContext &&
+        activeContext !== 'General' &&
+        activeContext !== 'dashboard' &&
+        activeContext !== 'settings' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-3 pb-2 pt-2">
+            <button
+              type="button"
+              onClick={async () => {
+                if (loading) return;
+                const userMsg: MessageItem = { role: 'user', content: `📖 Explicar este recurso: "${activeContext}"` };
+                const newHistory = [...messages, userMsg];
+                setMessages(newHistory);
+                setLoading(true);
+                try {
+                  const response = await aiService.explainResource(activeContext, undefined, retrievalScope);
+                  setMessages([
+                    ...newHistory,
+                    {
+                      role: 'assistant',
+                      content: response.answer,
+                      sources: response.sources,
+                      isLocalOnDevice: response.isLocalOnDevice,
+                      retrievalMode: response.retrievalMode,
+                      hasSubstantiveContext: response.hasSubstantiveContext,
+                      citations: response.citations,
+                      modelUsed: response.modelUsed,
+                      provider: response.providerUsed
+                    }
+                  ]);
+                } catch (err: any) {
+                  setMessages([
+                    ...newHistory,
+                    {
+                      role: 'assistant',
+                      content: `Error al explicar recurso: ${err?.message || 'Error desconocido'}`
+                    }
+                  ]);
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              disabled={loading}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-meta font-medium text-muted transition hover:bg-accent-soft/60 hover:text-ink disabled:pointer-events-none disabled:bg-surface disabled:border-line disabled:text-faint"
+            >
+              <Sparkles size={12} className="text-accent" aria-hidden="true" />
+              <span>Explicar este recurso</span>
+            </button>
+            <span className="max-w-[160px] truncate text-micro">{activeContext}</span>
+          </div>
+        )}
 
       <form onSubmit={handleSend} className="flex gap-2 border-t border-line bg-raised p-3">
         <label htmlFor="ai-chat-input" className="sr-only">
           Pregunta sobre tus cursos, libros o notas
         </label>
-        <input
+        <Input
           id="ai-chat-input"
           ref={inputRef}
           type="text"
           value={input}
-          onChange={e => setInput(e.target.value)}
+          onChange={(e) => setInput(e.target.value)}
           placeholder="Pregunta sobre tus cursos, libros o notas…"
-          className="min-h-[44px] flex-1 rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none"
+          className="min-h-[44px] h-auto flex-1 rounded-lg border-line bg-canvas px-3 py-2 text-body text-ink shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas"
         />
         <button
           type="submit"

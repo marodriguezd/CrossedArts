@@ -7,8 +7,6 @@ import { useLanguage } from '../../hooks/useLanguage.ts';
  * runner; re-exported here so existing consumers keep working. */
 export { cn, Kbd, ProgressBar, resolveProgress, SectionHeading } from './primitives.ts';
 export type { KbdProps, ProgressBarProps, ResolvedProgress, SectionHeadingProps } from './primitives.ts';
-export { ModalShell } from './ModalShell.tsx';
-export type { ModalShellProps } from './ModalShell.tsx';
 export { INPUT_CLS } from './InputField.tsx';
 export { EntityIcon, ENTITY_ICONS } from './EntityIcon.tsx';
 export type { EntityIconProps } from './EntityIcon.tsx';
