@@ -179,25 +179,33 @@ jobs:
       # after tauri-action has uploaded the installers, but a failure
       # still stops the release here: updater-json needs this job, so
       # no latest.json is composed for a package that fails the check.
+      # Plumbing rule for all three steps: a listing goes to a FILE,
+      # never into `grep -q` through a pipe. Under `pipefail`, grep's
+      # early exit on a match SIGPIPEs the producer mid-write and the
+      # step fails on a package that is actually fine — the v1.0.2
+      # Linux step died exactly that way (`tar: stdout: write error`
+      # out of `dpkg-deb -c … | grep -q`).
       - name: Verify the hub frontend ships inside the Linux bundles
         if: matrix.platform == 'ubuntu-latest'
         run: |
           set -euo pipefail
           DEB=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
           echo "Checking $DEB"
-          dpkg-deb -c "$DEB" | grep -q 'dist/index\.html'
+          DEB_LISTING=$(mktemp)
+          dpkg-deb -c "$DEB" > "$DEB_LISTING"
+          grep -q 'dist/index\.html' "$DEB_LISTING"
           APPIMAGE=$(ls "$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage | head -n 1)
           echo "Checking $APPIMAGE"
           EXTRACT_DIR=$(mktemp -d)
           (cd "$EXTRACT_DIR" && "$APPIMAGE" --appimage-extract >/dev/null)
-          find "$EXTRACT_DIR" -path '*dist/index.html' | grep -q .
+          test -n "$(find "$EXTRACT_DIR" -path '*dist/index.html' -print -quit)"
           echo "Hub frontend present in the .deb and the .AppImage."
 
       - name: Verify the hub frontend ships inside the macOS app
         if: matrix.platform == 'macos-latest'
         run: |
           set -euo pipefail
-          find src-tauri/target/release/bundle -path '*Contents/Resources/dist/index.html' | grep -q .
+          test -n "$(find src-tauri/target/release/bundle -path '*Contents/Resources/dist/index.html' -print -quit)"
           echo "Hub frontend present in the .app Resources."
 
       - name: Verify the hub frontend ships inside the Windows installer
@@ -209,7 +217,9 @@ jobs:
           echo "Checking $NSIS"
           SEVEN_ZIP=$(command -v 7z || true)
           if [ -z "$SEVEN_ZIP" ]; then SEVEN_ZIP='/c/Program Files/7-Zip/7z.exe'; fi
-          "$SEVEN_ZIP" l "$NSIS" | grep -qE 'dist[\\/]index\.html'
+          NSIS_LISTING=$(mktemp)
+          "$SEVEN_ZIP" l "$NSIS" > "$NSIS_LISTING"
+          grep -qE 'dist[\\/]index\.html' "$NSIS_LISTING"
           echo "Hub frontend present in the NSIS installer."
 
   # Composes the updater's latest.json ONCE, after the whole desktop
