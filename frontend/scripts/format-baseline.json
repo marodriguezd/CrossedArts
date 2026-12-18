@@ -30,7 +30,6 @@
   "src/components/practice/PracticeWorkPanel.tsx",
   "src/components/review/RatingBar.tsx",
   "src/components/review/ReviewCard.tsx",
-  "src/components/review/ReviewConfigPanel.tsx",
   "src/components/review/ReviewSummary.tsx",
   "src/components/settings/AppearanceSection.tsx",
   "src/components/settings/DatabaseSection.tsx",
