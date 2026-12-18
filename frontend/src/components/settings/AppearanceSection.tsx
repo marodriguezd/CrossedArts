@@ -1,9 +1,15 @@
 import React from 'react';
 import { Palette, Sun, Moon } from 'lucide-react';
-import { SectionHeading } from '../ui/index.tsx';
+import { SectionHeading, cn } from '../ui/index.tsx';
+import { Label } from '../ui/label.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { AUTO_LANGUAGE, SUPPORTED_LANGUAGES } from '../../i18n/languages.ts';
 import { getTheme, setTheme, type ThemeMode } from '../../services/theme.ts';
+
+/* The old INPUT_CLS metrics restored over the shadcn Select (same pattern
+   as CourseDetail and GoalsView in passes 2–3). */
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-body shadow-none dark:bg-canvas';
 
 export interface AppearanceSectionProps {
   theme: ThemeMode;
@@ -31,9 +37,7 @@ export const ThemeToggle: React.FC = () => {
         aria-checked={currentTheme === 'light'}
         onClick={() => handleSelect('light')}
         className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
-          currentTheme === 'light'
-            ? 'bg-surface text-ink shadow-sm'
-            : 'text-muted hover:text-ink'
+          currentTheme === 'light' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
         }`}
       >
         <Sun size={14} aria-hidden="true" />
@@ -45,9 +49,7 @@ export const ThemeToggle: React.FC = () => {
         aria-checked={currentTheme === 'dark'}
         onClick={() => handleSelect('dark')}
         className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
-          currentTheme === 'dark'
-            ? 'bg-surface text-ink shadow-sm'
-            : 'text-muted hover:text-ink'
+          currentTheme === 'dark' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
         }`}
       >
         <Moon size={14} aria-hidden="true" />
@@ -92,22 +94,22 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = () => {
           description={t('settings.language.desc')}
         />
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
-          <label className="text-item text-ink" htmlFor="app-language">
+          <Label className="text-item text-ink" htmlFor="app-language">
             {t('settings.language.title')}
-          </label>
-          <select
-            id="app-language"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as typeof language)}
-            className="min-h-[44px] rounded-lg border border-line bg-canvas px-3 py-2 text-secondary text-ink"
-          >
-            <option value={AUTO_LANGUAGE}>{t('settings.language.auto')}</option>
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>
-                {lang.nativeName}
-              </option>
-            ))}
-          </select>
+          </Label>
+          <Select value={language} onValueChange={(value) => setLanguage(value as typeof language)}>
+            <SelectTrigger id="app-language" className={cn(SELECT_CLS, 'min-h-[44px] w-auto')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={AUTO_LANGUAGE}>{t('settings.language.auto')}</SelectItem>
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <SelectItem key={lang.code} value={lang.code}>
+                  {lang.nativeName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </section>
     </div>
