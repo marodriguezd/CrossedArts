@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowUpRight, Brain, Link2 } from 'lucide-react';
 import type { Course, UnorganizedResource } from '../../types/models.ts';
 import { Badge, Button, Panel } from '../ui/index.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface UnorganizedResourcesSectionProps {
@@ -26,7 +27,7 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
   courses,
   onOpenResource,
   onStudyResource,
-  demoResourceIds = [],
+  demoResourceIds = []
 }) => {
   const { t } = useLanguage();
   const demoResourceIdSet = new Set(demoResourceIds);
@@ -41,9 +42,7 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
         </h2>
         {organizeFeedback && <span className="type-meta min-w-0 break-words">{organizeFeedback}</span>}
       </div>
-      <p className="type-meta">
-        Documentos importados que aún no están asociados a ningún curso, libro o concepto.
-      </p>
+      <p className="type-meta">Documentos importados que aún no están asociados a ningún curso, libro o concepto.</p>
       <ul className="mt-3 space-y-2">
         {unorganized.map((item) => (
           <li
@@ -76,19 +75,24 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
               >
                 <Brain size={12} aria-hidden="true" /> Estudiar
               </Button>
-              <select
-                value={organizeTarget[item.resource.id] || ''}
-                onChange={(e) => onOrganizeTargetChange(item.resource.id, e.target.value)}
-                className="min-h-[40px] w-full rounded-lg border border-line bg-canvas px-2 py-2 text-meta text-ink focus:border-accent/50 focus:outline-none sm:w-auto"
-                aria-label={`Asociar ${item.resource.title} a un curso`}
+              <Select
+                value={organizeTarget[item.resource.id] || undefined}
+                onValueChange={(value) => onOrganizeTargetChange(item.resource.id, value)}
               >
-                <option value="">Elegir curso…</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  aria-label={`Asociar ${item.resource.title} a un curso`}
+                  className="min-h-[40px] w-full rounded-lg bg-canvas px-2 text-meta sm:w-auto"
+                >
+                  <SelectValue placeholder={`Elegir curso…`} />
+                </SelectTrigger>
+                <SelectContent>
+                  {courses.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 size="sm"
                 variant="solid"
