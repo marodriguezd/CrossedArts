@@ -1,16 +1,9 @@
 import React from 'react';
-import {
-  AlertTriangle,
-  Check,
-  Database,
-  Download,
-  Info,
-  RotateCcw,
-  Upload,
-  Sparkles,
-} from 'lucide-react';
+import { AlertTriangle, Check, Database, Download, Info, RotateCcw, Upload, Sparkles } from 'lucide-react';
 import type { StorageReport } from '../../platform/platformAdapter.ts';
 import { Badge, Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
+import { Label } from '../ui/label.tsx';
+import { Switch } from '../ui/switch.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import type { MergeImportMode, MergePreview } from '../../services/mergeImport.ts';
@@ -84,18 +77,14 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
   onMergeModeChange,
   onMergeCopyConflictsChange,
   onCloseMergePreview,
-  onExecuteMerge,
+  onExecuteMerge
 }) => {
   const { t } = useLanguage();
 
   return (
     <>
       <section aria-labelledby="settings-storage" className="space-y-4">
-        <SectionHeading
-          id="settings-storage"
-          title={t('settings.db.title')}
-          description={t('settings.db.desc')}
-        />
+        <SectionHeading id="settings-storage" title={t('settings.db.title')} description={t('settings.db.desc')} />
 
         <div className="space-y-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -131,9 +120,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             <div>
               <dt className="text-faint">IndexedDB</dt>
               <dd className="font-mono text-ink">
-                  {storageReport.hasIndexedDB
-                    ? t('settings.db.available')
-                    : t('settings.db.notSupported')}
+                {storageReport.hasIndexedDB ? t('settings.db.available') : t('settings.db.notSupported')}
               </dd>
             </div>
             <div>
@@ -147,9 +134,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="type-micro">{t('settings.storageTitle')}</span>
               <Badge tone={storageReport.isPersistentGranted ? 'success' : 'warning'}>
-                {storageReport.isPersistentGranted
-                  ? t('settings.storageProtected')
-                  : t('settings.storageNotProtected')}
+                {storageReport.isPersistentGranted ? t('settings.storageProtected') : t('settings.storageNotProtected')}
               </Badge>
             </div>
             <p className="text-meta text-muted">{t('settings.storageBody')}</p>
@@ -157,7 +142,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
               {storageEstimate && (storageEstimate.quota ?? 0) > 0
                 ? t('settings.storageUsage', {
                     used: formatBytes(storageEstimate.usage ?? 0),
-                    quota: formatBytes(storageEstimate.quota),
+                    quota: formatBytes(storageEstimate.quota)
                   })
                 : t('settings.storageUsageUnknown')}
             </p>
@@ -193,23 +178,23 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             </Button>
             <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
               <Upload size={15} aria-hidden="true" /> {t('settings.db.importBackup')}
-              <input
-                type="file"
-                accept=".sqlite,.db,.json"
-                onChange={onImportBackup}
-                className="hidden"
-              />
+              <input type="file" accept=".sqlite,.db,.json" onChange={onImportBackup} className="hidden" />
             </label>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-meta text-muted">
-            <input
-              type="checkbox"
+          <div className="flex items-center gap-2">
+            <Switch
+              id="merge-include-embeddings"
               checked={includeEmbeddings}
-              onChange={(e) => onIncludeEmbeddingsChange(e.target.checked)}
+              onCheckedChange={onIncludeEmbeddingsChange}
             />
-            {t('merge.includeEmbeddings')}
-          </label>
+            <Label
+              htmlFor="merge-include-embeddings"
+              className="cursor-pointer text-meta font-normal leading-normal text-muted"
+            >
+              {t('merge.includeEmbeddings')}
+            </Label>
+          </div>
 
           {mergePreview && (
             <div className="space-y-3 rounded-lg border border-line bg-canvas p-3">
@@ -235,9 +220,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
                   </li>
                 ))}
               </ul>
-              {mergePreview.totalConflicts > 0 && (
-                <p className="text-meta text-muted">{t('merge.conflictNote')}</p>
-              )}
+              {mergePreview.totalConflicts > 0 && <p className="text-meta text-muted">{t('merge.conflictNote')}</p>}
               {mergePreview.mode === 'replace' && mergePreview.replaceClearsTables.length > 0 && (
                 <p className="text-meta text-muted" role="alert">
                   {t('merge.replaceClearsTables', { tables: mergePreview.replaceClearsTables.join(', ') })}
@@ -268,15 +251,20 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
                   </label>
                 ))}
               </fieldset>
-              <label className="flex cursor-pointer items-center gap-2 text-meta text-muted">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="merge-copy-conflicts"
                   checked={mergePreview.copyConflicts}
                   disabled={mergePreview.mode !== 'merge'}
-                  onChange={(e) => onMergeCopyConflictsChange(e.target.checked)}
+                  onCheckedChange={onMergeCopyConflictsChange}
                 />
-                {t('merge.copyConflicts')}
-              </label>
+                <Label
+                  htmlFor="merge-copy-conflicts"
+                  className="cursor-pointer text-meta font-normal leading-normal text-muted"
+                >
+                  {t('merge.copyConflicts')}
+                </Label>
+              </div>
               {mergePreview.totalNew === 0 && mergePreview.totalUpdated === 0 && mergePreview.totalCopies === 0 && (
                 <p className="text-meta text-muted">{t('merge.empty')}</p>
               )}
@@ -306,16 +294,9 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             <p className="type-micro mb-2">{t('settings.db.packageTitle')}</p>
             <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-secondary font-medium text-ink transition-colors hover:bg-accent-soft/60">
               <Upload size={15} aria-hidden="true" /> {t('settings.db.importPackage')}
-              <input
-                type="file"
-                accept=".json"
-                onChange={onImportPackage}
-                className="hidden"
-              />
+              <input type="file" accept=".json" onChange={onImportPackage} className="hidden" />
             </label>
-            <p className="type-meta mt-2 text-muted">
-              {t('settings.db.packageBody')}
-            </p>
+            <p className="type-meta mt-2 text-muted">{t('settings.db.packageBody')}</p>
             {packageFeedback && (
               <InlineStatus tone={packageFeedback.type === 'success' ? 'success' : 'error'}>
                 {packageFeedback.type === 'success' ? (
@@ -350,8 +331,7 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
           <div className="flex items-start gap-2 rounded-lg border border-line bg-canvas p-3 text-meta text-muted">
             <Info size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
             <span>
-              <strong className="text-ink">{t('settings.backupLimitsTitle')}</strong>{' '}
-              {t('settings.backupLimitsBody')}
+              <strong className="text-ink">{t('settings.backupLimitsTitle')}</strong> {t('settings.backupLimitsBody')}
             </span>
           </div>
 

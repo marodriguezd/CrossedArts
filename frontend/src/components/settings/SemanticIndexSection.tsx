@@ -2,10 +2,23 @@ import React from 'react';
 import { Database, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { EMBEDDING_MODELS_REGISTRY } from '../../lib/localEmbeddings/registry.ts';
 import type { EmbeddingRuntimeBackend, EmbeddingEngineStatus } from '../../lib/localEmbeddings/engine.ts';
-import { Badge, Button, INPUT_CLS } from '../ui/index.tsx';
+import { Badge, Button, cn } from '../ui/index.tsx';
+import { Label } from '../ui/label.tsx';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue
+} from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
-const LABEL_CLS = 'block text-meta font-medium text-ink mb-1';
+/* The old INPUT_CLS metrics restored over the shadcn Select (same pattern
+   as CourseDetail and GoalsView in passes 2–3). */
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-body shadow-none dark:bg-canvas';
+const LABEL_CLS = 'mb-1 block text-meta font-medium leading-normal text-ink';
 
 export interface SemanticIndexSectionProps {
   selectedEmbeddingModel: string;
@@ -34,7 +47,7 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
   onCancelIndexing,
   onBuildIndex,
   indexingText,
-  embError,
+  embError
 }) => {
   const { t } = useLanguage();
 
@@ -46,9 +59,7 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
             <Database size={14} className="text-accent" aria-hidden="true" />
             {t('settings.semantic.title')}
           </h4>
-          <p className="type-meta mt-0.5 max-w-xl">
-            {t('settings.semantic.desc')}
-          </p>
+          <p className="type-meta mt-0.5 max-w-xl">{t('settings.semantic.desc')}</p>
         </div>
         <div className="flex items-center gap-2 text-meta">
           <span className="font-mono text-muted">{embCount}</span>
@@ -57,35 +68,33 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
       </div>
 
       <div className="space-y-2">
-        <label className={LABEL_CLS} htmlFor="embedding-model">
+        <Label className={LABEL_CLS} htmlFor="embedding-model">
           {t('settings.semantic.modelLabel')}
-        </label>
-        <select
-          id="embedding-model"
-          value={selectedEmbeddingModel}
-          onChange={(e) => onSelectEmbeddingModel(e.target.value)}
-          className={`${INPUT_CLS} min-h-[44px]`}
-        >
-          <optgroup label={t('settings.semantic.recommendedGroup')}>
-            {EMBEDDING_MODELS_REGISTRY.filter((m) => m.recommended || m.tier === 'advanced').map(
-              (m) => (
-                <option key={m.id} value={m.id}>
+        </Label>
+        <Select value={selectedEmbeddingModel} onValueChange={onSelectEmbeddingModel}>
+          <SelectTrigger id="embedding-model" className={cn(SELECT_CLS, 'min-h-[44px]')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectLabel>{t('settings.semantic.recommendedGroup')}</SelectLabel>
+              {EMBEDDING_MODELS_REGISTRY.filter((m) => m.recommended || m.tier === 'advanced').map((m) => (
+                <SelectItem key={m.id} value={m.id}>
                   {m.name} · {m.downloadSizeApprox} ({m.dimensions || m.dimension}d)
                   {m.recommended ? t('settings.semantic.recommendedSuffix') : ''}
-                </option>
-              )
-            )}
-          </optgroup>
-          <optgroup label={t('settings.semantic.otherGroup')}>
-            {EMBEDDING_MODELS_REGISTRY.filter((m) => !m.recommended && m.tier !== 'advanced').map(
-              (m) => (
-                <option key={m.id} value={m.id}>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectGroup>
+              <SelectLabel>{t('settings.semantic.otherGroup')}</SelectLabel>
+              {EMBEDDING_MODELS_REGISTRY.filter((m) => !m.recommended && m.tier !== 'advanced').map((m) => (
+                <SelectItem key={m.id} value={m.id}>
                   {m.name} · {m.downloadSizeApprox} ({m.dimensions || m.dimension}d)
-                </option>
-              )
-            )}
-          </optgroup>
-        </select>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
         {selectedEmbeddingModelDef && (
           <div className="rounded-lg border border-line bg-canvas p-3 text-meta text-muted">
             <p className="text-ink">{selectedEmbeddingModelDef.description}</p>
@@ -97,14 +106,11 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
                     ? 'CPU · WASM'
                     : t('settings.semantic.backendNotLoaded')}
               </Badge>
-              {selectedEmbeddingModelDef.preferredBackend === 'wasm' && (
-                <span>{t('settings.semantic.wasmOnly')}</span>
-              )}
+              {selectedEmbeddingModelDef.preferredBackend === 'wasm' && <span>{t('settings.semantic.wasmOnly')}</span>}
             </p>
             <p className="mt-1 text-micro text-faint">
               {t('settings.semantic.modelMeta', {
-                dimension:
-                  selectedEmbeddingModelDef.dimensions || selectedEmbeddingModelDef.dimension,
+                dimension: selectedEmbeddingModelDef.dimensions || selectedEmbeddingModelDef.dimension,
                 languages: selectedEmbeddingModelDef.languages,
                 license: selectedEmbeddingModelDef.license
               })}
@@ -149,9 +155,7 @@ export const SemanticIndexSection: React.FC<SemanticIndexSectionProps> = ({
                 ) : (
                   <Database size={12} aria-hidden="true" />
                 )}
-                {embStatus === 'loading'
-                  ? t('settings.semantic.preparing')
-                  : t('settings.semantic.reindex')}
+                {embStatus === 'loading' ? t('settings.semantic.preparing') : t('settings.semantic.reindex')}
               </Button>
             )}
           </div>
