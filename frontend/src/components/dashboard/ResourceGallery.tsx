@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, ClipboardList, Layers } from 'lucide-react';
-import { Badge, ProgressBar, SectionHeading, cn } from '../ui/index.tsx';
+import { Badge, SectionHeading, cn } from '../ui/index.tsx';
+import { GalleryProgress } from './GalleryProgress.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import type { ResourceStatus } from '../../types/models.ts';
 import { resourceInitials, type GalleryItem } from '../../services/galleryItems.ts';
@@ -28,7 +29,7 @@ const STATUS_LABELS: Record<ResourceStatus, { text: string; tone: 'neutral' | 'a
 };
 
 /** Visual gallery over the normalized GalleryItem shape (courses, books, resources, practice
- * work). Cards are <button> with an explicit accessible name; progress uses ProgressBar, never
+ * work). Cards are <button> with an explicit accessible name; progress uses GalleryProgress, never
  * color alone. Progress is drawn ONLY when `measured`: a stored state is shown as a state,
  * never as an invented percentage. */
 export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
@@ -148,7 +149,7 @@ export const ResourceGallery: React.FC<ResourceGalleryProps> = ({
                     <span className="mt-auto block pt-1.5">
                       {isMeasured ? (
                         <>
-                          <ProgressBar value={progress} label={`Progreso de ${item.title}`} />
+                          <GalleryProgress value={progress} label={`Progreso de ${item.title}`} />
                           <span className="mt-1 flex items-center justify-between">
                             <span className="type-meta truncate text-faint">{item.meta ?? ''}</span>
                             <span className="type-meta font-mono font-semibold text-muted">{progress}%</span>
