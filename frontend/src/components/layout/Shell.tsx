@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Library,
@@ -21,6 +21,7 @@ import { exportSqliteFile } from '../../db/exportImport.ts';
 import { ThemeToggle } from '../common/ThemeToggle.tsx';
 import { PomodoroTimer } from '../common/PomodoroTimer.tsx';
 import { Button, Kbd, cn } from '../ui/index.tsx';
+import { Drawer, DrawerTrigger, DrawerContent } from '../ui/drawer.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 interface ShellProps {
@@ -62,9 +63,6 @@ export const Shell: React.FC<ShellProps> = ({
 }) => {
   const { t } = useLanguage();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const mobileNavRef = useRef<HTMLDivElement | null>(null);
-  /** Drawer trigger: focus-return target on close. */
-  const mobileNavTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   /** Platform-appropriate shortcut label: ⌘K on Apple, Ctrl+K elsewhere. */
   const isAppleLike =
@@ -74,57 +72,10 @@ export const Shell: React.FC<ShellProps> = ({
     if (paletteOpen) setIsMobileNavOpen(false);
   }, [paletteOpen]);
 
-  // The mobile drawer is a modal dialog: it traps focus and closes on Escape; without the
-  // trap, Tab escaped to the background content behind aria-modal.
-  useEffect(() => {
-    if (!isMobileNavOpen || typeof document === 'undefined') return;
-    const node = mobileNavRef.current;
-    if (!node) return;
-    // The drawer's close button carries autoFocus, so document.activeElement would point at
-    // the drawer itself and focus would fall to <body> on close: return it to the trigger.
-    const previouslyFocused = mobileNavTriggerRef.current ?? (document.activeElement as HTMLElement | null);
-
-    const focusableItems = (): HTMLElement[] =>
-      Array.from(
-        node.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      );
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsMobileNavOpen(false);
-        return;
-      }
-      if (e.key !== 'Tab') return;
-      const items = focusableItems();
-      if (items.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-      const inside = active ? node.contains(active) : false;
-      if (e.shiftKey && (!inside || active === first)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (!inside || active === last)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      try {
-        previouslyFocused?.focus?.();
-      } catch {
-        /* the origin may have disappeared */
-      }
-    };
-  }, [isMobileNavOpen]);
+  // The mobile drawer is a modal dialog on Radix (ui/drawer.ts): the focus trap,
+  // Escape and the return of focus to the trigger are the primitive's, not a
+  // hand-rolled listener — without the trap, Tab escaped to the background
+  // content behind aria-modal.
 
   const isActive = (id: string) =>
     currentTab === id ||
@@ -221,95 +172,89 @@ export const Shell: React.FC<ShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[80] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-meta focus:font-medium focus:text-ink focus:shadow-pop"
-      >
-        {t('shell.skipLink')}
-      </a>
-
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
-        <div className="px-4 py-5">{brandButton}</div>
-        <div className="flex-1 overflow-y-auto px-3 pb-4">{navList('side')}</div>
-        <div className="border-t border-line px-4 py-4">
-          <p className="type-micro">{t('shell.localBadge')}</p>
-          <p className="type-meta mt-1 leading-relaxed">{t('shell.localDesc')}</p>
-        </div>
-      </aside>
-
-      {isMobileNavOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-ink/40" onClick={() => setIsMobileNavOpen(false)} aria-hidden="true" />
-          <div
-            id="mobile-nav"
-            ref={mobileNavRef}
-            className="absolute inset-y-0 left-0 flex w-64 flex-col border-r border-line bg-surface shadow-pop"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('shell.mobileNav')}
-          >
-            <div className="flex items-center justify-between px-4 py-4">
-              {brandButton}
-              <Button
-                variant="quiet"
-                autoFocus
-                onClick={() => setIsMobileNavOpen(false)}
-                aria-label={t('shell.closeNav')}
-                className="h-11 w-11 px-0 hover:bg-transparent active:scale-100 transition-none"
-              >
-                <X size={18} aria-hidden="true" />
-              </Button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-3 pb-4">
-              <div className="mb-3 block sm:hidden px-1">
-                <p className="type-micro mb-1.5 text-faint">{t('shell.studyTimer')}</p>
-                <PomodoroTimer />
-              </div>
-              {navList('drawer')}
-            </div>
-            <div className="border-t border-line p-3">{backupButton}</div>
-          </div>
-        </div>
-      )}
-
-      <div className="flex min-h-screen flex-col lg:pl-60">
-        <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-sm">
-          <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
-            <button
-              ref={mobileNavTriggerRef}
-              onClick={() => setIsMobileNavOpen(true)}
-              aria-label={t('shell.openNav')}
-              aria-expanded={isMobileNavOpen}
-              aria-controls="mobile-nav"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink lg:hidden"
-            >
-              <Menu size={18} aria-hidden="true" />
-            </button>
-
-            <div className="hidden shrink-0 lg:block">{null}</div>
-
-            <div className="min-w-0 flex-1">{paletteTrigger}</div>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <div className="hidden sm:block">
-                <PomodoroTimer />
-              </div>
-              <span className="hidden sm:block">{backupButton}</span>
-              {aiButton}
-              <ThemeToggle compact />
-            </div>
-          </div>
-        </header>
-
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 focus:outline-none sm:px-6 lg:px-8"
+    <Drawer open={isMobileNavOpen} onOpenChange={setIsMobileNavOpen}>
+      <div className="min-h-screen bg-canvas text-ink">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[80] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-meta focus:font-medium focus:text-ink focus:shadow-pop"
         >
-          {children}
-        </main>
+          {t('shell.skipLink')}
+        </a>
+
+        <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
+          <div className="px-4 py-5">{brandButton}</div>
+          <div className="flex-1 overflow-y-auto px-3 pb-4">{navList('side')}</div>
+          <div className="border-t border-line px-4 py-4">
+            <p className="type-micro">{t('shell.localBadge')}</p>
+            <p className="type-meta mt-1 leading-relaxed">{t('shell.localDesc')}</p>
+          </div>
+        </aside>
+
+        <DrawerContent
+          id="mobile-nav"
+          aria-modal={true}
+          aria-label={t('shell.mobileNav')}
+          className="lg:hidden"
+          overlayClassName="lg:hidden"
+        >
+          <div className="flex items-center justify-between px-4 py-4">
+            {brandButton}
+            <Button
+              variant="quiet"
+              data-drawer-close
+              onClick={() => setIsMobileNavOpen(false)}
+              aria-label={t('shell.closeNav')}
+              className="h-11 w-11 px-0 hover:bg-transparent active:scale-100 transition-none"
+            >
+              <X size={18} aria-hidden="true" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-3 pb-4">
+            <div className="mb-3 block sm:hidden px-1">
+              <p className="type-micro mb-1.5 text-faint">{t('shell.studyTimer')}</p>
+              <PomodoroTimer />
+            </div>
+            {navList('drawer')}
+          </div>
+          <div className="border-t border-line p-3">{backupButton}</div>
+        </DrawerContent>
+
+        <div className="flex min-h-screen flex-col lg:pl-60">
+          <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-sm">
+            <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
+              <DrawerTrigger asChild>
+                <button
+                  aria-label={t('shell.openNav')}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink lg:hidden"
+                >
+                  <Menu size={18} aria-hidden="true" />
+                </button>
+              </DrawerTrigger>
+
+              <div className="hidden shrink-0 lg:block">{null}</div>
+
+              <div className="min-w-0 flex-1">{paletteTrigger}</div>
+
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <div className="hidden sm:block">
+                  <PomodoroTimer />
+                </div>
+                <span className="hidden sm:block">{backupButton}</span>
+                {aiButton}
+                <ThemeToggle compact />
+              </div>
+            </div>
+          </header>
+
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 focus:outline-none sm:px-6 lg:px-8"
+          >
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </Drawer>
   );
 };
