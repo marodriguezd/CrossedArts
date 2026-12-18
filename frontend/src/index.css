@@ -48,7 +48,12 @@
  * secondary-text ink (defined above), a second definition silently wins the
  * cascade and recolours every `text-muted` in the app (theme_contrast 30.6
  * pins the one-key-one-home rule); `muted-foreground` below carries the ink
- * for the shadcn components. The
+ * for the shadcn components. There is likewise NO `--color-secondary`:
+ * `secondary` is a font size in the house type scale (`--text-secondary`),
+ * and a color token of the same name makes Tailwind emit `.text-secondary`
+ * as a color and swallow the size in every surface; the stock binding had
+ * zero consumers, so it is gone (theme_contrast 30.7 pins the
+ * no-collision rule for every `--text-*` name). The
  * radius scale derives from the single `--radius` below and reproduces the
  * radii the app already renders (md 0.375rem, lg 0.5rem, xl 0.75rem). */
 @theme inline {
@@ -60,8 +65,6 @@
   --color-popover-foreground: rgb(var(--c-ink));
   --color-primary: rgb(var(--c-accent));
   --color-primary-foreground: rgb(var(--c-on-accent));
-  --color-secondary: rgb(var(--c-accent-soft));
-  --color-secondary-foreground: rgb(var(--c-accent));
   --color-muted-foreground: rgb(var(--c-muted));
   --color-accent-foreground: rgb(var(--c-on-accent));
   --color-destructive: rgb(var(--c-error));
