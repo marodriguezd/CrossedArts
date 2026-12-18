@@ -3,15 +3,6 @@ import { cn } from '../../lib/utils.ts';
 
 export { cn } from '../../lib/utils.ts';
 
-export interface ProgressBarProps {
-  value: number;
-  max?: number;
-  /** Accessible label. Required: a nameless progress bar is mute for a screen reader. */
-  label: string;
-  className?: string;
-  tone?: 'accent' | 'success';
-}
-
 export interface ResolvedProgress {
   /** ARIA-announced value, already clamped to [0, max]. */
   value: number;
@@ -32,28 +23,6 @@ export function resolveProgress(value: number, max: number = 100): ResolvedProgr
     max: safeMax,
     percent: Math.min(100, Math.max(0, Math.round((clamped / safeMax) * 100)))
   };
-}
-
-export function ProgressBar({ value, max = 100, label, className, tone = 'accent' }: ProgressBarProps) {
-  const progress = resolveProgress(value, max);
-  return createElement(
-    'div',
-    {
-      role: 'progressbar',
-      'aria-valuenow': progress.value,
-      'aria-valuemin': 0,
-      'aria-valuemax': progress.max,
-      'aria-label': label,
-      className: cn('h-1.5 w-full overflow-hidden rounded-full bg-line', className)
-    },
-    createElement('div', {
-      className: cn(
-        'h-full rounded-full transition-[width] duration-base',
-        tone === 'success' ? 'bg-success' : 'bg-accent'
-      ),
-      style: { width: `${progress.percent}%` }
-    })
-  );
 }
 
 export interface SectionHeadingProps {
