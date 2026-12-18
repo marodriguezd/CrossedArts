@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import { GalleryProgress } from '../src/components/dashboard/GalleryProgress.ts';
 
 import {
   MOUNTAIN_TRAIL,
@@ -48,10 +52,7 @@ test('27.2 pointAtFraction clamps out-of-range and non-finite fractions', () => 
 test('27.3 the marker ascends monotonically as progress grows', () => {
   const heights = [0, 25, 50, 75, 100].map((p) => pointAtPercent(MOUNTAIN_TRAIL, p).y);
   for (let i = 1; i < heights.length; i += 1) {
-    assert.ok(
-      heights[i] <= heights[i - 1],
-      `El marcador no debe bajar: ${heights[i - 1]} -> ${heights[i]}`
-    );
+    assert.ok(heights[i] <= heights[i - 1], `El marcador no debe bajar: ${heights[i - 1]} -> ${heights[i]}`);
   }
   assert.ok(heights[0] > heights[heights.length - 1], 'La cima debe estar más arriba (y menor)');
 });
@@ -101,7 +102,13 @@ test('27.8 computeOverallProgress averages real data and never divides by zero',
 });
 
 test('27.9 toPolylinePoints emits the SVG points attribute format', () => {
-  assert.equal(toPolylinePoints([{ x: 1, y: 2 }, { x: 3, y: 4 }]), '1,2 3,4');
+  assert.equal(
+    toPolylinePoints([
+      { x: 1, y: 2 },
+      { x: 3, y: 4 }
+    ]),
+    '1,2 3,4'
+  );
 });
 
 /* -------------------------------------------------------------------------- */
@@ -142,7 +149,10 @@ test('27.13 sortGalleryItems is stable within each status group', () => {
   ];
 
   const sorted = sortGalleryItems(items);
-  assert.deepEqual(sorted.map((item) => item.id), ['b', 'c', 'd', 'a']);
+  assert.deepEqual(
+    sorted.map((item) => item.id),
+    ['b', 'c', 'd', 'a']
+  );
 });
 
 test('27.14 buildGalleryItems normalizes courses and books to one shared shape', () => {
@@ -184,7 +194,10 @@ test('27.14 buildGalleryItems normalizes courses and books to one shared shape',
   assert.equal(book!.progress, 20);
   assert.equal(book!.meta, 'Pág. 20/100');
   // El orden por atención pone el curso en progreso por delante del libro sin empezar.
-  assert.deepEqual(items.map((item) => item.id), ['course:c1', 'book:b1']);
+  assert.deepEqual(
+    items.map((item) => item.id),
+    ['course:c1', 'book:b1']
+  );
 });
 
 test('27.15 buildGalleryItems is empty-safe', () => {
@@ -195,8 +208,7 @@ test('27.15 buildGalleryItems is empty-safe', () => {
 /* 27.x — Integración en el panel y disciplina de estilos                      */
 /* -------------------------------------------------------------------------- */
 
-const readSource = (relative: string): string =>
-  readFileSync(new URL(relative, import.meta.url), 'utf8');
+const readSource = (relative: string): string => readFileSync(new URL(relative, import.meta.url), 'utf8');
 
 test('27.16 the Dashboard renders the gallery and the mountain progress view', () => {
   const source = readSource('../src/pages/Dashboard.tsx');
@@ -206,10 +218,7 @@ test('27.16 the Dashboard renders the gallery and the mountain progress view', (
 });
 
 test('27.17 the new dashboard components use only semantic tokens (no literal palettes)', () => {
-  const files = [
-    '../src/components/dashboard/ResourceGallery.tsx',
-    '../src/components/dashboard/MountainProgress.tsx'
-  ];
+  const files = ['../src/components/dashboard/ResourceGallery.tsx', '../src/components/dashboard/MountainProgress.tsx'];
   for (const file of files) {
     const source = readSource(file);
     assert.ok(
@@ -231,5 +240,42 @@ test('27.19 gallery cards are real buttons with effective accessible names', () 
   const source = readSource('../src/components/dashboard/ResourceGallery.tsx');
   assert.ok(source.includes('type="button"'), 'Cada tarjeta debe ser un botón real');
   assert.ok(source.includes('aria-label'), 'Cada tarjeta debe tener nombre accesible');
-  assert.ok(source.includes('ProgressBar'), 'El progreso debe reutilizar la primitiva accesible');
+  // Hasta P3.3 este caso pineaba a nivel de fuente que el progreso «reutiliza
+  // la primitiva accesible» buscando la cadena `ProgressBar` en la galería.
+  // La barra ya no es el ProgressBar artesanal: es `GalleryProgress`
+  // (Radix Progress, contrato de Dashboard/CourseDetail), y el pin pasa a ser
+  // de comportamiento: la galería compone ese componente y el caso 27.20
+  // monta el componente real y aserta su contrato renderizado. Los dos pines
+  // de tarjeta se quedan a nivel de fuente porque el runner no puede importar
+  // `.tsx` (límite documentado en 12.9.1) y las tarjetas no son lo migrado.
+  assert.ok(source.includes('GalleryProgress'), 'El progreso debe componer GalleryProgress');
+  assert.ok(!source.includes('ProgressBar'), 'El ProgressBar artesanal ya no debe aparecer en la galería');
+});
+
+test('27.20 the gallery progress renders its percentage, label and tone in the DOM', () => {
+  // Se monta el componente EXACTO que renderiza la galería (GalleryProgress,
+  // un módulo `.ts` importable por el runner, como el Drawer de 36.6) con las
+  // entradas que la galería le pasa: el porcentaje ya acotado del ítem y la
+  // etiqueta `Progreso de <título>`.
+  const html = renderToStaticMarkup(createElement(GalleryProgress, { value: 42, label: 'Progreso de Curso X' }));
+  assert.match(html, /role="progressbar"/, 'La barra debe exponer el rol progressbar');
+  assert.match(html, /aria-valuenow="42"/, 'El valor ARIA debe ser el porcentaje');
+  assert.match(html, /aria-valuemin="0"/, 'El rango debe empezar en 0');
+  assert.match(html, /aria-valuemax="100"/, 'El rango debe terminar en 100');
+  assert.match(html, /aria-label="Progreso de Curso X"/, 'La etiqueta accesible debe llegar al DOM');
+  assert.match(
+    html,
+    /transform:translateX\(-58%\)/,
+    'El porcentaje debe estar en el DOM como desplazamiento del relleno'
+  );
+  assert.match(html, /bg-primary/, 'El tono debe estar en el DOM: el relleno usa el acento de la casa (bg-primary)');
+
+  // La misma fuente acotada que protegía el ProgressBar (36.1): un valor
+  // fuera de rango nunca produce una ARIA contradictoria con lo visible.
+  const over = renderToStaticMarkup(createElement(GalleryProgress, { value: 150, label: 'Progreso de Curso X' }));
+  assert.match(over, /aria-valuenow="100"/, 'Un valor por encima del máximo se acota a 100');
+  assert.match(over, /transform:translateX\(-0%\)/, 'El relleno acompaña al valor acotado');
+  const under = renderToStaticMarkup(createElement(GalleryProgress, { value: -20, label: 'Progreso de Curso X' }));
+  assert.match(under, /aria-valuenow="0"/, 'Un valor negativo se acota a 0');
+  assert.match(under, /transform:translateX\(-100%\)/, 'El relleno acompaña al valor acotado');
 });
