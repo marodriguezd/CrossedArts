@@ -27,7 +27,6 @@ export function contrastRatio(a: RGB, b: RGB): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-
 /** Lee los tokens `--c-*: R G B;` de un bloque de tema. */
 function readTokens(selector: string): Map<string, RGB> {
   const tokens = new Map<string, RGB>();
@@ -82,7 +81,10 @@ const PAIRS: Pair[] = [
   { fg: 'focus', bg: 'canvas', min: 3, why: 'anillo de foco visible (indicador no textual)' }
 ];
 
-for (const [themeName, themeTokens] of [['claro', light], ['oscuro', dark]] as const) {
+for (const [themeName, themeTokens] of [
+  ['claro', light],
+  ['oscuro', dark]
+] as const) {
   test(`30.1 tema ${themeName}: todas las parejas de texto cumplen contraste`, () => {
     for (const pair of PAIRS) {
       const ratio = contrastRatio(token(themeTokens, pair.fg), token(themeTokens, pair.bg));
@@ -106,19 +108,42 @@ test('30.2 ambos temas definen exactamente el mismo conjunto de tokens', () => {
 });
 
 test('30.3 la jerarquía de tinta se conserva: ink > muted > faint en contraste', () => {
-  for (const [themeName, themeTokens] of [['claro', light], ['oscuro', dark]] as const) {
+  for (const [themeName, themeTokens] of [
+    ['claro', light],
+    ['oscuro', dark]
+  ] as const) {
     const canvas = token(themeTokens, 'canvas');
     const ink = contrastRatio(token(themeTokens, 'ink'), canvas);
     const muted = contrastRatio(token(themeTokens, 'muted'), canvas);
     const faint = contrastRatio(token(themeTokens, 'faint'), canvas);
-    assert.ok(ink > muted, `Tema ${themeName}: ink (${ink.toFixed(2)}) debe destacar más que muted (${muted.toFixed(2)})`);
-    assert.ok(muted > faint, `Tema ${themeName}: muted (${muted.toFixed(2)}) debe destacar más que faint (${faint.toFixed(2)})`);
+    assert.ok(
+      ink > muted,
+      `Tema ${themeName}: ink (${ink.toFixed(2)}) debe destacar más que muted (${muted.toFixed(2)})`
+    );
+    assert.ok(
+      muted > faint,
+      `Tema ${themeName}: muted (${muted.toFixed(2)}) debe destacar más que faint (${faint.toFixed(2)})`
+    );
   }
 });
 
 test('30.4 los tests de contraste cubren todos los tokens de texto relevantes', () => {
   const covered = new Set(PAIRS.flatMap((p) => [p.fg, p.bg]));
-  for (const name of ['ink', 'muted', 'faint', 'accent', 'on-accent', 'success', 'warning', 'error', 'info', 'focus', 'canvas', 'surface', 'raised']) {
+  for (const name of [
+    'ink',
+    'muted',
+    'faint',
+    'accent',
+    'on-accent',
+    'success',
+    'warning',
+    'error',
+    'info',
+    'focus',
+    'canvas',
+    'surface',
+    'raised'
+  ]) {
     assert.ok(covered.has(name), `--c-${name} no está cubierto por ninguna pareja de contraste`);
   }
 });
@@ -134,3 +159,38 @@ test('30.5 cn() conserva text-on-accent junto a clases de tamaño tipográfico (
   assert.match(resultMd, /\btext-secondary\b/, 'text-secondary debe estar presente');
 });
 
+test('30.6 ningún token --color-* se define dos veces en los bloques @theme (una clave, un hogar)', () => {
+  // Los bloques @theme se resuelven por cascada: una segunda definición de la
+  // misma clave gana en silencio y recolorea cada utilidad que la usa. Pasó
+  // con --color-muted: la capa semántica de shadcn lo ligó a accent-soft y
+  // `text-muted` dejó de ser la tinta secundaria en toda la app, sin que
+  // ningún test de tokens --c-* pudiera verlo. Una clave, un hogar.
+  const definitions = new Map<string, string[]>();
+  const themeStart = /@theme(?:\s+inline)?\s*\{/g;
+  let start: RegExpExecArray | null;
+  while ((start = themeStart.exec(CSS_SOURCE)) !== null) {
+    let depth = 1;
+    let i = themeStart.lastIndex;
+    const bodyStart = i;
+    while (i < CSS_SOURCE.length && depth > 0) {
+      if (CSS_SOURCE[i] === '{') depth++;
+      else if (CSS_SOURCE[i] === '}') depth--;
+      i++;
+    }
+    const body = CSS_SOURCE.slice(bodyStart, i - 1);
+    const re = /--color-([a-z0-9-]+)\s*:\s*([^;]+);/g;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(body)) !== null) {
+      const key = match[1];
+      const list = definitions.get(key) ?? [];
+      list.push(match[2].trim().replace(/\s+/g, ' '));
+      definitions.set(key, list);
+    }
+  }
+  const duplicated = [...definitions.entries()].filter(([, values]) => values.length > 1);
+  assert.deepEqual(
+    duplicated.map(([key, values]) => `--color-${key}: ${values.join(' | ')}`),
+    [],
+    'Cada token --color-* se define una sola vez entre todos los bloques @theme'
+  );
+});
