@@ -78,7 +78,7 @@ drop them from `scripts/format-baseline.json` in the same PR.
   `hub.rs`: `platform_confinement.test.ts`.
 - **Version and identity**: package.json and package-lock.json,
   `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, `build.gradle`
-  (versionName; versionCode = 9000 + patch in the 0.9.x series),
+  (versionName; versionCode = major*10000 + minor*100 + patch),
   `capacitor.config.ts` and the iOS bundle id all agree — version from
   package.json, identity `com.marodriguezd.crossedarts`: gauntlet step 5
   (`scripts/check-versions.mjs`).
