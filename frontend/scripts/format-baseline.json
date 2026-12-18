@@ -108,7 +108,6 @@
   "src/lib/markdown/parseMarkdown.ts",
   "src/lib/sha256.ts",
   "src/lib/studyGeneration/validators.ts",
-  "src/pages/NotesView.tsx",
   "src/pages/ReviewCenter.tsx",
   "src/pages/SettingsView.tsx",
   "src/platform/adapterShared.ts",
