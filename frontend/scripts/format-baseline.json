@@ -113,8 +113,6 @@
   "src/lib/markdown/parseMarkdown.ts",
   "src/lib/sha256.ts",
   "src/lib/studyGeneration/validators.ts",
-  "src/pages/AnalyticsView.tsx",
-  "src/pages/GoalsView.tsx",
   "src/pages/KnowledgeGraph.tsx",
   "src/pages/NotesView.tsx",
   "src/pages/ReviewCenter.tsx",

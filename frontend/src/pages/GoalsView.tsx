@@ -11,7 +11,7 @@ import {
   Target,
   Trash2,
   TriangleAlert,
-  type LucideIcon,
+  type LucideIcon
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
 import { resolveLocalDay } from '../services/localDate.ts';
@@ -33,7 +33,12 @@ import type { LanguageCode } from '../i18n/languages.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import type { GoalKind, LearningGoal } from '../types/models.ts';
 import { useGoalProgress } from '../hooks/useGoalProgress.ts';
-import { Badge, Button, EmptyState, Panel, cn, INPUT_CLS } from '../components/ui/index.tsx';
+import { Badge, Button, EmptyState, Panel, cn, resolveProgress } from '../components/ui/index.tsx';
+import { Input } from '../components/ui/input.tsx';
+import { Label } from '../components/ui/label.tsx';
+import { Textarea } from '../components/ui/textarea.tsx';
+import { Progress } from '../components/ui/progress.tsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 
 interface GoalsViewProps {
@@ -51,7 +56,7 @@ interface GoalsViewProps {
 const KIND_ICONS: Partial<Record<GoalKind, LucideIcon>> = {
   course: GraduationCap,
   book: BookOpen,
-  study_time: Flag,
+  study_time: Flag
 };
 
 const DEADLINE_TONES: Record<GoalDeadlineState, 'neutral' | 'accent' | 'warning' | 'success'> = {
@@ -59,10 +64,37 @@ const DEADLINE_TONES: Record<GoalDeadlineState, 'neutral' | 'accent' | 'warning'
   overdue: 'warning',
   due_soon: 'accent',
   upcoming: 'neutral',
-  no_deadline: 'neutral',
+  no_deadline: 'neutral'
 };
 
 /* Goal-kind options are built in-component (localized). */
+
+/* The old INPUT_CLS metrics restored over shadcn Input/Select (same pattern
+   as CourseCreationModal and DocumentImportModal in pass 2). */
+const FIELD_CLS =
+  'h-auto rounded-lg border-line bg-canvas px-3 py-2 text-body shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas';
+const SELECT_CLS = 'w-full rounded-lg border-line bg-canvas text-body shadow-none dark:bg-canvas';
+const LABEL_CLS = 'type-micro text-micro text-muted';
+
+/** Sentinel value for the resource Select: Radix rejects `value=""`, and the
+ * empty option (no resource / whole library) must stay selectable to keep
+ * parity with the native <select>. */
+const RESOURCE_NONE = '__none__';
+
+/** shadcn Progress under the house ProgressBar contract: the value comes
+ * from resolveProgress (one source for the ARIA and visual values) and the
+ * success tone paints the indicator once the target is reached. */
+const GoalProgressBar: React.FC<{ percent: number | null; label: string; reachedTarget: boolean }> = ({
+  percent,
+  label,
+  reachedTarget
+}) => (
+  <Progress
+    value={resolveProgress(percent ?? 0).value}
+    aria-label={label}
+    className={cn('h-2', reachedTarget && '[&_[data-slot=progress-indicator]]:bg-success')}
+  />
+);
 
 interface GoalDraftState {
   title: string;
@@ -115,13 +147,18 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
   const { day: localDay } = resolveLocalDay();
   const { t, effective } = useLanguage();
   const progressByGoal = useGoalProgress(goals, courses, books, practiceWork, effective, refreshSignal);
-  const kindOptions = GOAL_KINDS.map(kind => ({ value: kind, label: goalKindLabel(kind, effective) }));
+  const kindOptions = GOAL_KINDS.map((kind) => ({ value: kind, label: goalKindLabel(kind, effective) }));
 
   const [isAdding, setIsAdding] = useState(false);
   const [draft, setDraft] = useState<GoalDraftState>(EMPTY_DRAFT);
   const [formError, setFormError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<{ title: string; description: string; target_date: string; target_value: string }>({
+  const [editDraft, setEditDraft] = useState<{
+    title: string;
+    description: string;
+    target_date: string;
+    target_value: string;
+  }>({
     title: '',
     description: '',
     target_date: '',
@@ -132,7 +169,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
   const selectedRef = useRef<HTMLLIElement | null>(null);
 
   const summary = useMemo(
-    () => summarizeGoals(goals, goal => progressByGoal.get(goal.id) ?? fallbackProgress(effective), localDay),
+    () => summarizeGoals(goals, (goal) => progressByGoal.get(goal.id) ?? fallbackProgress(effective), localDay),
     [goals, progressByGoal, localDay]
   );
 
@@ -144,8 +181,8 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
 
   const resourceOptions = useMemo(() => {
     const options = [
-      ...courses.map(course => ({ id: course.id, title: t('goals.page.coursePrefix', { title: course.title }) })),
-      ...books.map(book => ({ id: book.id, title: t('goals.page.bookPrefix', { title: book.title }) }))
+      ...courses.map((course) => ({ id: course.id, title: t('goals.page.coursePrefix', { title: course.title }) })),
+      ...books.map((book) => ({ id: book.id, title: t('goals.page.bookPrefix', { title: book.title }) }))
     ];
     return options.sort((a, b) => a.title.localeCompare(b.title));
   }, [courses, books, t]);
@@ -155,14 +192,17 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
 
   const handleCreate = async () => {
     const targetValue = hasTargetValue && draft.target_value.trim() !== '' ? Number(draft.target_value) : null;
-    const validation = validateGoalDraft({
-      title: draft.title,
-      description: draft.description,
-      kind: draft.kind,
-      resource_id: needsResource ? draft.resource_id : draft.resource_id || null,
-      target_value: targetValue,
-      target_date: draft.target_date || null
-    }, effective);
+    const validation = validateGoalDraft(
+      {
+        title: draft.title,
+        description: draft.description,
+        kind: draft.kind,
+        resource_id: needsResource ? draft.resource_id : draft.resource_id || null,
+        target_value: targetValue,
+        target_date: draft.target_date || null
+      },
+      effective
+    );
     if (!validation.ok) {
       setFormError(validation.error || t('goals.page.createFail'));
       return;
@@ -222,16 +262,18 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
       return;
     }
     const hasNumericTarget = goal.kind === 'practice' || goal.kind === 'study_time';
-    const targetValue = hasNumericTarget && editDraft.target_value.trim() !== ''
-      ? Number(editDraft.target_value)
-      : null;
-    const validation = validateGoalDraft({
-      title: editDraft.title,
-      kind: goal.kind,
-      resource_id: goal.resource_id,
-      target_value: targetValue,
-      target_date: editDraft.target_date || null
-    }, effective);
+    const targetValue =
+      hasNumericTarget && editDraft.target_value.trim() !== '' ? Number(editDraft.target_value) : null;
+    const validation = validateGoalDraft(
+      {
+        title: editDraft.title,
+        kind: goal.kind,
+        resource_id: goal.resource_id,
+        target_value: targetValue,
+        target_date: editDraft.target_date || null
+      },
+      effective
+    );
     if (!validation.ok) {
       setActionError(validation.error || t('goals.page.checkFallback'));
       return;
@@ -268,14 +310,15 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="type-display text-ink">{t('goals.page.title')}</h1>
-          <p className="type-secondary mt-1">
-            {t('goals.page.subtitle')}
-          </p>
+          <p className="type-secondary mt-1">{t('goals.page.subtitle')}</p>
         </div>
         <Button
           variant="solid"
           className="min-h-[44px] w-full sm:w-auto"
-          onClick={() => { setFormError(null); setIsAdding(value => !value); }}
+          onClick={() => {
+            setFormError(null);
+            setIsAdding((value) => !value);
+          }}
           aria-expanded={isAdding}
           aria-controls="goal-create-form"
         >
@@ -287,16 +330,22 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
       {/* Status summary: facts, not scores. */}
       <div className="flex flex-wrap gap-2" aria-label={t('goals.page.summaryLabel')}>
         <Badge tone="accent">{t('goals.page.active', { n: summary.active, s: summary.active === 1 ? '' : 's' })}</Badge>
-        <Badge tone={summary.overdue > 0 ? 'warning' : 'neutral'}>{t('goals.page.overdue', { n: summary.overdue, s: summary.overdue === 1 ? '' : 's' })}</Badge>
+        <Badge tone={summary.overdue > 0 ? 'warning' : 'neutral'}>
+          {t('goals.page.overdue', { n: summary.overdue, s: summary.overdue === 1 ? '' : 's' })}
+        </Badge>
         <Badge tone="neutral">{t('goals.page.dueSoon', { n: summary.dueSoon })}</Badge>
         <Badge tone={summary.readyToComplete > 0 ? 'success' : 'neutral'}>
           {t('goals.page.ready', { n: summary.readyToComplete, s: summary.readyToComplete === 1 ? '' : 's' })}
         </Badge>
-        <Badge tone="neutral">{t('goals.page.done', { n: summary.completed, s: summary.completed === 1 ? '' : 's' })}</Badge>
+        <Badge tone="neutral">
+          {t('goals.page.done', { n: summary.completed, s: summary.completed === 1 ? '' : 's' })}
+        </Badge>
       </div>
 
       {actionError && (
-        <p role="alert" className="text-meta text-error">{actionError}</p>
+        <p role="alert" className="text-meta text-error">
+          {actionError}
+        </p>
       )}
 
       {isAdding && (
@@ -304,83 +353,128 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
           <div id="goal-create-form" className="space-y-3">
             <h2 className="type-section text-ink">{t('goals.page.newGoal')}</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block sm:col-span-2">
-                <span className="type-micro text-muted">{t('goals.page.titleLabel')}</span>
-                <input
+              <div className="sm:col-span-2">
+                <Label htmlFor="goal-title" className={LABEL_CLS}>
+                  {t('goals.page.titleLabel')}
+                </Label>
+                <Input
+                  id="goal-title"
                   type="text"
                   value={draft.title}
-                  onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}
+                  onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
                   placeholder={t('goals.page.titlePh')}
-                  className={INPUT_CLS}
+                  className={FIELD_CLS}
                 />
-              </label>
-              <label className="block">
-                <span className="type-micro text-muted">{t('goals.page.kindLabel')}</span>
-                <select
+              </div>
+              <div>
+                <Label htmlFor="goal-kind" className={LABEL_CLS}>
+                  {t('goals.page.kindLabel')}
+                </Label>
+                <Select
                   value={draft.kind}
-                  onChange={e => setDraft(d => ({ ...d, kind: e.target.value as GoalKind, resource_id: '' }))}
-                  className={INPUT_CLS}
+                  onValueChange={(value) => setDraft((d) => ({ ...d, kind: value as GoalKind, resource_id: '' }))}
                 >
-                  {kindOptions.map(option => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-              {(needsResource || draft.kind === 'practice') && (
-                <label className="block">
-                  <span className="type-micro text-muted">
-                    {needsResource ? t('goals.page.resourceLabel') : t('goals.page.scopeLabel')}
-                  </span>
-                  <select
-                    value={draft.resource_id}
-                    onChange={e => setDraft(d => ({ ...d, resource_id: e.target.value }))}
-                    className={INPUT_CLS}
-                  >
-                    <option value="">{needsResource ? t('goals.page.selectPh') : t('goals.page.allLibrary')}</option>
-                    {resourceOptions.map(option => (
-                      <option key={option.id} value={option.id}>{option.title}</option>
+                  <SelectTrigger id="goal-kind" className={SELECT_CLS}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {kindOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
                     ))}
-                  </select>
-                </label>
+                  </SelectContent>
+                </Select>
+              </div>
+              {(needsResource || draft.kind === 'practice') && (
+                <div>
+                  <Label htmlFor="goal-resource" className={LABEL_CLS}>
+                    {needsResource ? t('goals.page.resourceLabel') : t('goals.page.scopeLabel')}
+                  </Label>
+                  <Select
+                    value={draft.resource_id || RESOURCE_NONE}
+                    onValueChange={(value) =>
+                      setDraft((d) => ({ ...d, resource_id: value === RESOURCE_NONE ? '' : value }))
+                    }
+                  >
+                    <SelectTrigger id="goal-resource" className={SELECT_CLS}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={RESOURCE_NONE}>
+                        {needsResource ? t('goals.page.selectPh') : t('goals.page.allLibrary')}
+                      </SelectItem>
+                      {resourceOptions.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               )}
               {hasTargetValue && (
-                <label className="block">
-                  <span className="type-micro text-muted">
+                <div>
+                  <Label htmlFor="goal-target" className={LABEL_CLS}>
                     {draft.kind === 'study_time' ? t('goals.page.targetMinutes') : t('goals.page.targetPieces')}
-                  </span>
-                  <input
+                  </Label>
+                  <Input
+                    id="goal-target"
                     type="number"
                     min={1}
                     value={draft.target_value}
-                    onChange={e => setDraft(d => ({ ...d, target_value: e.target.value }))}
-                    placeholder={draft.kind === 'study_time' ? t('goals.page.targetPhMinutes') : t('goals.page.targetPhPieces')}
-                    className={INPUT_CLS}
+                    onChange={(e) => setDraft((d) => ({ ...d, target_value: e.target.value }))}
+                    placeholder={
+                      draft.kind === 'study_time' ? t('goals.page.targetPhMinutes') : t('goals.page.targetPhPieces')
+                    }
+                    className={FIELD_CLS}
                   />
-                </label>
+                </div>
               )}
-              <label className="block">
-                <span className="type-micro text-muted">{t('goals.page.dueLabel')}</span>
-                <input
+              <div>
+                <Label htmlFor="goal-due" className={LABEL_CLS}>
+                  {t('goals.page.dueLabel')}
+                </Label>
+                <Input
+                  id="goal-due"
                   type="date"
                   value={draft.target_date}
-                  onChange={e => setDraft(d => ({ ...d, target_date: e.target.value }))}
-                  className={INPUT_CLS}
+                  onChange={(e) => setDraft((d) => ({ ...d, target_date: e.target.value }))}
+                  className={FIELD_CLS}
                 />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="type-micro text-muted">{t('goals.page.descLabel')}</span>
-                <textarea
+              </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor="goal-desc" className={LABEL_CLS}>
+                  {t('goals.page.descLabel')}
+                </Label>
+                <Textarea
+                  id="goal-desc"
                   value={draft.description}
-                  onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
+                  onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
                   rows={2}
-                  className={INPUT_CLS}
+                  className={cn(FIELD_CLS, 'field-sizing-fixed min-h-0')}
                 />
-              </label>
+              </div>
             </div>
-            {formError && <p role="alert" className="text-meta text-error">{formError}</p>}
+            {formError && (
+              <p role="alert" className="text-meta text-error">
+                {formError}
+              </p>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="quiet" className="min-h-[44px]" onClick={() => { setIsAdding(false); setFormError(null); }}>{t('goals.page.cancel')}</Button>
-              <Button variant="solid" className="min-h-[44px]" onClick={() => void handleCreate()}>{t('goals.page.create')}</Button>
+              <Button
+                variant="quiet"
+                className="min-h-[44px]"
+                onClick={() => {
+                  setIsAdding(false);
+                  setFormError(null);
+                }}
+              >
+                {t('goals.page.cancel')}
+              </Button>
+              <Button variant="solid" className="min-h-[44px]" onClick={() => void handleCreate()}>
+                {t('goals.page.create')}
+              </Button>
             </div>
           </div>
         </Panel>
@@ -399,7 +493,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
         />
       ) : (
         <ul className="space-y-3" aria-label={t('goals.page.listLabel')}>
-          {goals.map(goal => {
+          {goals.map((goal) => {
             const progress = progressByGoal.get(goal.id) ?? fallbackProgress(effective);
             const deadline = classifyGoalDeadline(goal, localDay);
             const isSelected = goal.id === initialGoalId;
@@ -426,36 +520,32 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                         {goal.status === 'completed' ? t('goals.deadline.completed') : t('palette.goalActive')}
                       </Badge>
                       <Badge tone={DEADLINE_TONES[deadline]}>
-                                              {deadline === 'no_deadline'
+                        {deadline === 'no_deadline'
                           ? t('goals.page.noDate')
                           : deadline === 'completed'
                             ? goalDeadlineLabel('completed', effective)
-                            : t('goals.page.dateLine', { date: due ?? '-', state: goalDeadlineLabel(deadline, effective) })}
+                            : t('goals.page.dateLine', {
+                                date: due ?? '-',
+                                state: goalDeadlineLabel(deadline, effective)
+                              })}
                       </Badge>
                       <Badge tone="neutral">{goalKindLabel(goal.kind, effective)}</Badge>
                     </div>
 
-                    {goal.description && (
-                      <p className="type-meta mt-1.5 break-words text-muted">{goal.description}</p>
-                    )}
+                    {goal.description && <p className="type-meta mt-1.5 break-words text-muted">{goal.description}</p>}
 
                     {/* MEASURED PROGRESS: kept separate from target and state. */}
                     <div className="mt-3 space-y-1.5">
                       {progress.measurable ? (
                         <>
-                          <div
-                            role="progressbar"
-                            aria-valuenow={progress.percent ?? 0}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-label={t('goals.page.progressSr', { title: goal.title, line: progressLine(progress, effective) })}
-                            className="h-2 w-full overflow-hidden rounded-full bg-line"
-                          >
-                            <div
-                              className={cn('h-full rounded-full', progress.reachedTarget ? 'bg-success' : 'bg-accent')}
-                              style={{ width: `${progress.percent ?? 0}%` }}
-                            />
-                          </div>
+                          <GoalProgressBar
+                            percent={progress.percent}
+                            label={t('goals.page.progressSr', {
+                              title: goal.title,
+                              line: progressLine(progress, effective)
+                            })}
+                            reachedTarget={progress.reachedTarget}
+                          />
                           <div className="flex flex-wrap items-center gap-2 text-meta">
                             <strong className="text-ink font-mono">{progress.percent}%</strong>
                             <span className="text-muted">{progressLine(progress, effective)}</span>
@@ -472,9 +562,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                         </p>
                       )}
                       {/* Measurement BASIS: states WHAT is measured, so nothing stays opaque. */}
-                      {progress.measurable && (
-                        <p className="text-micro text-faint">{progress.basis}</p>
-                      )}
+                      {progress.measurable && <p className="text-micro text-faint">{progress.basis}</p>}
                     </div>
                   </div>
 
@@ -505,9 +593,14 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                       variant="quiet"
                       className="min-h-[44px]"
                       onClick={() => (isEditing ? setEditingId(null) : startEdit(goal))}
-                      aria-label={isEditing ? t('goals.page.cancelEditSr', { title: goal.title }) : t('goals.page.editSr', { title: goal.title })}
+                      aria-label={
+                        isEditing
+                          ? t('goals.page.cancelEditSr', { title: goal.title })
+                          : t('goals.page.editSr', { title: goal.title })
+                      }
                     >
-                      <Pencil size={13} aria-hidden="true" /> {isEditing ? t('goals.page.cancel') : t('goals.page.editBtn')}
+                      <Pencil size={13} aria-hidden="true" />{' '}
+                      {isEditing ? t('goals.page.cancel') : t('goals.page.editBtn')}
                     </Button>
                     <button
                       type="button"
@@ -524,64 +617,79 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                 {isEditing && (
                   <div className="mt-3 space-y-2 rounded-lg border border-line bg-canvas p-3">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <label className="block sm:col-span-3">
-                        <span className="type-micro text-muted">{t('goals.page.titleLabel')}</span>
-                        <input
+                      <div className="sm:col-span-3">
+                        <Label htmlFor="goal-edit-title" className={LABEL_CLS}>
+                          {t('goals.page.titleLabel')}
+                        </Label>
+                        <Input
+                          id="goal-edit-title"
                           type="text"
                           value={editDraft.title}
-                          onChange={e => setEditDraft(d => ({ ...d, title: e.target.value }))}
-                          className={INPUT_CLS}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, title: e.target.value }))}
+                          className={FIELD_CLS}
                         />
-                      </label>
-                      <label className="block">
-                        <span className="type-micro text-muted">{t('goals.page.editDue')}</span>
-                        <input
+                      </div>
+                      <div>
+                        <Label htmlFor="goal-edit-due" className={LABEL_CLS}>
+                          {t('goals.page.editDue')}
+                        </Label>
+                        <Input
+                          id="goal-edit-due"
                           type="date"
                           value={editDraft.target_date}
-                          onChange={e => setEditDraft(d => ({ ...d, target_date: e.target.value }))}
-                          className={INPUT_CLS}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, target_date: e.target.value }))}
+                          className={FIELD_CLS}
                         />
-                      </label>
+                      </div>
                       {(goal.kind === 'practice' || goal.kind === 'study_time') && (
-                        <label className="block">
-                          <span className="type-micro text-muted">
+                        <div>
+                          <Label htmlFor="goal-edit-target" className={LABEL_CLS}>
                             {goal.kind === 'study_time' ? t('goals.page.targetMinutes') : t('goals.page.editPieces')}
-                          </span>
-                          <input
+                          </Label>
+                          <Input
+                            id="goal-edit-target"
                             type="number"
                             min={1}
                             value={editDraft.target_value}
-                            onChange={e => setEditDraft(d => ({ ...d, target_value: e.target.value }))}
-                            className={INPUT_CLS}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, target_value: e.target.value }))}
+                            className={FIELD_CLS}
                           />
-                        </label>
+                        </div>
                       )}
-                      <label className="block sm:col-span-3">
-                        <span className="type-micro text-muted">{t('goals.page.editDesc')}</span>
-                        <textarea
+                      <div className="sm:col-span-3">
+                        <Label htmlFor="goal-edit-desc" className={LABEL_CLS}>
+                          {t('goals.page.editDesc')}
+                        </Label>
+                        <Textarea
+                          id="goal-edit-desc"
                           rows={2}
                           value={editDraft.description}
-                          onChange={e => setEditDraft(d => ({ ...d, description: e.target.value }))}
-                          className={INPUT_CLS}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, description: e.target.value }))}
+                          className={cn(FIELD_CLS, 'field-sizing-fixed min-h-0')}
                         />
-                      </label>
+                      </div>
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
-                      <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => setEditingId(null)}>{t('goals.page.cancel')}</Button>
-                      <Button size="sm" variant="solid" className="min-h-[44px]" onClick={() => void handleSaveEdit(goal)}>{t('goals.page.save')}</Button>
+                      <Button size="sm" variant="quiet" className="min-h-[44px]" onClick={() => setEditingId(null)}>
+                        {t('goals.page.cancel')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="solid"
+                        className="min-h-[44px]"
+                        onClick={() => void handleSaveEdit(goal)}
+                      >
+                        {t('goals.page.save')}
+                      </Button>
                     </div>
                   </div>
                 )}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-2.5 text-micro text-faint">
                   <CalendarClock size={12} aria-hidden="true" />
-                  <span>
-                    {t('goals.page.created', { date: goal.created_at ? goal.created_at.slice(0, 10) : '-' })}
-                  </span>
+                  <span>{t('goals.page.created', { date: goal.created_at ? goal.created_at.slice(0, 10) : '-' })}</span>
                   <span aria-hidden="true">·</span>
-                  <span>
-                    {t('goals.page.updated', { date: goal.updated_at ? goal.updated_at.slice(0, 10) : '-' })}
-                  </span>
+                  <span>{t('goals.page.updated', { date: goal.updated_at ? goal.updated_at.slice(0, 10) : '-' })}</span>
                   {goal.completed_at && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -598,11 +706,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
       <ConfirmDialog
         isOpen={pendingDelete !== null}
         title={t('goals.page.deleteTitle')}
-        consequence={
-          pendingDelete
-            ? t('goals.page.deleteConfirm', { title: pendingDelete.title })
-            : ''
-        }
+        consequence={pendingDelete ? t('goals.page.deleteConfirm', { title: pendingDelete.title }) : ''}
         confirmLabel={t('goals.page.confirmDelete')}
         tone="danger"
         onConfirm={handleDelete}
