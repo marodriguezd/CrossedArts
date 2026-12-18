@@ -169,6 +169,49 @@ jobs:
           # latest.json from those signatures, once, afterwards.
           includeUpdaterJson: false
 
+      # The desktop hub serves the compiled frontend from a dist/
+      # folder inside the installed package (bundle.resources in
+      # tauri.conf.json, pinned by frontend/tests/hub_bundle_dist.test.ts).
+      # The 1.0.1 packages shipped without that declaration: the hub's
+      # API worked but every web client got a 404. A config pin can
+      # drift from what the bundler actually packs, so these steps
+      # check the built artifacts themselves, per platform. They run
+      # after tauri-action has uploaded the installers, but a failure
+      # still stops the release here: updater-json needs this job, so
+      # no latest.json is composed for a package that fails the check.
+      - name: Verify the hub frontend ships inside the Linux bundles
+        if: matrix.platform == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          DEB=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
+          echo "Checking $DEB"
+          dpkg-deb -c "$DEB" | grep -q 'dist/index\.html'
+          APPIMAGE=$(ls "$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage | head -n 1)
+          echo "Checking $APPIMAGE"
+          EXTRACT_DIR=$(mktemp -d)
+          (cd "$EXTRACT_DIR" && "$APPIMAGE" --appimage-extract >/dev/null)
+          find "$EXTRACT_DIR" -path '*dist/index.html' | grep -q .
+          echo "Hub frontend present in the .deb and the .AppImage."
+
+      - name: Verify the hub frontend ships inside the macOS app
+        if: matrix.platform == 'macos-latest'
+        run: |
+          set -euo pipefail
+          find src-tauri/target/release/bundle -path '*Contents/Resources/dist/index.html' | grep -q .
+          echo "Hub frontend present in the .app Resources."
+
+      - name: Verify the hub frontend ships inside the Windows installer
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          NSIS=$(ls src-tauri/target/release/bundle/nsis/*.exe | head -n 1)
+          echo "Checking $NSIS"
+          SEVEN_ZIP=$(command -v 7z || true)
+          if [ -z "$SEVEN_ZIP" ]; then SEVEN_ZIP='/c/Program Files/7-Zip/7z.exe'; fi
+          "$SEVEN_ZIP" l "$NSIS" | grep -qE 'dist[\\/]index\.html'
+          echo "Hub frontend present in the NSIS installer."
+
   # Composes the updater's latest.json ONCE, after the whole desktop
   # matrix has uploaded its installers and .sig assets, and uploads it
   # to the release. The composition script replicates tauri-action's

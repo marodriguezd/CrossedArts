@@ -21,7 +21,7 @@ remains **discipline only**. Product documentation lives in
 | 1 | format | Prettier + ratchet (`scripts/check-format.mjs`; baseline `scripts/format-baseline.json`) | New files are born formatted; the legacy debt list only shrinks |
 | 2 | lint | oxlint `--deny-warnings` (`.oxlintrc.json`) | Correctness rules for TS/TSX, incl. `react-hooks/rules-of-hooks` |
 | 3 | typecheck | `tsc --noEmit` (tsconfig `strict: true`) | Type safety |
-| 4 | test | `node --test tests/*.test.ts` — 1189 tests (1187 pass, 2 skipped) | Every contract in the map below |
+| 4 | test | `node --test tests/*.test.ts` — 1192 tests (1192 pass) | Every contract in the map below |
 | 5 | versions | `scripts/check-versions.mjs` | One version and one identity in all their homes |
 | 6 | rustfmt | `cargo fmt --check` (`frontend/src-tauri/`) | Rust formatting |
 | 7 | clippy | `cargo clippy -- -D warnings` | Rust lints |
@@ -173,7 +173,19 @@ drop them from `scripts/format-baseline.json` in the same PR.
   `docs/tauri-hub.md`: no expiry, not single-use); media routes stream
   with Range (206) and also accept the token as a query parameter
   (documented compromise, `docs/tauri-hub.md` §7): `cargo test` in
-  `frontend/src-tauri/` (`store.rs`, `hub.rs`), `hub_qr.test.ts`.
+  `frontend/src-tauri/` (`store.rs`, `hub.rs`), `hub_qr.test.ts`,
+  `hub_bundle_dist.test.ts` — the compiled frontend reaches the
+  installed package only because `bundle.resources` in
+  `tauri.conf.json` maps `../dist` to `dist` (`frontendDist` alone is
+  embedded for the webview and never lands on disk; without the
+  declaration the packaged hub 404s every web client), and the
+  release workflow verifies `dist/index.html` inside the built
+  artifacts per platform. Because tauri-build validates that the
+  declared resource path exists, the gauntlet creates the empty
+  `dist/` directory when it is missing — inside the step loop, only
+  once the test step has already run, so the suite's build-artifact
+  tests keep their skip-without-a-build semantics — and the cargo
+  steps pass from a fresh clone; the real build fills the directory.
 - **In-app updates**: updater configured in `tauri.conf.json`
   (`plugins.updater`, `bundle.createUpdaterArtifacts: true`); the state
   machine in `services/appUpdate.ts` over `platform/tauriUpdater.ts` is a
