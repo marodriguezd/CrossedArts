@@ -194,3 +194,40 @@ test('30.6 ningún token --color-* se define dos veces en los bloques @theme (un
     'Cada token --color-* se define una sola vez entre todos los bloques @theme'
   );
 });
+
+test('30.7 ningún nombre de la escala tipográfica (--text-*) existe también como token de color (--color-*)', () => {
+  // `text-<nombre>` es ambiguo en Tailwind v4: si el nombre vive a la vez en
+  // el espacio de tamaños (--text-*) y en el de colores (--color-*), el CSS
+  // generado emite SOLO la declaración de color y el tamaño no llega a
+  // ninguna superficie. Pasó con `secondary`: la capa shadcn definió
+  // --color-secondary y `text-secondary` dejó de ser 0.8125rem en toda la
+  // app (renderizaba al tamaño heredado, 16px), sin que ningún test de
+  // render lo viera. La regla es general: los dos espacios no se tocan.
+  const textNames = new Set<string>();
+  const colorNames = new Set<string>();
+  const themeStart = /@theme(?:\s+inline)?\s*\{/g;
+  let start: RegExpExecArray | null;
+  while ((start = themeStart.exec(CSS_SOURCE)) !== null) {
+    let depth = 1;
+    let i = themeStart.lastIndex;
+    const bodyStart = i;
+    while (i < CSS_SOURCE.length && depth > 0) {
+      if (CSS_SOURCE[i] === '{') depth++;
+      else if (CSS_SOURCE[i] === '}') depth--;
+      i++;
+    }
+    const body = CSS_SOURCE.slice(bodyStart, i - 1);
+    const re = /--(text|color)-([a-z0-9-]+)\s*:/g;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(body)) !== null) {
+      (match[1] === 'text' ? textNames : colorNames).add(match[2]);
+    }
+  }
+  assert.ok(textNames.has('secondary'), 'La escala tipográfica debe seguir definiendo --text-secondary');
+  const collisions = [...textNames].filter((name) => colorNames.has(name));
+  assert.deepEqual(
+    collisions,
+    [],
+    'Estos nombres existen como --text-* y como --color-* a la vez: Tailwind emitiría text-<nombre> solo como color y el tamaño se perdería'
+  );
+});
