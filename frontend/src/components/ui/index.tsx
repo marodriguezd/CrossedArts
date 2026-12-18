@@ -12,88 +12,10 @@ export type { ModalShellProps } from './ModalShell.tsx';
 export { INPUT_CLS } from './InputField.tsx';
 export { EntityIcon, ENTITY_ICONS } from './EntityIcon.tsx';
 export type { EntityIconProps } from './EntityIcon.tsx';
-
-type ButtonVariant = 'solid' | 'outline' | 'quiet' | 'danger';
-type ButtonSize = 'sm' | 'md';
-
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-}
-
-const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  // text-on-accent token: in dark theme the accent fill is light purple and readable ink
-  // over it is dark; the token keeps >=4.5:1 in both themes.
-  solid: 'bg-accent text-on-accent font-medium border border-transparent hover:opacity-90 shadow-card',
-  outline: 'bg-surface text-ink border border-line-strong hover:bg-accent-soft/60',
-  quiet: 'bg-transparent text-muted border border-transparent hover:bg-accent-soft/60 hover:text-ink',
-  danger: 'bg-transparent text-error border border-error/40 hover:bg-error-soft',
-};
-
-/** Disabled state per variant. It used to be `opacity-50` over the WHOLE element, leaving
- * dark text on translucent purple in dark theme (illegible). Semantic surface/ink tokens
- * now keep real contrast (>=4.5:1) while reading unambiguously as disabled. */
-const BUTTON_DISABLED: Record<ButtonVariant, string> = {
-  solid: 'disabled:bg-line disabled:text-muted disabled:border-line disabled:shadow-none',
-  outline: 'disabled:bg-surface disabled:text-muted disabled:border-line',
-  quiet: 'disabled:bg-transparent disabled:text-faint',
-  danger: 'disabled:bg-transparent disabled:text-muted disabled:border-line',
-};
-
-const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-meta rounded-lg gap-1.5',
-  md: 'h-9 px-4 text-secondary rounded-lg gap-2',
-};
-
-export const Button: React.FC<ButtonProps> = ({
-  variant = 'outline',
-  size = 'md',
-  className,
-  type = 'button',
-  ...props
-}) => (
-  <button
-    type={type}
-    className={cn(
-      'inline-flex items-center justify-center font-medium transition-all duration-fast active:scale-[0.98] select-none',
-      'disabled:pointer-events-none disabled:active:scale-100',
-      BUTTON_VARIANTS[variant],
-      BUTTON_DISABLED[variant],
-      BUTTON_SIZES[size],
-      className
-    )}
-    {...props}
-  />
-);
-
-type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'info' | 'error';
-
-interface BadgeProps {
-  tone?: BadgeTone;
-  children: React.ReactNode;
-  className?: string;
-}
-
-const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: 'border-line bg-canvas text-muted',
-  accent: 'border-accent/25 bg-accent-soft text-accent',
-  success: 'border-success/25 bg-success-soft text-success',
-  warning: 'border-warning/25 bg-warning-soft text-warning',
-  info: 'border-info/25 bg-info-soft text-info',
-  error: 'border-error/25 bg-error-soft text-error',
-};
-
-export const Badge: React.FC<BadgeProps> = ({ tone = 'neutral', children, className }) => (
-  <span
-    className={cn(
-      'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-meta font-medium',
-      BADGE_TONES[tone],
-      className
-    )}
-  >
-    {children}
-  </span>
-);
+export { Button, buttonVariants } from './button.tsx';
+export type { ButtonProps } from './button.tsx';
+export { Badge, badgeVariants } from './badge.tsx';
+export type { BadgeProps } from './badge.tsx';
 
 interface ChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
@@ -135,49 +57,45 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   label,
   className,
   onSubmit,
-  autoFocus,
+  autoFocus
 }) => {
   const { t } = useLanguage();
   // The default placeholder follows the UI language like every other string.
   const hint = placeholder ?? t('ui.searchPlaceholder');
   return (
-  <div className={cn('relative flex items-center', className)}>
-    <label htmlFor={`search-${label.replace(/\s+/g, '-').toLowerCase()}`} className="sr-only">
-      {label}
-    </label>
-    <Search
-      size={15}
-      aria-hidden="true"
-      className="pointer-events-none absolute left-3 text-faint"
-    />
-    <input
-      id={`search-${label.replace(/\s+/g, '-').toLowerCase()}`}
-      type="search"
-      value={value}
-      autoFocus={autoFocus}
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && onSubmit) onSubmit();
-      }}
-      placeholder={hint}
-      className={cn(
-        'h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-8 text-secondary text-ink',
-        'placeholder:text-faint focus:border-accent/50 focus:outline-none focus-visible:outline-none',
-        'transition-colors duration-fast',
-        className
+    <div className={cn('relative flex items-center', className)}>
+      <label htmlFor={`search-${label.replace(/\s+/g, '-').toLowerCase()}`} className="sr-only">
+        {label}
+      </label>
+      <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 text-faint" />
+      <input
+        id={`search-${label.replace(/\s+/g, '-').toLowerCase()}`}
+        type="search"
+        value={value}
+        autoFocus={autoFocus}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && onSubmit) onSubmit();
+        }}
+        placeholder={hint}
+        className={cn(
+          'h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-8 text-secondary text-ink',
+          'placeholder:text-faint focus:border-accent/50 focus:outline-none focus-visible:outline-none',
+          'transition-colors duration-fast',
+          className
+        )}
+      />
+      {value && (
+        <button
+          type="button"
+          aria-label={t('ui.clearSearch')}
+          onClick={() => onChange('')}
+          className="absolute right-2 text-faint hover:text-ink transition-colors"
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
       )}
-    />
-    {value && (
-      <button
-        type="button"
-        aria-label={t('ui.clearSearch')}
-        onClick={() => onChange('')}
-        className="absolute right-2 text-faint hover:text-ink transition-colors"
-      >
-        <X size={14} aria-hidden="true" />
-      </button>
-    )}
-  </div>
+    </div>
   );
 };
 
@@ -213,7 +131,7 @@ const STATUS_TONES: Record<StatusTone, string> = {
   success: 'bg-success-soft border-success/30 text-success',
   error: 'bg-error-soft border-error/30 text-error',
   info: 'bg-info-soft border-info/30 text-info',
-  warning: 'bg-warning-soft border-warning/30 text-warning',
+  warning: 'bg-warning-soft border-warning/30 text-warning'
 };
 
 export const InlineStatus: React.FC<InlineStatusProps> = ({ tone = 'info', children, className }) => (

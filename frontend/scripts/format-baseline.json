@@ -13,7 +13,6 @@
  "src/components/ai/MarkdownMessage.ts",
  "src/components/ai/WebGpuDiagnosticGuide.tsx",
  "src/components/common/CommandPalette.ts",
- "src/components/common/ConfirmDialog.tsx",
  "src/components/common/DemoSelectorModal.tsx",
  "src/components/common/LazyViewBoundary.tsx",
  "src/components/common/MarkdownViewer.tsx",
@@ -56,7 +55,6 @@
  "src/components/study/PracticeQuestion.tsx",
  "src/components/ui/EntityIcon.tsx",
  "src/components/ui/ModalShell.tsx",
- "src/components/ui/index.tsx",
  "src/db/dao/courses.ts",
  "src/db/dao/demoData.ts",
  "src/db/dao/flashcards.ts",
@@ -258,7 +256,6 @@
  "tests/performance_optimizations.test.ts",
  "tests/platform_adapter.test.ts",
  "tests/platform_confinement.test.ts",
- "tests/polish_pass.test.ts",
  "tests/practice_cascade.test.ts",
  "tests/practice_knowledge_source.test.ts",
  "tests/practice_work.test.ts",
@@ -284,7 +281,6 @@
  "tests/study_session.test.ts",
  "tests/task_aware_model_selection.test.ts",
  "tests/tauri_adapter.test.ts",
- "tests/theme_contrast.test.ts",
  "tests/ui_contracts_block8.test.ts",
  "tests/webgpu_guide_and_registry.test.ts"
 ]
