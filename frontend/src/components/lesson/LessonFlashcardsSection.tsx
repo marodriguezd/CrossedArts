@@ -1,18 +1,15 @@
 import React from 'react';
-import {
-  Brain,
-  Play,
-  Plus,
-  Sparkles,
-  X,
-  Save,
-  Edit3,
-  Trash2
-} from 'lucide-react';
+import { Brain, Play, Plus, Sparkles, X, Save, Edit3, Trash2 } from 'lucide-react';
 import type { Flashcard } from '../../types/models.ts';
 import { parseUtcTimestamp } from '../../services/domainLogic.ts';
-import { Button, Badge, EmptyState, INPUT_CLS, cn } from '../ui/index.tsx';
+import { Button, Badge, EmptyState, cn } from '../ui/index.tsx';
+import { Label } from '../ui/label.tsx';
+import { Textarea } from '../ui/textarea.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
+
+const LABEL_CLS = 'mb-1 block text-meta font-medium leading-normal text-muted';
+const FIELD_CLS =
+  'h-auto rounded-lg border-line bg-canvas px-3 py-2 text-body shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas';
 
 export interface LessonFlashcardsSectionProps {
   flashcards: Flashcard[];
@@ -54,7 +51,10 @@ export const LessonFlashcardsSection: React.FC<LessonFlashcardsSectionProps> = (
   const { t } = useLanguage();
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5" aria-label={t('lessonWorkspace.cardsSectionLabel')}>
+    <section
+      className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5"
+      aria-label={t('lessonWorkspace.cardsSectionLabel')}
+    >
       <div className="mb-4 flex flex-col gap-3 border-b border-line pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <Brain size={18} className="text-accent" aria-hidden="true" />
@@ -69,7 +69,7 @@ export const LessonFlashcardsSection: React.FC<LessonFlashcardsSectionProps> = (
               <Play size={12} aria-hidden="true" /> Repasar tarjetas
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => setIsCreatingCard(v => !v)}>
+          <Button size="sm" variant="outline" onClick={() => setIsCreatingCard((v) => !v)}>
             <Plus size={12} aria-hidden="true" /> {isCreatingCard ? 'Cerrar' : 'Nueva tarjeta'}
           </Button>
           <Button size="sm" variant="quiet" onClick={onOpenGenerateModal}>
@@ -79,34 +79,37 @@ export const LessonFlashcardsSection: React.FC<LessonFlashcardsSectionProps> = (
       </div>
 
       {isCreatingCard && (
-        <form onSubmit={onCreateCard} className="mb-4 space-y-3 rounded-lg border border-accent/30 bg-accent-soft/40 p-4">
+        <form
+          onSubmit={onCreateCard}
+          className="mb-4 space-y-3 rounded-lg border border-accent/30 bg-accent-soft/40 p-4"
+        >
           <p className="text-meta font-semibold text-ink">Nueva tarjeta de estudio para esta lección</p>
           <div>
-            <label className="mb-1 block text-meta font-medium text-muted" htmlFor="new-card-front">
+            <Label className={LABEL_CLS} htmlFor="new-card-front">
               Anverso (pregunta, concepto o prompt)
-            </label>
-            <textarea
+            </Label>
+            <Textarea
               id="new-card-front"
               rows={2}
               value={cardForm.front}
-              onChange={e => setCardForm(f => ({ ...f, front: e.target.value }))}
+              onChange={(e) => setCardForm((f) => ({ ...f, front: e.target.value }))}
               placeholder={t('lessonWorkspace.cardFrontPlaceholder')}
               required
-              className={cn(INPUT_CLS, 'resize-y')}
+              className={cn(FIELD_CLS, 'field-sizing-fixed min-h-0 resize-y')}
             />
           </div>
           <div>
-            <label className="mb-1 block text-meta font-medium text-muted" htmlFor="new-card-back">
+            <Label className={LABEL_CLS} htmlFor="new-card-back">
               Reverso (respuesta esperada o explicación clave)
-            </label>
-            <textarea
+            </Label>
+            <Textarea
               id="new-card-back"
               rows={3}
               value={cardForm.back}
-              onChange={e => setCardForm(f => ({ ...f, back: e.target.value }))}
+              onChange={(e) => setCardForm((f) => ({ ...f, back: e.target.value }))}
               placeholder="La respuesta clave fundamentada en el contenido..."
               required
-              className={cn(INPUT_CLS, 'resize-y')}
+              className={cn(FIELD_CLS, 'field-sizing-fixed min-h-0 resize-y')}
             />
           </div>
           <div className="flex justify-end gap-2 pt-1">
@@ -121,38 +124,42 @@ export const LessonFlashcardsSection: React.FC<LessonFlashcardsSectionProps> = (
       )}
 
       {flashcards.length === 0 && !isCreatingCard ? (
-        <EmptyState
-          title={t('lessonWorkspace.emptyCardsTitle')}
-          hint={t('lessonWorkspace.emptyCardsHint')}
-        />
+        <EmptyState title={t('lessonWorkspace.emptyCardsTitle')} hint={t('lessonWorkspace.emptyCardsHint')} />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {flashcards.map(card => {
+          {flashcards.map((card) => {
             const isEditingThis = editingCardId === card.id;
             const isDueToday = parseUtcTimestamp(card.due_date) <= Date.now();
 
             if (isEditingThis) {
               return (
-                <div key={card.id} className="col-span-full space-y-3 rounded-lg border border-accent bg-surface p-4 shadow-sm">
+                <div
+                  key={card.id}
+                  className="col-span-full space-y-3 rounded-lg border border-accent bg-surface p-4 shadow-sm"
+                >
                   <p className="text-meta font-semibold text-ink">Editando tarjeta</p>
                   <div>
-                    <label className="mb-1 block text-meta font-medium text-muted" htmlFor={`edit-front-${card.id}`}>Anverso</label>
-                    <textarea
+                    <Label className={LABEL_CLS} htmlFor={`edit-front-${card.id}`}>
+                      Anverso
+                    </Label>
+                    <Textarea
                       id={`edit-front-${card.id}`}
                       rows={2}
                       value={editCardForm.front}
-                      onChange={e => setEditCardForm(f => ({ ...f, front: e.target.value }))}
-                      className={cn(INPUT_CLS, 'resize-y')}
+                      onChange={(e) => setEditCardForm((f) => ({ ...f, front: e.target.value }))}
+                      className={cn(FIELD_CLS, 'field-sizing-fixed min-h-0 resize-y')}
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-meta font-medium text-muted" htmlFor={`edit-back-${card.id}`}>Reverso</label>
-                    <textarea
+                    <Label className={LABEL_CLS} htmlFor={`edit-back-${card.id}`}>
+                      Reverso
+                    </Label>
+                    <Textarea
                       id={`edit-back-${card.id}`}
                       rows={3}
                       value={editCardForm.back}
-                      onChange={e => setEditCardForm(f => ({ ...f, back: e.target.value }))}
-                      className={cn(INPUT_CLS, 'resize-y')}
+                      onChange={(e) => setEditCardForm((f) => ({ ...f, back: e.target.value }))}
+                      className={cn(FIELD_CLS, 'field-sizing-fixed min-h-0 resize-y')}
                     />
                   </div>
                   <div className="flex justify-end gap-2">
