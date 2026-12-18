@@ -180,7 +180,12 @@ drop them from `scripts/format-baseline.json` in the same PR.
   embedded for the webview and never lands on disk; without the
   declaration the packaged hub 404s every web client), and the
   release workflow verifies `dist/index.html` inside the built
-  artifacts per platform.
+  artifacts per platform. Because tauri-build validates that the
+  declared resource path exists, the gauntlet creates the empty
+  `dist/` directory when it is missing — inside the step loop, only
+  once the test step has already run, so the suite's build-artifact
+  tests keep their skip-without-a-build semantics — and the cargo
+  steps pass from a fresh clone; the real build fills the directory.
 - **In-app updates**: updater configured in `tauri.conf.json`
   (`plugins.updater`, `bundle.createUpdaterArtifacts: true`); the state
   machine in `services/appUpdate.ts` over `platform/tauriUpdater.ts` is a
