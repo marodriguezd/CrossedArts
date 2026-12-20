@@ -48,6 +48,10 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<!-- The QR pairing scanner uses getUserMedia video; without this
+	     usage string iOS cannot grant the camera to the WebView. -->
+	<key>NSCameraUsageDescription</key>
+	<string>CrossedArts uses the camera to scan the QR code that pairs this device with your desktop hub.</string>
 	<!-- The hub is a plain-HTTP server on the user's own LAN (the PC's
 	     address, port 18731): allow local-network HTTP only. Public
 	     hosts stay HTTPS-only (design: docs/capacitor-mobile.md). -->
