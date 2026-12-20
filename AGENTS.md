@@ -14,6 +14,30 @@ remains **discipline only**. Product documentation lives in
 `docs/ARCHITECTURE.md`, `docs/tauri-hub.md` and
 `docs/capacitor-mobile.md`; this file is not a history log.
 
+## The project's skill set
+
+The set under `skills/` is part of this project, not an external
+extra (provenance and pins in `skills/PROVENANCE.md`). It applies
+as ongoing practice:
+
+- **UI and styles**: `shadcn`, `tailwindcss` and `react` — all
+  three checked against the house system: the indigo/iris identity
+  and the semantic tokens in `src/index.css`. Where a skill
+  disagrees with this repo's identity or invariants, the repo
+  wins.
+- **Web tests and build**: `vitest` and `vite`.
+- **Shells**: `tauri` and `capacitor-expert`.
+- **Rust (desktop hub)**: `rust-async-patterns` — the Tokio/axum
+  side of `frontend/src-tauri`.
+- **Python backend**: `uv-package-manager`.
+- **TypeScript core**: `typescript-advanced-types`.
+- **Accessibility**: `wcag-audit-patterns`.
+
+The set is updated by re-vendoring from upstream and bumping the
+pin in `skills/PROVENANCE.md`; a vendored skill is never edited
+in place. Local adaptations belong in this AGENTS.md or in a
+project-owned skill under a different name.
+
 ## The gauntlet
 
 | # | Step | Mechanism | Enforces |
