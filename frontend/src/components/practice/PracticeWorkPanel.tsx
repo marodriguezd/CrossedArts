@@ -37,7 +37,7 @@ import { Badge, Button, cn, resolveProgress } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
 import { Progress } from '../ui/progress.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { Textarea } from '../ui/textarea.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { MessageBody } from '../ai/MarkdownMessage.ts';
@@ -349,11 +349,13 @@ export const PracticeWorkPanel: React.FC<PracticeWorkPanelProps> = ({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PRACTICE_WORK_KINDS.map((kind) => (
-                  <SelectItem key={kind} value={kind}>
-                    {PRACTICE_WORK_KIND_LABELS[kind]}
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {PRACTICE_WORK_KINDS.map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {PRACTICE_WORK_KIND_LABELS[kind]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>

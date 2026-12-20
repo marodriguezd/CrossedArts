@@ -2,7 +2,7 @@ import React from 'react';
 import { Palette, Sun, Moon } from 'lucide-react';
 import { SectionHeading, cn } from '../ui/index.tsx';
 import { Label } from '../ui/label.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { AUTO_LANGUAGE, SUPPORTED_LANGUAGES } from '../../i18n/languages.ts';
 import { getTheme, setTheme, type ThemeMode } from '../../services/theme.ts';
@@ -102,12 +102,14 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = () => {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={AUTO_LANGUAGE}>{t('settings.language.auto')}</SelectItem>
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <SelectItem key={lang.code} value={lang.code}>
-                  {lang.nativeName}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                <SelectItem value={AUTO_LANGUAGE}>{t('settings.language.auto')}</SelectItem>
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <SelectItem key={lang.code} value={lang.code}>
+                    {lang.nativeName}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </div>

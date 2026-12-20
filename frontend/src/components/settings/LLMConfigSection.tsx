@@ -73,11 +73,13 @@ export const LLMConfigSection: React.FC<LLMConfigSectionProps> = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="gemini">{t('settings.providerGeminiOption')}</SelectItem>
-              <SelectItem value="demo">{t('settings.llm.providerDemo')}</SelectItem>
-              <SelectItem value="local">{t('settings.llm.providerLocal')}</SelectItem>
-              <SelectItem value="ollama">{t('settings.llm.providerOllama')}</SelectItem>
-              <SelectItem value="openai">{t('settings.llm.providerOpenai')}</SelectItem>
+              <SelectGroup>
+                <SelectItem value="gemini">{t('settings.providerGeminiOption')}</SelectItem>
+                <SelectItem value="demo">{t('settings.llm.providerDemo')}</SelectItem>
+                <SelectItem value="local">{t('settings.llm.providerLocal')}</SelectItem>
+                <SelectItem value="ollama">{t('settings.llm.providerOllama')}</SelectItem>
+                <SelectItem value="openai">{t('settings.llm.providerOpenai')}</SelectItem>
+              </SelectGroup>
             </SelectContent>
           </Select>
           <p className="type-meta mt-1.5">

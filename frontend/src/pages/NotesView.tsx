@@ -34,7 +34,14 @@ import { Button, SearchInput, Badge, EmptyState, Chip, cn } from '../components/
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '../components/ui/select.tsx';
 import { useLanguage } from '../hooks/useLanguage.ts';
 
 /* The old INPUT_CLS metrics restored over shadcn Input/Select/Textarea (same
@@ -485,12 +492,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={RESOURCE_NONE}>{t('notes.noResource')}</SelectItem>
-                      {resources.map((r) => (
-                        <SelectItem key={r.id} value={r.id}>
-                          {r.title}
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        <SelectItem value={RESOURCE_NONE}>{t('notes.noResource')}</SelectItem>
+                        {resources.map((r) => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.title}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>
@@ -508,12 +517,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={LESSON_NONE}>{t('notes.noLesson')}</SelectItem>
-                      {lessons.map((l) => (
-                        <SelectItem key={l.id} value={l.id}>
-                          {l.courseTitle} › {l.title}
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        <SelectItem value={LESSON_NONE}>{t('notes.noLesson')}</SelectItem>
+                        {lessons.map((l) => (
+                          <SelectItem key={l.id} value={l.id}>
+                            {l.courseTitle} › {l.title}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>

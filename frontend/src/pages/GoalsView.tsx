@@ -38,7 +38,14 @@ import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
 import { Progress } from '../components/ui/progress.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '../components/ui/select.tsx';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 
 interface GoalsViewProps {
@@ -378,11 +385,13 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {kindOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {kindOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </div>
@@ -401,14 +410,16 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={RESOURCE_NONE}>
-                        {needsResource ? t('goals.page.selectPh') : t('goals.page.allLibrary')}
-                      </SelectItem>
-                      {resourceOptions.map((option) => (
-                        <SelectItem key={option.id} value={option.id}>
-                          {option.title}
+                      <SelectGroup>
+                        <SelectItem value={RESOURCE_NONE}>
+                          {needsResource ? t('goals.page.selectPh') : t('goals.page.allLibrary')}
                         </SelectItem>
-                      ))}
+                        {resourceOptions.map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {option.title}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>

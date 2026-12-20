@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowUpRight, Brain, Link2 } from 'lucide-react';
 import type { Course, UnorganizedResource } from '../../types/models.ts';
 import { Badge, Button, Panel } from '../ui/index.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface UnorganizedResourcesSectionProps {
@@ -86,11 +86,13 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
                   <SelectValue placeholder={`Elegir curso…`} />
                 </SelectTrigger>
                 <SelectContent>
-                  {courses.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.title}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {courses.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.title}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
               <Button

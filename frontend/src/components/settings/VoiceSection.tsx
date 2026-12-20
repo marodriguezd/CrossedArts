@@ -3,7 +3,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import type { SpeechSettings } from '../../services/speechService.ts';
 import { Button, SectionHeading, cn } from '../ui/index.tsx';
 import { Label } from '../ui/label.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { Switch } from '../ui/switch.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
@@ -75,12 +75,14 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={VOICE_AUTO}>{t('settings.voice.autoVoice')}</SelectItem>
-                {availableVoices.map((v) => (
-                  <SelectItem key={v.voiceURI} value={v.voiceURI}>
-                    {v.name} ({v.lang})
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  <SelectItem value={VOICE_AUTO}>{t('settings.voice.autoVoice')}</SelectItem>
+                  {availableVoices.map((v) => (
+                    <SelectItem key={v.voiceURI} value={v.voiceURI}>
+                      {v.name} ({v.lang})
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>

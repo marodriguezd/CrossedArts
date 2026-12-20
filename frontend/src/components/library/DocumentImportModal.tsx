@@ -5,7 +5,7 @@ import type { ParsedDocument, ResourceDestinationType } from '../../lib/localIng
 import { Button, InlineStatus } from '../ui/index.tsx';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog.tsx';
 import { Label } from '../ui/label.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { Switch } from '../ui/switch.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
@@ -129,10 +129,12 @@ export const DocumentImportModal: React.FC<DocumentImportModalProps> = ({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="standalone">Recurso independiente (Standalone)</SelectItem>
-                    <SelectItem value="book">Nuevo libro / manual en Biblioteca</SelectItem>
-                    <SelectItem value="course">Asociar a curso existente</SelectItem>
-                    <SelectItem value="lesson">Asociar a lección existente</SelectItem>
+                    <SelectGroup>
+                      <SelectItem value="standalone">Recurso independiente (Standalone)</SelectItem>
+                      <SelectItem value="book">Nuevo libro / manual en Biblioteca</SelectItem>
+                      <SelectItem value="course">Asociar a curso existente</SelectItem>
+                      <SelectItem value="lesson">Asociar a lección existente</SelectItem>
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </div>
@@ -147,11 +149,13 @@ export const DocumentImportModal: React.FC<DocumentImportModalProps> = ({
                       <SelectValue placeholder="-- Elige un curso --" />
                     </SelectTrigger>
                     <SelectContent>
-                      {courses.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.title}
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        {courses.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.title}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>
