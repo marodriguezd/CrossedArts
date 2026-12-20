@@ -58,7 +58,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Node 24 Requirement**: The frontend now requires Node >= 24 (`engines`), and the CI, Pages deploy and visual QA workflows all run on Node 24, matching the Capacitor CLI requirement that previously broke the Android release build.
 - **Public Documentation Cleanup**: `docs/PROGRESS.md` (progress semantics spec) moved to a local-only internal document and is git-ignored; AGENTS.md, ABOUT.md and the READMEs were brought up to date, including the synchronization limitation — no cloud sync; multi-device works through the local Tauri hub or manual export/import.
 
-## [1.0.1] - 2026-10-07
+## [1.0.1] - 2026-10-07 (legacy numbering)
+
+> The two entries below date from October 2026, before the 0.9.x line:
+> they were numbered 1.0.0 and 1.0.1 at the time, under a numbering the
+> project later restarted. The current 1.0 series (December 2026) is at
+> the top of this file; these entries are kept, marked as legacy, for
+> historical accuracy.
 
 ### Security
 - **Service Worker Cache Boundaries**: Hardened `sw.js` to strictly exclude dynamic backend routes (`/api/`, `/api/v1/`, `/docs`, `/openapi.json`, `/static/`, `/media/`, `/stream/`, `/content/`), Range streaming, and authenticated requests from Cache Storage, preventing stale API data in same-origin self-hosted deployments.
@@ -74,7 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Backend Dependency Lock Refresh**: Pinned LangChain 0.3.20 ecosystem packages and python-multipart in `backend/requirements.lock`.
 - **Semantic Search Bounds**: Clarified and documented the personal-scale 3000-record scan limit (`SEMANTIC_SCAN_LIMIT`) with diagnostic logging and documentation.
 
-## [1.0.0] - 2026-10-07
+## [1.0.0] - 2026-10-07 (legacy numbering)
 
 ### Added
 - **Local Document Ingestion**: Robust client-side PDF parsing using `pdfjs-dist` worker and EPUB parsing with `fflate` container/manifest/spine traversal, text normalization, and SHA-256 deduplication.
