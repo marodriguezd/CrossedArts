@@ -58,7 +58,14 @@ import { Button, Chip } from '../components/ui/index.tsx';
 import { Dialog, DialogClose, DialogContent } from '../components/ui/dialog.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '../components/ui/select.tsx';
 
 /** The connection dialog's modal layer, declared here like ConfirmDialog
  * declares its own: above the AI drawer (45), below the confirmation layer
@@ -1072,11 +1079,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                   <SelectValue placeholder={tr('graph.chooseNode')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {sortedNodes.map((n) => (
-                    <SelectItem key={n.id} value={n.id}>
-                      {graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {sortedNodes.map((n) => (
+                      <SelectItem key={n.id} value={n.id}>
+                        {graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
@@ -1093,11 +1102,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {GRAPH_RELATION_TYPES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {graphRelationLabel(r, effective)}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {GRAPH_RELATION_TYPES.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {graphRelationLabel(r, effective)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
@@ -1114,11 +1125,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                   <SelectValue placeholder={tr('graph.chooseNode')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {sortedNodes.map((n) => (
-                    <SelectItem key={n.id} value={n.id}>
-                      {graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {sortedNodes.map((n) => (
+                      <SelectItem key={n.id} value={n.id}>
+                        {graphNodeLabel((n.node_type || 'resource') as GraphNodeType, effective)} · {n.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>

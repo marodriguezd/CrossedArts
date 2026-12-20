@@ -32,7 +32,14 @@ import { Button, Badge, InlineStatus, EmptyState, SearchInput, cn, resolveProgre
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Progress } from '../components/ui/progress.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '../components/ui/select.tsx';
 
 interface CourseDetailProps {
   course: Course;
@@ -597,11 +604,13 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(course.modules || []).map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.title}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {(course.modules || []).map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.title}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
                 <div className="flex items-center gap-1.5">

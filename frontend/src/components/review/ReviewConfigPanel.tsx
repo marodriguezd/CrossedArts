@@ -16,7 +16,7 @@ import { useLanguage } from '../../hooks/useLanguage.ts';
 import { Button, InlineStatus, Chip, cn } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 
 /* The old INPUT_CLS metrics restored over shadcn Input/Select (same pattern
    as CourseDetail and GoalsView in passes 2–3). */
@@ -183,12 +183,14 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={RESOURCE_NONE}>Todos los recursos</SelectItem>
-              {resources.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.title}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                <SelectItem value={RESOURCE_NONE}>Todos los recursos</SelectItem>
+                {resources.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.title}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
           {selectedLessonId && (
