@@ -38,13 +38,15 @@ export const de: Record<LocaleKey, string> = {
   'app.dismissNotice': 'Hinweis schließen',
   'app.fsNotice':
     'Dein Browser unterstützt die File System Access API nicht nativ. Nutze einen Chromium-basierten Browser (Chrome, Edge, Brave), um Zugriff auf lokale Ordner zu gewähren.',
-  'app.staleBanner': 'Ein anderer Tab hat deine Daten aktualisiert. Lade diesen Tab neu, um die neueste Version zu sehen.',
+  'app.staleBanner':
+    'Ein anderer Tab hat deine Daten aktualisiert. Lade diesen Tab neu, um die neueste Version zu sehen.',
   'app.staleBannerUnsaved': 'Deine letzte Änderung in diesem Tab konnte nicht gespeichert werden.',
   'app.staleReload': 'Neu laden',
   'app.staleBackup': 'Sicherungskopie speichern',
   'app.staleBannerDismiss': 'Diese Warnung schließen',
   'app.staleReloadFailed': 'Dieser Tab ist weiterhin veraltet. Versuche es erneut mit Neu laden.',
-  'app.staleBackupSaved': 'Sicherungskopie heruntergeladen. Lade diesen Tab neu, um mit den neuesten Daten fortzufahren.',
+  'app.staleBackupSaved':
+    'Sicherungskopie heruntergeladen. Lade diesen Tab neu, um mit den neuesten Daten fortzufahren.',
   'app.staleBackupFailed': 'Aus diesem Tab konnte keine Sicherungskopie erstellt werden.',
   'app.staleNavFailed': 'Dieser Tab ist veraltet. Lade ihn neu und versuche es erneut.',
   'app.navFailed': 'Dieses Element konnte nicht geöffnet werden. Versuche es erneut.',
@@ -77,7 +79,8 @@ export const de: Record<LocaleKey, string> = {
   'dashboard.keepLearningDesc': 'Laufendes und Offenes, mit echtem Fortschritt.',
   'dashboard.seeAllLibrary': 'Ganze Bibliothek ansehen',
   'dashboard.allDone': 'Alles Begonnene ist geschafft. Fertige Kurse und Bücher bleiben in der Bibliothek.',
-  'dashboard.emptyCoursesBooks': 'Du hast noch keine Kurse oder Bücher. Importiere ein Dokument oder erstelle einen Kurs in der Bibliothek.',
+  'dashboard.emptyCoursesBooks':
+    'Du hast noch keine Kurse oder Bücher. Importiere ein Dokument oder erstelle einen Kurs in der Bibliothek.',
   'dashboard.importedTitle': 'Importierte Ressourcen',
   'dashboard.importedDesc': 'Dokumente, die du hinzugefügt hast und noch zu keinem Kurs gehören.',
   'dashboard.seeInLibrary': 'In der Bibliothek ansehen',
@@ -155,7 +158,8 @@ export const de: Record<LocaleKey, string> = {
   'focus.openBook': 'Buch öffnen',
   'focus.startCourse': '„{title}“ beginnen',
   'focus.coursePending': 'Offener Kurs mit erfassten Lektionen.',
-  'focus.emptyHint': 'Nichts erfordert gerade deine Aufmerksamkeit: keine fälligen Karten, keine laufende Arbeit, keine halbfertigen Lektionen.',
+  'focus.emptyHint':
+    'Nichts erfordert gerade deine Aufmerksamkeit: keine fälligen Karten, keine laufende Arbeit, keine halbfertigen Lektionen.',
   'focus.title': 'Heute',
   'focus.subtitle': '{date} · dein nächster Schritt, datenbasiert.',
   'focus.todayStudy': 'Heutiges Lernen',
@@ -314,7 +318,8 @@ export const de: Record<LocaleKey, string> = {
   'goals.page.cancel': 'Abbrechen',
   'goals.page.create': 'Ziel erstellen',
   'goals.page.emptyTitle': 'Noch keine Ziele',
-  'goals.page.emptyHint': 'Lege fest, was du erreichen willst (Kurs beenden, Buch lesen, Praxis erfassen) – CrossedArts misst den Fortschritt an deinen echten Daten.',
+  'goals.page.emptyHint':
+    'Lege fest, was du erreichen willst (Kurs beenden, Buch lesen, Praxis erfassen) – CrossedArts misst den Fortschritt an deinen echten Daten.',
   'goals.page.firstGoal': 'Erstes Ziel erstellen',
   'goals.page.listLabel': 'Lernziele',
   'goals.page.summaryLabel': 'Zielübersicht',
@@ -349,7 +354,8 @@ export const de: Record<LocaleKey, string> = {
   'goals.page.created': 'Erstellt: {date}',
   'goals.page.updated': 'Aktualisiert: {date}',
   'goals.page.doneOn': 'Abgeschlossen: {date}',
-  'goals.page.deleteConfirm': '„{title}“ wird gelöscht. Dein echter Lernfortschritt ist nicht betroffen: Ziele speichern keine Lerndaten.',
+  'goals.page.deleteConfirm':
+    '„{title}“ wird gelöscht. Dein echter Lernfortschritt ist nicht betroffen: Ziele speichern keine Lerndaten.',
   'goals.page.confirmDelete': 'Löschen',
   'goals.page.calcProgress': 'Fortschritt wird berechnet…',
   'goals.page.coursePrefix': 'Kurs · {title}',
@@ -386,7 +392,8 @@ export const de: Record<LocaleKey, string> = {
   'notes.dictStart': 'Per Stimme diktieren',
   'notes.listening': 'Höre zu…',
   'notes.dictate': 'Diktieren',
-  'notes.contentPh': 'Schreibe deine Notizen in Markdown (# Titel, **fett**, *kursiv*, ```Codeblöcke```, - Listen, [02:30] Zeitmarken)…',
+  'notes.contentPh':
+    'Schreibe deine Notizen in Markdown (# Titel, **fett**, *kursiv*, ```Codeblöcke```, - Listen, [02:30] Zeitmarken)…',
   'notes.previewHint': 'Schreibe etwas im Tab „Schreiben“, um die Markdown-Vorschau zu sehen.',
   'notes.cancel': 'Abbrechen',
   'notes.saveNote': 'Notiz in SQLite speichern',
@@ -412,7 +419,8 @@ export const de: Record<LocaleKey, string> = {
   'res.goneError': 'Diese Ressource existiert nicht mehr in der lokalen Datenbank.',
   'res.loadFail': 'Das Ressourcendetail konnte nicht geladen werden.',
   'res.exportFailGone': 'Das Paket konnte nicht vorbereitet werden: die Ressource existiert nicht mehr.',
-  'res.exportOk': 'Material als Bildungspaket exportiert (Lehrplan und vorgeschlagene Arbeit). Ohne deinen Fortschritt, Notizen und Sitzungen. Teile es, damit es andere importieren können.',
+  'res.exportOk':
+    'Material als Bildungspaket exportiert (Lehrplan und vorgeschlagene Arbeit). Ohne deinen Fortschritt, Notizen und Sitzungen. Teile es, damit es andere importieren können.',
   'res.exportFail': 'Das Ressourcenpaket konnte nicht exportiert werden.',
   'res.pagesInvalid': 'Die Seitenzahl muss größer als null sein.',
   'res.metaFail': 'Die Metadaten konnten nicht aktualisiert werden.',
@@ -426,7 +434,8 @@ export const de: Record<LocaleKey, string> = {
   'res.practice': 'Üben',
   'res.genCards': 'Karten erzeugen',
   'res.explain': 'Erklären',
-  'res.packageTitle': 'Bildungsmaterial dieser Ressource als JSON-Paket exportieren: Lehrplan und vorgeschlagene Arbeit, ohne Fortschritt, Notizen oder Sitzungen',
+  'res.packageTitle':
+    'Bildungsmaterial dieser Ressource als JSON-Paket exportieren: Lehrplan und vorgeschlagene Arbeit, ohne Fortschritt, Notizen oder Sitzungen',
   'res.material': 'Material',
   'res.type': 'Typ',
   'res.category': 'Kategorie',
@@ -437,7 +446,8 @@ export const de: Record<LocaleKey, string> = {
   'res.sourceFormat': 'Quellformat',
   'res.imported': 'Importiert',
   'res.indexed': 'Indizierte Inhaltsfragmente: {n}',
-  'res.semanticNote': 'Lokale semantische Indizierung: beim Import optional; die exakte Suche funktioniert immer ohne Embeddings.',
+  'res.semanticNote':
+    'Lokale semantische Indizierung: beim Import optional; die exakte Suche funktioniert immer ohne Embeddings.',
   'res.origFile': 'Originaldatei:',
   'res.sha': 'SHA-256-Fingerabdruck:',
   'res.authorSr': 'Buchautor',
@@ -459,7 +469,8 @@ export const de: Record<LocaleKey, string> = {
   'analytics.subtitle': 'Was in deinem Lernen wirklich passiert ist. Nur gemessene Daten, keine erfundenen Scores.',
   'analytics.rangeLabel': 'Zeitraum',
   'analytics.emptyTitle': 'Keine Aktivität in diesem Zeitraum',
-  'analytics.emptyHint': 'Keine Lernsitzungen in den letzten {range} erfasst. Wechsle den Zeitraum oder erfasse eine Sitzung.',
+  'analytics.emptyHint':
+    'Keine Lernsitzungen in den letzten {range} erfasst. Wechsle den Zeitraum oder erfasse eine Sitzung.',
   'analytics.periodLabel': 'Übersicht des Zeitraums',
   'analytics.studyTime': 'Lernzeit',
   'analytics.deltaUp': '{n} Min. mehr als im vorherigen Zeitraum',
@@ -524,7 +535,8 @@ export const de: Record<LocaleKey, string> = {
   'analytics.hourMin': '{h} Std. {m} Min.',
   'analytics.hourOnly': '{h} Std.',
   'graph.title': 'Wissensgraph',
-  'graph.subtitle': 'Erkunde, wie dein Lernstoff zusammenhängt. Kurse, Bücher, Module, Lektionen, Notizen, Konzepte, praktische Arbeit und Ressourcen – mit expliziten Beziehungen in SQLite.',
+  'graph.subtitle':
+    'Erkunde, wie dein Lernstoff zusammenhängt. Kurse, Bücher, Module, Lektionen, Notizen, Konzepte, praktische Arbeit und Ressourcen – mit expliziten Beziehungen in SQLite.',
   'graph.exportTitle': 'Aktuelles Graphbild als hochauflösendes PNG exportieren',
   'graph.exportPng': 'PNG exportieren',
   'graph.addConn': 'Verbindung hinzufügen',
@@ -537,17 +549,20 @@ export const de: Record<LocaleKey, string> = {
   'graph.searchPh': 'Knoten suchen und zentrieren…',
   'graph.noMatch': 'Keine Treffer.',
   'graph.building': 'Lokaler Graph wird aus SQLite aufgebaut…',
-  'graph.loadFail': 'Der lokale Wissensgraph konnte nicht geladen werden. Öffne diesen Bereich erneut oder lade die App neu.',
+  'graph.loadFail':
+    'Der lokale Wissensgraph konnte nicht geladen werden. Öffne diesen Bereich erneut oder lade die App neu.',
   'graph.emptyTitle': 'Noch keine Knoten im Graph',
   'graph.emptyHint': 'Erstelle Kurse, Bücher, Notizen oder Konzepte, um dein Wissen zu organisieren.',
   'graph.filtersHide': 'Die aktuellen Filter blenden alle Knoten aus.',
-  'graph.legendMain': 'Ziehen und zoomen. Gestrichelte Kanten sind strukturell; durchgehende sind deine eigenen Verbindungen.',
+  'graph.legendMain':
+    'Ziehen und zoomen. Gestrichelte Kanten sind strukturell; durchgehende sind deine eigenen Verbindungen.',
   'graph.legendConn': '{a}/{b} Knoten mit Verbindungen im vollständigen Graph',
   'graph.renderCap': '{a} von {b} Knoten werden angezeigt. Filtere oder fokussiere einen Knoten, um den Rest zu sehen.',
   'graph.legendIso': ' · {n} ohne Beziehung',
   'graph.legendViewOne': '{n} Knoten wirkt isoliert',
   'graph.legendViewOther': '{n} Knoten wirken isoliert',
-  'graph.legendViewWhy': ' in dieser Ansicht, weil ein Filter ihre Beziehungen verbirgt; im vollständigen Graph sind sie verbunden.',
+  'graph.legendViewWhy':
+    ' in dieser Ansicht, weil ein Filter ihre Beziehungen verbirgt; im vollständigen Graph sind sie verbunden.',
   'graph.focusSr': 'Nachbarschaftsfokus des gewählten Knotens',
   'graph.fullGraph': 'Vollständiger Graph',
   'graph.neighbors': 'Nur Nachbarn',
@@ -565,7 +580,8 @@ export const de: Record<LocaleKey, string> = {
   'graph.srList': 'Die textuelle Beziehungsliste ist hier für Screenreader verfügbar.',
   'graph.statsSr': 'Strukturelle Graphstatistiken',
   'graph.statsTitle': 'Graphstatistiken',
-  'graph.statsSub': 'Strukturelle Eigenschaften deiner Daten. Verbindungen bedeuten Beziehungen, nicht Wichtigkeit oder Beherrschung.',
+  'graph.statsSub':
+    'Strukturelle Eigenschaften deiner Daten. Verbindungen bedeuten Beziehungen, nicht Wichtigkeit oder Beherrschung.',
   'graph.stNodes': 'Knoten',
   'graph.stConnected': 'Verbunden',
   'graph.stIsolated': 'Ohne Beziehung',
@@ -628,28 +644,38 @@ export const de: Record<LocaleKey, string> = {
   'graph.insight.hubOther': '{n} Knoten haben eine ungewöhnlich hohe Verbindungszahl (Grad ≥ {t}).',
   'graph.insight.recentAct': 'Aktuelle Aktivität: {n} Elemente mit Änderungen am {date} oder später.',
   'destroy.courseT': 'Kurs löschen',
-  'destroy.courseC': '„{label}“ wird mit Modulen und Lektionen gelöscht. Auch die Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Kursbindung. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.courseC':
+    '„{label}“ wird mit Modulen und Lektionen gelöscht. Auch die Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Kursbindung. Dies kann nicht rückgängig gemacht werden.',
   'destroy.courseOk': 'Kurs löschen',
   'destroy.moduleT': 'Modul löschen',
-  'destroy.moduleC': '„{label}“ und alle seine Lektionen werden gelöscht. Verknüpfte Notizen bleiben. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.moduleC':
+    '„{label}“ und alle seine Lektionen werden gelöscht. Verknüpfte Notizen bleiben. Dies kann nicht rückgängig gemacht werden.',
   'destroy.moduleOk': 'Modul löschen',
   'destroy.lessonT': 'Lektion löschen',
-  'destroy.lessonC': '„{label}“ wird gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Lektionsbindung. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.lessonC':
+    '„{label}“ wird gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Lektionsbindung. Dies kann nicht rückgängig gemacht werden.',
   'destroy.lessonOk': 'Lektion löschen',
   'destroy.connT': 'Verbindung löschen',
-  'destroy.connC': 'Die Beziehung „{label}“ zwischen beiden Ressourcen wird gelöscht. Nur die Beziehung wird entfernt; Ressourcen bleiben unverändert. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.connC':
+    'Die Beziehung „{label}“ zwischen beiden Ressourcen wird gelöscht. Nur die Beziehung wird entfernt; Ressourcen bleiben unverändert. Dies kann nicht rückgängig gemacht werden.',
   'destroy.connOk': 'Verbindung löschen',
-  'destroy.courseCWithCards': '„{label}“ wird mit Modulen und Lektionen gelöscht. Auch die {flashcards} Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Kursbindung. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.courseCWithCards':
+    '„{label}“ wird mit Modulen und Lektionen gelöscht. Auch die {flashcards} Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Kursbindung. Dies kann nicht rückgängig gemacht werden.',
   'destroy.bookT': 'Buch löschen',
-  'destroy.bookC': 'Das Buch „{label}“ wird gelöscht. Auch seine Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Buchbindung. Dies kann nicht rückgängig gemacht werden.',
-  'destroy.bookCWithCards': 'Das Buch „{label}“ wird gelöscht. Auch seine {flashcards} Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Buchbindung. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.bookC':
+    'Das Buch „{label}“ wird gelöscht. Auch seine Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Buchbindung. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.bookCWithCards':
+    'Das Buch „{label}“ wird gelöscht. Auch seine {flashcards} Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Buchbindung. Dies kann nicht rückgängig gemacht werden.',
   'destroy.bookOk': 'Buch löschen',
   'destroy.resourceT': 'Ressource löschen',
-  'destroy.resourceC': 'Die Ressource „{label}“ wird gelöscht. Auch ihre Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Ressourcenbindung. Dies kann nicht rückgängig gemacht werden.',
-  'destroy.resourceCWithCards': 'Die Ressource „{label}“ wird gelöscht. Auch ihre {flashcards} Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Ressourcenbindung. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.resourceC':
+    'Die Ressource „{label}“ wird gelöscht. Auch ihre Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Ressourcenbindung. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.resourceCWithCards':
+    'Die Ressource „{label}“ wird gelöscht. Auch ihre {flashcards} Lernkarten mit ihrem gesamten SM-2-Fortschritt werden gelöscht. Verknüpfte Notizen bleiben, verlieren aber ihre Ressourcenbindung. Dies kann nicht rückgängig gemacht werden.',
   'destroy.resourceOk': 'Ressource löschen',
   'destroy.conceptT': 'Konzept löschen',
-  'destroy.conceptC': 'Das Konzept „{label}“ wird gelöscht. Graphverbindungen, die es erwähnen, werden entfernt; verknüpfte praktische Arbeit verliert ihre Konzeptbindung, wird aber nicht gelöscht. Dies kann nicht rückgängig gemacht werden.',
+  'destroy.conceptC':
+    'Das Konzept „{label}“ wird gelöscht. Graphverbindungen, die es erwähnen, werden entfernt; verknüpfte praktische Arbeit verliert ihre Konzeptbindung, wird aber nicht gelöscht. Dies kann nicht rückgängig gemacht werden.',
   'destroy.conceptOk': 'Konzept löschen',
   'conn.err.badRel': 'Nicht unterstützter Beziehungstyp: „{rel}“.',
   'conn.err.needBoth': 'Wähle eine gültige Quelle und ein gültiges Ziel.',
@@ -685,18 +711,24 @@ export const de: Record<LocaleKey, string> = {
   'dao.err.pagesPositive': 'Die Seitenzahl muss größer als null sein.',
   'dao.err.notBook': 'Die angegebene Ressource ist kein Buch.',
   'dao.note.defaultTitle': 'Neue Notiz',
-  'backup.err.badFormat': 'Die Sicherungsdatei hat kein gültiges Format: Ein Objekt mit den CrossedArts-Tabellen wurde erwartet.',
+  'backup.err.badFormat':
+    'Die Sicherungsdatei hat kein gültiges Format: Ein Objekt mit den CrossedArts-Tabellen wurde erwartet.',
   'backup.err.badMeta': 'Die Sicherungsmetadaten haben kein gültiges Format.',
   'backup.err.badVersion': 'Die Sicherungsformat-Version ist ungültig.',
-  'backup.err.badEmbeddings': 'Der Embeddings-Abschnitt der Sicherung ist ungültig: erwartet wurde ein crossedarts-embeddings-Objekt mit stimmigen Vektoren.',
+  'backup.err.badEmbeddings':
+    'Der Embeddings-Abschnitt der Sicherung ist ungültig: erwartet wurde ein crossedarts-embeddings-Objekt mit stimmigen Vektoren.',
   'backup.err.invalidFile': 'Die Sicherungsdatei ist ungültig.',
   'backup.err.tooBig': 'Die Datei überschreitet die Maximalgröße für lokale Sicherungen (50 MB).',
   'db.otherTab': 'Ein anderer Tab hat eine neuere Version der Datenbank gespeichert. Lade neu, um fortzufahren.',
-  'db.wasmFail': 'Die SQLite-Engine in WebAssembly konnte nicht geladen werden. Prüfe deine Verbindung und lade die App neu.',
-  'db.storageBlocked': 'Der lokale Speicher des Browsers war nicht zugänglich, daher konnte die Datenbank nicht geöffnet werden. Das passiert in privaten Fenstern oder bei blockiertem Speicher.',
+  'db.wasmFail':
+    'Die SQLite-Engine in WebAssembly konnte nicht geladen werden. Prüfe deine Verbindung und lade die App neu.',
+  'db.storageBlocked':
+    'Der lokale Speicher des Browsers war nicht zugänglich, daher konnte die Datenbank nicht geöffnet werden. Das passiert in privaten Fenstern oder bei blockiertem Speicher.',
   'db.badSchema': 'Das lokale Datenbankschema ist ungültig, daher kann die App nicht laufen.',
-  'db.tabUpdated': 'Ein anderer CrossedArts-Tab hat deine Daten aktualisiert. Lade diesen Tab neu, bevor du fortfährst.',
-  'db.initFail': 'Die lokale Datenbank konnte nicht initialisiert werden. Lade die App neu; bleibt das Problem, prüfe den verfügbaren Speicher deines Browsers.',
+  'db.tabUpdated':
+    'Ein anderer CrossedArts-Tab hat deine Daten aktualisiert. Lade diesen Tab neu, bevor du fortfährst.',
+  'db.initFail':
+    'Die lokale Datenbank konnte nicht initialisiert werden. Lade die App neu; bleibt das Problem, prüfe den verfügbaren Speicher deines Browsers.',
   'db.corruptStore': 'Die in IndexedDB gespeicherten Daten enthalten keine gültige SQLite-Datenbank.',
   'db.hostOnlyReset': 'Demo-Versionen und das Leeren der Datenbank sind nur auf dem Host-Gerät möglich.',
   'db.badHeader': 'Die gespeicherten Bytes haben keinen gültigen SQLite-Header.',
@@ -720,11 +752,14 @@ export const de: Record<LocaleKey, string> = {
   'pkg.badVersion': 'Das Paket deklariert keine gültige Version.',
   'pkg.badResource': 'Das Paket enthält keine gültige Ressource (id und Titel sind erforderlich).',
   'pkg.badModule': 'Modul "{id}" ist ungültig: Ein Titel ist erforderlich und die Reihenfolge muss eine Zahl sein.',
-  'pkg.badLesson': 'Lektion "{id}" ist ungültig: Ein Titel ist erforderlich, die Dauer muss eine Zahl größer oder gleich 0 sein und der Typ darf nicht leer sein.',
-  'pkg.badPracticeWork': 'Übungsaufgabe "{id}" ist ungültig: Ein Titel ist erforderlich und die Lektion, auf die sie verweist, muss im Paket enthalten sein.',
+  'pkg.badLesson':
+    'Lektion "{id}" ist ungültig: Ein Titel ist erforderlich, die Dauer muss eine Zahl größer oder gleich 0 sein und der Typ darf nicht leer sein.',
+  'pkg.badPracticeWork':
+    'Übungsaufgabe "{id}" ist ungültig: Ein Titel ist erforderlich und die Lektion, auf die sie verweist, muss im Paket enthalten sein.',
   'pkg.duplicateId': 'Die id "{id}" kommt im Paket doppelt vor.',
   'pkg.badCourseBook': 'Der Kurs- oder Buchabschnitt des Pakets ist ungültig.',
-  'pkg.missingCourse': 'Das Paket enthält Module, aber der Kurs "{id}" existiert nicht: Die Module können nicht importiert werden.',
+  'pkg.missingCourse':
+    'Das Paket enthält Module, aber der Kurs "{id}" existiert nicht: Die Module können nicht importiert werden.',
   'pkg.empty': 'Das Paket war leer.',
   'pkg.nothingNewOne': 'Es gab nichts Neues zu importieren (1 Element existierte bereits).',
   'pkg.nothingNewOther': 'Es gab nichts Neues zu importieren ({n} Elemente existierten bereits).',
@@ -734,7 +769,8 @@ export const de: Record<LocaleKey, string> = {
   'pkg.conflictOneLabel': '1 Element existierte bereits',
   'pkg.conflictOtherLabel': '{n} Elemente existierten bereits',
   'pkg.conflictSuffix': ' mit anderem Inhalt: deine lokale Version wurde behalten und nichts wurde überschrieben.',
-  'scope.globalLeak': 'Eine globale Sitzung darf keine Ressource oder Lektion haben: wähle den Bereich Ressource oder Lektion.',
+  'scope.globalLeak':
+    'Eine globale Sitzung darf keine Ressource oder Lektion haben: wähle den Bereich Ressource oder Lektion.',
   'scope.needResource': 'Eine Ressourcen-Sitzung braucht eine resource_id.',
   'scope.noLesson': 'Eine Ressourcen-Sitzung darf keine Lektion haben: nutze den Bereich Lektion.',
   'scope.needLesson': 'Eine Lektions-Sitzung braucht eine lesson_id.',
@@ -744,12 +780,16 @@ export const de: Record<LocaleKey, string> = {
   'settings.pkgInvalid': 'Das Paket ist ungültig.',
   'settings.jsonInvalid': 'Die Datei enthält kein syntaktisch gültiges JSON.',
   'dao.err.badRow': 'Ungültige SQL-Zeile: Text an Position {i} erwartet.',
-  'backup.err.unsafeRef': 'Die Sicherung enthält inkompatible interne Referenzen und kann nicht sicher wiederhergestellt werden.',
+  'backup.err.unsafeRef':
+    'Die Sicherung enthält inkompatible interne Referenzen und kann nicht sicher wiederhergestellt werden.',
   'backup.err.dupId': 'Die Sicherung enthält die doppelte ID „{id}“ in Tabelle „{table}“ (Datensatz {row}).',
   'backup.err.missingField': 'Datensatz {row} der Tabelle „{table}“ enthält das Pflichtfeld „{column}“ nicht.',
-  'backup.err.nullField': 'Datensatz {row} der Tabelle „{table}“ hat ein leeres Feld „{column}“, das jedoch Pflicht ist.',
-  'backup.err.badType': 'Datensatz {row} der Tabelle „{table}“ hat einen ungültigen Typ im Feld „{column}“ (erwartet: {expected}).',
-  'backup.err.badEnum': 'Datensatz {row} der Tabelle „{table}“ hat einen ungültigen Wert in „{column}“: „{value}“ (zulässige Werte: {allowed}).',
+  'backup.err.nullField':
+    'Datensatz {row} der Tabelle „{table}“ hat ein leeres Feld „{column}“, das jedoch Pflicht ist.',
+  'backup.err.badType':
+    'Datensatz {row} der Tabelle „{table}“ hat einen ungültigen Typ im Feld „{column}“ (erwartet: {expected}).',
+  'backup.err.badEnum':
+    'Datensatz {row} der Tabelle „{table}“ hat einen ungültigen Wert in „{column}“: „{value}“ (zulässige Werte: {allowed}).',
   'backup.type.text': 'Text',
   'backup.type.integer': 'eine ganze Zahl',
   'backup.type.number': 'eine Zahl',
@@ -760,9 +800,11 @@ export const de: Record<LocaleKey, string> = {
   'merge.modeAddOnly': 'Nur Neues hinzufügen',
   'merge.modeAddOnlyDesc': 'Fügt ein, was du noch nicht hast. Was du bereits hast, ändert sich nicht.',
   'merge.modeMerge': 'Zusammenführen',
-  'merge.modeMergeDesc': 'Fügt Neues hinzu und übernimmt den fortgeschritteneren Stand von Karten. Bei Konflikten bleibt deine lokale Version erhalten.',
+  'merge.modeMergeDesc':
+    'Fügt Neues hinzu und übernimmt den fortgeschritteneren Stand von Karten. Bei Konflikten bleibt deine lokale Version erhalten.',
   'merge.modeReplace': 'Alles ersetzen',
-  'merge.modeReplaceDesc': 'Löscht alle aktuellen Daten und stellt die Sicherung wieder her. Das ist das bisherige Verhalten.',
+  'merge.modeReplaceDesc':
+    'Löscht alle aktuellen Daten und stellt die Sicherung wieder her. Das ist das bisherige Verhalten.',
   'merge.copyConflicts': 'Konfliktbehaftete Notizen und Elemente als neue Kopien duplizieren',
   'merge.includeEmbeddings': 'Embeddings in den JSON-Export aufnehmen',
   'merge.newItems': '{n} neu',
@@ -772,20 +814,25 @@ export const de: Record<LocaleKey, string> = {
   'merge.updatedItems': '{n} aktualisiert',
   'merge.copyItems': '{n} Kopien',
   'merge.conflictNote': 'Bei Konflikten bleibt deine lokale Version erhalten: nichts wird überschrieben.',
-  'merge.autoBackupNote': 'Vor dem Zusammenführen wird eine .sqlite-Sicherung deiner aktuellen Daten heruntergeladen, damit du rückgängig machen kannst.',
+  'merge.autoBackupNote':
+    'Vor dem Zusammenführen wird eine .sqlite-Sicherung deiner aktuellen Daten heruntergeladen, damit du rückgängig machen kannst.',
   'merge.summary': '{created} neu, {skipped} unverändert, {conflicts} in Konflikt',
-  'merge.result': 'Zusammenführung abgeschlossen: {created} erstellt, {updated} aktualisiert, {skipped} unverändert, {conflicts} Konflikte lokal behalten, {copies} Kopien.',
+  'merge.result':
+    'Zusammenführung abgeschlossen: {created} erstellt, {updated} aktualisiert, {skipped} unverändert, {conflicts} Konflikte lokal behalten, {copies} Kopien.',
   'merge.empty': 'Die Sicherung enthält nichts Neues.',
   'merge.confirm': 'Mit Zusammenführung importieren',
   'merge.cancel': 'Abbrechen',
-  'merge.replaceClearsTables': 'Beim Ersetzen werden die Tabellen geleert, die die Sicherung nicht enthält ({tables}): ihre aktuellen Zeilen werden gelöscht.',
+  'merge.replaceClearsTables':
+    'Beim Ersetzen werden die Tabellen geleert, die die Sicherung nicht enthält ({tables}): ihre aktuellen Zeilen werden gelöscht.',
   'merge.replaceCleared': 'Die Tabellen, die die Sicherung nicht enthielt, wurden geleert ({tables}).',
   'app.updateTitle': 'Neue Version verfügbar.',
-  'app.updateBody': 'Eine Aktualisierung von CrossedArts ist bereit. Beim Aktualisieren wird die Seite einmal neu geladen.',
+  'app.updateBody':
+    'Eine Aktualisierung von CrossedArts ist bereit. Beim Aktualisieren wird die Seite einmal neu geladen.',
   'app.updateNow': 'Jetzt aktualisieren',
   'app.updating': 'Wird aktualisiert…',
   'app.viewErrorTitle': 'Diese Ansicht konnte nicht geladen werden',
-  'app.viewErrorBody': 'Die App wurde möglicherweise aktualisiert, während sie geöffnet war. Ein Neuladen holt die aktuellen Dateien.',
+  'app.viewErrorBody':
+    'Die App wurde möglicherweise aktualisiert, während sie geöffnet war. Ein Neuladen holt die aktuellen Dateien.',
   'app.viewErrorReload': 'App neu laden',
   'app.viewErrorRetry': 'Erneut versuchen',
   'settings.storageTitle': 'Browserspeicher',
@@ -798,7 +845,8 @@ export const de: Record<LocaleKey, string> = {
   'settings.storageGranted': 'Der Browser schützt diese Daten bereits.',
   'settings.storageDenied': 'Der Browser hat den Schutz nicht gewährt. Du kannst es jederzeit erneut versuchen.',
   'settings.storageRequesting': 'Schutz wird angefordert…',
-  'settings.storageImportBlocked': 'Nicht genug Platz, um „{file}“ zu importieren: benötigt werden etwa {need}, frei sind {free}. Gib Platz frei oder räume Daten auf, bevor du fortfährst.',
+  'settings.storageImportBlocked':
+    'Nicht genug Platz, um „{file}“ zu importieren: benötigt werden etwa {need}, frei sind {free}. Gib Platz frei oder räume Daten auf, bevor du fortfährst.',
 
   'practice.sectionLabel': 'Praktische Arbeit',
   'practice.titleLabel': 'Titel der praktischen Arbeit',
@@ -825,8 +873,10 @@ export const de: Record<LocaleKey, string> = {
 
   'ai.tutorLabel': 'Pädagogischer Tutor',
   'ai.localPrepProgress': 'Fortschritt der lokalen KI-Vorbereitung',
-  'ai.greeting': 'Hallo! Ich bin dein pädagogischer Tutor von CrossedArts. Ich beantworte Fragen zu deinen Kursen, Büchern und Notizen mit lokaler Suche auf deinem Gerät. Wie kann ich dir heute helfen?',
-  'ai.noKeyNotice': 'Für Gemini ist kein API-Schlüssel konfiguriert, daher kann der Tutor noch nicht antworten. Der Demo-Modus antwortet aus deiner eigenen Bibliothek, ohne Schlüssel und ohne Verbindung.',
+  'ai.greeting':
+    'Hallo! Ich bin dein pädagogischer Tutor von CrossedArts. Ich beantworte Fragen zu deinen Kursen, Büchern und Notizen mit lokaler Suche auf deinem Gerät. Wie kann ich dir heute helfen?',
+  'ai.noKeyNotice':
+    'Für Gemini ist kein API-Schlüssel konfiguriert, daher kann der Tutor noch nicht antworten. Der Demo-Modus antwortet aus deiner eigenen Bibliothek, ohne Schlüssel und ohne Verbindung.',
   'ai.useDemoProvider': 'Demo-Modus verwenden',
 
   'ui.clearSearch': 'Suche löschen',
@@ -834,10 +884,13 @@ export const de: Record<LocaleKey, string> = {
   'media.unsupportedFormat': 'Nicht unterstütztes Format („{ext}“). Erlaubte Formate: {formats}.',
   'media.noExtension': 'ohne Erweiterung',
   'media.relinkRestored': 'Lokale Videos neu verknüpft: {linked} von {total}.',
-  'media.relinkUnlinked': 'Nach der Wiederherstellung blieben {count} Lektionen ohne Video: {titles}{more}. Verknüpfe den Medienordner erneut über die Bibliothek oder ordne jeder Lektion die Datei zu.',
+  'media.relinkUnlinked':
+    'Nach der Wiederherstellung blieben {count} Lektionen ohne Video: {titles}{more}. Verknüpfe den Medienordner erneut über die Bibliothek oder ordne jeder Lektion die Datei zu.',
   'media.relinkMore': ' und {count} weitere',
-  'media.relinkNoFolder': 'Es ist kein Medienordner verknüpft: {count} Lektionen mit Video konnten nicht neu verknüpft werden. Verknüpfe den Ordner über die Bibliothek, um die Videos wiederherzustellen.',
-  'media.relinkEmptyFolder': 'Der verknüpfte Medienordner enthält keine Mediendateien: {count} Lektionen mit Video blieben unverknüpft.',
+  'media.relinkNoFolder':
+    'Es ist kein Medienordner verknüpft: {count} Lektionen mit Video konnten nicht neu verknüpft werden. Verknüpfe den Ordner über die Bibliothek, um die Videos wiederherzustellen.',
+  'media.relinkEmptyFolder':
+    'Der verknüpfte Medienordner enthält keine Mediendateien: {count} Lektionen mit Video blieben unverknüpft.',
 
   'lessonWorkspace.playbackSpeedTitle': 'Wiedergabegeschwindigkeit ([ und ] zum Anpassen)',
   'lessonWorkspace.attachMediaLabel': 'Lokale Mediendatei mit der Lektion verknüpfen',
@@ -846,19 +899,23 @@ export const de: Record<LocaleKey, string> = {
   'lessonWorkspace.contentLabel': 'Inhalt der Lektion (Text oder Markdown)',
   'lessonWorkspace.contentPlaceholder': 'Schreibe den Inhalt der Lektion (Text oder Markdown)…',
   'lessonWorkspace.emptyContentTitle': 'Diese Lektion hat noch keinen Inhalt.',
-  'lessonWorkspace.emptyContentHint': 'Nutze „Bearbeiten“, um Text oder Markdown hinzuzufügen. Der Inhalt wird als Daten in SQLite gespeichert.',
+  'lessonWorkspace.emptyContentHint':
+    'Nutze „Bearbeiten“, um Text oder Markdown hinzuzufügen. Der Inhalt wird als Daten in SQLite gespeichert.',
   'lessonWorkspace.cardsSectionLabel': 'Lernkarten der Lektion',
   'lessonWorkspace.cardFrontPlaceholder': 'Was ist …? / Definition von …',
   'lessonWorkspace.emptyCardsTitle': 'Diese Lektion hat noch keine Lernkarten.',
-  'lessonWorkspace.emptyCardsHint': 'Erstelle Karten manuell mit „Neue Karte“ oder extrahiere sie mit „Mit KI erzeugen“ aus dem Inhalt. Sie fließen sofort in den SuperMemo-2-Algorithmus ein.',
+  'lessonWorkspace.emptyCardsHint':
+    'Erstelle Karten manuell mit „Neue Karte“ oder extrahiere sie mit „Mit KI erzeugen“ aus dem Inhalt. Sie fließen sofort in den SuperMemo-2-Algorithmus ein.',
   'lessonWorkspace.notesSectionLabel': 'Notizen der Lektion',
   'lessonWorkspace.noteTitlePlaceholder': 'Titel der Notiz',
   'lessonWorkspace.newNoteTitleLabel': 'Titel der neuen Notiz',
   'lessonWorkspace.insertTimestampTitle': 'Aktuellen Zeitstempel des Videos in die Notiz einfügen',
   'lessonWorkspace.noteContentPlaceholder': 'Inhalt… (füge Marken wie [02:30] ein, um im Video zu springen)',
-  'lessonWorkspace.deleteCardConsequence': 'Diese Karte wird aus der Lektion und aus dem SM-2-Wiederholungszyklus entfernt. Diese Aktion kann nicht rückgängig gemacht werden.',
+  'lessonWorkspace.deleteCardConsequence':
+    'Diese Karte wird aus der Lektion und aus dem SM-2-Wiederholungszyklus entfernt. Diese Aktion kann nicht rückgängig gemacht werden.',
 
-  'courseDetail.progressSubtitle': 'Jeder Meilenstein markiert das Ende eines Moduls; der Anstieg ist der reale Anteil abgeschlossener Lektionen.',
+  'courseDetail.progressSubtitle':
+    'Jeder Meilenstein markiert das Ende eines Moduls; der Anstieg ist der reale Anteil abgeschlossener Lektionen.',
   'courseDetail.searchLessonPlaceholder': 'Lektion in diesem Kurs suchen…',
   'courseDetail.newModulePlaceholder': 'Neues Modul…',
   'courseDetail.newModuleTitleLabel': 'Titel des neuen Moduls',
@@ -872,6 +929,8 @@ export const de: Record<LocaleKey, string> = {
   'courseDetail.emptyTitle': 'Dieser Kurs hat noch keine Lektionen',
   'courseDetail.emptyHint': 'Erstelle ein Modul und eine Lektion, um den Kurs aufzubauen.',
 
+  'library.title': 'Bibliothek',
+  'library.subtitle': 'Entdecke und organisiere alle deine Lernressourcen.',
   'library.searchLabel': 'Nach Titel, Autor oder Thema suchen',
   'library.searchPlaceholder': 'Nach Titel, Autor oder Thema suchen…',
   'library.coursesDescription': 'Strukturierte Kurse mit Modulen und Lektionen.',
@@ -930,16 +989,14 @@ export const de: Record<LocaleKey, string> = {
   'review.ephemeral': 'Flüchtige Übung',
   'review.nextItem': 'Nächster Eintrag',
   'review.viewSummary': 'Zusammenfassung ansehen',
-  'review.emptyItems':
-    'Wir fanden keine fälligen Karten und konnten für die aktuelle Auswahl keine Fragen erzeugen.',
+  'review.emptyItems': 'Wir fanden keine fälligen Karten und konnten für die aktuelle Auswahl keine Fragen erzeugen.',
   'review.completedTitle': 'Sitzung abgeschlossen',
   'review.cancelledTitle': 'Sitzung abgebrochen',
   'review.completedBody': 'Deine SM-2-Wiederholungen und dein lokaler Verlauf wurden gespeichert.',
   'review.cancelledBody':
     'Bereits gespeicherte Wiederholungen bleiben erhalten; der laufende Eintrag wurde nicht erfasst.',
 
-  'settings.speechTestPhrase':
-    'Sprachausgabe in CrossedArts wird getestet. Offline-Lernen im Browser.',
+  'settings.speechTestPhrase': 'Sprachausgabe in CrossedArts wird getestet. Offline-Lernen im Browser.',
   'settings.indexCancelled': 'Indizierung vom Nutzer abgebrochen.',
   'settings.indexError': 'Fehler bei der semantischen Indizierung.',
   'settings.indexCancelling': 'Indizierung wird abgebrochen…',
@@ -953,18 +1010,15 @@ export const de: Record<LocaleKey, string> = {
     '✓ 100 % auf deinem Gerät. Der erste Modelldownload braucht jedoch eine Netzwerkverbindung.',
   'settings.providerOllamaNote':
     '● Lokaler Server auf deiner Maschine; erlaube den Ursprung dieser App in OLLAMA_ORIGINS (z. B. http://localhost:5173) statt "*".',
-  'settings.providerOpenaiNote':
-    '⚠️ ENTFERNTER Anbieter: Deine Anfrage geht an die Server von OpenAI.',
+  'settings.providerOpenaiNote': '⚠️ ENTFERNTER Anbieter: Deine Anfrage geht an die Server von OpenAI.',
   'settings.runtimeIdle': 'Ruhend',
   'settings.runtimePreparing': 'Wird vorbereitet…',
   'settings.runtimeReady': 'Bereit',
   'settings.runtimeUnsupported': 'Nicht verfügbar',
   'settings.runtimeConsent': 'Aktivierung ausstehend',
   'settings.runtimeError': 'Aufmerksamkeit nötig',
-  'settings.apiKeySet':
-    'Schlüssel eingegeben. Beim Speichern bleibt er nur im Speicher dieses Tabs.',
-  'settings.apiKeyMemory':
-    'Der Schlüssel bleibt nur im Speicher und geht beim Neuladen der Seite verloren.',
+  'settings.apiKeySet': 'Schlüssel eingegeben. Beim Speichern bleibt er nur im Speicher dieses Tabs.',
+  'settings.apiKeyMemory': 'Der Schlüssel bleibt nur im Speicher und geht beim Neuladen der Seite verloren.',
   'settings.embedLoading': 'Embedding-Engine wird geladen…',
   'settings.embedHashing': 'Inhalte werden extrahiert und SHA-256-Hashes erzeugt…',
   'settings.embedIndexingChunks': '{n} Fragmente werden indiziert…',
@@ -1022,8 +1076,7 @@ export const de: Record<LocaleKey, string> = {
 
   'pomodoro.focusDone': 'Fokus abgeschlossen!',
   'pomodoro.breakDone': 'Pause vorbei',
-  'pomodoro.takeBreak':
-    'Nimm dir 5 Minuten. Drücke ▶, wenn du die Pause starten willst.',
+  'pomodoro.takeBreak': 'Nimm dir 5 Minuten. Drücke ▶, wenn du die Pause starten willst.',
   'pomodoro.nextRound': 'Bereit für eine weitere 25-Minuten-Runde. Drücke ▶ zum Start.',
 
   'mountain.empty': 'Noch keine Ressourcen',
@@ -1056,7 +1109,8 @@ export const de: Record<LocaleKey, string> = {
   'ai.err.offlineNotReady': 'Lokale KI ist offline noch nicht verfügbar.',
   'ai.err.offlinePrepare': 'Verbinde dich einmal, um sie vorzubereiten; danach kannst du sie offline nutzen.',
   'practice.errTitle': 'Die praktische Arbeit braucht einen Titel.',
-  'practice.errLink': 'Verknüpfe die Arbeit mit einer Ressource, einer Lektion oder einem Konzept, damit du sie später findest.',
+  'practice.errLink':
+    'Verknüpfe die Arbeit mit einer Ressource, einer Lektion oder einem Konzept, damit du sie später findest.',
   'practice.errRating': 'Die Selbsteinschätzung muss zwischen 0 und 5 liegen.',
   'practice.errBlob': 'Temporäre URLs (blob:) können nicht als Artefakt gespeichert werden.',
   'practice.errChecklistFormat': 'Die Checkliste hat kein gültiges Format.',
@@ -1075,15 +1129,19 @@ export const de: Record<LocaleKey, string> = {
   'lessonWorkspace.continueLearning': 'Weiterlernen',
 
   'presets.modalTitle': 'Demo- und Testversionen',
-  'presets.modalDesc': 'Erkunde CrossedArts mit vorgefertigten Inhalten oder leere die Datenbank, um von vorne zu beginnen.',
+  'presets.modalDesc':
+    'Erkunde CrossedArts mit vorgefertigten Inhalten oder leere die Datenbank, um von vorne zu beginnen.',
   'presets.full.title': 'Vollständige Demo: Webentwicklung & KI',
-  'presets.full.desc': 'Komplette Sammlung mit 3 interaktiven Kursen, 3 klassischen Büchern, SM-2-Karten, Konzeptgraph und Notizen.',
+  'presets.full.desc':
+    'Komplette Sammlung mit 3 interaktiven Kursen, 3 klassischen Büchern, SM-2-Karten, Konzeptgraph und Notizen.',
   'presets.full.badge': 'Empfohlen',
   'presets.ai.title': 'Datenanalyse & KI',
-  'presets.ai.desc': 'Fortgeschrittener Kurs über Python, NumPy, Transformers und Vektordatenbanken, mit SM-2-Karten zur Kosinus-Ähnlichkeit und technischen Notizen.',
+  'presets.ai.desc':
+    'Fortgeschrittener Kurs über Python, NumPy, Transformers und Vektordatenbanken, mit SM-2-Karten zur Kosinus-Ähnlichkeit und technischen Notizen.',
   'presets.ai.badge': 'Technisch',
   'presets.reading.title': 'Produktivität & Gewohnheiten',
-  'presets.reading.desc': 'Klassische Bücher (Deep Work und Atomic Habits) mit Lesefortschritt, 4DX-Synthesenotizen und Fokus-Routinen.',
+  'presets.reading.desc':
+    'Klassische Bücher (Deep Work und Atomic Habits) mit Lesefortschritt, 4DX-Synthesenotizen und Fokus-Routinen.',
   'presets.reading.badge': 'Lesen',
   'presets.loadAction': 'Diese Version laden',
   'presets.coursesCount': '{n} Kurse',
@@ -1093,34 +1151,43 @@ export const de: Record<LocaleKey, string> = {
   'presets.cleanDesc': 'Leert alle lokalen Tabellen und startet dein Lernen in einem zu 100 % sauberen Bereich.',
   'presets.cleanAction': 'Datenbank leeren',
   'presets.cleanConfirmTitle': 'Lokale Datenbank leeren?',
-  'presets.cleanConfirmConsequence': 'Alle lokalen Kurse, Bücher, Notizen und Karten werden gelöscht. Die Anwendung ist danach vollständig leer, damit du deine eigenen Materialien hinzufügen kannst.',
+  'presets.cleanConfirmConsequence':
+    'Alle lokalen Kurse, Bücher, Notizen und Karten werden gelöscht. Die Anwendung ist danach vollständig leer, damit du deine eigenen Materialien hinzufügen kannst.',
   'presets.loadConfirmTitle': 'Demoversion laden?',
-  'presets.loadConfirmConsequence': 'Diese Aktion ersetzt deine aktuellen Daten durch die ausgewählte Sammlung. Sichere deine Daten vorher, wenn du sie behalten willst.',
+  'presets.loadConfirmConsequence':
+    'Diese Aktion ersetzt deine aktuellen Daten durch die ausgewählte Sammlung. Sichere deine Daten vorher, wenn du sie behalten willst.',
   'demo.badge': 'Demo',
   'presets.removeDemoTitle': 'Demo-Daten geladen',
-  'presets.removeDemoDesc': 'Entfernt nur die Inhalte, die aus einer Demo-Version stammen. Alles, was du selbst erstellt hast, bleibt unverändert.',
+  'presets.removeDemoDesc':
+    'Entfernt nur die Inhalte, die aus einer Demo-Version stammen. Alles, was du selbst erstellt hast, bleibt unverändert.',
   'presets.removeDemoAction': 'Demo-Daten entfernen',
   'presets.removeDemoConfirmTitle': 'Demo-Daten entfernen?',
-  'presets.removeDemoConfirmConsequence': 'Nur die Demo-Inhalte werden gelöscht: ihre Kurse, Bücher, Notizen, Karten, Sitzungen und Ziele. Deine eigenen Inhalte bleiben unberührt.',
+  'presets.removeDemoConfirmConsequence':
+    'Nur die Demo-Inhalte werden gelöscht: ihre Kurse, Bücher, Notizen, Karten, Sitzungen und Ziele. Deine eigenen Inhalte bleiben unberührt.',
   'dashboard.welcomeCleanTitle': 'Willkommen bei CrossedArts',
   'dashboard.welcomeCleanBadge': 'Sauberer Bereich',
-  'dashboard.welcomeCleanDesc': 'Die Anwendung ist sauber und bereit für deine eigenen Inhalte. Wenn du zuerst erkunden willst, wie sie funktioniert, kannst du mit einem Klick eine Demo laden.',
+  'dashboard.welcomeCleanDesc':
+    'Die Anwendung ist sauber und bereit für deine eigenen Inhalte. Wenn du zuerst erkunden willst, wie sie funktioniert, kannst du mit einem Klick eine Demo laden.',
   'dashboard.exploreDemos': 'Demoversionen erkunden',
   'dashboard.createFirstCourse': 'Ersten Kurs erstellen',
   'library.exploreDemos': 'Demoversionen ansehen',
   'settings.demoSelectorButton': 'Demoversionen erkunden oder laden',
   'settings.cleanDatabaseButton': 'Datenbank leeren (sauber starten)',
   'settings.providerGeminiOption': 'Google Gemini (gemini-3.5-flash-lite · Standard)',
-  'settings.providerGeminiNote': '⚠️ REMOTE-Anbieter: Deine Anfrage geht an Google Gemini (über Serverless-Proxy oder deinen direkten Schlüssel).',
+  'settings.providerGeminiNote':
+    '⚠️ REMOTE-Anbieter: Deine Anfrage geht an Google Gemini (über Serverless-Proxy oder deinen direkten Schlüssel).',
   'settings.geminiModel': 'Gemini-Modell',
   'settings.geminiProxyUrl': 'Serverless-Proxy-URL (optional)',
-  'settings.geminiProxyHint': 'Ist ein Serverless-Proxy gesetzt, bleibt der API-Schlüssel in Cloudflare/GitHub und gelangt nie in den Browser.',
+  'settings.geminiProxyHint':
+    'Ist ein Serverless-Proxy gesetzt, bleibt der API-Schlüssel in Cloudflare/GitHub und gelangt nie in den Browser.',
   'settings.geminiKeyLabel': 'Direkter API-Schlüssel (optional ohne Proxy)',
-  'settings.geminiKeyHint': 'Erkennt automatisch Vertex AI Express (AQ.*) und Google AI Studio (AIza*). Wird nur im Tab-Speicher gehalten, außer du aktivierst „Merken“.',
+  'settings.geminiKeyHint':
+    'Erkennt automatisch Vertex AI Express (AQ.*) und Google AI Studio (AIza*). Wird nur im Tab-Speicher gehalten, außer du aktivierst „Merken“.',
   'ai.privacyGemini': 'Anfragen werden an Google Gemini ({model}) gesendet.',
   'ai.local.adjustingFallback': 'Wechsel zu {model} wegen GPU-Speicherlimits…',
   'ai.local.compiling': 'Wird kompiliert…',
-  'ai.local.downloadNeeded': 'Um die lokale KI zu aktivieren, müssen etwa {size} heruntergeladen werden. Danach kannst du offline arbeiten.',
+  'ai.local.downloadNeeded':
+    'Um die lokale KI zu aktivieren, müssen etwa {size} heruntergeladen werden. Danach kannst du offline arbeiten.',
   'ai.local.downloading': 'Ressourcen werden heruntergeladen… {progress} %',
   'ai.local.downloadingFallback': '{model} wird heruntergeladen ({progress} %) wegen VRAM-Limits…',
   'ai.local.idle': 'Lokale KI im Ruhezustand',
@@ -1132,7 +1199,8 @@ export const de: Record<LocaleKey, string> = {
   'settings.appearance.darkDesc': 'ist arm an Sättigung und Helligkeit, ohne reines Schwarz oder Neon-Lila.',
   'settings.appearance.darkName': 'Dunkel (Anthrazit)',
   'settings.appearance.desc': 'Das Design wird lokal gespeichert und vor dem ersten Laden angewendet.',
-  'settings.appearance.lightDesc': 'ist das Standard-Design: warme Flächen, dunkle Tinte und ein zurückhaltender Pflaumen-Akzent.',
+  'settings.appearance.lightDesc':
+    'ist das Standard-Design: warme Flächen, dunkle Tinte und ein zurückhaltender Pflaumen-Akzent.',
   'settings.appearance.lightName': 'Hell (Creme)',
   'settings.appearance.themeLabel': 'Design der Anwendung',
   'settings.appearance.title': 'Erscheinungsbild',
@@ -1148,11 +1216,13 @@ export const de: Record<LocaleKey, string> = {
   'settings.db.lastPersisted': 'Letzte Persistierung',
   'settings.db.localDb': 'Lokale Datenbank',
   'settings.db.notSupported': 'Nicht unterstützt (Speicher)',
-  'settings.db.packageBody': 'Der Import eines Kurspakets FÜGT das Material HINZU (Ressource, Module, Lektionen und praktische Arbeit), ohne etwas von dem zu löschen oder zu überschreiben, was du bereits hast. Exportiere ein Paket aus der Detailansicht einer beliebigen Ressource.',
+  'settings.db.packageBody':
+    'Der Import eines Kurspakets FÜGT das Material HINZU (Ressource, Module, Lektionen und praktische Arbeit), ohne etwas von dem zu löschen oder zu überschreiben, was du bereits hast. Exportiere ein Paket aus der Detailansicht einer beliebigen Ressource.',
   'settings.db.packageTitle': 'Kurspaket',
   'settings.db.persistedAtStart': 'Beim Start',
   'settings.db.restoreConfirm': 'Wiederherstellen',
-  'settings.db.restoreConsequence': 'Diese Aktion ersetzt deine aktuellen lokalen Daten vollständig durch den Inhalt von „{file}“. Stelle sicher, dass du vorher ein Backup erstellt hast, wenn du sie behalten möchtest.',
+  'settings.db.restoreConsequence':
+    'Diese Aktion ersetzt deine aktuellen lokalen Daten vollständig durch den Inhalt von „{file}“. Stelle sicher, dass du vorher ein Backup erstellt hast, wenn du sie behalten möchtest.',
   'settings.db.restoreTitle': 'Datenbank wiederherstellen',
   'settings.db.restoredJson': 'JSON-Backup erfolgreich wiederhergestellt aus „{file}“.',
   'settings.db.restoredSqlite': 'Datenbank wiederhergestellt aus „{file}“.',
@@ -1168,7 +1238,8 @@ export const de: Record<LocaleKey, string> = {
   'settings.db.title': 'Speicher und Backups',
   // Desktop hub (Tauri): LAN address, pairing code, first-run migration.
   'hub.title': 'Desktop-Hub',
-  'hub.desc': 'Dieser PC stellt CrossedArts im lokalen Netzwerk bereit, damit sich Handy oder Tablet damit verbinden können.',
+  'hub.desc':
+    'Dieser PC stellt CrossedArts im lokalen Netzwerk bereit, damit sich Handy oder Tablet damit verbinden können.',
   'hub.loading': 'Hub-Informationen werden geladen…',
   'hub.unavailable': 'Der Hub ist nicht verfügbar. Starte die Desktop-App neu und versuche es erneut.',
   'hub.urlLabel': 'Hub-Adresse (LAN)',
@@ -1179,18 +1250,23 @@ export const de: Record<LocaleKey, string> = {
   'hub.copyFailed': 'Kopieren fehlgeschlagen. Markiere den Text manuell.',
   'hub.regenerate': 'Neuen Code erzeugen',
   'hub.regenerating': 'Wird erzeugt…',
-  'hub.regenerated': 'Neuer Kopplungscode erzeugt. Geräte, die mit dem alten Code gekoppelt waren, müssen sich erneut koppeln.',
+  'hub.regenerated':
+    'Neuer Kopplungscode erzeugt. Geräte, die mit dem alten Code gekoppelt waren, müssen sich erneut koppeln.',
   'hub.regenerateFailed': 'Neuer Code konnte nicht erzeugt werden.',
   'hub.qrAlt': 'QR-Code mit Hub-Adresse und Pairing-Code',
-  'hub.qrHint': 'Scanne diesen Code mit Handy oder Tablet: Er öffnet CrossedArts auf dem Hub und koppelt automatisch. Der 6-stellige Code funktioniert weiterhin von Hand.',
+  'hub.qrHint':
+    'Scanne diesen Code mit Handy oder Tablet: Er öffnet CrossedArts auf dem Hub und koppelt automatisch. Der 6-stellige Code funktioniert weiterhin von Hand.',
   'hub.qr.scanButton': 'QR-Code scannen',
   'hub.qr.scanningHint': 'Richte die Kamera auf den QR-Code, der auf dem PC angezeigt wird.',
   'hub.qr.cancel': 'Abbrechen',
-  'hub.qr.cameraError': 'Die Kamera konnte nicht gestartet werden. Prüfe die Berechtigung oder gib den Code von Hand ein.',
-  'hub.qr.unsupported': 'Dieser Browser oder dieses Gerät kann die Kamera hier nicht nutzen. Gib Adresse und Code von Hand ein.',
+  'hub.qr.cameraError':
+    'Die Kamera konnte nicht gestartet werden. Prüfe die Berechtigung oder gib den Code von Hand ein.',
+  'hub.qr.unsupported':
+    'Dieser Browser oder dieses Gerät kann die Kamera hier nicht nutzen. Gib Adresse und Code von Hand ein.',
   'hub.qr.invalid': 'Das ist kein CrossedArts-Hub-QR-Code. Versuche es erneut oder gib den Code von Hand ein.',
   'hub.migration.title': 'Webdaten auf diesen PC holen',
-  'hub.migration.body': 'Diese Desktop-Datenbank ist leer. Importiere die Daten, die du bereits in der Webversion hast, oder fange neu an.',
+  'hub.migration.body':
+    'Diese Desktop-Datenbank ist leer. Importiere die Daten, die du bereits in der Webversion hast, oder fange neu an.',
   'hub.migration.importSqlite': 'Webdatenbank importieren (.sqlite)',
   'hub.migration.importJson': 'JSON-Backup importieren',
   'hub.migration.startFresh': 'Neu anfangen / mit Demodaten',
@@ -1198,16 +1274,19 @@ export const de: Record<LocaleKey, string> = {
   'hub.migration.imported': 'Daten importiert. Deine Webdaten liegen jetzt auf diesem PC.',
   'hub.migration.error': 'Import fehlgeschlagen: {error}',
   'hub.pairing.title': 'Mit deinem Hub verbinden',
-  'hub.pairing.body': 'Dieses Gerät muss mit dem CrossedArts-Hub auf deinem PC gekoppelt werden. Gib den 6-stelligen Code ein, der in der Desktop-App unter Einstellungen → Hub angezeigt wird.',
+  'hub.pairing.body':
+    'Dieses Gerät muss mit dem CrossedArts-Hub auf deinem PC gekoppelt werden. Gib den 6-stelligen Code ein, der in der Desktop-App unter Einstellungen → Hub angezeigt wird.',
   'hub.pairing.codeLabel': 'Kopplungscode',
   'hub.pairing.codePlaceholder': '6-stelliger Code',
   'hub.pairing.pairButton': 'Dieses Gerät koppeln',
   'hub.pairing.pairing': 'Wird gekoppelt…',
   'hub.pairing.invalidCode': 'Gib den 6-stelligen Code ein.',
-  'hub.pairing.wrongCode': 'Dieser Code wurde nicht akzeptiert. Prüfe den Code in der Desktop-App und versuche es erneut.',
+  'hub.pairing.wrongCode':
+    'Dieser Code wurde nicht akzeptiert. Prüfe den Code in der Desktop-App und versuche es erneut.',
   'hub.pairing.error': 'Koppeln fehlgeschlagen: {error}',
   'hub.mobile.title': 'Dein PC-Hub',
-  'hub.mobile.desc': 'Verbinde dieses Gerät mit dem CrossedArts-Hub auf deinem PC, um mit der PC-Bibliothek zu lernen. Ohne Hub funktioniert alles weiterhin lokal auf diesem Gerät.',
+  'hub.mobile.desc':
+    'Verbinde dieses Gerät mit dem CrossedArts-Hub auf deinem PC, um mit der PC-Bibliothek zu lernen. Ohne Hub funktioniert alles weiterhin lokal auf diesem Gerät.',
   'hub.mobile.localMode': 'Dieses Gerät arbeitet lokal. Deine Daten bleiben hier, bis du einen Hub verbindest.',
   'hub.mobile.urlLabel': 'Hub-Adresse',
   'hub.mobile.urlPlaceholder': 'http://192.168.1.20:18731',
@@ -1218,13 +1297,16 @@ export const de: Record<LocaleKey, string> = {
   'hub.mobile.connectedTo': 'Verbunden mit {url}. Dieses Gerät lernt mit der PC-Bibliothek.',
   'hub.mobile.statusChecking': 'Verbindung wird geprüft…',
   'hub.mobile.statusOnline': 'Hub erreichbar und dieses Gerät ist gekoppelt.',
-  'hub.mobile.statusUnpaired': 'Hub erreichbar, aber dieses Gerät ist nicht gekoppelt. Trenne die Verbindung und verbinde dich erneut mit dem Kopplungscode.',
-  'hub.mobile.statusOffline': 'Der Hub ist gerade nicht erreichbar. Prüfe, ob der PC eingeschaltet und im selben WLAN ist.',
+  'hub.mobile.statusUnpaired':
+    'Hub erreichbar, aber dieses Gerät ist nicht gekoppelt. Trenne die Verbindung und verbinde dich erneut mit dem Kopplungscode.',
+  'hub.mobile.statusOffline':
+    'Der Hub ist gerade nicht erreichbar. Prüfe, ob der PC eingeschaltet und im selben WLAN ist.',
   'hub.mobile.statusNoNetwork': 'Dieses Gerät hat gerade keine Netzwerkverbindung.',
   'hub.mobile.disconnectButton': 'Trennen und lokal arbeiten',
   'hub.mobile.reloadNote': 'Die App lädt neu, um den Modus zu wechseln.',
   'update.title': 'App-Updates',
-  'update.desc': 'CrossedArts kann auf GitHub nach neuen Desktop-Versionen suchen und sie direkt hier installieren, ohne dass du etwas deinstallieren musst.',
+  'update.desc':
+    'CrossedArts kann auf GitHub nach neuen Desktop-Versionen suchen und sie direkt hier installieren, ohne dass du etwas deinstallieren musst.',
   'update.checkButton': 'Nach Updates suchen',
   'update.checking': 'Suche läuft…',
   'update.idle': 'In dieser Sitzung noch nicht geprüft.',
@@ -1236,7 +1318,8 @@ export const de: Record<LocaleKey, string> = {
   'update.installed': 'Update installiert. Starte CrossedArts neu, um die neue Version zu nutzen.',
   'update.restartButton': 'Jetzt neu starten',
   'update.restartConfirmTitle': 'Zum Fertigstellen neu starten?',
-  'update.restartConfirmBody': 'CrossedArts wird geschlossen und mit der neuen Version wieder geöffnet. Der Neustart dauert nur einen Moment.',
+  'update.restartConfirmBody':
+    'CrossedArts wird geschlossen und mit der neuen Version wieder geöffnet. Der Neustart dauert nur einen Moment.',
   'update.error': 'Etwas ist schiefgelaufen: {error}',
   'update.retryButton': 'Erneut versuchen',
   'update.bannerTitle': 'Desktop-Update verfügbar.',
@@ -1250,7 +1333,8 @@ export const de: Record<LocaleKey, string> = {
   'settings.errLoadModelLocal': 'Fehler beim Laden des lokalen Modells',
   'settings.errResetDb': 'Fehler beim Leeren der Datenbank: {error}',
   'settings.llm.activateLocal': 'Lokale KI aktivieren',
-  'settings.llm.cacheBody': 'Nach dem Herunterladen speichert der Browser die Modellgewichte in seinem HTTP-Cache (Cache Storage), um 100 % offline zu arbeiten. Die semantischen Vektoren liegen separat in IndexedDB.',
+  'settings.llm.cacheBody':
+    'Nach dem Herunterladen speichert der Browser die Modellgewichte in seinem HTTP-Cache (Cache Storage), um 100 % offline zu arbeiten. Die semantischen Vektoren liegen separat in IndexedDB.',
   'settings.llm.cacheTitle': 'Download und Cache-Speicherung:',
   'settings.llm.compactGroup': 'Kompakte Modelle (EN / wenig Speicher)',
   'settings.llm.desc': 'Wähle die Inferenz-Engine. Der Datenschutz hängt vom gewählten Anbieter ab.',
@@ -1260,7 +1344,8 @@ export const de: Record<LocaleKey, string> = {
   'settings.llm.engineNotLoaded': 'Nicht in den RAM geladen',
   'settings.llm.engineStatus': 'Engine-Status:',
   'settings.llm.engineUnknownModel': 'unbekannt',
-  'settings.llm.initFailBody': 'Der Browser konnte die WebGPU-Shader nicht kompilieren oder das gewählte Modell überschreitet den verfügbaren Speicher.',
+  'settings.llm.initFailBody':
+    'Der Browser konnte die WebGPU-Shader nicht kompilieren oder das gewählte Modell überschreitet den verfügbaren Speicher.',
   'settings.llm.initFailTitle': 'Lokales Modell konnte nicht initialisiert werden',
   'settings.llm.localTitle': 'Lokale KI',
   'settings.llm.modelLabel': 'Ausgewähltes Sprachmodell',
@@ -1278,11 +1363,13 @@ export const de: Record<LocaleKey, string> = {
   'settings.llm.providerOllama': 'Ollama lokal (http://localhost:11434)',
   'settings.llm.providerOpenai': 'OpenAI API (GPT-4o / GPT-4o-mini)',
   'settings.llm.rememberKey': 'Schlüssel in diesem Browser merken.',
-  'settings.llm.rememberKeyWarning': 'Der Browser-Speicher ist nicht sicher für Geheimnisse: Jede Erweiterung oder jedes Skript, das in diesem Ursprung läuft, kann sie lesen. Aktiviere dies nur, wenn du dieses Risiko akzeptierst.',
+  'settings.llm.rememberKeyWarning':
+    'Der Browser-Speicher ist nicht sicher für Geheimnisse: Jede Erweiterung oder jedes Skript, das in diesem Ursprung läuft, kann sie lesen. Aktiviere dies nur, wenn du dieses Risiko akzeptierst.',
   'settings.llm.switchToWasm': 'Zu CPU / WASM wechseln',
   'settings.llm.title': 'KI-Tutor und Anbieter',
   'settings.llm.tryLlama': 'Mit Llama 3.2 1B versuchen (WebGPU)',
-  'settings.modelDisclaimer': 'Das Modell {model} läuft vollständig auf deinem Gerät: Deine Inhalte verlassen den Browser nicht.',
+  'settings.modelDisclaimer':
+    'Das Modell {model} läuft vollständig auf deinem Gerät: Deine Inhalte verlassen den Browser nicht.',
   'settings.page.desc': 'Lokale Konfiguration: Speicher, Backups, Erscheinungsbild, KI und semantischer Index.',
   'settings.page.title': 'Einstellungen',
   'settings.releaseMemory': 'Speicher freigeben',
@@ -1292,7 +1379,8 @@ export const de: Record<LocaleKey, string> = {
   'settings.semantic.cachedFragments': 'Fragmente im Cache',
   'settings.semantic.cancelIndexing': 'Abbrechen',
   'settings.semantic.clearCache': 'Cache leeren',
-  'settings.semantic.desc': 'Die semantische Suche wird automatisch vorbereitet und indexiert, wenn du sie benutzt oder Inhalte importierst. Dieses Panel ist eine erweiterte Wartungs- oder Wiederherstellungsaktion.',
+  'settings.semantic.desc':
+    'Die semantische Suche wird automatisch vorbereitet und indexiert, wenn du sie benutzt oder Inhalte importierst. Dieses Panel ist eine erweiterte Wartungs- oder Wiederherstellungsaktion.',
   'settings.semantic.isolationTitle': 'Vektor-Isolation:',
   'settings.semantic.modelLabel': 'Embedding-Modell für die semantische Suche',
   'settings.semantic.modelMeta': 'Vektordimension: {dimension}d · Sprachen: {languages} · Lizenz: {license}',
@@ -1308,7 +1396,8 @@ export const de: Record<LocaleKey, string> = {
   'settings.theme.light': 'Hell',
   'settings.voice.autoReadFlashcards': 'Karten-Audio im Wiederholungszentrum automatisch abspielen',
   'settings.voice.autoVoice': 'Automatisch / Standard',
-  'settings.voice.desc': 'Karteikarten/Notizen laut vorlesen und kontinuierliches Diktieren, 100 % in deinem Browser (Web Speech API).',
+  'settings.voice.desc':
+    'Karteikarten/Notizen laut vorlesen und kontinuierliches Diktieren, 100 % in deinem Browser (Web Speech API).',
   'settings.voice.rateLabel': 'Sprechgeschwindigkeit ({rate}x)',
   'settings.voice.testVoice': 'Stimme testen',
   'settings.voice.testing': 'Wird abgespielt…',
@@ -1316,5 +1405,5 @@ export const de: Record<LocaleKey, string> = {
   'settings.voice.voiceLabel': 'Stimme des Betriebssystems',
   'settings.errUnknown': 'unbekannt',
   'settings.semantic.isolationBodyEnd': '). Dein kanonisches SQLite bleibt leicht und frei von binären Matrizen.',
-  'settings.semantic.isolationBodyStart': 'Embeddings werden in einer eigenen IndexedDB-Datenbank (',
+  'settings.semantic.isolationBodyStart': 'Embeddings werden in einer eigenen IndexedDB-Datenbank ('
 };

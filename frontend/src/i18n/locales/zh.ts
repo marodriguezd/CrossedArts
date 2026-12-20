@@ -33,8 +33,7 @@ export const zh: Record<LocaleKey, string> = {
   'app.retryLoading': '重新加载',
   'app.reloadApp': '重新加载应用',
   'app.saveRecovery': '保存恢复副本',
-  'app.dbPersistNote':
-    '已保存的数据绝不会被自动删除。当已存数据库无法安全打开时，可先保留恢复副本，再修复或还原。',
+  'app.dbPersistNote': '已保存的数据绝不会被自动删除。当已存数据库无法安全打开时，可先保留恢复副本，再修复或还原。',
   'app.dismissNotice': '关闭通知',
   'app.fsNotice':
     '你的浏览器原生不支持 File System Access API。请使用基于 Chromium 的浏览器（Chrome、Edge、Brave）以授权访问本地文件夹。',
@@ -524,7 +523,8 @@ export const zh: Record<LocaleKey, string> = {
   'analytics.hourMin': '{h} 小时 {m} 分钟',
   'analytics.hourOnly': '{h} 小时',
   'graph.title': '知识图谱',
-  'graph.subtitle': '探索你所学知识的关联。课程、图书、模块、课时、笔记、概念、实践作业和资源，关系明确存储在 SQLite 中。',
+  'graph.subtitle':
+    '探索你所学知识的关联。课程、图书、模块、课时、笔记、概念、实践作业和资源，关系明确存储在 SQLite 中。',
   'graph.exportTitle': '将当前图谱导出为高分辨率 PNG 图片',
   'graph.exportPng': '导出 PNG',
   'graph.addConn': '添加连接',
@@ -628,7 +628,8 @@ export const zh: Record<LocaleKey, string> = {
   'graph.insight.hubOther': '{n} 个节点的连接数异常高（度 ≥ {t}）。',
   'graph.insight.recentAct': '最近动态：{n} 个条目在 {date} 或之后有变更。',
   'destroy.courseT': '删除课程',
-  'destroy.courseC': '将删除「{label}」及其模块和课时。其复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与课程的关联。此操作无法撤销。',
+  'destroy.courseC':
+    '将删除「{label}」及其模块和课时。其复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与课程的关联。此操作无法撤销。',
   'destroy.courseOk': '删除课程',
   'destroy.moduleT': '删除模块',
   'destroy.moduleC': '将删除「{label}」及其所有课时。关联的笔记会保留。此操作无法撤销。',
@@ -639,17 +640,23 @@ export const zh: Record<LocaleKey, string> = {
   'destroy.connT': '删除连接',
   'destroy.connC': '将删除两个资源之间的关系「{label}」。仅删除关系；资源不受影响。此操作无法撤销。',
   'destroy.connOk': '删除连接',
-  'destroy.courseCWithCards': '将删除「{label}」及其模块和课时。其 {flashcards} 张复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与课程的关联。此操作无法撤销。',
+  'destroy.courseCWithCards':
+    '将删除「{label}」及其模块和课时。其 {flashcards} 张复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与课程的关联。此操作无法撤销。',
   'destroy.bookT': '删除图书',
-  'destroy.bookC': '将删除图书「{label}」。其复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与图书的关联。此操作无法撤销。',
-  'destroy.bookCWithCards': '将删除图书「{label}」。其 {flashcards} 张复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与图书的关联。此操作无法撤销。',
+  'destroy.bookC':
+    '将删除图书「{label}」。其复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与图书的关联。此操作无法撤销。',
+  'destroy.bookCWithCards':
+    '将删除图书「{label}」。其 {flashcards} 张复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与图书的关联。此操作无法撤销。',
   'destroy.bookOk': '删除图书',
   'destroy.resourceT': '删除资源',
-  'destroy.resourceC': '将删除资源「{label}」。其复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与资源的关联。此操作无法撤销。',
-  'destroy.resourceCWithCards': '将删除资源「{label}」。其 {flashcards} 张复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与资源的关联。此操作无法撤销。',
+  'destroy.resourceC':
+    '将删除资源「{label}」。其复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与资源的关联。此操作无法撤销。',
+  'destroy.resourceCWithCards':
+    '将删除资源「{label}」。其 {flashcards} 张复习卡片及全部 SM-2 进度也将被删除。关联的笔记会保留，但失去与资源的关联。此操作无法撤销。',
   'destroy.resourceOk': '删除资源',
   'destroy.conceptT': '删除概念',
-  'destroy.conceptC': '将删除概念「{label}」。提及它的图谱连接将被删除，关联的实践作业将失去与它的关联，但不会被删除。此操作无法撤销。',
+  'destroy.conceptC':
+    '将删除概念「{label}」。提及它的图谱连接将被删除，关联的实践作业将失去与它的关联，但不会被删除。此操作无法撤销。',
   'destroy.conceptOk': '删除概念',
   'conn.err.badRel': '不支持的关系类型：「{rel}」。',
   'conn.err.needBoth': '请选择有效的来源和目标。',
@@ -774,7 +781,8 @@ export const zh: Record<LocaleKey, string> = {
   'merge.conflictNote': '发生冲突时保留你的本地版本，不会覆盖任何内容。',
   'merge.autoBackupNote': '合并前会下载当前数据的 .sqlite 备份，以便撤销。',
   'merge.summary': '{created} 项新内容，{skipped} 项无变化，{conflicts} 项冲突',
-  'merge.result': '合并完成：已创建 {created} 项，已更新 {updated} 项，{skipped} 项无变化，{conflicts} 项冲突保留本地版本，{copies} 个副本。',
+  'merge.result':
+    '合并完成：已创建 {created} 项，已更新 {updated} 项，{skipped} 项无变化，{conflicts} 项冲突保留本地版本，{copies} 个副本。',
   'merge.empty': '备份中没有新内容。',
   'merge.confirm': '合并导入',
   'merge.cancel': '取消',
@@ -798,7 +806,8 @@ export const zh: Record<LocaleKey, string> = {
   'settings.storageGranted': '浏览器已在保护这些数据。',
   'settings.storageDenied': '浏览器未授予保护。你可以随时重试。',
   'settings.storageRequesting': '正在请求保护…',
-  'settings.storageImportBlocked': '空间不足，无法导入“{file}”：约需 {need}，剩余 {free}。请先释放空间或清理数据再继续。',
+  'settings.storageImportBlocked':
+    '空间不足，无法导入“{file}”：约需 {need}，剩余 {free}。请先释放空间或清理数据再继续。',
 
   'practice.sectionLabel': '实践作业',
   'practice.titleLabel': '实践作业标题',
@@ -825,8 +834,10 @@ export const zh: Record<LocaleKey, string> = {
 
   'ai.tutorLabel': '教学导师',
   'ai.localPrepProgress': '本地 AI 准备进度',
-  'ai.greeting': '你好！我是 CrossedArts 的教学导师。我可以使用设备上的本地检索回答关于你的课程、书籍和笔记的问题。今天我能帮你什么？',
-  'ai.noKeyNotice': 'Gemini 尚未配置 API 密钥，导师暂时无法回答。演示模式可从你自己的资料库中回答，无需密钥或网络连接。',
+  'ai.greeting':
+    '你好！我是 CrossedArts 的教学导师。我可以使用设备上的本地检索回答关于你的课程、书籍和笔记的问题。今天我能帮你什么？',
+  'ai.noKeyNotice':
+    'Gemini 尚未配置 API 密钥，导师暂时无法回答。演示模式可从你自己的资料库中回答，无需密钥或网络连接。',
   'ai.useDemoProvider': '使用演示模式',
 
   'ui.clearSearch': '清除搜索',
@@ -834,7 +845,8 @@ export const zh: Record<LocaleKey, string> = {
   'media.unsupportedFormat': '不支持的格式（“{ext}”）。允许的格式：{formats}。',
   'media.noExtension': '无扩展名',
   'media.relinkRestored': '已重新链接本地视频：{linked}/{total}。',
-  'media.relinkUnlinked': '恢复后，{count} 个课时没有视频：{titles}{more}。请从资料库重新链接媒体文件夹，或为每个课时关联文件。',
+  'media.relinkUnlinked':
+    '恢复后，{count} 个课时没有视频：{titles}{more}。请从资料库重新链接媒体文件夹，或为每个课时关联文件。',
   'media.relinkMore': ' 等另外 {count} 个',
   'media.relinkNoFolder': '未链接任何媒体文件夹：{count} 个带视频的课时无法重新链接。请从资料库链接文件夹以恢复视频。',
   'media.relinkEmptyFolder': '已链接的媒体文件夹中没有媒体文件：{count} 个带视频的课时未链接。',
@@ -850,7 +862,8 @@ export const zh: Record<LocaleKey, string> = {
   'lessonWorkspace.cardsSectionLabel': '课时学习卡片',
   'lessonWorkspace.cardFrontPlaceholder': '什么是……？/ ……的定义',
   'lessonWorkspace.emptyCardsTitle': '这节课还没有学习卡片。',
-  'lessonWorkspace.emptyCardsHint': '用「新建卡片」手动创建，或用「AI 生成」从内容中提取。卡片会立即进入 SuperMemo-2 算法。',
+  'lessonWorkspace.emptyCardsHint':
+    '用「新建卡片」手动创建，或用「AI 生成」从内容中提取。卡片会立即进入 SuperMemo-2 算法。',
   'lessonWorkspace.notesSectionLabel': '课时笔记',
   'lessonWorkspace.noteTitlePlaceholder': '笔记标题',
   'lessonWorkspace.newNoteTitleLabel': '新笔记标题',
@@ -872,6 +885,8 @@ export const zh: Record<LocaleKey, string> = {
   'courseDetail.emptyTitle': '该课程还没有课时',
   'courseDetail.emptyHint': '创建模块和课时即可开始搭建课程。',
 
+  'library.title': '资料库',
+  'library.subtitle': '探索并整理你的所有学习资源。',
   'library.searchLabel': '按标题、作者或主题搜索',
   'library.searchPlaceholder': '按标题、作者或主题搜索…',
   'library.coursesDescription': '带模块和课时的结构化课程。',
@@ -991,8 +1006,7 @@ export const zh: Record<LocaleKey, string> = {
   'practice.errCreate': '无法创建实践作业。',
   'practice.errSave': '无法将实践作业保存到本地数据库。',
   'practice.errChecklist': '无法保存检查清单。',
-  'practice.contentPlaceholder':
-    '在此写下你的作业：思路、展开、代码、结论……\n\n支持 **Markdown**。',
+  'practice.contentPlaceholder': '在此写下你的作业：思路、展开、代码、结论……\n\n支持 **Markdown**。',
 
   'ai.citation.course': '课程',
   'ai.citation.lesson': '课时',
@@ -1070,7 +1084,8 @@ export const zh: Record<LocaleKey, string> = {
   'presets.full.desc': '包含 3 门互动课程、3 本经典书籍、SM-2 闪卡、概念图和学习笔记的完整合集。',
   'presets.full.badge': '推荐',
   'presets.ai.title': '数据分析与人工智能',
-  'presets.ai.desc': '关于 Python、NumPy、Transformers 和向量数据库的高级课程，附带关于余弦相似度的 SM-2 闪卡与技术笔记。',
+  'presets.ai.desc':
+    '关于 Python、NumPy、Transformers 和向量数据库的高级课程，附带关于余弦相似度的 SM-2 闪卡与技术笔记。',
   'presets.ai.badge': '技术',
   'presets.reading.title': '生产力与学习习惯',
   'presets.reading.desc': '经典书籍（《深度工作》和《原子习惯》），带有页数进度跟踪、4DX 综合笔记和专注习惯。',
@@ -1091,7 +1106,8 @@ export const zh: Record<LocaleKey, string> = {
   'presets.removeDemoDesc': '仅删除来自演示版本的内容。你自己创建的一切保持原样。',
   'presets.removeDemoAction': '删除演示数据',
   'presets.removeDemoConfirmTitle': '删除演示数据？',
-  'presets.removeDemoConfirmConsequence': '只会删除演示内容：其课程、书籍、笔记、卡片、学习记录和目标。你自己的内容不会被触动。',
+  'presets.removeDemoConfirmConsequence':
+    '只会删除演示内容：其课程、书籍、笔记、卡片、学习记录和目标。你自己的内容不会被触动。',
   'dashboard.welcomeCleanTitle': '欢迎来到 CrossedArts',
   'dashboard.welcomeCleanBadge': '干净空间',
   'dashboard.welcomeCleanDesc': '应用已就绪并保持纯净。如果你想在开始前了解功能，可以一键加载演示版本。',
@@ -1106,7 +1122,8 @@ export const zh: Record<LocaleKey, string> = {
   'settings.geminiProxyUrl': '无服务器代理 URL（可选）',
   'settings.geminiProxyHint': '配置无服务器代理后，API 密钥仅保存在 Cloudflare/GitHub，不会暴露到浏览器。',
   'settings.geminiKeyLabel': '直连 API 密钥（无代理时可选）',
-  'settings.geminiKeyHint': '自动识别 Vertex AI Express（AQ.*）与 Google AI Studio（AIza*）。默认仅保存在标签页内存中，除非勾选记住选项。',
+  'settings.geminiKeyHint':
+    '自动识别 Vertex AI Express（AQ.*）与 Google AI Studio（AIza*）。默认仅保存在标签页内存中，除非勾选记住选项。',
   'ai.privacyGemini': '查询将发送至 Google Gemini（{model}）。',
   'ai.local.adjustingFallback': '由于 GPU 内存限制，正在调整为 {model}…',
   'ai.local.compiling': '编译中…',
@@ -1138,11 +1155,13 @@ export const zh: Record<LocaleKey, string> = {
   'settings.db.lastPersisted': '上次保存',
   'settings.db.localDb': '本地数据库',
   'settings.db.notSupported': '不支持（内存）',
-  'settings.db.packageBody': '导入课程包会添加资料（资源、模块、课时和实践作业），不会删除或覆盖你已有的任何内容。可以从任意资源的详情页导出课程包。',
+  'settings.db.packageBody':
+    '导入课程包会添加资料（资源、模块、课时和实践作业），不会删除或覆盖你已有的任何内容。可以从任意资源的详情页导出课程包。',
   'settings.db.packageTitle': '课程包',
   'settings.db.persistedAtStart': '启动时',
   'settings.db.restoreConfirm': '恢复',
-  'settings.db.restoreConsequence': '此操作将用“{file}”的内容完全替换你当前的本地数据。如果你想保留这些数据，请确保事先已备份。',
+  'settings.db.restoreConsequence':
+    '此操作将用“{file}”的内容完全替换你当前的本地数据。如果你想保留这些数据，请确保事先已备份。',
   'settings.db.restoreTitle': '恢复数据库',
   'settings.db.restoredJson': '已从“{file}”成功恢复 JSON 备份。',
   'settings.db.restoredSqlite': '已从“{file}”恢复数据库。',
@@ -1197,7 +1216,8 @@ export const zh: Record<LocaleKey, string> = {
   'hub.pairing.wrongCode': '此配对码未被接受。请检查桌面应用中的配对码后重试。',
   'hub.pairing.error': '配对失败：{error}',
   'hub.mobile.title': '你的电脑中心',
-  'hub.mobile.desc': '将此设备连接到电脑上的 CrossedArts 中心，即可使用电脑的资料库学习。没有中心时，此设备上的所有功能仍可在本地使用。',
+  'hub.mobile.desc':
+    '将此设备连接到电脑上的 CrossedArts 中心，即可使用电脑的资料库学习。没有中心时，此设备上的所有功能仍可在本地使用。',
   'hub.mobile.localMode': '此设备正在本地工作。在连接中心之前，你的数据只保存在这里。',
   'hub.mobile.urlLabel': '中心地址',
   'hub.mobile.urlPlaceholder': 'http://192.168.1.20:18731',
@@ -1240,7 +1260,8 @@ export const zh: Record<LocaleKey, string> = {
   'settings.errLoadModelLocal': '加载本地模型时出错',
   'settings.errResetDb': '清空数据库时出错：{error}',
   'settings.llm.activateLocal': '启用本地 AI',
-  'settings.llm.cacheBody': '下载后，浏览器会将模型权重保存在 HTTP 缓存（Cache Storage）中，以实现 100% 离线工作。语义向量单独保存在 IndexedDB 中。',
+  'settings.llm.cacheBody':
+    '下载后，浏览器会将模型权重保存在 HTTP 缓存（Cache Storage）中，以实现 100% 离线工作。语义向量单独保存在 IndexedDB 中。',
   'settings.llm.cacheTitle': '下载与缓存持久化：',
   'settings.llm.compactGroup': '紧凑模型（英文 / 低内存）',
   'settings.llm.desc': '选择推理引擎。隐私取决于所选提供商。',
@@ -1268,7 +1289,8 @@ export const zh: Record<LocaleKey, string> = {
   'settings.llm.providerOllama': '本地 Ollama（http://localhost:11434）',
   'settings.llm.providerOpenai': 'OpenAI API（GPT-4o / GPT-4o-mini）',
   'settings.llm.rememberKey': '在此浏览器中记住密钥。',
-  'settings.llm.rememberKeyWarning': '浏览器存储对于密钥并不安全：在此源上运行的任何扩展或脚本都可以读取它。只有在你接受此风险时才启用。',
+  'settings.llm.rememberKeyWarning':
+    '浏览器存储对于密钥并不安全：在此源上运行的任何扩展或脚本都可以读取它。只有在你接受此风险时才启用。',
   'settings.llm.switchToWasm': '切换到 CPU / WASM',
   'settings.llm.title': 'AI 导师与提供商',
   'settings.llm.tryLlama': '尝试使用 Llama 3.2 1B（WebGPU）',
@@ -1306,5 +1328,5 @@ export const zh: Record<LocaleKey, string> = {
   'settings.voice.voiceLabel': '操作系统语音',
   'settings.errUnknown': '未知',
   'settings.semantic.isolationBodyEnd': '）。你的规范 SQLite 保持轻量，不含二进制矩阵。',
-  'settings.semantic.isolationBodyStart': '嵌入向量保存在专用的 IndexedDB 数据库（',
+  'settings.semantic.isolationBodyStart': '嵌入向量保存在专用的 IndexedDB 数据库（'
 };

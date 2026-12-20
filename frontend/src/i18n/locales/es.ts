@@ -44,7 +44,8 @@ export const es: Record<LocaleKey, string> = {
   'app.staleBackup': 'Guardar copia de seguridad',
   'app.staleBannerDismiss': 'Descartar este aviso',
   'app.staleReloadFailed': 'Esta pestaña sigue desactualizada. Intenta recargar de nuevo.',
-  'app.staleBackupSaved': 'Copia de seguridad descargada. Recarga esta pestaña para continuar con los datos más recientes.',
+  'app.staleBackupSaved':
+    'Copia de seguridad descargada. Recarga esta pestaña para continuar con los datos más recientes.',
   'app.staleBackupFailed': 'No se pudo generar una copia de seguridad desde esta pestaña.',
   'app.staleNavFailed': 'Esta pestaña está desactualizada. Recárgala e inténtalo de nuevo.',
   'app.navFailed': 'No se pudo abrir este elemento. Inténtalo de nuevo.',
@@ -76,8 +77,10 @@ export const es: Record<LocaleKey, string> = {
   'dashboard.keepLearning': 'Continúa aprendiendo',
   'dashboard.keepLearningDesc': 'Lo que tienes en marcha o pendiente, con su progreso real.',
   'dashboard.seeAllLibrary': 'Ver toda la Biblioteca',
-  'dashboard.allDone': 'Tienes todo lo que empezaste completado. Los cursos y libros terminados siguen disponibles en la Biblioteca.',
-  'dashboard.emptyCoursesBooks': 'Aún no tienes cursos ni libros. Importa un documento o crea un curso desde la Biblioteca.',
+  'dashboard.allDone':
+    'Tienes todo lo que empezaste completado. Los cursos y libros terminados siguen disponibles en la Biblioteca.',
+  'dashboard.emptyCoursesBooks':
+    'Aún no tienes cursos ni libros. Importa un documento o crea un curso desde la Biblioteca.',
   'dashboard.importedTitle': 'Recursos importados',
   'dashboard.importedDesc': 'Documentos que has incorporado y todavía no forman parte de un curso.',
   'dashboard.seeInLibrary': 'Ver en la Biblioteca',
@@ -126,7 +129,8 @@ export const es: Record<LocaleKey, string> = {
   'dashboard.sessionCounts': '{c} tarjetas · {q} preguntas',
   'dashboard.readingOf': 'Lectura de {title}',
   'dashboard.pageCount': 'Pág. {cur}/{total}',
-  'dashboard.localNote': 'Todo se calcula localmente desde SQLite: sin métricas inventadas y sin necesidad de conexión.',
+  'dashboard.localNote':
+    'Todo se calcula localmente desde SQLite: sin métricas inventadas y sin necesidad de conexión.',
   'focus.reviewTitle.one': 'Repasar {n} tarjeta',
   'focus.reviewTitle.other': 'Repasar {n} tarjetas',
   'focus.reviewReason.one': '{n} tarjeta con fecha de repaso vencida según SM-2.',
@@ -155,7 +159,8 @@ export const es: Record<LocaleKey, string> = {
   'focus.openBook': 'Abrir libro',
   'focus.startCourse': 'Empezar «{title}»',
   'focus.coursePending': 'Curso pendiente con lecciones registradas.',
-  'focus.emptyHint': 'No hay nada pendiente que requiera tu atención ahora mismo: sin tarjetas vencidas, sin trabajos en marcha y sin lecciones a medio terminar.',
+  'focus.emptyHint':
+    'No hay nada pendiente que requiera tu atención ahora mismo: sin tarjetas vencidas, sin trabajos en marcha y sin lecciones a medio terminar.',
   'focus.title': 'Hoy',
   'focus.subtitle': '{date} · tu siguiente paso, basado en tus datos.',
   'focus.todayStudy': 'Estudio de hoy',
@@ -314,7 +319,8 @@ export const es: Record<LocaleKey, string> = {
   'goals.page.cancel': 'Cancelar',
   'goals.page.create': 'Crear meta',
   'goals.page.emptyTitle': 'Aún no hay metas',
-  'goals.page.emptyHint': 'Define qué quieres conseguir (terminar un curso, leer un libro, registrar práctica) y CrossedArts medirá el avance sobre tus datos reales.',
+  'goals.page.emptyHint':
+    'Define qué quieres conseguir (terminar un curso, leer un libro, registrar práctica) y CrossedArts medirá el avance sobre tus datos reales.',
   'goals.page.firstGoal': 'Crear la primera meta',
   'goals.page.listLabel': 'Metas de aprendizaje',
   'goals.page.summaryLabel': 'Resumen de metas',
@@ -349,7 +355,8 @@ export const es: Record<LocaleKey, string> = {
   'goals.page.created': 'Creada: {date}',
   'goals.page.updated': 'Actualizada: {date}',
   'goals.page.doneOn': 'Completada: {date}',
-  'goals.page.deleteConfirm': 'Se eliminará «{title}». Tu progreso real de estudio no se ve afectado: las metas no almacenan datos de estudio.',
+  'goals.page.deleteConfirm':
+    'Se eliminará «{title}». Tu progreso real de estudio no se ve afectado: las metas no almacenan datos de estudio.',
   'goals.page.confirmDelete': 'Eliminar',
   'goals.page.calcProgress': 'Calculando progreso…',
   'goals.page.coursePrefix': 'Curso · {title}',
@@ -386,7 +393,8 @@ export const es: Record<LocaleKey, string> = {
   'notes.dictStart': 'Dictar por voz',
   'notes.listening': 'Escuchando…',
   'notes.dictate': 'Dictar',
-  'notes.contentPh': 'Escribe tus notas en Markdown (# títulos, **negrita**, *cursiva*, ```bloques de código```, - listas, [02:30] marcas de tiempo)…',
+  'notes.contentPh':
+    'Escribe tus notas en Markdown (# títulos, **negrita**, *cursiva*, ```bloques de código```, - listas, [02:30] marcas de tiempo)…',
   'notes.previewHint': 'Escribe algo en la pestaña «Escribir» para previsualizarlo en Markdown.',
   'notes.cancel': 'Cancelar',
   'notes.saveNote': 'Guardar nota en SQLite',
@@ -412,7 +420,8 @@ export const es: Record<LocaleKey, string> = {
   'res.goneError': 'Este recurso ya no existe en la base local.',
   'res.loadFail': 'No se pudo cargar el detalle del recurso.',
   'res.exportFailGone': 'No se pudo preparar el paquete: el recurso ya no existe.',
-  'res.exportOk': 'Material exportado como paquete educativo (temario y trabajo propuesto). No incluye tu progreso, notas ni sesiones. Compártelo para que otra persona lo importe.',
+  'res.exportOk':
+    'Material exportado como paquete educativo (temario y trabajo propuesto). No incluye tu progreso, notas ni sesiones. Compártelo para que otra persona lo importe.',
   'res.exportFail': 'No se pudo exportar el paquete del recurso.',
   'res.pagesInvalid': 'El número de páginas debe ser mayor que cero.',
   'res.metaFail': 'No se pudieron actualizar los metadatos.',
@@ -426,7 +435,8 @@ export const es: Record<LocaleKey, string> = {
   'res.practice': 'Practicar',
   'res.genCards': 'Generar tarjetas',
   'res.explain': 'Explicar',
-  'res.packageTitle': 'Exportar el material educativo de este recurso como paquete JSON: temario y trabajo propuesto, sin tu progreso, notas ni sesiones',
+  'res.packageTitle':
+    'Exportar el material educativo de este recurso como paquete JSON: temario y trabajo propuesto, sin tu progreso, notas ni sesiones',
   'res.material': 'Material',
   'res.type': 'Tipo',
   'res.category': 'Categoría',
@@ -437,7 +447,8 @@ export const es: Record<LocaleKey, string> = {
   'res.sourceFormat': 'Formato de origen',
   'res.imported': 'Importado',
   'res.indexed': 'Fragmentos de contenido indexados: {n}',
-  'res.semanticNote': 'Indexación semántica local: opcional al importar; la búsqueda exacta siempre funciona sin embeddings.',
+  'res.semanticNote':
+    'Indexación semántica local: opcional al importar; la búsqueda exacta siempre funciona sin embeddings.',
   'res.origFile': 'Archivo original:',
   'res.sha': 'Huella SHA-256:',
   'res.authorSr': 'Autor del libro',
@@ -459,7 +470,8 @@ export const es: Record<LocaleKey, string> = {
   'analytics.subtitle': 'Qué ha ocurrido realmente en tu estudio. Solo datos medidos, sin puntuaciones inventadas.',
   'analytics.rangeLabel': 'Rango temporal',
   'analytics.emptyTitle': 'Sin actividad en este rango',
-  'analytics.emptyHint': 'No hay sesiones de estudio registradas en los últimos {range}. Cambia de rango o registra una sesión para ver tu análisis.',
+  'analytics.emptyHint':
+    'No hay sesiones de estudio registradas en los últimos {range}. Cambia de rango o registra una sesión para ver tu análisis.',
   'analytics.periodLabel': 'Resumen del periodo',
   'analytics.studyTime': 'Tiempo de estudio',
   'analytics.deltaUp': '{n} min más que el periodo anterior',
@@ -524,7 +536,8 @@ export const es: Record<LocaleKey, string> = {
   'analytics.hourMin': '{h} h {m} min',
   'analytics.hourOnly': '{h} h',
   'graph.title': 'Grafo de conocimiento',
-  'graph.subtitle': 'Explora cómo se relaciona lo que estudias. Cursos, libros, módulos, lecciones, notas, conceptos, trabajo práctico y recursos, con relaciones explícitas guardadas en SQLite.',
+  'graph.subtitle':
+    'Explora cómo se relaciona lo que estudias. Cursos, libros, módulos, lecciones, notas, conceptos, trabajo práctico y recursos, con relaciones explícitas guardadas en SQLite.',
   'graph.exportTitle': 'Exportar imagen del grafo actual en formato PNG de alta resolución',
   'graph.exportPng': 'Exportar PNG',
   'graph.addConn': 'Añadir conexión',
@@ -537,17 +550,20 @@ export const es: Record<LocaleKey, string> = {
   'graph.searchPh': 'Buscar y centrar nodo…',
   'graph.noMatch': 'Sin coincidencias.',
   'graph.building': 'Construyendo el grafo local desde SQLite…',
-  'graph.loadFail': 'No se pudo cargar el grafo de conocimiento local. Vuelve a abrir esta sección o recarga la aplicación.',
+  'graph.loadFail':
+    'No se pudo cargar el grafo de conocimiento local. Vuelve a abrir esta sección o recarga la aplicación.',
   'graph.emptyTitle': 'Aún no hay nodos en el grafo',
   'graph.emptyHint': 'Crea cursos, libros, notas o conceptos para empezar a organizar tu conocimiento.',
   'graph.filtersHide': 'Los filtros actuales ocultan todos los nodos.',
-  'graph.legendMain': 'Arrastra y haz zoom. Las aristas discontinuas son estructurales; las sólidas son conexiones tuyas.',
+  'graph.legendMain':
+    'Arrastra y haz zoom. Las aristas discontinuas son estructurales; las sólidas son conexiones tuyas.',
   'graph.legendConn': '{a}/{b} nodos con conexiones en el grafo completo',
   'graph.renderCap': 'Mostrando {a} de {b} nodos. Filtra o enfoca un nodo para ver el resto.',
   'graph.legendIso': ' · {n} sin ninguna relación',
   'graph.legendViewOne': '{n} nodo aparece aislado',
   'graph.legendViewOther': '{n} nodos aparecen aislados',
-  'graph.legendViewWhy': ' en esta vista porque un filtro oculta sus relaciones; en el grafo completo sí están conectados.',
+  'graph.legendViewWhy':
+    ' en esta vista porque un filtro oculta sus relaciones; en el grafo completo sí están conectados.',
   'graph.focusSr': 'Enfoque del vecindario del nodo seleccionado',
   'graph.fullGraph': 'Grafo completo',
   'graph.neighbors': 'Solo vecinos',
@@ -565,7 +581,8 @@ export const es: Record<LocaleKey, string> = {
   'graph.srList': 'La lista textual de relaciones está disponible aquí para lectores de pantalla.',
   'graph.statsSr': 'Estadísticas estructurales del grafo',
   'graph.statsTitle': 'Estadísticas del grafo',
-  'graph.statsSub': 'Propiedades estructurales de tus datos. Las conexiones indican relaciones, no importancia ni dominio.',
+  'graph.statsSub':
+    'Propiedades estructurales de tus datos. Las conexiones indican relaciones, no importancia ni dominio.',
   'graph.stNodes': 'Nodos',
   'graph.stConnected': 'Con conexiones',
   'graph.stIsolated': 'Sin ninguna relación',
@@ -628,28 +645,38 @@ export const es: Record<LocaleKey, string> = {
   'graph.insight.hubOther': '{n} nodos tienen un número de conexiones inusualmente alto (grado ≥ {t}).',
   'graph.insight.recentAct': 'Actividad reciente: {n} elementos con cambios el {date} o después.',
   'destroy.courseT': 'Eliminar curso',
-  'destroy.courseC': 'Se eliminará «{label}» junto con sus módulos y lecciones. También se eliminarán sus tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el curso. Esta acción no se puede deshacer.',
+  'destroy.courseC':
+    'Se eliminará «{label}» junto con sus módulos y lecciones. También se eliminarán sus tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el curso. Esta acción no se puede deshacer.',
   'destroy.courseOk': 'Eliminar curso',
   'destroy.moduleT': 'Eliminar módulo',
-  'destroy.moduleC': 'Se eliminará «{label}» y todas sus lecciones. Las notas asociadas se conservarán. Esta acción no se puede deshacer.',
+  'destroy.moduleC':
+    'Se eliminará «{label}» y todas sus lecciones. Las notas asociadas se conservarán. Esta acción no se puede deshacer.',
   'destroy.moduleOk': 'Eliminar módulo',
   'destroy.lessonT': 'Eliminar lección',
-  'destroy.lessonC': 'Se eliminará «{label}». Las notas asociadas se conservarán, pero perderán su vínculo con la lección. Esta acción no se puede deshacer.',
+  'destroy.lessonC':
+    'Se eliminará «{label}». Las notas asociadas se conservarán, pero perderán su vínculo con la lección. Esta acción no se puede deshacer.',
   'destroy.lessonOk': 'Eliminar lección',
   'destroy.connT': 'Eliminar conexión',
-  'destroy.connC': 'Se eliminará la relación «{label}» entre ambos recursos. Solo la relación se borra; los recursos no se modifican. Esta acción no se puede deshacer.',
+  'destroy.connC':
+    'Se eliminará la relación «{label}» entre ambos recursos. Solo la relación se borra; los recursos no se modifican. Esta acción no se puede deshacer.',
   'destroy.connOk': 'Eliminar conexión',
-  'destroy.courseCWithCards': 'Se eliminará «{label}» junto con sus módulos y lecciones. También se eliminarán sus {flashcards} tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el curso. Esta acción no se puede deshacer.',
+  'destroy.courseCWithCards':
+    'Se eliminará «{label}» junto con sus módulos y lecciones. También se eliminarán sus {flashcards} tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el curso. Esta acción no se puede deshacer.',
   'destroy.bookT': 'Eliminar libro',
-  'destroy.bookC': 'Se eliminará el libro «{label}». También se eliminarán sus tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el libro. Esta acción no se puede deshacer.',
-  'destroy.bookCWithCards': 'Se eliminará el libro «{label}». También se eliminarán sus {flashcards} tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el libro. Esta acción no se puede deshacer.',
+  'destroy.bookC':
+    'Se eliminará el libro «{label}». También se eliminarán sus tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el libro. Esta acción no se puede deshacer.',
+  'destroy.bookCWithCards':
+    'Se eliminará el libro «{label}». También se eliminarán sus {flashcards} tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el libro. Esta acción no se puede deshacer.',
   'destroy.bookOk': 'Eliminar libro',
   'destroy.resourceT': 'Eliminar recurso',
-  'destroy.resourceC': 'Se eliminará el recurso «{label}». También se eliminarán sus tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el recurso. Esta acción no se puede deshacer.',
-  'destroy.resourceCWithCards': 'Se eliminará el recurso «{label}». También se eliminarán sus {flashcards} tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el recurso. Esta acción no se puede deshacer.',
+  'destroy.resourceC':
+    'Se eliminará el recurso «{label}». También se eliminarán sus tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el recurso. Esta acción no se puede deshacer.',
+  'destroy.resourceCWithCards':
+    'Se eliminará el recurso «{label}». También se eliminarán sus {flashcards} tarjetas de repaso con todo su progreso SM-2. Las notas asociadas se conservarán, pero perderán su vínculo con el recurso. Esta acción no se puede deshacer.',
   'destroy.resourceOk': 'Eliminar recurso',
   'destroy.conceptT': 'Eliminar concepto',
-  'destroy.conceptC': 'Se eliminará el concepto «{label}». Las conexiones del grafo que lo mencionan se eliminarán y el trabajo práctico asociado perderá su vínculo con él, pero no se borrará. Esta acción no se puede deshacer.',
+  'destroy.conceptC':
+    'Se eliminará el concepto «{label}». Las conexiones del grafo que lo mencionan se eliminarán y el trabajo práctico asociado perderá su vínculo con él, pero no se borrará. Esta acción no se puede deshacer.',
   'destroy.conceptOk': 'Eliminar concepto',
   'conn.err.badRel': 'Tipo de relación no soportado: «{rel}».',
   'conn.err.needBoth': 'Debes seleccionar un origen y un destino válidos.',
@@ -685,18 +712,23 @@ export const es: Record<LocaleKey, string> = {
   'dao.err.pagesPositive': 'El número de páginas debe ser mayor que cero.',
   'dao.err.notBook': 'El recurso indicado no es un libro.',
   'dao.note.defaultTitle': 'Nueva Nota',
-  'backup.err.badFormat': 'El archivo de respaldo no tiene un formato válido: se esperaba un objeto con las tablas de CrossedArts.',
+  'backup.err.badFormat':
+    'El archivo de respaldo no tiene un formato válido: se esperaba un objeto con las tablas de CrossedArts.',
   'backup.err.badMeta': 'Los metadatos del respaldo no tienen un formato válido.',
   'backup.err.badVersion': 'La versión del formato de respaldo no es válida.',
-  'backup.err.badEmbeddings': 'La sección de embeddings del respaldo no es válida: se esperaba un objeto crossedarts-embeddings con vectores coherentes.',
+  'backup.err.badEmbeddings':
+    'La sección de embeddings del respaldo no es válida: se esperaba un objeto crossedarts-embeddings con vectores coherentes.',
   'backup.err.invalidFile': 'El archivo de respaldo no es válido.',
   'backup.err.tooBig': 'El archivo excede el tamaño máximo permitido para respaldos locales (50 MB).',
   'db.otherTab': 'Otra pestaña guardó una versión más nueva de la base de datos. Recarga para continuar.',
-  'db.wasmFail': 'No se pudo cargar el motor SQLite en WebAssembly. Comprueba tu conexión y vuelve a cargar la aplicación.',
-  'db.storageBlocked': 'No se pudo acceder al almacenamiento local del navegador, así que la base de datos no se ha podido abrir. Puede ocurrir en ventanas privadas o si el almacenamiento está bloqueado.',
+  'db.wasmFail':
+    'No se pudo cargar el motor SQLite en WebAssembly. Comprueba tu conexión y vuelve a cargar la aplicación.',
+  'db.storageBlocked':
+    'No se pudo acceder al almacenamiento local del navegador, así que la base de datos no se ha podido abrir. Puede ocurrir en ventanas privadas o si el almacenamiento está bloqueado.',
   'db.badSchema': 'El esquema de la base de datos local no es válido, por lo que la aplicación no puede funcionar.',
   'db.tabUpdated': 'Otra pestaña de CrossedArts ha actualizado tus datos. Recarga esta pestaña antes de continuar.',
-  'db.initFail': 'No se pudo inicializar la base de datos local. Vuelve a cargar la aplicación; si el problema continúa, revisa el espacio disponible en tu navegador.',
+  'db.initFail':
+    'No se pudo inicializar la base de datos local. Vuelve a cargar la aplicación; si el problema continúa, revisa el espacio disponible en tu navegador.',
   'db.corruptStore': 'Los datos guardados en IndexedDB no contienen una base de datos SQLite válida.',
   'db.hostOnlyReset': 'Las versiones demo y el vaciado de la base solo pueden ejecutarse en el dispositivo anfitrión.',
   'db.badHeader': 'Los bytes persistidos no tienen una cabecera SQLite válida.',
@@ -720,8 +752,10 @@ export const es: Record<LocaleKey, string> = {
   'pkg.badVersion': 'El paquete no declara una versión válida.',
   'pkg.badResource': 'El paquete no contiene un recurso válido (id y título son obligatorios).',
   'pkg.badModule': 'El módulo "{id}" no es válido: el título es obligatorio y el orden debe ser un número.',
-  'pkg.badLesson': 'La lección "{id}" no es válida: el título es obligatorio, la duración debe ser un número mayor o igual que 0 y el tipo no puede estar vacío.',
-  'pkg.badPracticeWork': 'El trabajo práctico "{id}" no es válido: el título es obligatorio y la lección a la que apunta debe estar en el paquete.',
+  'pkg.badLesson':
+    'La lección "{id}" no es válida: el título es obligatorio, la duración debe ser un número mayor o igual que 0 y el tipo no puede estar vacío.',
+  'pkg.badPracticeWork':
+    'El trabajo práctico "{id}" no es válido: el título es obligatorio y la lección a la que apunta debe estar en el paquete.',
   'pkg.duplicateId': 'El id "{id}" está duplicado en el paquete.',
   'pkg.badCourseBook': 'La sección de curso o de libro del paquete no es válida.',
   'pkg.missingCourse': 'El paquete tiene módulos pero el curso "{id}" no existe: los módulos no se pueden importar.',
@@ -744,12 +778,16 @@ export const es: Record<LocaleKey, string> = {
   'settings.pkgInvalid': 'El paquete no es válido.',
   'settings.jsonInvalid': 'El archivo no contiene un JSON sintácticamente válido.',
   'dao.err.badRow': 'Fila SQL inválida: se esperaba texto en la posición {i}.',
-  'backup.err.unsafeRef': 'El respaldo contiene referencias internas incompatibles y no se puede restaurar de forma segura.',
+  'backup.err.unsafeRef':
+    'El respaldo contiene referencias internas incompatibles y no se puede restaurar de forma segura.',
   'backup.err.dupId': 'El respaldo contiene el id "{id}" repetido en la tabla "{table}" (registro {row}).',
   'backup.err.missingField': 'El registro {row} de la tabla "{table}" no contiene el campo obligatorio "{column}".',
-  'backup.err.nullField': 'El registro {row} de la tabla "{table}" tiene el campo "{column}" vacío, pero es obligatorio.',
-  'backup.err.badType': 'El registro {row} de la tabla "{table}" tiene el campo "{column}" con un tipo no válido (se esperaba {expected}).',
-  'backup.err.badEnum': 'El registro {row} de la tabla "{table}" tiene un valor no válido en "{column}": "{value}" (valores admitidos: {allowed}).',
+  'backup.err.nullField':
+    'El registro {row} de la tabla "{table}" tiene el campo "{column}" vacío, pero es obligatorio.',
+  'backup.err.badType':
+    'El registro {row} de la tabla "{table}" tiene el campo "{column}" con un tipo no válido (se esperaba {expected}).',
+  'backup.err.badEnum':
+    'El registro {row} de la tabla "{table}" tiene un valor no válido en "{column}": "{value}" (valores admitidos: {allowed}).',
   'backup.type.text': 'texto',
   'backup.type.integer': 'un número entero',
   'backup.type.number': 'un número',
@@ -760,7 +798,8 @@ export const es: Record<LocaleKey, string> = {
   'merge.modeAddOnly': 'Añadir solo lo nuevo',
   'merge.modeAddOnlyDesc': 'Inserta lo que aún no tienes. Nada de lo que ya tienes cambia.',
   'merge.modeMerge': 'Fusionar',
-  'merge.modeMergeDesc': 'Añade lo nuevo y avanza las tarjetas que van más adelantadas. En conflicto se conserva tu versión local.',
+  'merge.modeMergeDesc':
+    'Añade lo nuevo y avanza las tarjetas que van más adelantadas. En conflicto se conserva tu versión local.',
   'merge.modeReplace': 'Reemplazar todo',
   'merge.modeReplaceDesc': 'Borra todos tus datos actuales y restaura el respaldo. Es el comportamiento anterior.',
   'merge.copyConflicts': 'Duplicar las notas y elementos en conflicto como copias nuevas',
@@ -772,24 +811,29 @@ export const es: Record<LocaleKey, string> = {
   'merge.updatedItems': '{n} actualizados',
   'merge.copyItems': '{n} copias',
   'merge.conflictNote': 'En conflicto se conserva tu versión local: no se sobrescribe nada.',
-  'merge.autoBackupNote': 'Antes de fusionar se descarga un respaldo .sqlite de tus datos actuales para poder deshacer.',
+  'merge.autoBackupNote':
+    'Antes de fusionar se descarga un respaldo .sqlite de tus datos actuales para poder deshacer.',
   'merge.summary': '{created} nuevos, {skipped} sin cambios, {conflicts} en conflicto',
-  'merge.result': 'Fusión completada: {created} creados, {updated} actualizados, {skipped} sin cambios, {conflicts} en conflicto conservados, {copies} copias.',
+  'merge.result':
+    'Fusión completada: {created} creados, {updated} actualizados, {skipped} sin cambios, {conflicts} en conflicto conservados, {copies} copias.',
   'merge.empty': 'El respaldo no contiene nada nuevo.',
   'merge.confirm': 'Importar con fusión',
   'merge.cancel': 'Cancelar',
-  'merge.replaceClearsTables': 'Al reemplazar, se vaciarán las tablas que el respaldo no contiene ({tables}): sus filas actuales se eliminarán.',
+  'merge.replaceClearsTables':
+    'Al reemplazar, se vaciarán las tablas que el respaldo no contiene ({tables}): sus filas actuales se eliminarán.',
   'merge.replaceCleared': 'Se vaciaron las tablas que el respaldo no contenía ({tables}).',
   'app.updateTitle': 'Nueva versión disponible.',
   'app.updateBody': 'Hay una actualización de CrossedArts lista. Al actualizar, la página se recarga una sola vez.',
   'app.updateNow': 'Actualizar ahora',
   'app.updating': 'Actualizando…',
   'app.viewErrorTitle': 'Esta vista no se pudo cargar',
-  'app.viewErrorBody': 'Puede que la aplicación se haya actualizado mientras estaba abierta. Al recargar se traen los archivos actuales.',
+  'app.viewErrorBody':
+    'Puede que la aplicación se haya actualizado mientras estaba abierta. Al recargar se traen los archivos actuales.',
   'app.viewErrorReload': 'Recargar la aplicación',
   'app.viewErrorRetry': 'Reintentar',
   'settings.storageTitle': 'Almacenamiento del navegador',
-  'settings.storageBody': 'Sin almacenamiento persistente, el navegador podría liberar tu base de datos cuando falte espacio.',
+  'settings.storageBody':
+    'Sin almacenamiento persistente, el navegador podría liberar tu base de datos cuando falte espacio.',
   'settings.storageProtect': 'Proteger datos en este navegador',
   'settings.storageProtected': 'Datos protegidos',
   'settings.storageNotProtected': 'Sin protección de almacenamiento',
@@ -798,7 +842,8 @@ export const es: Record<LocaleKey, string> = {
   'settings.storageGranted': 'El navegador ya protege estos datos.',
   'settings.storageDenied': 'El navegador no concedió la protección. Puedes reintentarlo cuando quieras.',
   'settings.storageRequesting': 'Solicitando protección…',
-  'settings.storageImportBlocked': 'No hay espacio suficiente para importar «{file}»: se necesitan unos {need} y quedan {free}. Libera espacio o limpia datos antes de continuar.',
+  'settings.storageImportBlocked':
+    'No hay espacio suficiente para importar «{file}»: se necesitan unos {need} y quedan {free}. Libera espacio o limpia datos antes de continuar.',
 
   'practice.sectionLabel': 'Trabajo práctico',
   'practice.titleLabel': 'Título del trabajo práctico',
@@ -825,8 +870,10 @@ export const es: Record<LocaleKey, string> = {
 
   'ai.tutorLabel': 'Tutor pedagógico',
   'ai.localPrepProgress': 'Progreso de preparación de IA local',
-  'ai.greeting': '¡Hola! Soy tu tutor pedagógico de CrossedArts. Puedo responder dudas sobre tus cursos, libros y notas usando recuperación local en tu dispositivo. ¿En qué te ayudo hoy?',
-  'ai.noKeyNotice': 'Gemini no tiene una clave API configurada, así que el tutor aún no puede responder. El modo demo responde desde tu propia biblioteca, sin clave ni conexión.',
+  'ai.greeting':
+    '¡Hola! Soy tu tutor pedagógico de CrossedArts. Puedo responder dudas sobre tus cursos, libros y notas usando recuperación local en tu dispositivo. ¿En qué te ayudo hoy?',
+  'ai.noKeyNotice':
+    'Gemini no tiene una clave API configurada, así que el tutor aún no puede responder. El modo demo responde desde tu propia biblioteca, sin clave ni conexión.',
   'ai.useDemoProvider': 'Usar modo demo',
 
   'ui.clearSearch': 'Borrar búsqueda',
@@ -834,10 +881,13 @@ export const es: Record<LocaleKey, string> = {
   'media.unsupportedFormat': 'Formato no soportado ("{ext}"). Formatos permitidos: {formats}.',
   'media.noExtension': 'sin extensión',
   'media.relinkRestored': 'Vídeos locales revinculados: {linked} de {total}.',
-  'media.relinkUnlinked': 'Tras la restauración, {count} lecciones quedaron sin vídeo: {titles}{more}. Vincula de nuevo la carpeta de medios desde la biblioteca o asocia el archivo a cada lección.',
+  'media.relinkUnlinked':
+    'Tras la restauración, {count} lecciones quedaron sin vídeo: {titles}{more}. Vincula de nuevo la carpeta de medios desde la biblioteca o asocia el archivo a cada lección.',
   'media.relinkMore': ' y {count} más',
-  'media.relinkNoFolder': 'No hay ninguna carpeta de medios vinculada: {count} lecciones con vídeo no se han podido revincular. Vincula la carpeta desde la biblioteca para recuperar los vídeos.',
-  'media.relinkEmptyFolder': 'La carpeta de medios vinculada no contiene archivos multimedia: {count} lecciones con vídeo quedaron sin vincular.',
+  'media.relinkNoFolder':
+    'No hay ninguna carpeta de medios vinculada: {count} lecciones con vídeo no se han podido revincular. Vincula la carpeta desde la biblioteca para recuperar los vídeos.',
+  'media.relinkEmptyFolder':
+    'La carpeta de medios vinculada no contiene archivos multimedia: {count} lecciones con vídeo quedaron sin vincular.',
 
   'lessonWorkspace.playbackSpeedTitle': 'Velocidad de reproducción ([ y ] para ajustar)',
   'lessonWorkspace.attachMediaLabel': 'Asociar archivo multimedia local a la lección',
@@ -846,19 +896,23 @@ export const es: Record<LocaleKey, string> = {
   'lessonWorkspace.contentLabel': 'Contenido de la lección (texto o Markdown)',
   'lessonWorkspace.contentPlaceholder': 'Escribe el contenido de la lección (texto o Markdown)…',
   'lessonWorkspace.emptyContentTitle': 'Esta lección aún no tiene contenido.',
-  'lessonWorkspace.emptyContentHint': 'Usa «Editar» para añadir texto o Markdown. El contenido se guarda como datos en SQLite.',
+  'lessonWorkspace.emptyContentHint':
+    'Usa «Editar» para añadir texto o Markdown. El contenido se guarda como datos en SQLite.',
   'lessonWorkspace.cardsSectionLabel': 'Tarjetas de estudio de la lección',
   'lessonWorkspace.cardFrontPlaceholder': '¿Qué es...? / Definición de...',
   'lessonWorkspace.emptyCardsTitle': 'Esta lección aún no tiene tarjetas de estudio asociadas.',
-  'lessonWorkspace.emptyCardsHint': 'Crea tarjetas manuales con «Nueva tarjeta» o extráelas automáticamente del contenido con «Generar con IA». Se integrarán inmediatamente en el algoritmo SuperMemo-2.',
+  'lessonWorkspace.emptyCardsHint':
+    'Crea tarjetas manuales con «Nueva tarjeta» o extráelas automáticamente del contenido con «Generar con IA». Se integrarán inmediatamente en el algoritmo SuperMemo-2.',
   'lessonWorkspace.notesSectionLabel': 'Notas de la lección',
   'lessonWorkspace.noteTitlePlaceholder': 'Título de la nota',
   'lessonWorkspace.newNoteTitleLabel': 'Título de la nueva nota',
   'lessonWorkspace.insertTimestampTitle': 'Insertar marca de tiempo actual del vídeo en la nota',
   'lessonWorkspace.noteContentPlaceholder': 'Contenido… (incluye marcas como [02:30] para saltar al vídeo)',
-  'lessonWorkspace.deleteCardConsequence': 'Esta tarjeta se eliminará de la lección y del ciclo de repetición espaciada SM-2. Esta acción no se puede deshacer.',
+  'lessonWorkspace.deleteCardConsequence':
+    'Esta tarjeta se eliminará de la lección y del ciclo de repetición espaciada SM-2. Esta acción no se puede deshacer.',
 
-  'courseDetail.progressSubtitle': 'Cada hito marca el final de un módulo del temario; la subida es el porcentaje real de lecciones completadas.',
+  'courseDetail.progressSubtitle':
+    'Cada hito marca el final de un módulo del temario; la subida es el porcentaje real de lecciones completadas.',
   'courseDetail.searchLessonPlaceholder': 'Buscar lección en este curso…',
   'courseDetail.newModulePlaceholder': 'Nuevo módulo…',
   'courseDetail.newModuleTitleLabel': 'Título del nuevo módulo',
@@ -872,6 +926,8 @@ export const es: Record<LocaleKey, string> = {
   'courseDetail.emptyTitle': 'Este curso aún no tiene lecciones',
   'courseDetail.emptyHint': 'Crea un módulo y una lección para empezar a construir el curso.',
 
+  'library.title': 'Biblioteca',
+  'library.subtitle': 'Explora y organiza todos tus recursos de aprendizaje.',
   'library.searchLabel': 'Buscar por título, autor o tema',
   'library.searchPlaceholder': 'Buscar por título, autor o tema…',
   'library.coursesDescription': 'Cursos estructurados con módulos y lecciones.',
@@ -930,16 +986,13 @@ export const es: Record<LocaleKey, string> = {
   'review.ephemeral': 'Práctica efímera',
   'review.nextItem': 'Siguiente ítem',
   'review.viewSummary': 'Ver resumen',
-  'review.emptyItems':
-    'No encontramos tarjetas pendientes ni pudimos generar preguntas para la selección actual.',
+  'review.emptyItems': 'No encontramos tarjetas pendientes ni pudimos generar preguntas para la selección actual.',
   'review.completedTitle': 'Sesión completada',
   'review.cancelledTitle': 'Sesión cancelada',
   'review.completedBody': 'Tus repasos SM-2 y tu historial local se guardaron correctamente.',
-  'review.cancelledBody':
-    'Los repasos ya guardados se conservan; el ítem en curso no se registró.',
+  'review.cancelledBody': 'Los repasos ya guardados se conservan; el ítem en curso no se registró.',
 
-  'settings.speechTestPhrase':
-    'Probando la síntesis de voz en CrossedArts. Aprendizaje offline en el navegador.',
+  'settings.speechTestPhrase': 'Probando la síntesis de voz en CrossedArts. Aprendizaje offline en el navegador.',
   'settings.indexCancelled': 'Indexación cancelada por el usuario.',
   'settings.indexError': 'Error durante la indexación semántica.',
   'settings.indexCancelling': 'Cancelando indexación...',
@@ -949,22 +1002,18 @@ export const es: Record<LocaleKey, string> = {
   'settings.backupLimitsBody':
     'El archivo .sqlite contiene íntegramente tus notas, estado de lectura y tarjetas. Los vídeos/audios locales permanecen en tu disco duro y no se duplican en la base de datos; tras restaurar en otro dispositivo, simplemente vuelve a seleccionar tu carpeta de medios.',
   'settings.providerDemoNote': '✓ Sin conexión: respuestas heurísticas generadas localmente.',
-  'settings.providerLocalNote':
-    '✓ 100% en tu dispositivo. La primera descarga del modelo sí requiere red.',
+  'settings.providerLocalNote': '✓ 100% en tu dispositivo. La primera descarga del modelo sí requiere red.',
   'settings.providerOllamaNote':
     '● Servidor local en tu máquina; permite el origen de esta app en OLLAMA_ORIGINS (p. ej. http://localhost:5173) en lugar de "*".',
-  'settings.providerOpenaiNote':
-    '⚠️ Proveedor REMOTO: tu consulta viaja a los servidores de OpenAI.',
+  'settings.providerOpenaiNote': '⚠️ Proveedor REMOTO: tu consulta viaja a los servidores de OpenAI.',
   'settings.runtimeIdle': 'En reposo',
   'settings.runtimePreparing': 'Preparando…',
   'settings.runtimeReady': 'Lista',
   'settings.runtimeUnsupported': 'No disponible',
   'settings.runtimeConsent': 'Pendiente de activación',
   'settings.runtimeError': 'Requiere atención',
-  'settings.apiKeySet':
-    'Clave introducida. Al guardar se conserva solo en la memoria de esta pestaña.',
-  'settings.apiKeyMemory':
-    'La clave se mantiene únicamente en memoria y se pierde al recargar la página.',
+  'settings.apiKeySet': 'Clave introducida. Al guardar se conserva solo en la memoria de esta pestaña.',
+  'settings.apiKeyMemory': 'La clave se mantiene únicamente en memoria y se pierde al recargar la página.',
   'settings.embedLoading': 'Cargando motor de embeddings...',
   'settings.embedHashing': 'Extrayendo contenidos y generando hashes SHA-256...',
   'settings.embedIndexingChunks': 'Indexando {n} fragmentos...',
@@ -1022,16 +1071,14 @@ export const es: Record<LocaleKey, string> = {
 
   'pomodoro.focusDone': '¡Enfoque completado!',
   'pomodoro.breakDone': 'Descanso terminado',
-  'pomodoro.takeBreak':
-    'Tómate 5 minutos. Pulsa ▶ cuando quieras empezar el descanso.',
+  'pomodoro.takeBreak': 'Tómate 5 minutos. Pulsa ▶ cuando quieras empezar el descanso.',
   'pomodoro.nextRound': 'Listo para otra ronda de 25 minutos. Pulsa ▶ para empezar.',
 
   'mountain.empty': 'Sin recursos todavía',
   'gallery.title': 'Tu aprendizaje de un vistazo',
   'gallery.description': 'Galería visual de los recursos que estás trabajando.',
   'gallery.seeAll': 'Ver toda la Biblioteca',
-  'gallery.emptyHint':
-    'Aún no hay recursos. Importa un documento o crea tu primer curso desde la Biblioteca.',
+  'gallery.emptyHint': 'Aún no hay recursos. Importa un documento o crea tu primer curso desde la Biblioteca.',
 
   'occlusion.errInvalidImage': 'Por favor selecciona un archivo de imagen válido (PNG, JPG, WebP, SVG).',
   'occlusion.errNoImage': 'Debes añadir una imagen para crear la tarjeta de oclusión.',
@@ -1075,15 +1122,19 @@ export const es: Record<LocaleKey, string> = {
   'lessonWorkspace.continueLearning': 'Continuar aprendiendo',
 
   'presets.modalTitle': 'Versiones de prueba y demostración',
-  'presets.modalDesc': 'Explora CrossedArts con colecciones de contenido listas para usar o vacía la base de datos para comenzar desde cero.',
+  'presets.modalDesc':
+    'Explora CrossedArts con colecciones de contenido listas para usar o vacía la base de datos para comenzar desde cero.',
   'presets.full.title': 'Demo Completa: Desarrollo web e IA',
-  'presets.full.desc': 'Colección completa con 3 cursos interactivos, 3 libros clásicos, tarjetas SM-2, grafo de conceptos y notas de estudio.',
+  'presets.full.desc':
+    'Colección completa con 3 cursos interactivos, 3 libros clásicos, tarjetas SM-2, grafo de conceptos y notas de estudio.',
   'presets.full.badge': 'Recomendado',
   'presets.ai.title': 'Análisis de Datos e IA',
-  'presets.ai.desc': 'Curso avanzado de Python, NumPy, Transformers y bases vectoriales, con tarjetas SM-2 sobre similitud de coseno y notas técnicas.',
+  'presets.ai.desc':
+    'Curso avanzado de Python, NumPy, Transformers y bases vectoriales, con tarjetas SM-2 sobre similitud de coseno y notas técnicas.',
   'presets.ai.badge': 'Técnico',
   'presets.reading.title': 'Productividad y Hábitos',
-  'presets.reading.desc': 'Libros clásicos (Deep Work y Atomic Habits) con seguimiento de lectura por páginas, notas de síntesis 4DX y rutinas de concentración.',
+  'presets.reading.desc':
+    'Libros clásicos (Deep Work y Atomic Habits) con seguimiento de lectura por páginas, notas de síntesis 4DX y rutinas de concentración.',
   'presets.reading.badge': 'Lectura',
   'presets.loadAction': 'Cargar esta versión',
   'presets.coursesCount': '{n} cursos',
@@ -1093,34 +1144,43 @@ export const es: Record<LocaleKey, string> = {
   'presets.cleanDesc': 'Vacía todas las tablas locales y comienza tu aprendizaje con un espacio 100% limpio.',
   'presets.cleanAction': 'Vaciar base de datos',
   'presets.cleanConfirmTitle': '¿Vaciar la base de datos local?',
-  'presets.cleanConfirmConsequence': 'Se eliminarán todos los cursos, libros, notas y tarjetas locales. La aplicación quedará completamente vacía para que añadas tus propios materiales.',
+  'presets.cleanConfirmConsequence':
+    'Se eliminarán todos los cursos, libros, notas y tarjetas locales. La aplicación quedará completamente vacía para que añadas tus propios materiales.',
   'presets.loadConfirmTitle': '¿Cargar versión de prueba?',
-  'presets.loadConfirmConsequence': 'Esta acción reemplazará los datos actuales por la colección seleccionada. Asegúrate de respaldar tus datos si deseas conservarlos.',
+  'presets.loadConfirmConsequence':
+    'Esta acción reemplazará los datos actuales por la colección seleccionada. Asegúrate de respaldar tus datos si deseas conservarlos.',
   'demo.badge': 'Demo',
   'presets.removeDemoTitle': 'Datos demo cargados',
-  'presets.removeDemoDesc': 'Quita solo el contenido que vino de una versión demo. Todo lo que hayas creado tú queda exactamente como está.',
+  'presets.removeDemoDesc':
+    'Quita solo el contenido que vino de una versión demo. Todo lo que hayas creado tú queda exactamente como está.',
   'presets.removeDemoAction': 'Quitar datos demo',
   'presets.removeDemoConfirmTitle': '¿Quitar los datos demo?',
-  'presets.removeDemoConfirmConsequence': 'Se borrará únicamente el contenido de la demo: sus cursos, libros, notas, tarjetas, sesiones y metas. Tu contenido propio no se tocará.',
+  'presets.removeDemoConfirmConsequence':
+    'Se borrará únicamente el contenido de la demo: sus cursos, libros, notas, tarjetas, sesiones y metas. Tu contenido propio no se tocará.',
   'dashboard.welcomeCleanTitle': 'Bienvenido a CrossedArts',
   'dashboard.welcomeCleanBadge': 'Espacio Limpio',
-  'dashboard.welcomeCleanDesc': 'La aplicación está limpia y lista para tus propios materiales. Si prefieres explorar cómo funciona antes de empezar, puedes cargar una versión de prueba con un clic.',
+  'dashboard.welcomeCleanDesc':
+    'La aplicación está limpia y lista para tus propios materiales. Si prefieres explorar cómo funciona antes de empezar, puedes cargar una versión de prueba con un clic.',
   'dashboard.exploreDemos': 'Explorar versiones demo',
   'dashboard.createFirstCourse': 'Crear mi primer curso',
   'library.exploreDemos': 'Ver versiones de prueba',
   'settings.demoSelectorButton': 'Explorar o cargar versiones de prueba (demos)',
   'settings.cleanDatabaseButton': 'Vaciar base de datos (empezar en limpio)',
   'settings.providerGeminiOption': 'Google Gemini (gemini-3.5-flash-lite · predeterminado)',
-  'settings.providerGeminiNote': '⚠️ Proveedor REMOTO: tu consulta viaja a Google Gemini (vía proxy serverless o con tu clave directa).',
+  'settings.providerGeminiNote':
+    '⚠️ Proveedor REMOTO: tu consulta viaja a Google Gemini (vía proxy serverless o con tu clave directa).',
   'settings.geminiModel': 'Modelo de Gemini',
   'settings.geminiProxyUrl': 'URL del proxy serverless (opcional)',
-  'settings.geminiProxyHint': 'Cuando hay un proxy serverless configurado, la API key vive en Cloudflare/GitHub y nunca se expone en el navegador.',
+  'settings.geminiProxyHint':
+    'Cuando hay un proxy serverless configurado, la API key vive en Cloudflare/GitHub y nunca se expone en el navegador.',
   'settings.geminiKeyLabel': 'Clave directa de API (opcional si no usas proxy)',
-  'settings.geminiKeyHint': 'Detecta automáticamente Vertex AI Express (AQ.*) y Google AI Studio (AIza*). Se guarda solo en memoria salvo que marques recordarla.',
+  'settings.geminiKeyHint':
+    'Detecta automáticamente Vertex AI Express (AQ.*) y Google AI Studio (AIza*). Se guarda solo en memoria salvo que marques recordarla.',
   'ai.privacyGemini': 'Las consultas salen hacia Google Gemini ({model}).',
   'ai.local.adjustingFallback': 'Ajustando a {model} por límites de memoria GPU…',
   'ai.local.compiling': 'Compilando…',
-  'ai.local.downloadNeeded': 'Para activar la IA local necesitamos descargar aproximadamente {size}. Después podrás usarla sin conexión.',
+  'ai.local.downloadNeeded':
+    'Para activar la IA local necesitamos descargar aproximadamente {size}. Después podrás usarla sin conexión.',
   'ai.local.downloading': 'Descargando recursos… {progress}%',
   'ai.local.downloadingFallback': 'Descargando {model} ({progress}%) por límites de VRAM…',
   'ai.local.idle': 'IA local en reposo',
@@ -1132,7 +1192,8 @@ export const es: Record<LocaleKey, string> = {
   'settings.appearance.darkDesc': 'es bajo en saturación y brillo, sin negros puros ni morados neón.',
   'settings.appearance.darkName': 'Oscuro (carbón)',
   'settings.appearance.desc': 'El tema se guarda localmente y se aplica antes de la primera carga.',
-  'settings.appearance.lightDesc': 'es el tema por defecto: superficies cálidas, tinta carbón y acento ciruela contenido.',
+  'settings.appearance.lightDesc':
+    'es el tema por defecto: superficies cálidas, tinta carbón y acento ciruela contenido.',
   'settings.appearance.lightName': 'Claro (crema)',
   'settings.appearance.themeLabel': 'Tema de la aplicación',
   'settings.appearance.title': 'Apariencia',
@@ -1148,11 +1209,13 @@ export const es: Record<LocaleKey, string> = {
   'settings.db.lastPersisted': 'Última persistencia',
   'settings.db.localDb': 'Base de datos local',
   'settings.db.notSupported': 'No soportado (memoria)',
-  'settings.db.packageBody': 'Importar un paquete de curso AÑADE el material (recurso, módulos, lecciones y trabajo práctico) sin borrar ni sobrescribir nada de lo que ya tienes. Exporta un paquete desde el detalle de cualquier recurso.',
+  'settings.db.packageBody':
+    'Importar un paquete de curso AÑADE el material (recurso, módulos, lecciones y trabajo práctico) sin borrar ni sobrescribir nada de lo que ya tienes. Exporta un paquete desde el detalle de cualquier recurso.',
   'settings.db.packageTitle': 'Paquete de curso',
   'settings.db.persistedAtStart': 'Al inicio',
   'settings.db.restoreConfirm': 'Restaurar',
-  'settings.db.restoreConsequence': 'Esta acción reemplazará por completo tus datos locales actuales con el contenido de "{file}". Asegúrate de haber realizado un respaldo previo si deseas conservarlos.',
+  'settings.db.restoreConsequence':
+    'Esta acción reemplazará por completo tus datos locales actuales con el contenido de "{file}". Asegúrate de haber realizado un respaldo previo si deseas conservarlos.',
   'settings.db.restoreTitle': 'Restaurar base de datos',
   'settings.db.restoredJson': 'Respaldo JSON restaurado correctamente desde "{file}".',
   'settings.db.restoredSqlite': 'Base de datos restaurada desde "{file}".',
@@ -1179,18 +1242,22 @@ export const es: Record<LocaleKey, string> = {
   'hub.copyFailed': 'No se pudo copiar. Selecciona el texto manualmente.',
   'hub.regenerate': 'Generar un código nuevo',
   'hub.regenerating': 'Generando…',
-  'hub.regenerated': 'Código nuevo generado. Los dispositivos emparejados con el código anterior tendrán que emparejarse de nuevo.',
+  'hub.regenerated':
+    'Código nuevo generado. Los dispositivos emparejados con el código anterior tendrán que emparejarse de nuevo.',
   'hub.regenerateFailed': 'No se pudo generar un código nuevo.',
   'hub.qrAlt': 'Código QR con la dirección del hub y el código de emparejamiento',
-  'hub.qrHint': 'Escanea este código con el móvil o la tableta: abre CrossedArts en el hub y empareja automáticamente. El código de 6 dígitos sigue funcionando a mano.',
+  'hub.qrHint':
+    'Escanea este código con el móvil o la tableta: abre CrossedArts en el hub y empareja automáticamente. El código de 6 dígitos sigue funcionando a mano.',
   'hub.qr.scanButton': 'Escanear código QR',
   'hub.qr.scanningHint': 'Apunta la cámara al código QR que muestra el PC.',
   'hub.qr.cancel': 'Cancelar',
   'hub.qr.cameraError': 'No se pudo iniciar la cámara. Revisa el permiso o introduce el código a mano.',
-  'hub.qr.unsupported': 'Este navegador o dispositivo no puede usar la cámara aquí. Introduce la dirección y el código a mano.',
+  'hub.qr.unsupported':
+    'Este navegador o dispositivo no puede usar la cámara aquí. Introduce la dirección y el código a mano.',
   'hub.qr.invalid': 'Ese no es un código QR del hub de CrossedArts. Inténtalo de nuevo o introduce el código a mano.',
   'hub.migration.title': 'Trae tus datos de la web a este PC',
-  'hub.migration.body': 'La base de datos de escritorio está vacía. Importa los datos que ya tienes en la versión web o empieza de cero.',
+  'hub.migration.body':
+    'La base de datos de escritorio está vacía. Importa los datos que ya tienes en la versión web o empieza de cero.',
   'hub.migration.importSqlite': 'Importar base de la web (.sqlite)',
   'hub.migration.importJson': 'Importar respaldo JSON',
   'hub.migration.startFresh': 'Empezar de cero / con datos de demostración',
@@ -1198,7 +1265,8 @@ export const es: Record<LocaleKey, string> = {
   'hub.migration.imported': 'Datos importados. Tus datos de la web ya viven en este PC.',
   'hub.migration.error': 'La importación falló: {error}',
   'hub.pairing.title': 'Conectar con tu hub',
-  'hub.pairing.body': 'Este dispositivo necesita emparejarse con el hub de CrossedArts de tu PC. Introduce el código de 6 dígitos que se muestra en Ajustes → Hub en la app de escritorio.',
+  'hub.pairing.body':
+    'Este dispositivo necesita emparejarse con el hub de CrossedArts de tu PC. Introduce el código de 6 dígitos que se muestra en Ajustes → Hub en la app de escritorio.',
   'hub.pairing.codeLabel': 'Código de emparejamiento',
   'hub.pairing.codePlaceholder': 'Código de 6 dígitos',
   'hub.pairing.pairButton': 'Emparejar este dispositivo',
@@ -1207,8 +1275,10 @@ export const es: Record<LocaleKey, string> = {
   'hub.pairing.wrongCode': 'Ese código no fue aceptado. Revisa el código en la app de escritorio e inténtalo de nuevo.',
   'hub.pairing.error': 'El emparejamiento falló: {error}',
   'hub.mobile.title': 'El hub de tu PC',
-  'hub.mobile.desc': 'Conecta este dispositivo al hub de CrossedArts de tu PC para estudiar con la biblioteca del PC. Sin hub, todo sigue funcionando en local en este dispositivo.',
-  'hub.mobile.localMode': 'Este dispositivo está trabajando en local. Tus datos viven solo aquí hasta que conectes un hub.',
+  'hub.mobile.desc':
+    'Conecta este dispositivo al hub de CrossedArts de tu PC para estudiar con la biblioteca del PC. Sin hub, todo sigue funcionando en local en este dispositivo.',
+  'hub.mobile.localMode':
+    'Este dispositivo está trabajando en local. Tus datos viven solo aquí hasta que conectes un hub.',
   'hub.mobile.urlLabel': 'Dirección del hub',
   'hub.mobile.urlPlaceholder': 'http://192.168.1.20:18731',
   'hub.mobile.connectButton': 'Conectar con el hub',
@@ -1218,13 +1288,15 @@ export const es: Record<LocaleKey, string> = {
   'hub.mobile.connectedTo': 'Conectado a {url}. Este dispositivo estudia con la biblioteca del PC.',
   'hub.mobile.statusChecking': 'Comprobando la conexión…',
   'hub.mobile.statusOnline': 'Hub alcanzable y este dispositivo está emparejado.',
-  'hub.mobile.statusUnpaired': 'Hub alcanzable, pero este dispositivo no está emparejado. Desconecta y vuelve a conectar con el código de emparejamiento.',
+  'hub.mobile.statusUnpaired':
+    'Hub alcanzable, pero este dispositivo no está emparejado. Desconecta y vuelve a conectar con el código de emparejamiento.',
   'hub.mobile.statusOffline': 'El hub no responde ahora mismo. Comprueba que el PC está encendido y en la misma Wi-Fi.',
   'hub.mobile.statusNoNetwork': 'Este dispositivo no tiene conexión de red ahora mismo.',
   'hub.mobile.disconnectButton': 'Desconectar y trabajar en local',
   'hub.mobile.reloadNote': 'La app se recarga para cambiar de modo.',
   'update.title': 'Actualizaciones de la app',
-  'update.desc': 'CrossedArts puede buscar nuevas versiones de escritorio en GitHub e instalarlas aquí mismo, sin desinstalar nada.',
+  'update.desc':
+    'CrossedArts puede buscar nuevas versiones de escritorio en GitHub e instalarlas aquí mismo, sin desinstalar nada.',
   'update.checkButton': 'Buscar actualizaciones',
   'update.checking': 'Buscando…',
   'update.idle': 'Aún no se ha buscado en esta sesión.',
@@ -1236,7 +1308,8 @@ export const es: Record<LocaleKey, string> = {
   'update.installed': 'Actualización instalada. Reinicia CrossedArts para usar la nueva versión.',
   'update.restartButton': 'Reiniciar ahora',
   'update.restartConfirmTitle': '¿Reiniciar para terminar de actualizar?',
-  'update.restartConfirmBody': 'CrossedArts se cerrará y volverá a abrirse con la nueva versión. El reinicio tarda solo un momento.',
+  'update.restartConfirmBody':
+    'CrossedArts se cerrará y volverá a abrirse con la nueva versión. El reinicio tarda solo un momento.',
   'update.error': 'Algo salió mal: {error}',
   'update.retryButton': 'Reintentar',
   'update.bannerTitle': 'Actualización de escritorio disponible.',
@@ -1250,7 +1323,8 @@ export const es: Record<LocaleKey, string> = {
   'settings.errLoadModelLocal': 'Error cargando el modelo local',
   'settings.errResetDb': 'Error vaciando la base de datos: {error}',
   'settings.llm.activateLocal': 'Activar IA local',
-  'settings.llm.cacheBody': 'Una vez descargados los pesos del modelo, el navegador los guarda en su caché HTTP (Cache Storage) para operar 100% sin conexión. Los vectores semánticos residen de forma separada en IndexedDB.',
+  'settings.llm.cacheBody':
+    'Una vez descargados los pesos del modelo, el navegador los guarda en su caché HTTP (Cache Storage) para operar 100% sin conexión. Los vectores semánticos residen de forma separada en IndexedDB.',
   'settings.llm.cacheTitle': 'Descarga y persistencia en caché:',
   'settings.llm.compactGroup': 'Modelos compactos (EN / baja memoria)',
   'settings.llm.desc': 'Elige el motor de inferencia. La privacidad depende del proveedor seleccionado.',
@@ -1260,7 +1334,8 @@ export const es: Record<LocaleKey, string> = {
   'settings.llm.engineNotLoaded': 'No cargado en memoria RAM',
   'settings.llm.engineStatus': 'Estado del motor:',
   'settings.llm.engineUnknownModel': 'desconocido',
-  'settings.llm.initFailBody': 'El navegador no pudo compilar los shaders de WebGPU o el modelo seleccionado excede la memoria disponible.',
+  'settings.llm.initFailBody':
+    'El navegador no pudo compilar los shaders de WebGPU o el modelo seleccionado excede la memoria disponible.',
   'settings.llm.initFailTitle': 'Fallo al inicializar el modelo local',
   'settings.llm.localTitle': 'IA local',
   'settings.llm.modelLabel': 'Modelo de lenguaje seleccionado',
@@ -1278,11 +1353,13 @@ export const es: Record<LocaleKey, string> = {
   'settings.llm.providerOllama': 'Ollama local (http://localhost:11434)',
   'settings.llm.providerOpenai': 'OpenAI API (GPT-4o / GPT-4o-mini)',
   'settings.llm.rememberKey': 'Recordar la clave en este navegador.',
-  'settings.llm.rememberKeyWarning': 'El almacenamiento del navegador no es seguro para secretos: cualquier extensión o script que se ejecute en el origen puede leerla. Actívalo solo si aceptas ese riesgo.',
+  'settings.llm.rememberKeyWarning':
+    'El almacenamiento del navegador no es seguro para secretos: cualquier extensión o script que se ejecute en el origen puede leerla. Actívalo solo si aceptas ese riesgo.',
   'settings.llm.switchToWasm': 'Cambiar a CPU / WASM',
   'settings.llm.title': 'Tutor IA y proveedores',
   'settings.llm.tryLlama': 'Probar con Llama 3.2 1B (WebGPU)',
-  'settings.modelDisclaimer': 'El modelo {model} se ejecuta por completo en tu dispositivo: tus contenidos no salen del navegador.',
+  'settings.modelDisclaimer':
+    'El modelo {model} se ejecuta por completo en tu dispositivo: tus contenidos no salen del navegador.',
   'settings.page.desc': 'Espacio de configuración local: almacenamiento, respaldos, apariencia, IA e índice semántico.',
   'settings.page.title': 'Ajustes',
   'settings.releaseMemory': 'Liberar memoria',
@@ -1292,7 +1369,8 @@ export const es: Record<LocaleKey, string> = {
   'settings.semantic.cachedFragments': 'fragmentos en caché',
   'settings.semantic.cancelIndexing': 'Cancelar',
   'settings.semantic.clearCache': 'Vaciar caché',
-  'settings.semantic.desc': 'La búsqueda semántica se prepara e indexa automáticamente al usarla o al importar contenido. Este panel es una acción avanzada de mantenimiento o recuperación.',
+  'settings.semantic.desc':
+    'La búsqueda semántica se prepara e indexa automáticamente al usarla o al importar contenido. Este panel es una acción avanzada de mantenimiento o recuperación.',
   'settings.semantic.isolationTitle': 'Aislamiento de vectores:',
   'settings.semantic.modelLabel': 'Modelo de embeddings para búsqueda semántica',
   'settings.semantic.modelMeta': 'Dimensión vectorial: {dimension}d · Idiomas: {languages} · Licencia: {license}',
@@ -1308,7 +1386,8 @@ export const es: Record<LocaleKey, string> = {
   'settings.theme.light': 'Claro',
   'settings.voice.autoReadFlashcards': 'Auto-reproducir audio de tarjetas en el Centro de Repaso',
   'settings.voice.autoVoice': 'Automática / Predeterminada',
-  'settings.voice.desc': 'Lectura en voz alta de tarjetas/notas y dictado continuo 100% en tu navegador (Web Speech API).',
+  'settings.voice.desc':
+    'Lectura en voz alta de tarjetas/notas y dictado continuo 100% en tu navegador (Web Speech API).',
   'settings.voice.rateLabel': 'Velocidad de habla ({rate}x)',
   'settings.voice.testVoice': 'Probar voz',
   'settings.voice.testing': 'Reproduciendo…',
@@ -1316,5 +1395,5 @@ export const es: Record<LocaleKey, string> = {
   'settings.voice.voiceLabel': 'Voz del sistema operativo',
   'settings.errUnknown': 'desconocido',
   'settings.semantic.isolationBodyEnd': '). Tu SQLite canónico permanece ligero y libre de matrices binarias.',
-  'settings.semantic.isolationBodyStart': 'Los embeddings se persisten en una base de datos IndexedDB dedicada (',
+  'settings.semantic.isolationBodyStart': 'Los embeddings se persisten en una base de datos IndexedDB dedicada ('
 };
