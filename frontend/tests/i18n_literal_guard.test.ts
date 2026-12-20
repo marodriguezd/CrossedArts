@@ -21,7 +21,7 @@ const SPANISH_LITERAL = /["'][^"']*[áéíóúñ¿¡][^"']*["']/;
 // Máximo actual por fichero. SÓLO BAJA: al migrar copy a `translateKey`, baja su número aquí en el mismo cambio.
 const SPANISH_LITERAL_BUDGET: Record<string, number> = {
   // Un solo «¡» en la lista de separadores de palabra: es un signo que el tokenizador de la paleta necesita, no texto de interfaz.
-  'services/commandPalette.ts': 1,
+  'services/commandPalette.ts': 1
 };
 
 function sourceFiles(dir: string): string[] {
@@ -39,12 +39,7 @@ function sourceFiles(dir: string): string[] {
 
 function isComment(line: string): boolean {
   const trimmed = line.trim();
-  return (
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('*') ||
-    trimmed.startsWith('/*') ||
-    trimmed.startsWith('{/*')
-  );
+  return trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*') || trimmed.startsWith('{/*');
 }
 
 /** Spanish literals per source file, with the line that proves it. */
@@ -77,36 +72,179 @@ function measure(): { counts: Map<string, number>; firstOffender: Map<string, st
 // búsqueda, no copy renderizado); la coincidencia `includes('cancelada')` de SettingsView (match en
 // runtime contra el texto del motor, no copy de interfaz).
 const JSX_WORDS = [
-  'de', 'la', 'el', 'los', 'las', 'un', 'una', 'unos', 'unas', 'en', 'con',
-  'por', 'para', 'que', 'se', 'su', 'sus', 'del', 'al', 'es', 'son', 'no',
-  'más', 'pero', 'como', 'este', 'esta', 'esto', 'estos', 'estas', 'cada',
-  'todos', 'todas', 'mucho', 'mucha', 'muchos', 'muchas', 'sobre', 'entre',
-  'hasta', 'desde', 'cuando', 'donde', 'porque', 'también', 'además',
-  'siempre', 'nunca', 'puede', 'pueden', 'tiene', 'tienen', 'hacer', 'está',
-  'están', 'tienes', 'quieres', 'debes', 'puedes', 'hay', 'ya', 'sin',
-  'ni', 'si', 'qué', 'cómo', 'cuál', 'quién'
+  'de',
+  'la',
+  'el',
+  'los',
+  'las',
+  'un',
+  'una',
+  'unos',
+  'unas',
+  'en',
+  'con',
+  'por',
+  'para',
+  'que',
+  'se',
+  'su',
+  'sus',
+  'del',
+  'al',
+  'es',
+  'son',
+  'no',
+  'más',
+  'pero',
+  'como',
+  'este',
+  'esta',
+  'esto',
+  'estos',
+  'estas',
+  'cada',
+  'todos',
+  'todas',
+  'mucho',
+  'mucha',
+  'muchos',
+  'muchas',
+  'sobre',
+  'entre',
+  'hasta',
+  'desde',
+  'cuando',
+  'donde',
+  'porque',
+  'también',
+  'además',
+  'siempre',
+  'nunca',
+  'puede',
+  'pueden',
+  'tiene',
+  'tienen',
+  'hacer',
+  'está',
+  'están',
+  'tienes',
+  'quieres',
+  'debes',
+  'puedes',
+  'hay',
+  'ya',
+  'sin',
+  'ni',
+  'si',
+  'qué',
+  'cómo',
+  'cuál',
+  'quién'
 ];
 
 const LITERAL_DISTINCT = [
-  'descargar', 'descargado', 'descargando', 'restaurar', 'restaurado',
-  'restaurada', 'vaciar', 'vaciando', 'liberar', 'cancelar',
-  'preparar', 'preparando', 'guardar', 'guardado', 'guardada',
-  'importar', 'importando', 'exportar', 'exportando', 'buscar', 'selecciona',
-  'seleccionar', 'comprueba', 'introduce', 'escribe', 'pulsa', 'cargar',
-  'cargando', 'cargado', 'cargada', 'velocidad', 'contraseña', 'respaldos',
-  'respaldo', 'almacenamiento', 'persistencia', 'fragmentos', 'caché',
-  'modelo', 'modelos', 'datos', 'archivo', 'carpeta', 'cuenta', 'clave',
-  'idioma', 'tarjeta', 'tarjetas', 'curso', 'cursos', 'lección', 'recurso',
-  'contenido', 'imagen', 'vídeo', 'ajustes', 'inicio',
-  'fallo', 'falló', 'fracaso', 'correctamente', 'disponible', 'soporte',
-  'seguro', 'segura', 'privado', 'privada', 'navegador',
-  'dispositivo', 'memoria', 'mientras', 'durante', 'entonces', 'luego',
-  'antes', 'después', 'ahora', 'hoy', 'ayer', 'siempre', 'nunca'
+  'descargar',
+  'descargado',
+  'descargando',
+  'restaurar',
+  'restaurado',
+  'restaurada',
+  'vaciar',
+  'vaciando',
+  'liberar',
+  'cancelar',
+  'preparar',
+  'preparando',
+  'guardar',
+  'guardado',
+  'guardada',
+  'importar',
+  'importando',
+  'exportar',
+  'exportando',
+  'buscar',
+  'selecciona',
+  'seleccionar',
+  'comprueba',
+  'introduce',
+  'escribe',
+  'pulsa',
+  'cargar',
+  'cargando',
+  'cargado',
+  'cargada',
+  'velocidad',
+  'contraseña',
+  'respaldos',
+  'respaldo',
+  'almacenamiento',
+  'persistencia',
+  'fragmentos',
+  'caché',
+  'modelo',
+  'modelos',
+  'datos',
+  'archivo',
+  'carpeta',
+  'cuenta',
+  'clave',
+  'idioma',
+  'tarjeta',
+  'tarjetas',
+  'curso',
+  'cursos',
+  'lección',
+  'recurso',
+  'contenido',
+  'imagen',
+  'vídeo',
+  'ajustes',
+  'inicio',
+  'fallo',
+  'falló',
+  'fracaso',
+  'correctamente',
+  'disponible',
+  'soporte',
+  'seguro',
+  'segura',
+  'privado',
+  'privada',
+  'navegador',
+  'dispositivo',
+  'memoria',
+  'mientras',
+  'durante',
+  'entonces',
+  'luego',
+  'antes',
+  'después',
+  'ahora',
+  'hoy',
+  'ayer',
+  'siempre',
+  'nunca'
 ];
 
 const LITERAL_FUNC = [
-  'de', 'la', 'el', 'los', 'las', 'un', 'una', 'en', 'con',
-  'por', 'para', 'que', 'se', 'su', 'del', 'al', 'es', 'son'
+  'de',
+  'la',
+  'el',
+  'los',
+  'las',
+  'un',
+  'una',
+  'en',
+  'con',
+  'por',
+  'para',
+  'que',
+  'se',
+  'su',
+  'del',
+  'al',
+  'es',
+  'son'
 ];
 
 const JSX_WORD_SET = new Set(JSX_WORDS);
@@ -114,7 +252,8 @@ const LITERAL_DISTINCT_SET = new Set(LITERAL_DISTINCT);
 const LITERAL_FUNC_SET = new Set(LITERAL_FUNC);
 
 const QUOTED = /["'][^"']*["']/g;
-const CLASS_LIST = /\b(text|bg|border|flex|grid|min-h|rounded|px-|py-|mt-|mb-|gap-|items-|justify-|w-|h-|sm:|md:|lg:|hover:|focus:)-/;
+const CLASS_LIST =
+  /\b(text|bg|border|flex|grid|min-h|rounded|px-|py-|mt-|mb-|gap-|items-|justify-|w-|h-|sm:|md:|lg:|hover:|focus:)-/;
 const LOCALE_TAG = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const STRIP_EXPR = /\{[^{}]*\}/g;
 const STRIP_TAG = /<[^>]*>/g;
@@ -142,7 +281,7 @@ const JSX_LITERAL_BUDGET: Record<string, number> = {
   'components/lesson/LessonVideoPlayer.tsx': 3,
   'components/lesson/LessonWorkspace.tsx': 13,
   'components/library/BookProgressEditor.tsx': 4,
-  'components/library/CatalogFilterBar.tsx': 6,
+  'components/library/CatalogFilterBar.tsx': 5,
   'components/library/DocumentImportModal.tsx': 8,
   'components/library/DocumentProvenanceModal.tsx': 3,
   'components/library/UnorganizedResourcesSection.tsx': 4,
@@ -164,7 +303,7 @@ const JSX_LITERAL_BUDGET: Record<string, number> = {
   'services/coursePackage.ts': 5,
   'services/localDate.ts': 2,
   'services/localMediaService.ts': 3,
-  'services/mountainPath.ts': 2,
+  'services/mountainPath.ts': 2
 };
 
 /** Texto JSX y literales sin tilde por fichero, con la línea que lo prueba. */
@@ -197,20 +336,14 @@ function measureBlindSpot(): { counts: Map<string, number>; firstOffender: Map<s
               if (SPANISH_LITERAL.test(lit)) continue;
               const words = lineWords(lit);
               const funcCount = words.filter((word) => LITERAL_FUNC_SET.has(word)).length;
-              if (
-                words.some((word) => LITERAL_DISTINCT_SET.has(word)) ||
-                funcCount >= 2
-              ) {
+              if (words.some((word) => LITERAL_DISTINCT_SET.has(word)) || funcCount >= 2) {
                 hit(key, line, index);
                 return;
               }
             }
           }
           // (a) texto JSX: quitar literales, expresiones y etiquetas.
-          const text = line
-            .replace(QUOTED, ' ')
-            .replace(STRIP_EXPR, ' ')
-            .replace(STRIP_TAG, ' ');
+          const text = line.replace(QUOTED, ' ').replace(STRIP_EXPR, ' ').replace(STRIP_TAG, ' ');
           if (lineWords(text).some((word) => JSX_WORD_SET.has(word))) {
             hit(key, line, index);
           }
@@ -228,9 +361,7 @@ test('el texto JSX y los literales sin tilde no crecen en ningún fichero', () =
   for (const [file, count] of counts) {
     const budget = JSX_LITERAL_BUDGET[file] ?? 0;
     if (count > budget) {
-      regressions.push(
-        `${file}: ${count} hallazgos (presupuesto ${budget}) — p. ej. ${firstOffender.get(file)}`
-      );
+      regressions.push(`${file}: ${count} hallazgos (presupuesto ${budget}) — p. ej. ${firstOffender.get(file)}`);
     }
   }
 
@@ -245,10 +376,7 @@ test('el presupuesto JSX total sólo puede bajar', () => {
   const { counts } = measureBlindSpot();
   const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
   const budget = Object.values(JSX_LITERAL_BUDGET).reduce((sum, value) => sum + value, 0);
-  assert.ok(
-    total <= budget,
-    `el copy JSX/sin tilde creció de ${budget} a ${total}: migra el copy a translateKey`
-  );
+  assert.ok(total <= budget, `el copy JSX/sin tilde creció de ${budget} a ${total}: migra el copy a translateKey`);
 });
 
 test('el copy en español fuera de los diccionarios no crece en ningún fichero', () => {
@@ -258,9 +386,7 @@ test('el copy en español fuera de los diccionarios no crece en ningún fichero'
   for (const [file, count] of counts) {
     const budget = SPANISH_LITERAL_BUDGET[file] ?? 0;
     if (count > budget) {
-      regressions.push(
-        `${file}: ${count} literales (presupuesto ${budget}) — p. ej. ${firstOffender.get(file)}`
-      );
+      regressions.push(`${file}: ${count} literales (presupuesto ${budget}) — p. ej. ${firstOffender.get(file)}`);
     }
   }
 

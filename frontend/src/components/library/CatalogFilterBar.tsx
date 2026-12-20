@@ -38,8 +38,8 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
     <div className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="type-display text-ink">Biblioteca</h1>
-          <p className="type-secondary mt-1">Explora y organiza todos tus recursos de aprendizaje.</p>
+          <h1 className="type-display text-ink">{t('library.title')}</h1>
+          <p className="type-secondary mt-1">{t('library.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
