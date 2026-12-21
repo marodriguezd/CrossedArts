@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   Library,
@@ -15,14 +15,18 @@ import {
   X,
   CalendarCheck,
   BarChart3,
-  Target
+  Target,
+  Ellipsis
 } from 'lucide-react';
 import { exportSqliteFile } from '../../db/exportImport.ts';
 import { ThemeToggle } from '../common/ThemeToggle.tsx';
 import { PomodoroTimer } from '../common/PomodoroTimer.tsx';
 import { Button, Kbd, cn } from '../ui/index.tsx';
 import { Drawer, DrawerTrigger, DrawerContent } from '../ui/drawer.ts';
+import { FleetNavBar, type FleetNavItem } from '../nav/FleetNavBar.tsx';
+import { FleetNavRail } from '../nav/FleetNavRail.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
+import { useNavTheme } from '../../hooks/useNavTheme.ts';
 
 interface ShellProps {
   currentTab: string;
@@ -63,6 +67,25 @@ export const Shell: React.FC<ShellProps> = ({
 }) => {
   const { t } = useLanguage();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+
+  // Navigation theme (Settings → Appearance, persisted; orthogonal to
+  // light/dark): 'legacy' renders the sidebar + hamburger drawer below,
+  // 'new' renders the fleet's canonical FleetNavBar on mobile and its
+  // vertical FleetNavRail on desktop. Legacy is the default and its markup
+  // is untouched; the two themes share the views, the active state and the
+  // drawer itself — only the navigation chrome changes.
+  const [navTheme] = useNavTheme();
+  const fleet = navTheme === 'new';
+
+  // In the fleet theme the drawer opens from the bar's «More» segment, not
+  // from a DrawerTrigger: the button that opened it is remembered here so
+  // the drawer's close can return focus to it, the way Radix returns focus
+  // to the legacy hamburger trigger.
+  const lastBarTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const captureBarTrigger = (event: React.MouseEvent<HTMLDivElement>) => {
+    const button = (event.target as HTMLElement).closest('button');
+    if (button) lastBarTriggerRef.current = button as HTMLButtonElement;
+  };
 
   /** Platform-appropriate shortcut label: ⌘K on Apple, Ctrl+K elsewhere. */
   const isAppleLike =
@@ -171,6 +194,44 @@ export const Shell: React.FC<ShellProps> = ({
     </button>
   );
 
+  // The one active destination both navigation themes highlight: the view's
+  // own item, or its parent for the detail views (same rule as isActive).
+  const activeNavId = NAV_ITEMS.find((item) => isActive(item.id))?.id ?? '';
+
+  // Fleet theme, mobile: the four primary destinations ride the bar; the
+  // remaining five stay one tap away in the drawer, behind «More».
+  const fleetItems: FleetNavItem[] = [
+    { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
+    { id: 'focus', label: t('nav.today'), icon: CalendarCheck },
+    { id: 'library', label: t('nav.library'), icon: Library },
+    { id: 'review', label: t('nav.review'), icon: BrainCircuit },
+    { id: 'more', label: t('nav.more'), icon: Ellipsis }
+  ];
+
+  const handleFleetSelect = (id: string) => {
+    if (id === 'more') {
+      setIsMobileNavOpen(true);
+      return;
+    }
+    onNavigate(id);
+  };
+
+  // Fleet theme, desktop: the rail's footer is the legacy sidebar's footer —
+  // the storage state, with the backup and theme actions the header gives up
+  // at ≥lg in this theme (they stay in the header below that breakpoint).
+  const railFooter = (
+    <>
+      <div className="px-2">
+        <p className="type-micro">{t('shell.localBadge')}</p>
+        <p className="type-meta mt-1 leading-relaxed">{t('shell.localDesc')}</p>
+      </div>
+      <div className="mt-3 flex items-center gap-2 px-1">
+        {backupButton}
+        <ThemeToggle compact />
+      </div>
+    </>
+  );
+
   return (
     <Drawer open={isMobileNavOpen} onOpenChange={setIsMobileNavOpen}>
       <div className="min-h-screen bg-canvas text-ink">
@@ -181,21 +242,47 @@ export const Shell: React.FC<ShellProps> = ({
           {t('shell.skipLink')}
         </a>
 
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
-          <div className="px-4 py-5">{brandButton}</div>
-          <div className="flex-1 overflow-y-auto px-3 pb-4">{navList('side')}</div>
-          <div className="border-t border-line px-4 py-4">
-            <p className="type-micro">{t('shell.localBadge')}</p>
-            <p className="type-meta mt-1 leading-relaxed">{t('shell.localDesc')}</p>
-          </div>
-        </aside>
+        {!fleet && (
+          <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
+            <div className="px-4 py-5">{brandButton}</div>
+            <div className="flex-1 overflow-y-auto px-3 pb-4">{navList('side')}</div>
+            <div className="border-t border-line px-4 py-4">
+              <p className="type-micro">{t('shell.localBadge')}</p>
+              <p className="type-meta mt-1 leading-relaxed">{t('shell.localDesc')}</p>
+            </div>
+          </aside>
+        )}
+
+        {fleet && (
+          <FleetNavRail
+            items={NAV_ITEMS.map((item) => ({ id: item.id, label: t(item.labelKey), icon: item.icon }))}
+            activeId={activeNavId}
+            onSelect={onNavigate}
+            ariaLabel={t('shell.mainNav')}
+            header={brandButton}
+            footer={railFooter}
+          />
+        )}
 
         <DrawerContent
           id="mobile-nav"
           aria-modal={true}
           aria-label={t('shell.mobileNav')}
-          className="lg:hidden"
-          overlayClassName="lg:hidden"
+          className={fleet ? 'lg:hidden z-[1002]' : 'lg:hidden'}
+          overlayClassName={fleet ? 'lg:hidden z-[1001]' : 'lg:hidden'}
+          onCloseAutoFocus={
+            fleet
+              ? (event) => {
+                  // No DrawerTrigger in this theme: return the focus to the
+                  // bar segment that opened the drawer (see lastBarTriggerRef).
+                  const trigger = lastBarTriggerRef.current;
+                  if (trigger) {
+                    event.preventDefault();
+                    trigger.focus();
+                  }
+                }
+              : undefined
+          }
         >
           <div className="flex items-center justify-between px-4 py-4">
             {brandButton}
@@ -219,17 +306,19 @@ export const Shell: React.FC<ShellProps> = ({
           <div className="border-t border-line p-3">{backupButton}</div>
         </DrawerContent>
 
-        <div className="flex min-h-screen flex-col lg:pl-60">
+        <div className={cn('flex min-h-screen flex-col', fleet ? 'lg:pl-64' : 'lg:pl-60')}>
           <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-sm">
             <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
-              <DrawerTrigger asChild>
-                <button
-                  aria-label={t('shell.openNav')}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink lg:hidden"
-                >
-                  <Menu size={18} aria-hidden="true" />
-                </button>
-              </DrawerTrigger>
+              {!fleet && (
+                <DrawerTrigger asChild>
+                  <button
+                    aria-label={t('shell.openNav')}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-ink lg:hidden"
+                  >
+                    <Menu size={18} aria-hidden="true" />
+                  </button>
+                </DrawerTrigger>
+              )}
 
               <div className="hidden shrink-0 lg:block">{null}</div>
 
@@ -239,9 +328,11 @@ export const Shell: React.FC<ShellProps> = ({
                 <div className="hidden sm:block">
                   <PomodoroTimer />
                 </div>
-                <span className="hidden sm:block">{backupButton}</span>
+                <span className={cn('hidden sm:block', fleet && 'lg:hidden')}>{backupButton}</span>
                 {aiButton}
-                <ThemeToggle compact />
+                <span className={fleet ? 'lg:hidden' : undefined}>
+                  <ThemeToggle compact />
+                </span>
               </div>
             </div>
           </header>
@@ -249,11 +340,25 @@ export const Shell: React.FC<ShellProps> = ({
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 focus:outline-none sm:px-6 lg:px-8"
+            className={cn(
+              'mx-auto w-full max-w-7xl flex-1 px-4 focus:outline-none sm:px-6 lg:px-8',
+              fleet ? 'pt-8 pb-28 lg:pb-8' : 'py-8'
+            )}
           >
             {children}
           </main>
         </div>
+
+        {fleet && (
+          <div className="lg:hidden" onClickCapture={captureBarTrigger}>
+            <FleetNavBar
+              items={fleetItems}
+              activeId={activeNavId}
+              onSelect={handleFleetSelect}
+              ariaLabel={t('shell.mainNav')}
+            />
+          </div>
+        )}
       </div>
     </Drawer>
   );

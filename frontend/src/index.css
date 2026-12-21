@@ -149,6 +149,18 @@
   --c-info-soft: 239 246 255;
   --c-focus: 67 56 202;
 
+  /* Fleet navigation (components/nav/FleetNavBar + FleetNavRail): the
+     canonical module styles itself with --fleetnav-* variables; the house
+     sets them here from its own tokens — frosted surface glass over the
+     canvas, the indigo accent as the selected block with its on-accent ink,
+     muted ink for the unselected destinations. The dark block below repeats
+     the same five bindings; the values follow each theme's --c-* tokens. */
+  --fleetnav-surface: rgb(var(--c-surface) / 0.85);
+  --fleetnav-border: rgb(var(--c-line));
+  --fleetnav-selected-bg: rgb(var(--c-accent));
+  --fleetnav-selected-fg: rgb(var(--c-on-accent));
+  --fleetnav-fg: rgb(var(--c-muted));
+
   --shadow-card: 0 1px 3px 0 rgb(24 28 36 / 0.04), 0 1px 2px -1px rgb(24 28 36 / 0.04);
   --shadow-pop: 0 12px 32px -12px rgb(24 28 36 / 0.18);
   --shadow-header: 0 1px 0 0 rgb(24 28 36 / 0.06);
@@ -199,6 +211,13 @@
   --c-info: 147 197 253;
   --c-info-soft: 25 38 55;
   --c-focus: 147 151 255;
+
+  /* Fleet navigation bindings, dark theme (see the :root block). */
+  --fleetnav-surface: rgb(var(--c-surface) / 0.85);
+  --fleetnav-border: rgb(var(--c-line));
+  --fleetnav-selected-bg: rgb(var(--c-accent));
+  --fleetnav-selected-fg: rgb(var(--c-on-accent));
+  --fleetnav-fg: rgb(var(--c-muted));
 
   --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.35);
   --shadow-pop: 0 16px 40px -16px rgb(0 0 0 / 0.7);
