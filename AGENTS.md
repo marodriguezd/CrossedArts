@@ -132,6 +132,17 @@ drop them from `scripts/format-baseline.json` in the same PR.
   the gallery bar (`dashboard_gallery.test.ts` 27.19/27.20) and the
   review session bar, which announces counts, not percents
   (`review_center_render.test.ts` 12.9.2, 12.9.11–12.9.13).
+- **Navigation themes**: two appearance themes share every view —
+  `legacy` (the sidebar + hamburger drawer; the default) and `new`
+  (the fleet's canonical `FleetNavBar` on mobile, its vertical
+  `FleetNavRail` on desktop) — switched in Settings → Appearance and
+  persisted in localStorage (`hooks/useNavTheme.ts`, orthogonal to
+  light/dark). `FleetNavBar` is a vendored copy of Zen's canonical
+  module, never edited locally (SHA-256 pinned; it is themed only
+  through the `--fleetnav-*` variables in `src/index.css`, bound to
+  the house `--c-*` tokens in both themes; the file is exempt from
+  local Prettier via `.prettierignore`, like every vendored file):
+  `fleet_nav.test.ts`.
 - **vis-network**: imported only as `vis-network/esnext` /
   `vis-data/esnext` (the peer/umd builds bundle a core-js `Set` without
   `Symbol.iterator` and break `new Network()`):

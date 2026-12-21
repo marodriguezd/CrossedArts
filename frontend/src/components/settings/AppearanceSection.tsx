@@ -1,9 +1,10 @@
 import React from 'react';
-import { Palette, Sun, Moon } from 'lucide-react';
+import { Palette, Sun, Moon, PanelLeft, PanelBottom, Navigation } from 'lucide-react';
 import { SectionHeading, cn } from '../ui/index.tsx';
 import { Label } from '../ui/label.tsx';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
+import { useNavTheme, type NavTheme } from '../../hooks/useNavTheme.ts';
 import { AUTO_LANGUAGE, SUPPORTED_LANGUAGES } from '../../i18n/languages.ts';
 import { getTheme, setTheme, type ThemeMode } from '../../services/theme.ts';
 
@@ -59,11 +60,68 @@ export const ThemeToggle: React.FC = () => {
   );
 };
 
+export const NavThemeToggle: React.FC = () => {
+  const { t } = useLanguage();
+  const [navTheme, setNavTheme] = useNavTheme();
+
+  const optionCls = (value: NavTheme) =>
+    `inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
+      navTheme === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
+    }`;
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t('settings.navTheme.label')}
+      className="inline-flex rounded-lg border border-line bg-canvas p-1"
+    >
+      <button
+        type="button"
+        role="radio"
+        aria-checked={navTheme === 'legacy'}
+        onClick={() => setNavTheme('legacy')}
+        className={optionCls('legacy')}
+      >
+        <PanelLeft size={14} aria-hidden="true" />
+        <span>{t('settings.navTheme.legacy')}</span>
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={navTheme === 'new'}
+        onClick={() => setNavTheme('new')}
+        className={optionCls('new')}
+      >
+        <PanelBottom size={14} aria-hidden="true" />
+        <span>{t('settings.navTheme.new')}</span>
+      </button>
+    </div>
+  );
+};
+
 export const AppearanceSection: React.FC<AppearanceSectionProps> = () => {
   const { t, language, setLanguage } = useLanguage();
 
   return (
     <div className="space-y-6">
+      <section aria-labelledby="settings-nav-theme" className="space-y-4">
+        <SectionHeading
+          id="settings-nav-theme"
+          title={t('settings.navTheme.title')}
+          description={t('settings.navTheme.desc')}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
+          <div className="flex items-start gap-3">
+            <Navigation size={17} className="mt-0.5 text-accent" aria-hidden="true" />
+            <div>
+              <p className="text-item text-ink">{t('settings.navTheme.label')}</p>
+              <p className="type-meta mt-0.5 max-w-md">{t('settings.navTheme.desc')}</p>
+            </div>
+          </div>
+          <NavThemeToggle />
+        </div>
+      </section>
+
       <section aria-labelledby="settings-theme" className="space-y-4">
         <SectionHeading
           id="settings-theme"

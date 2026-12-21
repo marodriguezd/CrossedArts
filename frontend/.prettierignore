@@ -6,3 +6,6 @@ public
 src-tauri
 android
 ios
+
+# Módulo canónico de flota vendored desde Zen: byte-idéntico, no se formatea localmente.
+src/components/nav/FleetNavBar.tsx
