@@ -38,6 +38,31 @@ pin in `skills/PROVENANCE.md`; a vendored skill is never edited
 in place. Local adaptations belong in this AGENTS.md or in a
 project-owned skill under a different name.
 
+## Prototypes (@preview)
+
+Interface prototypes are real renders of this codebase, never
+pictures: Storybook is the prototype surface of the web app.
+`cd frontend && npm run storybook` opens the catalog;
+`npm run build-storybook` emits the static catalog to
+`storybook-static/` (git-ignored). Every app screen has a story
+under `Pantallas/` — the real `App`, booted by the harness in
+`src/stories/harness.ts` (active locale loaded, web-adapter
+database opened and seeded with the demo preset when empty) and
+pointed at the view through the app's own URL-hash routing — and
+the component catalog lives under `Componentes/`. The theme
+toolbar drives the app's own `data-theme` mechanism, and the
+catalog language is the persisted app language (Spanish on a
+fresh profile). Present prototype options from these renders.
+
+Adoption record (fleet dependency policy): Storybook 11.0.7
+(`storybook` and `@storybook/react-vite`, both MIT) was added on
+2026-12-21 as devDependencies only. The install added 79 packages
+and changed no existing version; every added package@version was
+checked against the OSV advisory database and none has a known
+vulnerability. (The `npm audit` endpoint is unreachable from the
+maintainer VM — the registry proxy refuses the audit POST — so
+the OSV check stands as the recorded equivalent.)
+
 ## The gauntlet
 
 | # | Step | Mechanism | Enforces |
