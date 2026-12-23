@@ -115,7 +115,10 @@
   --transition-duration-base: 220ms;
 
   /* Tailwind v4 shifted these two defaults; the v3 values are pinned so the
-     migration changes no rendered shadow or blur. */
+     migration changes no rendered shadow or blur. shadow-sm is the
+     deliberate minor shadow step — small raised elements (segmented
+     pills, key caps, slider thumbs, chips); panel and card surfaces use
+     the --shadow-card token instead. */
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --blur-sm: 4px;
 }
@@ -164,6 +167,14 @@
   --shadow-card: 0 1px 3px 0 rgb(24 28 36 / 0.04), 0 1px 2px -1px rgb(24 28 36 / 0.04);
   --shadow-pop: 0 12px 32px -12px rgb(24 28 36 / 0.18);
   --shadow-header: 0 1px 0 0 rgb(24 28 36 / 0.06);
+
+  /* Glass recipe: the backdrop blur of every frosted surface comes from
+     one of these two role tokens, consumed by the glass-surface /
+     glass-overlay utilities below — never a literal backdrop-blur-* at
+     the site. Both roles take the pinned v3 blur-sm today; the site
+     keeps its own background (token + alpha), the role owns the blur. */
+  --glass-surface-blur: var(--blur-sm);
+  --glass-overlay-blur: var(--blur-sm);
 
   --font-ui: system-ui, -apple-system, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-editorial: system-ui, -apple-system, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -367,6 +378,24 @@
     outline: 2px solid transparent;
     outline-offset: 2px;
   }
+}
+
+/* Glass recipe, the two roles (tokens in the :root block above).
+   glass-surface: chrome that floats over content scrolling beneath it —
+   the sticky header, floating bars and notices, the video player's OSD.
+   glass-overlay: a veil that covers the screen under a modal, a drawer
+   or a drop target. The one deliberate exception is the FleetNav pair:
+   the canonical module's own thick frost (backdrop-blur-xl) is part of
+   the vendored FleetNavBar and the house rail mirrors it, so neither
+   joins these roles. */
+@utility glass-surface {
+  -webkit-backdrop-filter: blur(var(--glass-surface-blur));
+  backdrop-filter: blur(var(--glass-surface-blur));
+}
+
+@utility glass-overlay {
+  -webkit-backdrop-filter: blur(var(--glass-overlay-blur));
+  backdrop-filter: blur(var(--glass-overlay-blur));
 }
 
 @keyframes fadeIn {

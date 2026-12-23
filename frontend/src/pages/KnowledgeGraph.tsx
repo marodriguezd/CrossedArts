@@ -671,7 +671,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           )}
           {/* Legend: on narrow screens it anchors to BOTH sides to wrap in fewer lines
               instead of growing over the canvas. Nothing is hidden at any size. */}
-          <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-start gap-2 rounded-lg border border-line bg-raised/95 px-2.5 py-1.5 text-meta text-muted backdrop-blur-sm sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-[26rem] sm:px-3 sm:py-2">
+          <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-start gap-2 rounded-lg border border-line bg-raised/95 px-2.5 py-1.5 text-meta text-muted glass-surface sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-[26rem] sm:px-3 sm:py-2">
             <Info size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
             <div className="min-w-0">
               <p className="leading-snug">{tr('graph.legendMain')}</p>

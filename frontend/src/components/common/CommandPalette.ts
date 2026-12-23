@@ -8,7 +8,7 @@ import {
   useState,
   type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
+  type ReactNode
 } from 'react';
 import {
   ArrowDown,
@@ -25,7 +25,7 @@ import {
   StickyNote,
   Target,
   X,
-  Zap,
+  Zap
 } from 'lucide-react';
 import { Kbd, cn } from '../ui/primitives.ts';
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
@@ -38,7 +38,7 @@ import {
   type HighlightSegment,
   type PaletteGroup,
   type PaletteItem,
-  type PaletteMatch,
+  type PaletteMatch
 } from '../../services/commandPalette.ts';
 
 /**
@@ -56,7 +56,7 @@ interface CommandPaletteProps {
   items: PaletteItem[];
   onExecute: (item: PaletteItem) => void;
   onSearchAll?: (query: string) => void;
-/** Initial query, seeded on every open. Exists for testability: without it `<mark>` highlighting is unreachable from a static render, since state would always start empty. */
+  /** Initial query, seeded on every open. Exists for testability: without it `<mark>` highlighting is unreachable from a static render, since state would always start empty. */
   initialQuery?: string;
 }
 
@@ -69,17 +69,10 @@ const GROUP_ICONS: Record<PaletteGroup, ComponentType<{ size?: number }>> = {
   practica: ClipboardList,
   leccion: FileText,
   nota: StickyNote,
-  concepto: Lightbulb,
+  concepto: Lightbulb
 };
 
-export function CommandPalette({
-  isOpen,
-  onClose,
-  items,
-  onExecute,
-  onSearchAll,
-  initialQuery,
-}: CommandPaletteProps) {
+export function CommandPalette({ isOpen, onClose, items, onExecute, onSearchAll, initialQuery }: CommandPaletteProps) {
   const titleId = useId();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -95,7 +88,7 @@ export function CommandPalette({
   const [activeIndex, setActiveIndex] = useState(0);
 
   const matches = useMemo(() => matchPaletteItems(items, query), [items, query]);
-  const results = useMemo(() => matches.map(match => match.item), [matches]);
+  const results = useMemo(() => matches.map((match) => match.item), [matches]);
   const groups = useMemo(() => groupPaletteItems(matches, effective), [matches, effective]);
 
   // The active index is clamped to the real range: the list changes length on
@@ -111,8 +104,7 @@ export function CommandPalette({
     if (!isOpen) return;
     setQuery(initialQuery ?? '');
     setActiveIndex(0);
-    previouslyFocused.current =
-      (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
+    previouslyFocused.current = (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
 
     pushOverlay('command-palette');
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -135,17 +127,13 @@ export function CommandPalette({
     };
   }, [isOpen, onClose, initialQuery]);
 
-/** Segments render as React children, which ESCAPE them: a note may hold `<script>` or Markdown and must SHOW as text, never execute. Hence no `dangerouslySetInnerHTML`. */
+  /** Segments render as React children, which ESCAPE them: a note may hold `<script>` or Markdown and must SHOW as text, never execute. Hence no `dangerouslySetInnerHTML`. */
   const highlighted = (text: string, ranges: PaletteMatch['titleRanges']): ReactNode => {
     if (!text) return null;
     const segments: HighlightSegment[] = segmentForHighlight(text, ranges);
     return segments.map((segment, index) =>
       segment.match
-        ? h(
-            'mark',
-            { key: index, className: 'rounded bg-accent-soft px-0.5 font-semibold text-ink' },
-            segment.text
-          )
+        ? h('mark', { key: index, className: 'rounded bg-accent-soft px-0.5 font-semibold text-ink' }, segment.text)
         : h(Fragment, { key: index }, segment.text)
     );
   };
@@ -220,7 +208,7 @@ export function CommandPalette({
         className: cn(
           'relative mx-1.5 flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition-colors duration-fast',
           isActive ? 'bg-accent-soft' : 'hover:bg-accent-soft/50'
-        ),
+        )
       },
       h('span', {
         key: 'marca',
@@ -228,7 +216,7 @@ export function CommandPalette({
         className: cn(
           'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full transition-opacity',
           isActive ? 'bg-accent opacity-100' : 'opacity-0'
-        ),
+        )
       }),
       h(
         'span',
@@ -238,7 +226,7 @@ export function CommandPalette({
           className: cn(
             'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border',
             isActive ? 'border-accent/30 bg-accent/10 text-accent' : 'border-line bg-surface text-muted'
-          ),
+          )
         },
         h(Icon, { size: 14 })
       ),
@@ -262,7 +250,7 @@ export function CommandPalette({
           key: 'entrar',
           size: 13,
           'aria-hidden': 'true',
-          className: 'shrink-0 text-faint',
+          className: 'shrink-0 text-faint'
         })
     );
   };
@@ -276,7 +264,7 @@ export function CommandPalette({
         {
           key: 'rotulo',
           'aria-hidden': 'true',
-          className: 'px-3 pb-1 pt-2.5 text-micro font-semibold uppercase tracking-wide text-faint',
+          className: 'px-3 pb-1 pt-2.5 text-micro font-semibold uppercase tracking-wide text-faint'
         },
         group.label
       ),
@@ -286,8 +274,9 @@ export function CommandPalette({
   return h(
     'div',
     {
-      className: 'fixed inset-0 z-[70] flex animate-fade-in items-start justify-center bg-ink/40 p-4 pt-[10vh] backdrop-blur-sm',
-      onClick: onClose,
+      className:
+        'fixed inset-0 z-[70] flex animate-fade-in items-start justify-center bg-ink/40 p-4 pt-[10vh] glass-overlay',
+      onClick: onClose
     },
     h(
       'div',
@@ -298,7 +287,7 @@ export function CommandPalette({
         'aria-labelledby': titleId,
         onClick: (event: { stopPropagation: () => void }) => event.stopPropagation(),
         className:
-          'flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-pop',
+          'flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-pop'
       },
       h('h2', { key: 'titulo', id: titleId, className: 'sr-only' }, 'Paleta de comandos'),
 
@@ -324,7 +313,7 @@ export function CommandPalette({
           },
           onKeyDown: handleInputKeyDown,
           className:
-            'h-12 w-full bg-transparent text-secondary text-ink placeholder:text-faint focus:outline-none focus-visible:outline-none',
+            'h-12 w-full bg-transparent text-secondary text-ink placeholder:text-faint focus:outline-none focus-visible:outline-none'
         }),
         h(
           'button',
@@ -334,13 +323,13 @@ export function CommandPalette({
             onClick: onClose,
             'aria-label': 'Cerrar paleta de comandos',
             className:
-              'shrink-0 rounded-md p-1 text-faint transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+              'shrink-0 rounded-md p-1 text-faint transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
           },
           h(X, { size: 15, 'aria-hidden': 'true' })
         )
       ),
 
-// The `listbox` ALWAYS mounts, even empty: the field's `aria-controls` must point at a real id; previously it only existed with results, leaving a dangling reference exactly in the "no results" case. The empty message sits OUTSIDE the listbox (its content is not options).
+      // The `listbox` ALWAYS mounts, even empty: the field's `aria-controls` must point at a real id; previously it only existed with results, leaving a dangling reference exactly in the "no results" case. The empty message sits OUTSIDE the listbox (its content is not options).
       h(
         'div',
         { key: 'resultados', className: 'min-h-0 flex-1 overflow-y-auto' },
@@ -377,7 +366,7 @@ export function CommandPalette({
                   onClose();
                 },
                 className:
-                  'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors duration-fast hover:bg-accent-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+                  'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors duration-fast hover:bg-accent-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
               },
               h(
                 'span',

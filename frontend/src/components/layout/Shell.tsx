@@ -307,7 +307,7 @@ export const Shell: React.FC<ShellProps> = ({
         </DrawerContent>
 
         <div className={cn('flex min-h-screen flex-col', fleet ? 'lg:pl-64' : 'lg:pl-60')}>
-          <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-sm">
+          <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 glass-surface">
             <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
               {!fleet && (
                 <DrawerTrigger asChild>

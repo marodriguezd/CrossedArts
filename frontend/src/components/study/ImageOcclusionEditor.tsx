@@ -233,7 +233,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="occlusion-editor-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 glass-overlay"
     >
       <div className="relative flex flex-col w-full max-w-5xl max-h-[90vh] rounded-2xl border border-[var(--c-line)] bg-[var(--c-canvas)] text-[var(--c-ink)] shadow-2xl overflow-hidden">
         

@@ -140,7 +140,7 @@ export const WebGpuDiagnosticGuide: React.FC<WebGpuDiagnosticGuideProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border border-line bg-surface p-4 shadow-sm md:p-5 ${className}`}
+      className={`rounded-2xl border border-line bg-surface p-4 shadow-card md:p-5 ${className}`}
       data-testid="webgpu-diagnostic-guide"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
