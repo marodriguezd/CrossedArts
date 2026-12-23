@@ -2,12 +2,10 @@ import {
   Fragment,
   createElement,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
   type ComponentType,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from 'react';
 import {
@@ -27,13 +25,14 @@ import {
   X,
   Zap
 } from 'lucide-react';
-import { Kbd, cn } from '../ui/primitives.ts';
+import { Command as CmdkCommand, CommandGroup, CommandInput, CommandItem, CommandList } from 'cmdk';
+import { Dialog as DialogPrimitive } from 'radix-ui';
+import { Kbd } from '../ui/primitives.ts';
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import {
   groupPaletteItems,
   matchPaletteItems,
-  movePaletteSelection,
   segmentForHighlight,
   type HighlightSegment,
   type PaletteGroup,
@@ -42,10 +41,20 @@ import {
 } from '../../services/commandPalette.ts';
 
 /**
- * Command palette in `.ts` with `createElement`, on purpose: the test runner
- * strips types but not JSX, so a `.tsx` file cannot be imported from the
- * suite; JSX-free code lets the render test assert on real HTML. Same reason
- * `cn`/`Kbd` live in `components/ui/primitives.ts`, not `ui/index.tsx`.
+ * Command palette on the system pieces: a Radix Dialog (modality, focus trap,
+ * Escape, focus return) holding a cmdk Command (combobox/listbox semantics,
+ * keyboard navigation, selection). Filtering is NOT cmdk's: the house service
+ * (`matchPaletteItems`) ranks title/subtitle/body matches and produces the
+ * exact ranges the `<mark>` highlighting paints, which cmdk's scorer cannot
+ * reproduce — so the Command runs with `shouldFilter={false}` and only the
+ * matched items are rendered, already grouped by `groupPaletteItems`.
+ *
+ * In `.ts` with `createElement`, on purpose: the test runner strips types but
+ * not JSX, so a `.tsx` file cannot be imported from the suite; JSX-free code
+ * lets the render test mount the real composition in jsdom. Same reason
+ * `ui/drawer.ts` composes the Radix primitives directly instead of importing
+ * `ui/dialog.tsx`, and `Kbd` lives in `components/ui/primitives.ts`. The
+ * catalog twin of this composition is `ui/command.tsx`.
  */
 
 const h = createElement;
@@ -56,7 +65,7 @@ interface CommandPaletteProps {
   items: PaletteItem[];
   onExecute: (item: PaletteItem) => void;
   onSearchAll?: (query: string) => void;
-  /** Initial query, seeded on every open. Exists for testability: without it `<mark>` highlighting is unreachable from a static render, since state would always start empty. */
+  /** Initial query, seeded on every open. Exists for testability: without it `<mark>` highlighting is unreachable from a mounted render, since state would always start empty. */
   initialQuery?: string;
 }
 
@@ -73,59 +82,38 @@ const GROUP_ICONS: Record<PaletteGroup, ComponentType<{ size?: number }>> = {
 };
 
 export function CommandPalette({ isOpen, onClose, items, onExecute, onSearchAll, initialQuery }: CommandPaletteProps) {
-  const titleId = useId();
-  const listId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocused = useRef<HTMLElement | null>(null);
-
-  // State already starts seeded, not only via the effect: in static renders
-  // (`renderToStaticMarkup`) effects NEVER run, so seeding only in `useEffect`
-  // would hide `initialQuery` outside the browser. The open effect covers real
-  // reopen cases.
   const { effective } = useLanguage();
+  // State already starts seeded, not only via the effect: a render that never
+  // runs effects must still see `initialQuery`, or the seeded query would be
+  // invisible outside the browser. The open effect covers real reopen cases.
   const [query, setQuery] = useState(initialQuery ?? '');
-  const [activeIndex, setActiveIndex] = useState(0);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
 
   const matches = useMemo(() => matchPaletteItems(items, query), [items, query]);
   const results = useMemo(() => matches.map((match) => match.item), [matches]);
   const groups = useMemo(() => groupPaletteItems(matches, effective), [matches, effective]);
 
-  // The active index is clamped to the real range: the list changes length on
-  // every keystroke and the active row must never fall outside.
-  const safeIndex = results.length === 0 ? -1 : Math.min(Math.max(activeIndex, 0), results.length - 1);
-  const indexById = useMemo(() => {
-    const map = new Map<string, number>();
-    results.forEach((item, index) => map.set(item.id, index));
-    return map;
-  }, [results]);
-
   useEffect(() => {
     if (!isOpen) return;
     setQuery(initialQuery ?? '');
-    setActiveIndex(0);
     previouslyFocused.current = (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
-
+    // The overlay registry is the house's Escape arbitration: overlays below
+    // the palette (the AI drawer, dialogs) consult it before answering Escape,
+    // so the palette must register while open even though Radix owns its own
+    // dismissal — see `onEscapeKeyDown` on the content.
     pushOverlay('command-palette');
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // Escape belongs to the topmost overlay only: the palette is above every
-      // dialog and the AI drawer, so it must not close them on the way out.
-      if (event.key === 'Escape' && isTopOverlay('command-palette')) {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
-    const focusTimer = setTimeout(() => inputRef.current?.focus(), 20);
-
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       removeOverlay('command-palette');
-      clearTimeout(focusTimer);
+    };
+  }, [isOpen, initialQuery]);
+
+  // Unmount-while-open: Radix's `onCloseAutoFocus` covers the normal close;
+  // if the palette leaves the tree while open, the focus still goes back.
+  useEffect(() => {
+    return () => {
       previouslyFocused.current?.focus?.();
     };
-  }, [isOpen, onClose, initialQuery]);
+  }, []);
 
   /** Segments render as React children, which ESCAPE them: a note may hold `<script>` or Markdown and must SHOW as text, never execute. Hence no `dangerouslySetInnerHTML`. */
   const highlighted = (text: string, ranges: PaletteMatch['titleRanges']): ReactNode => {
@@ -138,95 +126,42 @@ export function CommandPalette({ isOpen, onClose, items, onExecute, onSearchAll,
     );
   };
 
-  if (!isOpen) return null;
-
   const execute = (item: PaletteItem | undefined) => {
     if (!item) return;
     onExecute(item);
     onClose();
   };
 
-  const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        setActiveIndex(movePaletteSelection(safeIndex, 1, results.length));
-        return;
-      case 'ArrowUp':
-        event.preventDefault();
-        setActiveIndex(movePaletteSelection(safeIndex, -1, results.length));
-        return;
-      case 'Home':
-        event.preventDefault();
-        setActiveIndex(0);
-        return;
-      case 'End':
-        event.preventDefault();
-        setActiveIndex(Math.max(results.length - 1, 0));
-        return;
-      case 'Enter':
-        event.preventDefault();
-        execute(results[safeIndex]);
-        return;
-      case 'Tab': {
-        // Focus containment inside the dialog: without it, Tab would escape to
-        // controls behind the overlay.
-        const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
-          'input, button:not([disabled]), a[href], select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (!focusables || focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-        return;
-      }
-      default:
-    }
-  };
-
   const renderOption = (match: PaletteMatch) => {
     const item = match.item;
-    const optionIndex = indexById.get(item.id) ?? 0;
-    const isActive = optionIndex === safeIndex;
     const Icon = GROUP_ICONS[item.group];
 
+    // cmdk owns the selection: the active row is the one with
+    // `data-selected="true"`, and the row's ornaments (marker bar, icon chip,
+    // Enter hint) follow it through the `group` variants instead of a React
+    // state index the palette no longer keeps.
     return h(
-      'div',
+      CommandItem,
       {
         key: item.id,
-        id: `palette-option-${optionIndex}`,
-        role: 'option',
-        'aria-selected': isActive,
-        onMouseEnter: () => setActiveIndex(optionIndex),
-        onClick: () => execute(item),
-        className: cn(
-          'relative mx-1.5 flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition-colors duration-fast',
-          isActive ? 'bg-accent-soft' : 'hover:bg-accent-soft/50'
-        )
+        value: item.id,
+        onSelect: () => execute(item),
+        className:
+          'group relative mx-1.5 flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition-colors duration-fast data-[selected=true]:bg-accent-soft'
       },
       h('span', {
         key: 'marca',
         'aria-hidden': 'true',
-        className: cn(
-          'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full transition-opacity',
-          isActive ? 'bg-accent opacity-100' : 'opacity-0'
-        )
+        className:
+          'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-accent opacity-0 transition-opacity group-data-[selected=true]:opacity-100'
       }),
       h(
         'span',
         {
           key: 'icono',
           'aria-hidden': 'true',
-          className: cn(
-            'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border',
-            isActive ? 'border-accent/30 bg-accent/10 text-accent' : 'border-line bg-surface text-muted'
-          )
+          className:
+            'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-muted group-data-[selected=true]:border-accent/30 group-data-[selected=true]:bg-accent/10 group-data-[selected=true]:text-accent'
         },
         h(Icon, { size: 14 })
       ),
@@ -245,163 +180,176 @@ export function CommandPalette({ isOpen, onClose, items, onExecute, onSearchAll,
             highlighted(match.subtitle, match.subtitleRanges)
           )
       ),
-      isActive &&
-        h(CornerDownLeft, {
-          key: 'entrar',
-          size: 13,
-          'aria-hidden': 'true',
-          className: 'shrink-0 text-faint'
-        })
+      h(CornerDownLeft, {
+        key: 'entrar',
+        size: 13,
+        'aria-hidden': 'true',
+        className: 'hidden shrink-0 text-faint group-data-[selected=true]:block'
+      })
     );
   };
 
   const renderGroup = (group: { group: PaletteGroup; label: string; items: PaletteMatch[] }) =>
     h(
-      'div',
-      { key: group.group, role: 'group', 'aria-label': group.label },
-      h(
-        'p',
-        {
-          key: 'rotulo',
-          'aria-hidden': 'true',
-          className: 'px-3 pb-1 pt-2.5 text-micro font-semibold uppercase tracking-wide text-faint'
-        },
-        group.label
-      ),
+      CommandGroup,
+      {
+        key: group.group,
+        heading: group.label,
+        className:
+          '[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-micro [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:text-faint'
+      },
       group.items.map(renderOption)
     );
 
   return h(
-    'div',
+    DialogPrimitive.Root,
     {
-      className:
-        'fixed inset-0 z-[70] flex animate-fade-in items-start justify-center bg-ink/40 p-4 pt-[10vh] glass-overlay',
-      onClick: onClose
+      open: isOpen,
+      onOpenChange: (open: boolean) => {
+        if (!open) onClose();
+      }
     },
     h(
-      'div',
-      {
-        ref: panelRef,
-        role: 'dialog',
-        'aria-modal': 'true',
-        'aria-labelledby': titleId,
-        onClick: (event: { stopPropagation: () => void }) => event.stopPropagation(),
-        className:
-          'flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-pop'
-      },
-      h('h2', { key: 'titulo', id: titleId, className: 'sr-only' }, 'Paleta de comandos'),
-
+      DialogPrimitive.Portal,
+      null,
+      h(DialogPrimitive.Overlay, {
+        className: 'fixed inset-0 z-[70] animate-fade-in bg-ink/40 glass-overlay'
+      }),
       h(
-        'div',
-        { key: 'campo', className: 'flex items-center gap-2 border-b border-line px-3' },
-        h(Search, { key: 'lupa', size: 16, 'aria-hidden': 'true', className: 'shrink-0 text-faint' }),
-        h('input', {
-          key: 'entrada',
-          ref: inputRef,
-          type: 'text',
-          role: 'combobox',
-          'aria-expanded': 'true',
-          'aria-controls': listId,
-          'aria-autocomplete': 'list',
-          'aria-activedescendant': safeIndex >= 0 ? `palette-option-${safeIndex}` : undefined,
-          'aria-label': 'Buscar y saltar a',
-          value: query,
-          placeholder: 'Busca cursos, lecciones, notas o acciones…',
-          onChange: (event: { target: { value: string } }) => {
-            setQuery(event.target.value);
-            setActiveIndex(0);
+        DialogPrimitive.Content,
+        {
+          'aria-modal': true,
+          'aria-describedby': undefined,
+          // Escape belongs to the topmost overlay only: if anything were ever
+          // stacked above the palette, Radix must not close it on the way out.
+          onEscapeKeyDown: (event: KeyboardEvent) => {
+            if (!isTopOverlay('command-palette')) event.preventDefault();
           },
-          onKeyDown: handleInputKeyDown,
+          // The palette has no Radix Trigger (it opens from the hotkey or a
+          // plain Shell button), so focus return targets the element that had
+          // it when the palette opened, like the hand-rolled palette did.
+          onCloseAutoFocus: (event: Event) => {
+            event.preventDefault();
+            previouslyFocused.current?.focus?.();
+          },
           className:
-            'h-12 w-full bg-transparent text-secondary text-ink placeholder:text-faint focus:outline-none focus-visible:outline-none'
-        }),
+            'fixed left-1/2 top-[10vh] z-[70] flex max-h-[70vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-pop outline-none'
+        },
+        h(DialogPrimitive.Title, { key: 'titulo', className: 'sr-only' }, 'Paleta de comandos'),
         h(
-          'button',
+          CmdkCommand,
           {
-            key: 'cerrar',
-            type: 'button',
-            onClick: onClose,
-            'aria-label': 'Cerrar paleta de comandos',
-            className:
-              'shrink-0 rounded-md p-1 text-faint transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+            key: 'comando',
+            shouldFilter: false,
+            label: 'Paleta de comandos',
+            className: 'flex min-h-0 flex-1 flex-col'
           },
-          h(X, { size: 15, 'aria-hidden': 'true' })
-        )
-      ),
-
-      // The `listbox` ALWAYS mounts, even empty: the field's `aria-controls` must point at a real id; previously it only existed with results, leaving a dangling reference exactly in the "no results" case. The empty message sits OUTSIDE the listbox (its content is not options).
-      h(
-        'div',
-        { key: 'resultados', className: 'min-h-0 flex-1 overflow-y-auto' },
-        h(
-          'div',
-          { key: 'listbox', id: listId, role: 'listbox', 'aria-label': 'Resultados de la paleta' },
-          groups.map(renderGroup)
-        ),
-
-        results.length === 0 &&
           h(
             'div',
-            { key: 'vacio', className: 'flex flex-col items-center gap-2 px-4 py-10 text-center' },
-            h(SearchX, { size: 20, 'aria-hidden': 'true', className: 'text-faint' }),
-            h('p', { key: 't', className: 'text-secondary font-medium text-ink' }, 'Sin resultados'),
-            h(
-              'p',
-              { key: 'd', className: 'type-meta max-w-xs text-faint' },
-              `No hay cursos, lecciones, notas ni acciones que coincidan con «${query.trim()}».`
-            )
-          ),
-
-        query.trim() &&
-          onSearchAll &&
-          h(
-            'div',
-            { key: 'handoff', className: 'border-t border-line p-2' },
+            { key: 'campo', className: 'flex items-center gap-2 border-b border-line px-3' },
+            h(Search, { key: 'lupa', size: 16, 'aria-hidden': 'true', className: 'shrink-0 text-faint' }),
+            h(CommandInput, {
+              key: 'entrada',
+              'aria-label': 'Buscar y saltar a',
+              value: query,
+              onValueChange: (value: string) => setQuery(value),
+              placeholder: 'Busca cursos, lecciones, notas o acciones…',
+              className:
+                'h-12 w-full bg-transparent text-secondary text-ink placeholder:text-faint focus:outline-none focus-visible:outline-none'
+            }),
             h(
               'button',
               {
+                key: 'cerrar',
                 type: 'button',
-                onClick: () => {
-                  onSearchAll(query);
-                  onClose();
-                },
+                onClick: onClose,
+                'aria-label': 'Cerrar paleta de comandos',
                 className:
-                  'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors duration-fast hover:bg-accent-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                  'shrink-0 rounded-md p-1 text-faint transition-colors hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
               },
-              h(
-                'span',
-                { className: 'min-w-0 truncate text-meta text-muted' },
-                'Ver todos los resultados en la Biblioteca'
-              ),
-              h(CornerDownLeft, { size: 13, 'aria-hidden': 'true', className: 'shrink-0 text-faint' })
+              h(X, { size: 15, 'aria-hidden': 'true' })
             )
-          )
-      ),
+          ),
 
-      h(
-        'div',
-        { key: 'pie', className: 'flex items-center justify-between gap-3 border-t border-line px-3 py-2' },
+          // The listbox ALWAYS mounts, even empty: the input's `aria-controls`
+          // must point at a real id; if it only existed with results, the
+          // reference would dangle exactly in the "no results" case.
+          h(
+            CommandList,
+            { key: 'resultados', label: 'Resultados de la paleta', className: 'min-h-0 flex-1 overflow-y-auto' },
+            groups.map(renderGroup)
+          ),
+
+          // The empty message sits OUTSIDE the listbox (its content is not
+          // options), as a sibling of the list — cmdk's own Empty renders
+          // inside it, so the palette renders its own.
+          results.length === 0 &&
+            h(
+              'div',
+              { key: 'vacio', className: 'flex flex-col items-center gap-2 px-4 py-10 text-center' },
+              h(SearchX, { size: 20, 'aria-hidden': 'true', className: 'text-faint' }),
+              h('p', { key: 't', className: 'text-secondary font-medium text-ink' }, 'Sin resultados'),
+              h(
+                'p',
+                { key: 'd', className: 'type-meta max-w-xs text-faint' },
+                `No hay cursos, lecciones, notas ni acciones que coincidan con «${query.trim()}».`
+              )
+            ),
+
+          query.trim() &&
+            onSearchAll &&
+            h(
+              'div',
+              { key: 'handoff', className: 'border-t border-line p-2' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  onClick: () => {
+                    onSearchAll(query);
+                    onClose();
+                  },
+                  className:
+                    'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors duration-fast hover:bg-accent-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                },
+                h(
+                  'span',
+                  { className: 'min-w-0 truncate text-meta text-muted' },
+                  'Ver todos los resultados en la Biblioteca'
+                ),
+                h(CornerDownLeft, { size: 13, 'aria-hidden': 'true', className: 'shrink-0 text-faint' })
+              )
+            )
+        ),
+
         h(
-          'span',
-          { className: 'flex items-center gap-2 text-micro text-faint' },
+          'div',
+          {
+            key: 'pie',
+            className: 'flex items-center justify-between gap-3 border-t border-line px-3 py-2'
+          },
           h(
             'span',
-            { key: 'nav', className: 'flex items-center gap-1' },
+            { className: 'flex items-center gap-2 text-micro text-faint' },
             h(
-              Kbd,
-              { key: 'kbd' },
-              h(ArrowUp, { size: 10, 'aria-hidden': 'true' }),
-              h(ArrowDown, { size: 10, 'aria-hidden': 'true' })
+              'span',
+              { key: 'nav', className: 'flex items-center gap-1' },
+              h(
+                Kbd,
+                { key: 'kbd' },
+                h(ArrowUp, { size: 10, 'aria-hidden': 'true' }),
+                h(ArrowDown, { size: 10, 'aria-hidden': 'true' })
+              ),
+              'navegar'
             ),
-            'navegar'
+            h('span', { key: 'abrir', className: 'flex items-center gap-1' }, h(Kbd, { key: 'kbd' }, 'Enter'), 'abrir'),
+            h('span', { key: 'cerrar', className: 'flex items-center gap-1' }, h(Kbd, { key: 'kbd' }, 'Esc'), 'cerrar')
           ),
-          h('span', { key: 'abrir', className: 'flex items-center gap-1' }, h(Kbd, { key: 'kbd' }, 'Enter'), 'abrir'),
-          h('span', { key: 'cerrar', className: 'flex items-center gap-1' }, h(Kbd, { key: 'kbd' }, 'Esc'), 'cerrar')
-        ),
-        h(
-          'span',
-          { key: 'conteo', 'aria-live': 'polite', className: 'shrink-0 text-micro text-faint' },
-          results.length === 1 ? '1 resultado' : `${results.length} resultados`
+          h(
+            'span',
+            { key: 'conteo', 'aria-live': 'polite', className: 'shrink-0 text-micro text-faint' },
+            results.length === 1 ? '1 resultado' : `${results.length} resultados`
+          )
         )
       )
     )

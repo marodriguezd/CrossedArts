@@ -5,7 +5,13 @@ import type { GeneratedFlashcard, StudyDifficulty } from '../../lib/studyGenerat
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
 import { aiService } from '../../ai/aiService.ts';
 import { dao } from '../../db/dao.ts';
-import { Button, InlineStatus, cn } from '../ui/index.tsx';
+import { Button, Alert, cn } from '../ui/index.tsx';
+import { Dialog, DialogClose, DialogContent } from '../ui/dialog.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group.tsx';
+
+/** The modal layer, restated for the overlay it renders with: page dialogs sit
+ * above the AI drawer and below the confirmation layer (layering contract 37.3). */
+const FLASHCARD_OVERLAY_LAYER = 'fixed inset-0 z-50';
 
 interface FlashcardGenerationModalProps {
   isOpen: boolean;
@@ -37,24 +43,16 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
   const [saveSuccessCount, setSaveSuccessCount] = useState<number | null>(null);
   const topicInputRef = useRef<HTMLInputElement>(null);
 
-  // Accessibility: Escape closes the dialog (only while it is the topmost
-  // overlay) and initial focus goes to the first field.
+  // Overlay registry: while this modal is open it holds a stack entry so its
+  // Escape guard (and every other overlay's guard) knows who is on top. Radix
+  // owns the actual key handling; initial focus is onOpenAutoFocus below.
   useEffect(() => {
     if (!isOpen) return;
     pushOverlay('flashcard-modal');
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopOverlay('flashcard-modal')) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    const focusTimer = setTimeout(() => topicInputRef.current?.focus(), 30);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       removeOverlay('flashcard-modal');
-      clearTimeout(focusTimer);
     };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  }, [isOpen]);
 
   const handleGenerate = async () => {
     setIsGenerating(true);
@@ -127,12 +125,32 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
     'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
 
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-ink/40 p-4 glass-overlay">
-      <div
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName={FLASHCARD_OVERLAY_LAYER}
         role="dialog"
-        aria-modal="true"
+        aria-modal={true}
         aria-labelledby="gen-cards-title"
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-pop"
+        onEscapeKeyDown={(e) => {
+          // Only the topmost overlay consumes Escape: a keypress meant for an
+          // overlay above must not close this modal (ConfirmDialog pattern).
+          if (e.key === 'Escape' && !isTopOverlay('flashcard-modal')) {
+            e.preventDefault();
+          }
+        }}
+        onOpenAutoFocus={(e) => {
+          // Initial focus goes to the first field, as with the hand-rolled
+          // overlay (the same 30 ms beat after the mount paint).
+          e.preventDefault();
+          setTimeout(() => topicInputRef.current?.focus(), 30);
+        }}
+        className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-xl border-line bg-raised p-0 shadow-pop sm:max-w-2xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-line bg-surface p-4">
           <div className="flex min-w-0 items-center gap-2">
@@ -146,13 +164,14 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
               <p className="type-meta">Creación pedagógica local basada en tus fuentes y notas</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label={t('flashcards.closeDialog')}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-canvas hover:text-ink"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+          <DialogClose asChild>
+            <button
+              aria-label={t('flashcards.closeDialog')}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-canvas hover:text-ink"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </DialogClose>
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
@@ -197,26 +216,22 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
                 <span className="mb-1 block text-meta font-semibold text-muted" id="gen-difficulty-label">
                   Dificultad
                 </span>
-                <div
-                  className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1"
-                  role="group"
+                <ToggleGroup
+                  type="single"
+                  variant="solid"
+                  value={difficulty}
+                  onValueChange={(value) => {
+                    if (value) setDifficulty(value as StudyDifficulty);
+                  }}
                   aria-labelledby="gen-difficulty-label"
+                  className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1"
                 >
                   {(['easy', 'medium', 'hard'] as StudyDifficulty[]).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDifficulty(d)}
-                      aria-pressed={difficulty === d}
-                      className={cn(
-                        'min-h-[44px] rounded-lg px-1 py-1.5 text-meta capitalize transition-colors',
-                        difficulty === d ? 'bg-ink font-semibold text-canvas' : 'text-muted hover:text-ink'
-                      )}
-                    >
+                    <ToggleGroupItem key={d} value={d} className="min-h-[44px] px-1 capitalize">
                       {t(`study.difficulty.${d}`)}
-                    </button>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </div>
             </div>
 
@@ -229,21 +244,21 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
           </div>
 
           {errorMsg && (
-            <InlineStatus tone="warning">
+            <Alert tone="warning">
               <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 <strong>Aviso pedagógico:</strong> {errorMsg}
               </span>
-            </InlineStatus>
+            </Alert>
           )}
 
           {saveSuccessCount !== null && (
-            <InlineStatus tone="success">
+            <Alert tone="success">
               <Check size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 ¡Se han guardado con éxito <strong>{saveSuccessCount}</strong> flashcards en tu mazo SM-2!
               </span>
-            </InlineStatus>
+            </Alert>
           )}
 
           {sources.length > 0 && (
@@ -340,7 +355,7 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

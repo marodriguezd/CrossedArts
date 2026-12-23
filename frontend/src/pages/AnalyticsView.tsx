@@ -25,8 +25,20 @@ import {
   type AnalyticsRange
 } from '../services/analytics.ts';
 import type { Book, Course, LearningSession, PracticeWork } from '../types/models.ts';
-import { Badge, Button, EmptyState, Panel, cn, resolveProgress } from '../components/ui/index.tsx';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  cn,
+  resolveProgress
+} from '../components/ui/index.tsx';
 import { Progress } from '../components/ui/progress.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group.tsx';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
@@ -187,11 +199,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
       {!overview || (overview.sessionsCompleted === 0 && range !== 'all')
         ? overview &&
           overview.sessionsCompleted === 0 && (
-            <EmptyState
-              icon={<BarChart3 size={30} aria-hidden="true" />}
-              title={t('analytics.emptyTitle')}
-              hint={t('analytics.emptyHint', { range: analyticsRangeLabel(range, effective).toLowerCase() })}
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <BarChart3 size={30} aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>{t('analytics.emptyTitle')}</EmptyTitle>
+                <EmptyDescription>
+                  {t('analytics.emptyHint', { range: analyticsRangeLabel(range, effective).toLowerCase() })}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )
         : null}
 
@@ -246,21 +264,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
           </section>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <Panel className="p-4">
+            <Card className="p-4">
               <p className="type-micro flex items-center gap-1.5">
                 <Brain size={12} aria-hidden="true" /> {t('analytics.cards')}
               </p>
               <p className="mt-1 text-xl font-mono font-semibold text-ink">{overview.flashcardsReviewed}</p>
               <p className="text-micro text-faint">{t('analytics.cardsHint')}</p>
-            </Panel>
-            <Panel className="p-4">
+            </Card>
+            <Card className="p-4">
               <p className="type-micro flex items-center gap-1.5">
                 <ClipboardCheck size={12} aria-hidden="true" /> {t('analytics.questions')}
               </p>
               <p className="mt-1 text-xl font-mono font-semibold text-ink">{overview.questionsAnswered}</p>
               <p className="text-micro text-faint">{t('analytics.correctN', { n: overview.correctAnswers })}</p>
-            </Panel>
-            <Panel className="p-4">
+            </Card>
+            <Card className="p-4">
               <p className="type-micro flex items-center gap-1.5">
                 <Target size={12} aria-hidden="true" /> {t('analytics.accuracy')}
               </p>
@@ -272,10 +290,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   ? t('analytics.noQuestions')
                   : t('analytics.scoreOf', { ok: overview.correctAnswers, total: overview.questionsAnswered })}
               </p>
-            </Panel>
+            </Card>
           </div>
 
-          <Panel className="p-5 sm:p-6">
+          <Card className="p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="type-section text-ink">{t('analytics.dailyTitle')}</h2>
@@ -286,34 +304,22 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   })}
                 </p>
               </div>
-              <div
-                className="flex items-center gap-1 rounded-lg border border-line bg-canvas p-0.5"
-                role="group"
+              <ToggleGroup
+                type="single"
+                value={metric}
+                onValueChange={(value) => {
+                  if (value) setMetric(value as ChartMetric);
+                }}
                 aria-label={t('analytics.metricLabel')}
+                className="rounded-lg border border-line bg-canvas p-0.5"
               >
-                <button
-                  type="button"
-                  onClick={() => setMetric('minutes')}
-                  aria-pressed={metric === 'minutes'}
-                  className={cn(
-                    'min-h-[44px] rounded-md px-3 py-1.5 text-meta font-medium transition',
-                    metric === 'minutes' ? 'bg-accent-soft text-ink shadow-card' : 'text-muted hover:text-ink'
-                  )}
-                >
+                <ToggleGroupItem value="minutes" className="min-h-[44px]">
                   {t('analytics.minutesBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMetric('reviews')}
-                  aria-pressed={metric === 'reviews'}
-                  className={cn(
-                    'min-h-[44px] rounded-md px-3 py-1.5 text-meta font-medium transition',
-                    metric === 'reviews' ? 'bg-accent-soft text-ink shadow-card' : 'text-muted hover:text-ink'
-                  )}
-                >
+                </ToggleGroupItem>
+                <ToggleGroupItem value="reviews" className="min-h-[44px]">
                   {t('analytics.itemsBtn')}
-                </button>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
 
             {chartPoints.length === 0 || chartTotal === 0 ? (
@@ -395,10 +401,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                 </details>
               </>
             )}
-          </Panel>
+          </Card>
 
           <section aria-label={t('analytics.contentLabel')} className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-            <Panel className="p-4">
+            <Card className="p-4">
               <p className="type-micro flex items-center gap-1.5">
                 <Activity size={12} aria-hidden="true" /> {t('analytics.courses')}
               </p>
@@ -422,9 +428,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   </p>
                 </>
               )}
-            </Panel>
+            </Card>
 
-            <Panel className="p-4">
+            <Card className="p-4">
               <p className="type-micro flex items-center gap-1.5">
                 <BookOpen size={12} aria-hidden="true" /> {t('analytics.books')}
               </p>
@@ -447,9 +453,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   </p>
                 </>
               )}
-            </Panel>
+            </Card>
 
-            <Panel className="p-4">
+            <Card className="p-4">
               <p className="type-micro flex items-center gap-1.5">
                 <ClipboardCheck size={12} aria-hidden="true" /> {t('analytics.practice')}
               </p>
@@ -466,10 +472,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   n: content.practice.inProgress
                 })}
               </p>
-            </Panel>
+            </Card>
           </section>
 
-          <Panel className="p-5 sm:p-6">
+          <Card className="p-5 sm:p-6">
             <h2 className="type-section text-ink">{t('analytics.byResource')}</h2>
             <p className="type-meta mt-0.5">{t('analytics.byResourceSub')}</p>
             {resourceRows.length === 0 ? (
@@ -501,9 +507,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                 })}
               </ul>
             )}
-          </Panel>
+          </Card>
 
-          <Panel className="p-5 sm:p-6">
+          <Card className="p-5 sm:p-6">
             <h2 className="type-section text-ink">{t('analytics.recent')}</h2>
             <p className="type-meta mt-0.5">{t('analytics.recentSub')}</p>
             {recent.length === 0 ? (
@@ -538,7 +544,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                 ))}
               </ul>
             )}
-          </Panel>
+          </Card>
         </>
       )}
     </div>

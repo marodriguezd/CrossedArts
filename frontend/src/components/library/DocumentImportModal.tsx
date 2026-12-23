@@ -2,7 +2,7 @@ import React from 'react';
 import { FileUp, X, AlertTriangle, Loader2, Check } from 'lucide-react';
 import type { Course } from '../../types/models.ts';
 import type { ParsedDocument, ResourceDestinationType } from '../../lib/localIngestion/types.ts';
-import { Button, InlineStatus } from '../ui/index.tsx';
+import { Button, Alert } from '../ui/index.tsx';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog.tsx';
 import { Label } from '../ui/label.tsx';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
@@ -108,13 +108,13 @@ export const DocumentImportModal: React.FC<DocumentImportModalProps> = ({
               </dl>
 
               {previewDoc.isDuplicate && (
-                <InlineStatus tone="warning">
+                <Alert tone="warning">
                   <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>
                     <strong>Documento ya existente.</strong> Este archivo tiene la misma huella SHA-256 que un recurso
                     ya registrado en CrossedArts.
                   </span>
-                </InlineStatus>
+                </Alert>
               )}
 
               <div className="space-y-1.5 pt-1">

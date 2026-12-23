@@ -41,7 +41,7 @@ import {
   resolveShortcutOptionIndex,
   filterFlashcardsByOrigin
 } from '../services/domainLogic.ts';
-import { Button, InlineStatus, Kbd, Chip, cn } from '../components/ui/index.tsx';
+import { Button, Alert, Kbd, Chip, cn } from '../components/ui/index.tsx';
 import { SessionProgress } from '../components/review/SessionProgress.ts';
 
 interface ReviewCenterProps {
@@ -614,7 +614,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
       </header>
 
       {state.phase === 'idle' && pendingResume && (
-        <InlineStatus tone="warning" className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Alert tone="warning" className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <span className="flex min-w-0 items-start gap-3">
             <CalendarClock size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>
@@ -633,7 +633,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
               Descartar
             </Button>
           </span>
-        </InlineStatus>
+        </Alert>
       )}
 
       {(state.phase === 'idle' || state.phase === 'failed') && !isPreparing && (
@@ -830,16 +830,16 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
           )}
 
           {actionError && (
-            <InlineStatus tone="error">
+            <Alert tone="error">
               <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{actionError}</span>
-            </InlineStatus>
+            </Alert>
           )}
           {prepareError && currentItem && (
-            <InlineStatus tone="warning">
+            <Alert tone="warning">
               <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{prepareError} Puedes continuar con las tarjetas de la sesión.</span>
-            </InlineStatus>
+            </Alert>
           )}
         </div>
       )}

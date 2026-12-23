@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, Brain, Link2 } from 'lucide-react';
 import type { Course, UnorganizedResource } from '../../types/models.ts';
-import { Badge, Button, Panel } from '../ui/index.tsx';
+import { Badge, Button, Card } from '../ui/index.tsx';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
@@ -34,7 +34,7 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
   if (unorganized.length === 0) return null;
 
   return (
-    <Panel className="border-warning/40 p-4">
+    <Card className="border-warning/40 p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="type-micro flex items-center gap-2 text-warning">
           <Link2 size={13} aria-hidden="true" />
@@ -108,6 +108,6 @@ export const UnorganizedResourcesSection: React.FC<UnorganizedResourcesSectionPr
           </li>
         ))}
       </ul>
-    </Panel>
+    </Card>
   );
 };

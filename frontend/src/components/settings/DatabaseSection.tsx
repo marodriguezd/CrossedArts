@@ -1,8 +1,9 @@
 import React from 'react';
 import { AlertTriangle, Check, Database, Download, Info, RotateCcw, Upload, Sparkles } from 'lucide-react';
 import type { StorageReport } from '../../platform/platformAdapter.ts';
-import { Badge, Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
+import { Badge, Button, Alert, SectionHeading } from '../ui/index.tsx';
 import { Label } from '../ui/label.tsx';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group.tsx';
 import { Switch } from '../ui/switch.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
@@ -158,14 +159,14 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
               </Button>
             )}
             {persistFeedback && (
-              <InlineStatus tone={persistFeedback.type === 'success' ? 'success' : 'error'}>
+              <Alert tone={persistFeedback.type === 'success' ? 'success' : 'error'}>
                 {persistFeedback.type === 'success' ? (
                   <Check size={14} className="shrink-0" aria-hidden="true" />
                 ) : (
                   <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                 )}
                 <span>{persistFeedback.text}</span>
-              </InlineStatus>
+              </Alert>
             )}
           </div>
 
@@ -227,30 +228,36 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
                 </p>
               )}
               <p className="text-meta text-muted">{t('merge.autoBackupNote')}</p>
-              <fieldset className="space-y-2">
-                <legend className="type-micro">{t('merge.modeLabel')}</legend>
-                {(
-                  [
-                    { mode: 'add-only', label: t('merge.modeAddOnly'), desc: t('merge.modeAddOnlyDesc') },
-                    { mode: 'merge', label: t('merge.modeMerge'), desc: t('merge.modeMergeDesc') },
-                    { mode: 'replace', label: t('merge.modeReplace'), desc: t('merge.modeReplaceDesc') }
-                  ] as const
-                ).map((option) => (
-                  <label key={option.mode} className="flex cursor-pointer items-start gap-2 text-meta text-muted">
-                    <input
-                      type="radio"
-                      name="merge-import-mode"
-                      value={option.mode}
-                      checked={mergePreview.mode === option.mode}
-                      onChange={() => onMergeModeChange(option.mode)}
-                    />
-                    <span>
-                      <span className="block font-medium text-ink">{option.label}</span>
-                      <span className="block">{option.desc}</span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <div className="space-y-2">
+                <p className="type-micro" id="merge-mode-label">
+                  {t('merge.modeLabel')}
+                </p>
+                <RadioGroup
+                  value={mergePreview.mode}
+                  onValueChange={(value) => onMergeModeChange(value as MergeImportMode)}
+                  aria-labelledby="merge-mode-label"
+                  className="gap-2"
+                >
+                  {(
+                    [
+                      { mode: 'add-only', label: t('merge.modeAddOnly'), desc: t('merge.modeAddOnlyDesc') },
+                      { mode: 'merge', label: t('merge.modeMerge'), desc: t('merge.modeMergeDesc') },
+                      { mode: 'replace', label: t('merge.modeReplace'), desc: t('merge.modeReplaceDesc') }
+                    ] as const
+                  ).map((option) => (
+                    <div key={option.mode} className="flex items-start gap-2">
+                      <RadioGroupItem id={`merge-mode-${option.mode}`} value={option.mode} className="mt-0.5" />
+                      <Label
+                        htmlFor={`merge-mode-${option.mode}`}
+                        className="block cursor-pointer text-meta font-normal leading-normal text-muted"
+                      >
+                        <span className="block font-medium text-ink">{option.label}</span>
+                        <span className="block">{option.desc}</span>
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+              </div>
               <div className="flex items-center gap-2">
                 <Switch
                   id="merge-copy-conflicts"
@@ -298,14 +305,14 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             </label>
             <p className="type-meta mt-2 text-muted">{t('settings.db.packageBody')}</p>
             {packageFeedback && (
-              <InlineStatus tone={packageFeedback.type === 'success' ? 'success' : 'error'}>
+              <Alert tone={packageFeedback.type === 'success' ? 'success' : 'error'}>
                 {packageFeedback.type === 'success' ? (
                   <Check size={14} className="shrink-0" aria-hidden="true" />
                 ) : (
                   <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                 )}
                 <span>{packageFeedback.text}</span>
-              </InlineStatus>
+              </Alert>
             )}
           </div>
 
@@ -317,14 +324,14 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
           )}
 
           {dbFeedback && (
-            <InlineStatus tone={dbFeedback.type}>
+            <Alert tone={dbFeedback.type}>
               {dbFeedback.type === 'success' ? (
                 <Check size={14} className="shrink-0" aria-hidden="true" />
               ) : (
                 <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               )}
               <span>{dbFeedback.text}</span>
-            </InlineStatus>
+            </Alert>
           )}
 
           {/* Informational note */}

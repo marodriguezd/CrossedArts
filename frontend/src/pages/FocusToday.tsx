@@ -25,7 +25,18 @@ import type {
   PracticeWork,
   ResourceDestination
 } from '../types/models.ts';
-import { Badge, Button, EmptyState, Panel, cn } from '../components/ui/index.tsx';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  cn
+} from '../components/ui/index.tsx';
 
 interface FocusTodayProps {
   kpis: KPIMetrics | null;
@@ -239,27 +250,27 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
 
       {/* Day summary: measured facts only. */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Panel className="p-4">
+        <Card className="p-4">
           <p className="type-micro">{t('focus.todayStudy')}</p>
           <p className="mt-1 text-xl font-mono font-semibold text-ink">{minutesToday} min</p>
           <p className="text-micro text-faint">
             <span className="font-mono">{summary.reviewsToday}</span> {t('dashboard.itemsReviewed')}
           </p>
-        </Panel>
-        <Panel className="p-4">
+        </Card>
+        <Card className="p-4">
           <p className="type-micro">{t('focus.streak')}</p>
           <p className="mt-1 flex items-center gap-1.5 text-xl font-mono font-semibold text-ink">
             <Flame size={16} className="text-warning" aria-hidden="true" />
             {t('dashboard.streakDays', { n: summary.streakDays })}
           </p>
           <p className="text-micro text-faint">{t('focus.streakHint')}</p>
-        </Panel>
-        <Panel className="p-4">
+        </Card>
+        <Card className="p-4">
           <p className="type-micro">{t('focus.pending')}</p>
           <p className="mt-1 text-xl font-mono font-semibold text-ink">{summary.pendingReviews}</p>
           <p className="text-micro text-faint">{t('focus.overdueCards')}</p>
-        </Panel>
-        <Panel className="p-4">
+        </Card>
+        <Card className="p-4">
           <p className="type-micro">{t('focus.nextGoal')}</p>
           {summary.nextGoal ? (
             <>
@@ -274,11 +285,11 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
           ) : (
             <p className="mt-1 text-item text-muted">{t('focus.noGoals')}</p>
           )}
-        </Panel>
+        </Card>
       </div>
 
       {/* Action plan: prioritized, explainable order. */}
-      <Panel className="p-5 sm:p-6">
+      <Card className="p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2 border-b border-line pb-3">
           <ListTodo size={16} className="text-accent" aria-hidden="true" />
           <div>
@@ -288,16 +299,20 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
         </div>
 
         {plan.length === 0 ? (
-          <EmptyState
-            icon={<CircleCheck size={30} aria-hidden="true" />}
-            title={t('focus.emptyTitle')}
-            hint={t('focus.emptyHint')}
-            action={
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <CircleCheck size={30} aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>{t('focus.emptyTitle')}</EmptyTitle>
+              <EmptyDescription>{t('focus.emptyHint')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
               <Button variant="outline" onClick={() => onNavigate('library')}>
                 {t('focus.exploreLibrary')} <ArrowRight size={14} aria-hidden="true" />
               </Button>
-            }
-          />
+            </EmptyContent>
+          </Empty>
         ) : (
           <ol className="space-y-3">
             {plan.map((item, index) => {
@@ -338,10 +353,10 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
             })}
           </ol>
         )}
-      </Panel>
+      </Card>
 
       {/* Recently studied resources: shortcuts back to what was already in progress. */}
-      <Panel className="p-5 sm:p-6">
+      <Card className="p-5 sm:p-6">
         <div className="mb-3 flex items-center gap-2 border-b border-line pb-3">
           <History size={16} className="text-accent" aria-hidden="true" />
           <div>
@@ -373,7 +388,7 @@ export const FocusToday: React.FC<FocusTodayProps> = ({
             ))}
           </ul>
         )}
-      </Panel>
+      </Card>
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="min-h-[44px] w-full sm:w-auto" onClick={() => onNavigate('goals')}>
