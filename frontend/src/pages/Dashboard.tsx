@@ -28,17 +28,9 @@ import {
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
 import { getStoredPlaybackSeconds, formatPlaybackTime } from '../services/domainLogic.ts';
-import {
-  Button,
-  Panel,
-  SectionHeading,
-  EmptyState,
-  Chip,
-  Badge,
-  cn,
-  resolveProgress
-} from '../components/ui/index.tsx';
+import { Button, Panel, SectionHeading, EmptyState, Badge, cn, resolveProgress } from '../components/ui/index.tsx';
 import { Progress } from '../components/ui/progress.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group.tsx';
 import { ResourceGallery, type GalleryEntry } from '../components/dashboard/ResourceGallery.tsx';
 import { MountainProgress } from '../components/dashboard/MountainProgress.tsx';
 import {
@@ -420,40 +412,41 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              className="flex items-center gap-1 rounded-lg border border-line bg-canvas p-0.5"
-              role="group"
+            <ToggleGroup
+              type="single"
+              variant="surface"
+              value={chartMetric}
+              onValueChange={(value) => {
+                if (value) setChartMetric(value as 'minutes' | 'reviews');
+              }}
               aria-label={t('dashboard.metricLabel')}
+              className="rounded-lg border border-line bg-canvas p-0.5"
             >
-              <button
-                type="button"
-                onClick={() => setChartMetric('minutes')}
-                className={cn(
-                  'min-h-[44px] rounded-md px-3 py-1 text-meta font-medium transition-colors',
-                  chartMetric === 'minutes' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-                )}
-              >
+              <ToggleGroupItem value="minutes" className="min-h-[44px] py-1">
                 {t('dashboard.minutes')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setChartMetric('reviews')}
-                className={cn(
-                  'min-h-[44px] rounded-md px-3 py-1 text-meta font-medium transition-colors',
-                  chartMetric === 'reviews' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-                )}
-              >
+              </ToggleGroupItem>
+              <ToggleGroupItem value="reviews" className="min-h-[44px] py-1">
                 {t('dashboard.reviews')}
-              </button>
-            </div>
+              </ToggleGroupItem>
+            </ToggleGroup>
 
-            <div className="flex items-center gap-1" role="group" aria-label={t('dashboard.rangeLabel')}>
+            <ToggleGroup
+              type="single"
+              variant="pill"
+              size="sm"
+              value={timeRange}
+              onValueChange={(value) => {
+                if (value) setTimeRange(value as TimeRangeFilter);
+              }}
+              aria-label={t('dashboard.rangeLabel')}
+              className="gap-1.5"
+            >
               {(['7d', '30d', 'all'] as const).map((r) => (
-                <Chip key={r} active={timeRange === r} className="min-h-[44px]" onClick={() => setTimeRange(r)}>
+                <ToggleGroupItem key={r} value={r} className="min-h-[44px]">
                   {r === '7d' ? t('dashboard.range7') : r === '30d' ? t('dashboard.range30') : t('dashboard.rangeAll')}
-                </Chip>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
           </div>
         </div>
 

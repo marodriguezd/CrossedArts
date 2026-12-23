@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, FileUp, FolderOpen, Loader2 } from 'lucide-react';
-import { Button, Chip, SearchInput } from '../ui/index.tsx';
+import { Button, SearchInput } from '../ui/index.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export type LibraryFilterMode = 'all' | 'courses' | 'books';
@@ -100,13 +101,23 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
           onChange={onQueryChange}
           className="w-full sm:w-80"
         />
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por tipo">
+        <ToggleGroup
+          type="single"
+          variant="pill"
+          size="sm"
+          value={filter}
+          onValueChange={(value) => {
+            if (value) onFilterChange(value as LibraryFilterMode);
+          }}
+          aria-label="Filtrar por tipo"
+          className="flex-wrap gap-1.5"
+        >
           {(['all', 'courses', 'books'] as const).map((mode) => (
-            <Chip key={mode} active={filter === mode} onClick={() => onFilterChange(mode)}>
+            <ToggleGroupItem key={mode} value={mode}>
               {mode === 'all' ? 'Todo' : mode === 'courses' ? 'Cursos' : 'Libros'}
-            </Chip>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
     </div>
   );
