@@ -4,7 +4,13 @@ import { X, Upload, Plus, Trash2, Image as ImageIcon, Eye, Layers, Check, AlertC
 import type { ImageOcclusionData, OcclusionMask } from '../../types/models.ts';
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
 import { dao } from '../../db/dao.ts';
-import { Button, cn } from '../ui/index.tsx';
+import { Button, Kbd, cn } from '../ui/index.tsx';
+import { Dialog, DialogClose, DialogContent } from '../ui/dialog.tsx';
+
+/** The editor layer, restated for the overlay it renders with: page dialogs sit
+ * above the AI drawer and below the confirmation layer (layering contract 37.3).
+ * The scrim keeps this editor's darker ink/60 — the Dialog default is ink/40. */
+const OCCLUSION_OVERLAY_LAYER = 'fixed inset-0 z-50 bg-ink/60';
 
 interface ImageOcclusionEditorProps {
   isOpen: boolean;
@@ -42,22 +48,25 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleProcessImage = useCallback((file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg(t('occlusion.errInvalidImage'));
-      return;
-    }
-    setErrorMsg(null);
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result as string;
-      setImageDataUrl(result);
-      if (!front) {
-        setFront(`Identifica los elementos: ${file.name.replace(/\.[^/.]+$/, '')}`);
+  const handleProcessImage = useCallback(
+    (file: File) => {
+      if (!file.type.startsWith('image/')) {
+        setErrorMsg(t('occlusion.errInvalidImage'));
+        return;
       }
-    };
-    reader.readAsDataURL(file);
-  }, [front, t]);
+      setErrorMsg(null);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = e.target?.result as string;
+        setImageDataUrl(result);
+        if (!front) {
+          setFront(`Identifica los elementos: ${file.name.replace(/\.[^/.]+$/, '')}`);
+        }
+      };
+      reader.readAsDataURL(file);
+    },
+    [front, t]
+  );
 
   // Paste support (Ctrl+V)
   useEffect(() => {
@@ -80,20 +89,16 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
     return () => window.removeEventListener('paste', handlePaste);
   }, [isOpen, handleProcessImage]);
 
+  // Overlay registry: while the editor is open it holds a stack entry so its
+  // Escape guard (and every other overlay's guard) knows who is on top. Radix
+  // owns the actual key handling.
   useEffect(() => {
     if (!isOpen) return;
     pushOverlay('occlusion-editor');
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopOverlay('occlusion-editor')) onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       removeOverlay('occlusion-editor');
     };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  }, [isOpen]);
 
   // Mask coordinates are relative to the image container, expressed as 0..100 percent
   const getRelativeCoordinates = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -120,7 +125,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!dragBox) return;
     const coords = getRelativeCoordinates(e);
-    setDragBox(prev => prev ? { ...prev, currentX: coords.x, currentY: coords.y } : null);
+    setDragBox((prev) => (prev ? { ...prev, currentX: coords.x, currentY: coords.y } : null));
   };
 
   const handleMouseUp = () => {
@@ -141,19 +146,19 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
         label: `Elemento ${masks.length + 1}`,
         orderIndex: masks.length + 1
       };
-      setMasks(prev => [...prev, newMask]);
+      setMasks((prev) => [...prev, newMask]);
       setSelectedMaskId(newMask.id);
     }
     setDragBox(null);
   };
 
   const handleDeleteMask = (id: string) => {
-    setMasks(prev => prev.filter(m => m.id !== id));
+    setMasks((prev) => prev.filter((m) => m.id !== id));
     if (selectedMaskId === id) setSelectedMaskId(null);
   };
 
   const handleUpdateMaskLabel = (id: string, label: string) => {
-    setMasks(prev => prev.map(m => m.id === id ? { ...m, label } : m));
+    setMasks((prev) => prev.map((m) => (m.id === id ? { ...m, label } : m)));
   };
 
   const handleSave = async () => {
@@ -229,14 +234,27 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="occlusion-editor-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm"
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="relative flex flex-col w-full max-w-5xl max-h-[90vh] rounded-2xl border border-[var(--c-line)] bg-[var(--c-canvas)] text-[var(--c-ink)] shadow-2xl overflow-hidden">
-        
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName={OCCLUSION_OVERLAY_LAYER}
+        role="dialog"
+        aria-modal={true}
+        aria-labelledby="occlusion-editor-title"
+        onEscapeKeyDown={(e) => {
+          // Only the topmost overlay consumes Escape: a keypress meant for an
+          // overlay above must not close this editor (ConfirmDialog pattern).
+          if (e.key === 'Escape' && !isTopOverlay('occlusion-editor')) {
+            e.preventDefault();
+          }
+        }}
+        className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl border-[var(--c-line)] bg-[var(--c-canvas)] p-0 text-[var(--c-ink)] shadow-2xl sm:max-w-5xl"
+      >
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--c-line)] bg-[var(--c-surface)] sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2">
             <div className="p-2 rounded-lg bg-[var(--c-accent)]/15 text-[var(--c-accent)] shrink-0">
@@ -251,18 +269,22 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--c-muted)] hover:bg-[var(--c-raised)] hover:text-[var(--c-ink)] cursor-pointer"
-            aria-label="Cerrar editor"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <DialogClose asChild>
+            <button
+              type="button"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--c-muted)] hover:bg-[var(--c-raised)] hover:text-[var(--c-ink)] cursor-pointer"
+              aria-label="Cerrar editor"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </DialogClose>
         </div>
 
         {errorMsg && (
-          <div className="mx-4 mt-4 p-3 rounded-lg border border-error/30 bg-error-soft text-meta text-error flex items-center gap-2 sm:mx-6" role="alert">
+          <div
+            className="mx-4 mt-4 p-3 rounded-lg border border-error/30 bg-error-soft text-meta text-error flex items-center gap-2 sm:mx-6"
+            role="alert"
+          >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -325,7 +347,9 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 w-full text-xs text-[var(--c-faint)]">
-                  <span className="min-w-0 break-words">Arrastra el ratón sobre la imagen para crear una nueva máscara</span>
+                  <span className="min-w-0 break-words">
+                    Arrastra el ratón sobre la imagen para crear una nueva máscara
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
@@ -367,7 +391,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
                   Arrastra una imagen aquí o haz clic para seleccionarla
                 </p>
                 <p className="text-xs text-[var(--c-muted)] mt-1">
-                  También puedes presionar <kbd className="px-1.5 py-0.5 rounded border border-[var(--c-line)] bg-[var(--c-canvas)] font-mono text-[10px]">Ctrl+V</kbd> para pegar desde el portapapeles
+                  También puedes presionar <Kbd>Ctrl+V</Kbd> para pegar desde el portapapeles
                 </p>
               </div>
             )}
@@ -388,9 +412,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--c-ink)] mb-1">
-                Modo de Revelación SM-2
-              </label>
+              <label className="block text-xs font-semibold text-[var(--c-ink)] mb-1">Modo de Revelación SM-2</label>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
@@ -423,9 +445,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
 
             <div className="flex-1 flex flex-col min-h-[160px]">
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-semibold text-[var(--c-ink)]">
-                  Áreas de Oclusión ({masks.length})
-                </label>
+                <label className="text-xs font-semibold text-[var(--c-ink)]">Áreas de Oclusión ({masks.length})</label>
                 {masks.length > 0 && (
                   <button
                     type="button"
@@ -497,7 +517,13 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
         </div>
 
         <div className="flex flex-col gap-2 px-4 py-3 border-t border-[var(--c-line)] bg-[var(--c-surface)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <Button variant="quiet" size="sm" className="min-h-[44px] w-full sm:w-auto" onClick={onClose} disabled={isSaving}>
+          <Button
+            variant="quiet"
+            size="sm"
+            className="min-h-[44px] w-full sm:w-auto"
+            onClick={onClose}
+            disabled={isSaving}
+          >
             Cancelar
           </Button>
 
@@ -511,7 +537,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({
             {isSaving ? 'Guardando...' : `Guardar Tarjeta (${masks.length} máscaras)`}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

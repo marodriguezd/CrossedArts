@@ -13,9 +13,10 @@ import {
 import type { Flashcard, LearningResource, StudySessionMode } from '../../types/models.ts';
 import type { StudyDifficulty } from '../../lib/studyGeneration/types.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
-import { Button, InlineStatus, Chip, cn } from '../ui/index.tsx';
+import { Button, InlineStatus } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group.tsx';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 
 /* The old INPUT_CLS metrics restored over shadcn Input/Select (same pattern
@@ -96,7 +97,15 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
     >
       <div className="space-y-2">
         <span className="type-micro">Modalidad</span>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <ToggleGroup
+          type="single"
+          variant="card"
+          value={mode}
+          onValueChange={(value) => {
+            if (value) onModeChange(value as StudySessionMode);
+          }}
+          className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-3"
+        >
           {(
             [
               {
@@ -117,25 +126,19 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
             const Icon = opt.icon;
             const active = mode === opt.id;
             return (
-              <button
+              <ToggleGroupItem
                 key={opt.id}
-                onClick={() => onModeChange(opt.id)}
-                aria-pressed={active}
-                className={cn(
-                  'rounded-xl border p-3 text-left transition-colors duration-fast',
-                  active
-                    ? 'border-accent/50 bg-accent-soft font-semibold text-ink shadow-card'
-                    : 'border-line bg-canvas text-muted hover:border-line-strong hover:text-ink'
-                )}
+                value={opt.id}
+                className="h-full w-full flex-col items-start justify-start gap-0 p-3 text-left"
               >
                 <span className="flex items-center gap-2 text-secondary">
                   <Icon size={15} className={active ? 'text-accent' : ''} aria-hidden="true" /> {opt.label}
                 </span>
                 <span className="mt-1 block text-meta">{opt.desc}</span>
-              </button>
+              </ToggleGroupItem>
             );
           })}
-        </div>
+        </ToggleGroup>
       </div>
 
       <div className="space-y-2">
@@ -154,20 +157,26 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por origen">
-          <Chip active={originFilter === 'all'} onClick={() => onOriginFilterChange('all')}>
-            Todo ({flashcards.filter((f) => isDue(f.due_date)).length})
-          </Chip>
-          <Chip active={originFilter === 'course'} onClick={() => onOriginFilterChange('course')}>
+        <ToggleGroup
+          type="single"
+          variant="pill"
+          size="sm"
+          value={originFilter}
+          onValueChange={(value) => {
+            if (value) onOriginFilterChange(value as 'all' | 'course' | 'book' | 'general');
+          }}
+          aria-label="Filtrar por origen"
+          className="flex-wrap gap-1.5"
+        >
+          <ToggleGroupItem value="all">Todo ({flashcards.filter((f) => isDue(f.due_date)).length})</ToggleGroupItem>
+          <ToggleGroupItem value="course">
             <GraduationCap size={13} aria-hidden="true" className="mr-1 inline" /> Cursos
-          </Chip>
-          <Chip active={originFilter === 'book'} onClick={() => onOriginFilterChange('book')}>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="book">
             <BookOpen size={13} aria-hidden="true" className="mr-1 inline" /> Libros
-          </Chip>
-          <Chip active={originFilter === 'general'} onClick={() => onOriginFilterChange('general')}>
-            General
-          </Chip>
-        </div>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="general">General</ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -247,26 +256,22 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
             <span className="mb-1 block text-meta font-medium text-muted" id="study-difficulty-label">
               Dificultad
             </span>
-            <div
-              className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-canvas p-1"
-              role="group"
+            <ToggleGroup
+              type="single"
+              variant="solid"
+              value={difficulty}
+              onValueChange={(value) => {
+                if (value) onDifficultyChange(value as StudyDifficulty);
+              }}
               aria-labelledby="study-difficulty-label"
+              className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-canvas p-1"
             >
               {(['easy', 'medium', 'hard'] as StudyDifficulty[]).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => onDifficultyChange(d)}
-                  aria-pressed={difficulty === d}
-                  className={cn(
-                    'rounded-lg py-1.5 text-meta capitalize transition-colors',
-                    difficulty === d ? 'bg-ink font-semibold text-canvas' : 'text-muted hover:text-ink'
-                  )}
-                >
+                <ToggleGroupItem key={d} value={d} className="capitalize">
                   {t(`study.difficulty.${d}`)}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
           </div>
         </div>
       )}
