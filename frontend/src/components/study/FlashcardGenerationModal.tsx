@@ -7,6 +7,7 @@ import { aiService } from '../../ai/aiService.ts';
 import { dao } from '../../db/dao.ts';
 import { Button, InlineStatus, cn } from '../ui/index.tsx';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group.tsx';
 
 /** The modal layer, restated for the overlay it renders with: page dialogs sit
  * above the AI drawer and below the confirmation layer (layering contract 37.3). */
@@ -215,26 +216,22 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
                 <span className="mb-1 block text-meta font-semibold text-muted" id="gen-difficulty-label">
                   Dificultad
                 </span>
-                <div
-                  className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1"
-                  role="group"
+                <ToggleGroup
+                  type="single"
+                  variant="solid"
+                  value={difficulty}
+                  onValueChange={(value) => {
+                    if (value) setDifficulty(value as StudyDifficulty);
+                  }}
                   aria-labelledby="gen-difficulty-label"
+                  className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1"
                 >
                   {(['easy', 'medium', 'hard'] as StudyDifficulty[]).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDifficulty(d)}
-                      aria-pressed={difficulty === d}
-                      className={cn(
-                        'min-h-[44px] rounded-lg px-1 py-1.5 text-meta capitalize transition-colors',
-                        difficulty === d ? 'bg-ink font-semibold text-canvas' : 'text-muted hover:text-ink'
-                      )}
-                    >
+                    <ToggleGroupItem key={d} value={d} className="min-h-[44px] px-1 capitalize">
                       {t(`study.difficulty.${d}`)}
-                    </button>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </div>
             </div>
 

@@ -27,6 +27,7 @@ import {
 import type { Book, Course, LearningSession, PracticeWork } from '../types/models.ts';
 import { Badge, Button, EmptyState, Panel, cn, resolveProgress } from '../components/ui/index.tsx';
 import { Progress } from '../components/ui/progress.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group.tsx';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
@@ -286,34 +287,22 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ courses, books, pr
                   })}
                 </p>
               </div>
-              <div
-                className="flex items-center gap-1 rounded-lg border border-line bg-canvas p-0.5"
-                role="group"
+              <ToggleGroup
+                type="single"
+                value={metric}
+                onValueChange={(value) => {
+                  if (value) setMetric(value as ChartMetric);
+                }}
                 aria-label={t('analytics.metricLabel')}
+                className="rounded-lg border border-line bg-canvas p-0.5"
               >
-                <button
-                  type="button"
-                  onClick={() => setMetric('minutes')}
-                  aria-pressed={metric === 'minutes'}
-                  className={cn(
-                    'min-h-[44px] rounded-md px-3 py-1.5 text-meta font-medium transition',
-                    metric === 'minutes' ? 'bg-accent-soft text-ink shadow-card' : 'text-muted hover:text-ink'
-                  )}
-                >
+                <ToggleGroupItem value="minutes" className="min-h-[44px]">
                   {t('analytics.minutesBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMetric('reviews')}
-                  aria-pressed={metric === 'reviews'}
-                  className={cn(
-                    'min-h-[44px] rounded-md px-3 py-1.5 text-meta font-medium transition',
-                    metric === 'reviews' ? 'bg-accent-soft text-ink shadow-card' : 'text-muted hover:text-ink'
-                  )}
-                >
+                </ToggleGroupItem>
+                <ToggleGroupItem value="reviews" className="min-h-[44px]">
                   {t('analytics.itemsBtn')}
-                </button>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
 
             {chartPoints.length === 0 || chartTotal === 0 ? (
