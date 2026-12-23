@@ -33,7 +33,19 @@ import type { LanguageCode } from '../i18n/languages.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import type { GoalKind, LearningGoal } from '../types/models.ts';
 import { useGoalProgress } from '../hooks/useGoalProgress.ts';
-import { Badge, Button, EmptyState, Panel, cn, resolveProgress } from '../components/ui/index.tsx';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  cn,
+  resolveProgress
+} from '../components/ui/index.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
@@ -356,7 +368,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
       )}
 
       {isAdding && (
-        <Panel className="p-5">
+        <Card className="p-5">
           <div id="goal-create-form" className="space-y-3">
             <h2 className="type-section text-ink">{t('goals.page.newGoal')}</h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -488,20 +500,24 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
               </Button>
             </div>
           </div>
-        </Panel>
+        </Card>
       )}
 
       {goals.length === 0 ? (
-        <EmptyState
-          icon={<Target size={30} aria-hidden="true" />}
-          title={t('goals.page.emptyTitle')}
-          hint={t('goals.page.emptyHint')}
-          action={
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Target size={30} aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t('goals.page.emptyTitle')}</EmptyTitle>
+            <EmptyDescription>{t('goals.page.emptyHint')}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
             <Button variant="outline" className="min-h-[44px]" onClick={() => setIsAdding(true)}>
               <Plus size={14} aria-hidden="true" /> {t('goals.page.firstGoal')}
             </Button>
-          }
-        />
+          </EmptyContent>
+        </Empty>
       ) : (
         <ul className="space-y-3" aria-label={t('goals.page.listLabel')}>
           {goals.map((goal) => {

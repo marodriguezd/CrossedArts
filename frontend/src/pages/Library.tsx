@@ -37,11 +37,15 @@ import { localIngestionService } from '../lib/localIngestion/service.ts';
 import type { IngestionProgress } from '../lib/localIngestion/types.ts';
 import {
   Button,
-  Panel,
+  Card,
   SectionHeading,
   Badge,
-  InlineStatus,
-  EmptyState,
+  Alert,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   cn,
   resolveProgress
 } from '../components/ui/index.tsx';
@@ -607,7 +611,7 @@ export const Library: React.FC<LibraryProps> = ({
         onFilesSelected={handleFilesSelected}
       >
         {isImporting && ingestionProgress && (
-          <InlineStatus tone="info" className="flex-col gap-2 sm:flex-row sm:items-center justify-between">
+          <Alert tone="info" className="flex-col gap-2 sm:flex-row sm:items-center justify-between">
             <span className="flex min-w-0 items-center gap-3">
               <Loader2 size={16} className="animate-spin shrink-0" aria-hidden="true" />
               <span className="min-w-0 break-words">
@@ -619,11 +623,11 @@ export const Library: React.FC<LibraryProps> = ({
             <Button variant="danger" size="sm" onClick={handleCancelIngestion} className="min-h-[36px] shrink-0">
               Cancelar
             </Button>
-          </InlineStatus>
+          </Alert>
         )}
 
         {ingestionReport && (
-          <InlineStatus
+          <Alert
             tone={ingestionReport.errors > 0 ? 'warning' : 'success'}
             className="flex-col gap-2 sm:flex-row sm:items-start justify-between"
           >
@@ -655,11 +659,11 @@ export const Library: React.FC<LibraryProps> = ({
             >
               <X size={16} aria-hidden="true" />
             </Button>
-          </InlineStatus>
+          </Alert>
         )}
 
         {scanReport && (
-          <InlineStatus tone="info" className="flex-col gap-2 sm:flex-row sm:items-start justify-between">
+          <Alert tone="info" className="flex-col gap-2 sm:flex-row sm:items-start justify-between">
             <span className="flex min-w-0 items-start gap-3">
               <FolderCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
@@ -692,7 +696,7 @@ export const Library: React.FC<LibraryProps> = ({
                 <X size={16} aria-hidden="true" />
               </Button>
             )}
-          </InlineStatus>
+          </Alert>
         )}
 
         <div
@@ -747,7 +751,7 @@ export const Library: React.FC<LibraryProps> = ({
       </CatalogFilterBar>
 
       {query.trim().length >= 2 && (
-        <Panel className="p-4">
+        <Card className="p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="type-micro flex items-center gap-2">
               <Search size={13} className="text-accent" aria-hidden="true" />
@@ -783,7 +787,7 @@ export const Library: React.FC<LibraryProps> = ({
               })}
             </ul>
           )}
-        </Panel>
+        </Card>
       )}
 
       <UnorganizedResourcesSection
@@ -804,18 +808,20 @@ export const Library: React.FC<LibraryProps> = ({
         <section>
           <SectionHeading title={`Cursos (${filteredCourses.length})`} description={t('library.coursesDescription')} />
           {filteredCourses.length === 0 ? (
-            <EmptyState
-              title={t('library.emptyCoursesTitle')}
-              hint={t('library.emptyCoursesHint')}
-              action={
-                onOpenDemoSelector ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t('library.emptyCoursesTitle')}</EmptyTitle>
+                <EmptyDescription>{t('library.emptyCoursesHint')}</EmptyDescription>
+              </EmptyHeader>
+              {onOpenDemoSelector ? (
+                <EmptyContent>
                   <Button variant="outline" size="sm" onClick={onOpenDemoSelector}>
                     <Sparkles size={14} aria-hidden="true" />
                     {t('library.exploreDemos')}
                   </Button>
-                ) : undefined
-              }
-            />
+                </EmptyContent>
+              ) : null}
+            </Empty>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredCourses.map((course) => (
@@ -867,7 +873,12 @@ export const Library: React.FC<LibraryProps> = ({
             description={t('library.booksDescription')}
           />
           {filteredBooks.length === 0 ? (
-            <EmptyState title={t('library.emptyBooksTitle')} hint={t('library.emptyBooksHint')} />
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t('library.emptyBooksTitle')}</EmptyTitle>
+                <EmptyDescription>{t('library.emptyBooksHint')}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredBooks.map((book) => (
@@ -1020,7 +1031,7 @@ export const Library: React.FC<LibraryProps> = ({
 
       {isWindowDragging && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm pointer-events-none animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 glass-overlay pointer-events-none animate-fade-in"
           aria-hidden="true"
         >
           <div className="m-6 flex max-w-lg flex-col items-center justify-center rounded-2xl border-4 border-dashed border-accent bg-surface/90 p-6 text-center shadow-overlay animate-scale-in sm:p-10">

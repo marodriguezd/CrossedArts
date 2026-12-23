@@ -102,7 +102,7 @@ export const BookProgressEditor: React.FC<BookProgressEditorProps> = ({
       )}
 
       {isEditingProgress && (
-        <div className="mt-2 space-y-2.5 rounded-xl border border-accent/40 bg-accent-soft/30 p-3 shadow-sm">
+        <div className="mt-2 space-y-2.5 rounded-xl border border-accent/40 bg-accent-soft/30 p-3 shadow-card">
           <div className="flex items-center justify-between text-meta">
             <span className="font-semibold text-ink">Progreso de lectura</span>
             <span className="font-semibold text-accent">

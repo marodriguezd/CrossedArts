@@ -276,7 +276,14 @@ test('12.9.8 Los tres modos existen, se anuncian con aria-pressed y el de tarjet
     ),
     'MODE_KEYS debe cubrir los tres modos'
   );
-  assert.ok(/aria-pressed=\{active\}/.test(configPanelSource), 'cada botón de modo debe anunciar si está activo');
+  assert.ok(
+    /<ToggleGroup[\s\S]*?type="single"[\s\S]*?value=\{mode\}/.test(configPanelSource),
+    'el selector de modo debe ser un ToggleGroup de selección única ligado al modo'
+  );
+  assert.ok(
+    /<ToggleGroupItem[^>]*value=\{opt\.id\}/.test(configPanelSource),
+    'cada modo debe ser un ítem del ToggleGroup (Radix anuncia su aria-pressed en el DOM)'
+  );
   assert.ok(
     /desc: t\('review\.modeDesc\.flashcards', \{ n: dueCount \}\)/.test(configPanelSource),
     'el modo tarjetas debe describirse con el contador de pendientes'

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Sparkles, Brain, BookOpen, Trash2, Eraser, X, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog.tsx';
-import { Button, Badge, InlineStatus } from '../ui/index.tsx';
+import { Button, Badge, Alert } from '../ui/index.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { DEMO_PRESETS_META, type DemoPresetId } from '../../db/demoPresets.ts';
@@ -126,21 +126,21 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
             </div>
 
             {feedback && (
-              <InlineStatus tone={feedback.type === 'success' ? 'success' : 'error'}>
+              <Alert tone={feedback.type === 'success' ? 'success' : 'error'}>
                 {feedback.type === 'success' ? (
                   <CheckCircle2 size={15} className="shrink-0" aria-hidden="true" />
                 ) : (
                   <AlertTriangle size={15} className="shrink-0" aria-hidden="true" />
                 )}
                 <span>{feedback.text}</span>
-              </InlineStatus>
+              </Alert>
             )}
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
               {DEMO_PRESETS_META.map((meta) => (
                 <div
                   key={meta.id}
-                  className="flex flex-col justify-between rounded-xl border border-line bg-canvas p-4 text-left transition-all hover:border-accent/40 shadow-sm"
+                  className="flex flex-col justify-between rounded-xl border border-line bg-canvas p-4 text-left transition-all hover:border-accent/40 shadow-card"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">

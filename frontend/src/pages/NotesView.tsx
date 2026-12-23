@@ -30,7 +30,18 @@ import {
   extractUniqueTagsWithCounts,
   filterNotesByQueryAndTag
 } from '../services/domainLogic.ts';
-import { Button, SearchInput, Badge, EmptyState, Chip, cn } from '../components/ui/index.tsx';
+import {
+  Button,
+  SearchInput,
+  Badge,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Chip,
+  cn
+} from '../components/ui/index.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Textarea } from '../components/ui/textarea.tsx';
@@ -687,11 +698,15 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
               </div>
             </article>
           ) : (
-            <EmptyState
-              icon={<FileText size={30} aria-hidden="true" />}
-              title={t('notes.selectNote')}
-              hint={t('notes.selectHint')}
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <FileText size={30} aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>{t('notes.selectNote')}</EmptyTitle>
+                <EmptyDescription>{t('notes.selectHint')}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </div>
       </div>

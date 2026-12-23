@@ -28,7 +28,19 @@ import { describeDestructiveAction, filterCourseLessons } from '../services/doma
 import { deriveStagesFromModules } from '../services/mountainPath.ts';
 import { MountainProgress } from '../components/dashboard/MountainProgress.tsx';
 import { LessonWorkspace } from '../components/lesson/LessonWorkspace.tsx';
-import { Button, Badge, InlineStatus, EmptyState, SearchInput, cn, resolveProgress } from '../components/ui/index.tsx';
+import {
+  Button,
+  Badge,
+  Alert,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  SearchInput,
+  cn,
+  resolveProgress
+} from '../components/ui/index.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { Progress } from '../components/ui/progress.tsx';
@@ -383,14 +395,14 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
       )}
 
       {feedbackMsg && (
-        <InlineStatus tone={feedbackMsg.type === 'success' ? 'success' : 'error'}>
+        <Alert tone={feedbackMsg.type === 'success' ? 'success' : 'error'}>
           {feedbackMsg.type === 'success' ? (
             <CheckCircle size={14} className="shrink-0" aria-hidden="true" />
           ) : (
             <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
           )}
           <span>{feedbackMsg.text}</span>
-        </InlineStatus>
+        </Alert>
       )}
 
       {(course.total_lessons || 0) > 0 && (
@@ -660,11 +672,15 @@ export const CourseDetail: React.FC<CourseDetailProps> = ({
               onOpenConcept={(id) => onOpenConcept?.(id)}
             />
           ) : (
-            <EmptyState
-              icon={<BookOpen size={32} aria-hidden="true" />}
-              title={t('courseDetail.emptyTitle')}
-              hint={t('courseDetail.emptyHint')}
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <BookOpen size={32} aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>{t('courseDetail.emptyTitle')}</EmptyTitle>
+                <EmptyDescription>{t('courseDetail.emptyHint')}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </div>
       </div>

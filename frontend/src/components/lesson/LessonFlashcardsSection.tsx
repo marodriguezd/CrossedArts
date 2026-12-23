@@ -2,7 +2,7 @@ import React from 'react';
 import { Brain, Play, Plus, Sparkles, X, Save, Edit3, Trash2 } from 'lucide-react';
 import type { Flashcard } from '../../types/models.ts';
 import { parseUtcTimestamp } from '../../services/domainLogic.ts';
-import { Button, Badge, EmptyState, cn } from '../ui/index.tsx';
+import { Button, Badge, Empty, EmptyDescription, EmptyHeader, EmptyTitle, cn } from '../ui/index.tsx';
 import { Label } from '../ui/label.tsx';
 import { Textarea } from '../ui/textarea.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
@@ -124,7 +124,12 @@ export const LessonFlashcardsSection: React.FC<LessonFlashcardsSectionProps> = (
       )}
 
       {flashcards.length === 0 && !isCreatingCard ? (
-        <EmptyState title={t('lessonWorkspace.emptyCardsTitle')} hint={t('lessonWorkspace.emptyCardsHint')} />
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{t('lessonWorkspace.emptyCardsTitle')}</EmptyTitle>
+            <EmptyDescription>{t('lessonWorkspace.emptyCardsHint')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {flashcards.map((card) => {
@@ -135,7 +140,7 @@ export const LessonFlashcardsSection: React.FC<LessonFlashcardsSectionProps> = (
               return (
                 <div
                   key={card.id}
-                  className="col-span-full space-y-3 rounded-lg border border-accent bg-surface p-4 shadow-sm"
+                  className="col-span-full space-y-3 rounded-lg border border-accent bg-surface p-4 shadow-card"
                 >
                   <p className="text-meta font-semibold text-ink">Editando tarjeta</p>
                   <div>

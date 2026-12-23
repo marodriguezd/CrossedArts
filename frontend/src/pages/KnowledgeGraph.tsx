@@ -55,6 +55,7 @@ import { useLanguage } from '../hooks/useLanguage.ts';
 
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
 import { Button, Chip } from '../components/ui/index.tsx';
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group.tsx';
 import { Dialog, DialogClose, DialogContent } from '../components/ui/dialog.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
@@ -671,7 +672,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
           )}
           {/* Legend: on narrow screens it anchors to BOTH sides to wrap in fewer lines
               instead of growing over the canvas. Nothing is hidden at any size. */}
-          <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-start gap-2 rounded-lg border border-line bg-raised/95 px-2.5 py-1.5 text-meta text-muted backdrop-blur-sm sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-[26rem] sm:px-3 sm:py-2">
+          <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-start gap-2 rounded-lg border border-line bg-raised/95 px-2.5 py-1.5 text-meta text-muted glass-surface sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-[26rem] sm:px-3 sm:py-2">
             <Info size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
             <div className="min-w-0">
               <p className="leading-snug">{tr('graph.legendMain')}</p>
@@ -714,17 +715,27 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr('graph.focusSr')}>
-                <Chip active={focusDepth === 0} onClick={() => setFocusDepth(0)} className="min-h-[44px]">
+              <ToggleGroup
+                type="single"
+                variant="pill"
+                size="sm"
+                value={String(focusDepth)}
+                onValueChange={(value) => {
+                  if (value) setFocusDepth(Number(value));
+                }}
+                aria-label={tr('graph.focusSr')}
+                className="flex-wrap gap-1.5"
+              >
+                <ToggleGroupItem value="0" className="min-h-[44px]">
                   {tr('graph.fullGraph')}
-                </Chip>
-                <Chip active={focusDepth === 1} onClick={() => setFocusDepth(1)} className="min-h-[44px]">
+                </ToggleGroupItem>
+                <ToggleGroupItem value="1" className="min-h-[44px]">
                   {tr('graph.neighbors')}
-                </Chip>
-                <Chip active={focusDepth === 2} onClick={() => setFocusDepth(2)} className="min-h-[44px]">
+                </ToggleGroupItem>
+                <ToggleGroupItem value="2" className="min-h-[44px]">
                   {tr('graph.hops2')}
-                </Chip>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
 
               {selectedNode.description && (
                 <p className="text-body leading-relaxed text-muted">{selectedNode.description}</p>

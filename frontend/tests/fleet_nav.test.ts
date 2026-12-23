@@ -106,7 +106,8 @@ test('FLEETNAV.5 Ajustes → Apariencia expone el conmutador Legacy/Nuevo', () =
 
   assert.ok(appearance.includes('NavThemeToggle'), 'Existe el conmutador del tema de navegación');
   assert.ok(appearance.includes('useNavTheme'), 'El conmutador escribe en la misma fuente de verdad que lee el Shell');
-  assert.ok(appearance.includes('role="radiogroup"'), 'El conmutador es un radiogroup, como el de claro/oscuro');
+  assert.ok(appearance.includes('<RadioGroup'), 'El conmutador es un RadioGroup, como el de claro/oscuro');
+  assert.ok(appearance.includes('value={navTheme}'), 'El RadioGroup se liga al tema de navegación vigente');
   assert.ok(appearance.includes("t('settings.navTheme.legacy')"), 'La opción Legacy se etiqueta desde el diccionario');
   assert.ok(appearance.includes("t('settings.navTheme.new')"), 'La opción Nuevo se etiqueta desde el diccionario');
 });

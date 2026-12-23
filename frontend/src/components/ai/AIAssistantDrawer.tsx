@@ -551,7 +551,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
           }}
         >
           <DialogContent
-            overlayClassName="fixed inset-0 z-[60] bg-ink/20 backdrop-blur-[2px]"
+            overlayClassName="fixed inset-0 z-[60] bg-ink/20 glass-overlay"
             showCloseButton={false}
             role="dialog"
             aria-modal={true}

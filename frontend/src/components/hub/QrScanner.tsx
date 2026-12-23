@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ScanLine, X } from 'lucide-react';
 import { parseHubPairingPayload, type HubPairingPayload } from '../../platform/hubQr.ts';
 import { qrScanner, type QrScannerBridge } from '../../platform/qrScanner.ts';
-import { Button, InlineStatus } from '../ui/index.tsx';
+import { Button, Alert } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface QrScannerProps {
@@ -121,10 +121,10 @@ export const QrScanner: React.FC<QrScannerProps> = ({
         </div>
       )}
       {errorText && (
-        <InlineStatus tone="error">
+        <Alert tone="error">
           <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
           <span>{errorText}</span>
-        </InlineStatus>
+        </Alert>
       )}
     </div>
   );
