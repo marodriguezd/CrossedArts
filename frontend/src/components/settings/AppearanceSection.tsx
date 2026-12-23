@@ -2,6 +2,7 @@ import React from 'react';
 import { Palette, Sun, Moon, PanelLeft, PanelBottom, Navigation } from 'lucide-react';
 import { SectionHeading, cn } from '../ui/index.tsx';
 import { Label } from '../ui/label.tsx';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group.tsx';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../ui/select.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { useNavTheme, type NavTheme } from '../../hooks/useNavTheme.ts';
@@ -27,36 +28,21 @@ export const ThemeToggle: React.FC = () => {
   };
 
   return (
-    <div
-      role="radiogroup"
+    <RadioGroup
+      value={currentTheme}
+      onValueChange={(value) => handleSelect(value as ThemeMode)}
       aria-label={t('settings.theme.label')}
-      className="inline-flex rounded-lg border border-line bg-canvas p-1"
+      className="inline-flex gap-0 rounded-lg border border-line bg-canvas p-1"
     >
-      <button
-        type="button"
-        role="radio"
-        aria-checked={currentTheme === 'light'}
-        onClick={() => handleSelect('light')}
-        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
-          currentTheme === 'light' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-        }`}
-      >
+      <RadioGroupItem variant="segment" value="light">
         <Sun size={14} aria-hidden="true" />
         <span>{t('settings.theme.light')}</span>
-      </button>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={currentTheme === 'dark'}
-        onClick={() => handleSelect('dark')}
-        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
-          currentTheme === 'dark' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-        }`}
-      >
+      </RadioGroupItem>
+      <RadioGroupItem variant="segment" value="dark">
         <Moon size={14} aria-hidden="true" />
         <span>{t('settings.theme.dark')}</span>
-      </button>
-    </div>
+      </RadioGroupItem>
+    </RadioGroup>
   );
 };
 
@@ -64,38 +50,22 @@ export const NavThemeToggle: React.FC = () => {
   const { t } = useLanguage();
   const [navTheme, setNavTheme] = useNavTheme();
 
-  const optionCls = (value: NavTheme) =>
-    `inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-meta font-medium transition-colors ${
-      navTheme === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-    }`;
-
   return (
-    <div
-      role="radiogroup"
+    <RadioGroup
+      value={navTheme}
+      onValueChange={(value) => setNavTheme(value as NavTheme)}
       aria-label={t('settings.navTheme.label')}
-      className="inline-flex rounded-lg border border-line bg-canvas p-1"
+      className="inline-flex gap-0 rounded-lg border border-line bg-canvas p-1"
     >
-      <button
-        type="button"
-        role="radio"
-        aria-checked={navTheme === 'legacy'}
-        onClick={() => setNavTheme('legacy')}
-        className={optionCls('legacy')}
-      >
+      <RadioGroupItem variant="segment" value="legacy">
         <PanelLeft size={14} aria-hidden="true" />
         <span>{t('settings.navTheme.legacy')}</span>
-      </button>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={navTheme === 'new'}
-        onClick={() => setNavTheme('new')}
-        className={optionCls('new')}
-      >
+      </RadioGroupItem>
+      <RadioGroupItem variant="segment" value="new">
         <PanelBottom size={14} aria-hidden="true" />
         <span>{t('settings.navTheme.new')}</span>
-      </button>
-    </div>
+      </RadioGroupItem>
+    </RadioGroup>
   );
 };
 
