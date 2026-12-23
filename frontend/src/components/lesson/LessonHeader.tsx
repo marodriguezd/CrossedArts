@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { Lesson, LessonWorkspace as LessonWorkspaceModel, StudySessionMode } from '../../types/models.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
-import { Button, Badge, InlineStatus } from '../ui/index.tsx';
+import { Button, Badge, Alert } from '../ui/index.tsx';
 
 const PROGRESS_LABELS: Record<LessonWorkspaceModel['progress'], string> = {
   NOT_STARTED: 'Sin empezar',
@@ -123,10 +123,10 @@ export const LessonHeader: React.FC<LessonHeaderProps> = ({
 
       {feedback && (
         <div className="mt-3">
-          <InlineStatus tone={feedback.type === 'success' ? 'success' : 'error'}>
+          <Alert tone={feedback.type === 'success' ? 'success' : 'error'}>
             {feedback.type === 'success' ? <CheckCircle size={14} className="shrink-0" aria-hidden="true" /> : <AlertCircle size={14} className="shrink-0" aria-hidden="true" />}
             <span>{feedback.text}</span>
-          </InlineStatus>
+          </Alert>
         </div>
       )}
     </div>

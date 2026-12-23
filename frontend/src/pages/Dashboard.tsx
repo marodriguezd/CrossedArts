@@ -28,7 +28,20 @@ import {
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
 import { getStoredPlaybackSeconds, formatPlaybackTime } from '../services/domainLogic.ts';
-import { Button, Panel, SectionHeading, EmptyState, Badge, cn, resolveProgress } from '../components/ui/index.tsx';
+import {
+  Button,
+  Card,
+  SectionHeading,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  Chip,
+  Badge,
+  cn,
+  resolveProgress
+} from '../components/ui/index.tsx';
 import { Progress } from '../components/ui/progress.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group.tsx';
 import { ResourceGallery, type GalleryEntry } from '../components/dashboard/ResourceGallery.tsx';
@@ -205,7 +218,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </header>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Panel className="lg:col-span-2 p-5 sm:p-6">
+        <Card className="lg:col-span-2 p-5 sm:p-6">
           <p className="type-micro">{t('dashboard.continueMicro')}</p>
           {continueTarget ? (
             <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -274,20 +287,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             </div>
           ) : (
-            <EmptyState
-              title={t('dashboard.noCourses')}
-              hint={t('dashboard.noCoursesHint')}
-              action={
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t('dashboard.noCourses')}</EmptyTitle>
+                <EmptyDescription>{t('dashboard.noCoursesHint')}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
                 <Button variant="outline" className="min-h-[44px]" onClick={() => onNavigate('library')}>
                   {t('dashboard.exploreLibrary')}
                   <ArrowRight size={14} aria-hidden="true" />
                 </Button>
-              }
-            />
+              </EmptyContent>
+            </Empty>
           )}
-        </Panel>
+        </Card>
 
-        <Panel className="p-5">
+        <Card className="p-5">
           <p className="type-micro">{t('dashboard.todayStudy')}</p>
           <div className="mt-3 space-y-2">
             <div className="flex items-baseline justify-between">
@@ -316,7 +331,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </strong>
             </span>
           </div>
-        </Panel>
+        </Card>
       </div>
 
       {hasAnyArtifact ? (
@@ -397,7 +412,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      <Panel className="p-5 sm:p-6">
+      <Card className="p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -520,7 +535,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             );
           })()}
         </div>
-      </Panel>
+      </Card>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="lg:col-span-2">

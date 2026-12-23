@@ -13,7 +13,7 @@ import {
 import type { Flashcard, LearningResource, StudySessionMode } from '../../types/models.ts';
 import type { StudyDifficulty } from '../../lib/studyGeneration/types.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
-import { Button, InlineStatus } from '../ui/index.tsx';
+import { Button, Alert, Chip, cn } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group.tsx';
@@ -289,10 +289,10 @@ export const ReviewConfigPanel: React.FC<ReviewConfigPanelProps> = ({
       </div>
 
       {error && (
-        <InlineStatus tone="error">
+        <Alert tone="error">
           <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>
-        </InlineStatus>
+        </Alert>
       )}
     </section>
   );

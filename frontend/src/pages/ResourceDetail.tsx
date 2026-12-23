@@ -38,7 +38,7 @@ import { useLanguage } from '../hooks/useLanguage.ts';
 import { FlashcardGenerationModal } from '../components/study/FlashcardGenerationModal.tsx';
 import { PracticeWorkPanel } from '../components/practice/PracticeWorkPanel.tsx';
 import { downloadJsonFile, slugifyForFilename } from '../db/exportImport.ts';
-import { Button, Badge, InlineStatus, cn, ENTITY_ICONS } from '../components/ui/index.tsx';
+import { Button, Badge, Alert, cn, ENTITY_ICONS } from '../components/ui/index.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Label } from '../components/ui/label.tsx';
 import { ConfirmDialog } from '../components/common/ConfirmDialog.tsx';
@@ -214,10 +214,10 @@ export const ResourceDetail: React.FC<ResourceDetailProps> = ({
         >
           <ArrowLeft size={15} aria-hidden="true" /> {t('res.back')}
         </button>
-        <InlineStatus tone="error" className="text-body">
+        <Alert tone="error" className="text-body">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           {error || t('res.notFound')}
-        </InlineStatus>
+        </Alert>
       </div>
     );
   }

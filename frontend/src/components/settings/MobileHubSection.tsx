@@ -15,7 +15,7 @@ import {
   saveHubUrl,
   type HubStatusProbe
 } from '../../platform/hubConfig.ts';
-import { Button, InlineStatus, SectionHeading, cn } from '../ui/index.tsx';
+import { Button, Alert, SectionHeading, cn } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
@@ -200,10 +200,10 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
       {mode === 'hub' && hubUrl ? (
         <div className="space-y-3 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5">
           <p className="text-body text-ink">{t('hub.mobile.connectedTo', { url: hubUrl })}</p>
-          <InlineStatus tone={current.tone}>
+          <Alert tone={current.tone}>
             {current.icon}
             <span>{current.text}</span>
-          </InlineStatus>
+          </Alert>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => void handleDisconnect()} disabled={busy} className="min-h-[44px]">
               {t('hub.mobile.disconnectButton')}
@@ -211,10 +211,10 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
             <span className="text-meta text-muted">{t('hub.mobile.reloadNote')}</span>
           </div>
           {feedback && (
-            <InlineStatus tone={feedback.type}>
+            <Alert tone={feedback.type}>
               <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               <span>{feedback.text}</span>
-            </InlineStatus>
+            </Alert>
           )}
         </div>
       ) : (
@@ -265,14 +265,14 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
           </form>
           <QrScanner onPayload={handleScanned} scanner={scanner} disabled={busy} />
           {feedback && (
-            <InlineStatus tone={feedback.type}>
+            <Alert tone={feedback.type}>
               {feedback.type === 'success' ? (
                 <Check size={14} className="shrink-0" aria-hidden="true" />
               ) : (
                 <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               )}
               <span>{feedback.text}</span>
-            </InlineStatus>
+            </Alert>
           )}
         </div>
       )}

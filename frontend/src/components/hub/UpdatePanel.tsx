@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, ArrowDownToLine, Check, RefreshCw, RotateCcw } from 'lucide-react';
 import { getSharedAppUpdater, useAppUpdate } from '../../hooks/useAppUpdate.ts';
 import type { AppUpdater } from '../../services/appUpdate.ts';
-import { Button, InlineStatus, resolveProgress } from '../ui/index.tsx';
+import { Button, Alert, resolveProgress } from '../ui/index.tsx';
 import { Progress } from '../ui/progress.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
@@ -55,14 +55,14 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({ updater }) => {
       )}
 
       {state.status === 'up-to-date' && (
-        <InlineStatus tone="success">
+        <Alert tone="success">
           <Check size={14} className="shrink-0" aria-hidden="true" />
           <span>{t('update.upToDate')}</span>
-        </InlineStatus>
+        </Alert>
       )}
 
       {state.status === 'available' && (
-        <InlineStatus tone="info">
+        <Alert tone="info">
           <ArrowDownToLine size={14} className="shrink-0" aria-hidden="true" />
           <span>
             {t('update.available', {
@@ -70,7 +70,7 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({ updater }) => {
               current: state.currentVersion ?? ''
             })}
           </span>
-        </InlineStatus>
+        </Alert>
       )}
 
       {state.status === 'installing' && (
@@ -91,24 +91,24 @@ export const UpdatePanel: React.FC<UpdatePanelProps> = ({ updater }) => {
 
       {state.status === 'installed' && (
         <>
-          <InlineStatus tone="success">
+          <Alert tone="success">
             <Check size={14} className="shrink-0" aria-hidden="true" />
             <span>{t('update.installed')}</span>
-          </InlineStatus>
+          </Alert>
           {state.error && (
-            <InlineStatus tone="error">
+            <Alert tone="error">
               <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               <span>{t('update.error', { error: state.error })}</span>
-            </InlineStatus>
+            </Alert>
           )}
         </>
       )}
 
       {state.status === 'error' && (
-        <InlineStatus tone="error">
+        <Alert tone="error">
           <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
           <span>{t('update.error', { error: state.error ?? '' })}</span>
-        </InlineStatus>
+        </Alert>
       )}
 
       <div className="flex flex-wrap gap-2">
