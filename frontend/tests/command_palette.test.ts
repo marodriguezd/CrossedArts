@@ -599,12 +599,20 @@ test('19.32 useTheme exposes one shared source of truth for every consumer', () 
   );
 });
 
-test('19.33 The palette adds no network dependency and no new npm package', () => {
+test('19.33 The palette adds no network dependency; its one added package is the adopted cmdk', () => {
   const pkg = JSON.parse(readSource('../package.json'));
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  for (const forbidden of ['cmdk', 'fuse.js', 'downshift', 'react-hotkeys', 'fuzzy']) {
+  // La paleta nació sin dependencias nuevas, y esa sigue siendo la regla para
+  // las librerías de búsqueda/atajos que el servicio propio hace innecesarias.
+  for (const forbidden of ['fuse.js', 'downshift', 'react-hotkeys', 'fuzzy']) {
     assert.ok(!(forbidden in deps), `La paleta no debe añadir ${forbidden} (cero dependencias nuevas)`);
   }
+  // Única excepción, decidida por Miguel (D3 de la pasada de finura visual,
+  // 23 dic 2026): cmdk SÍ está adoptada — es la primitiva del sistema para la
+  // composición Command+Dialog, con el matching de la casa por encima
+  // (`shouldFilter={false}`); su registro de adopción vive en AGENTS.md. Se
+  // afirma su presencia para que nadie la sustituya en silencio.
+  assert.ok('cmdk' in deps, 'cmdk debe seguir presente: es la excepción adoptada en D3');
   // El índice se construye con dos consultas locales ya existentes en el DAO.
   const daoSrc = [readSource('../src/db/dao.ts'), readSource('../src/db/dao/search.ts')].join('\n');
   assert.ok(daoSrc.includes('async getConceptIndex()'));

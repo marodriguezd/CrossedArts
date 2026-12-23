@@ -63,6 +63,18 @@ vulnerability. (The `npm audit` endpoint is unreachable from the
 maintainer VM — the registry proxy refuses the audit POST — so
 the OSV check stands as the recorded equivalent.)
 
+Adoption record (fleet dependency policy): cmdk 1.1.1 (MIT) was
+added on 2026-12-23 as a runtime dependency for the command
+palette: `src/components/ui/command.tsx` is the catalog
+composition over it, and `src/components/common/CommandPalette.ts`
+composes the same cmdk primitives inside a Radix Dialog (the
+`ui/drawer.ts` pattern — a `.ts` module the test runner can
+import). The install added exactly 1 package and changed no
+existing version (its `@radix-ui/*` dependencies were already in
+the tree); the added package@version was checked against the OSV
+advisory database and has no known vulnerability (same `npm audit`
+caveat as the Storybook record above).
+
 ## The gauntlet
 
 | # | Step | Mechanism | Enforces |
