@@ -5,8 +5,13 @@ import type { GeneratedFlashcard, StudyDifficulty } from '../../lib/studyGenerat
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
 import { aiService } from '../../ai/aiService.ts';
 import { dao } from '../../db/dao.ts';
-import { Button, InlineStatus } from '../ui/index.tsx';
+import { Button, InlineStatus, cn } from '../ui/index.tsx';
+import { Dialog, DialogClose, DialogContent } from '../ui/dialog.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group.tsx';
+
+/** The modal layer, restated for the overlay it renders with: page dialogs sit
+ * above the AI drawer and below the confirmation layer (layering contract 37.3). */
+const FLASHCARD_OVERLAY_LAYER = 'fixed inset-0 z-50';
 
 interface FlashcardGenerationModalProps {
   isOpen: boolean;
@@ -38,24 +43,16 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
   const [saveSuccessCount, setSaveSuccessCount] = useState<number | null>(null);
   const topicInputRef = useRef<HTMLInputElement>(null);
 
-  // Accessibility: Escape closes the dialog (only while it is the topmost
-  // overlay) and initial focus goes to the first field.
+  // Overlay registry: while this modal is open it holds a stack entry so its
+  // Escape guard (and every other overlay's guard) knows who is on top. Radix
+  // owns the actual key handling; initial focus is onOpenAutoFocus below.
   useEffect(() => {
     if (!isOpen) return;
     pushOverlay('flashcard-modal');
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopOverlay('flashcard-modal')) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    const focusTimer = setTimeout(() => topicInputRef.current?.focus(), 30);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       removeOverlay('flashcard-modal');
-      clearTimeout(focusTimer);
     };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  }, [isOpen]);
 
   const handleGenerate = async () => {
     setIsGenerating(true);
@@ -128,12 +125,32 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
     'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-body text-ink placeholder:text-faint focus:border-accent/50 focus:outline-none';
 
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
-      <div
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName={FLASHCARD_OVERLAY_LAYER}
         role="dialog"
-        aria-modal="true"
+        aria-modal={true}
         aria-labelledby="gen-cards-title"
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-pop"
+        onEscapeKeyDown={(e) => {
+          // Only the topmost overlay consumes Escape: a keypress meant for an
+          // overlay above must not close this modal (ConfirmDialog pattern).
+          if (e.key === 'Escape' && !isTopOverlay('flashcard-modal')) {
+            e.preventDefault();
+          }
+        }}
+        onOpenAutoFocus={(e) => {
+          // Initial focus goes to the first field, as with the hand-rolled
+          // overlay (the same 30 ms beat after the mount paint).
+          e.preventDefault();
+          setTimeout(() => topicInputRef.current?.focus(), 30);
+        }}
+        className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-xl border-line bg-raised p-0 shadow-pop sm:max-w-2xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-line bg-surface p-4">
           <div className="flex min-w-0 items-center gap-2">
@@ -147,13 +164,14 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
               <p className="type-meta">Creación pedagógica local basada en tus fuentes y notas</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label={t('flashcards.closeDialog')}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-canvas hover:text-ink"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+          <DialogClose asChild>
+            <button
+              aria-label={t('flashcards.closeDialog')}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-canvas hover:text-ink"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </DialogClose>
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
@@ -337,7 +355,7 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

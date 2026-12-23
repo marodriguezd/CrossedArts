@@ -23,7 +23,6 @@
   "src/components/review/RatingBar.tsx",
   "src/components/review/ReviewCard.tsx",
   "src/components/review/ReviewSummary.tsx",
-  "src/components/study/ImageOcclusionEditor.tsx",
   "src/components/study/ImageOcclusionViewer.tsx",
   "src/components/study/PracticeQuestion.tsx",
   "src/components/ui/EntityIcon.tsx",
