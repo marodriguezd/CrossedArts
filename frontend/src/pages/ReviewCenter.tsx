@@ -768,7 +768,7 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
               )}
 
               <div
-                className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-line bg-surface/70 px-4 py-2.5 text-meta text-muted shadow-sm backdrop-blur"
+                className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-line bg-surface/85 px-4 py-2.5 text-meta text-muted shadow-card glass-surface"
                 aria-label={t('review.shortcutsGuide')}
               >
                 <span className="flex items-center gap-1.5 font-medium text-ink">

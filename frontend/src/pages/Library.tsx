@@ -1031,7 +1031,7 @@ export const Library: React.FC<LibraryProps> = ({
 
       {isWindowDragging && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm pointer-events-none animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 glass-overlay pointer-events-none animate-fade-in"
           aria-hidden="true"
         >
           <div className="m-6 flex max-w-lg flex-col items-center justify-center rounded-2xl border-4 border-dashed border-accent bg-surface/90 p-6 text-center shadow-overlay animate-scale-in sm:p-10">

@@ -140,7 +140,7 @@ export const LessonFlashcardsSection: React.FC<LessonFlashcardsSectionProps> = (
               return (
                 <div
                   key={card.id}
-                  className="col-span-full space-y-3 rounded-lg border border-accent bg-surface p-4 shadow-sm"
+                  className="col-span-full space-y-3 rounded-lg border border-accent bg-surface p-4 shadow-card"
                 >
                   <p className="text-meta font-semibold text-ink">Editando tarjeta</p>
                   <div>

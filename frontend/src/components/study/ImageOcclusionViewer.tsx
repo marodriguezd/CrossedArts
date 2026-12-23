@@ -43,7 +43,7 @@ export const ImageOcclusionViewer: React.FC<ImageOcclusionViewerProps> = ({
     let cancelled = false;
     dao
       .getMediaAsset(imageId)
-      .then(asset => {
+      .then((asset) => {
         if (!cancelled) setResolvedUrl(asset?.data ?? null);
       })
       .catch(() => {
@@ -57,7 +57,7 @@ export const ImageOcclusionViewer: React.FC<ImageOcclusionViewerProps> = ({
 
   return (
     <div className={cn('relative flex flex-col items-center w-full select-none', className)}>
-      <div className="relative inline-block max-w-full overflow-hidden rounded-xl border border-[var(--c-line)] bg-[var(--c-surface)] shadow-sm">
+      <div className="relative inline-block max-w-full overflow-hidden rounded-xl border border-[var(--c-line)] bg-[var(--c-surface)] shadow-card">
         {resolvedUrl ? (
           <img
             src={resolvedUrl}
@@ -92,10 +92,18 @@ export const ImageOcclusionViewer: React.FC<ImageOcclusionViewerProps> = ({
               aria-label={`Máscara ${idx + 1}: ${isActive ? (isRevealed ? mask.label || 'Revelada' : 'Activa oculta') : 'Secundaria'}`}
               className={cn(
                 'absolute rounded flex items-center justify-center transition-all duration-150 text-xs font-semibold cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--c-accent)]',
-                isActive && isCovered && 'bg-[var(--c-accent)]/85 text-[var(--c-on-accent)] shadow-md border-2 border-[var(--c-accent)] animate-pulse',
-                isActive && !isCovered && 'bg-[var(--c-accent)]/20 text-[var(--c-ink)] border-2 border-[var(--c-accent)] shadow-inner backdrop-blur-[2px]',
-                !isActive && isCovered && 'bg-[var(--c-raised)]/90 text-[var(--c-muted)] border border-[var(--c-line)] shadow-sm',
-                !isActive && !isCovered && 'bg-transparent border border-dashed border-[var(--c-line)] text-[var(--c-faint)] opacity-60'
+                isActive &&
+                  isCovered &&
+                  'bg-[var(--c-accent)]/85 text-[var(--c-on-accent)] shadow-md border-2 border-[var(--c-accent)] animate-pulse',
+                isActive &&
+                  !isCovered &&
+                  'bg-[var(--c-accent)]/20 text-[var(--c-ink)] border-2 border-[var(--c-accent)] shadow-inner glass-surface',
+                !isActive &&
+                  isCovered &&
+                  'bg-[var(--c-raised)]/90 text-[var(--c-muted)] border border-[var(--c-line)] shadow-sm',
+                !isActive &&
+                  !isCovered &&
+                  'bg-transparent border border-dashed border-[var(--c-line)] text-[var(--c-faint)] opacity-60'
               )}
             >
               {isCovered ? (
@@ -118,9 +126,7 @@ export const ImageOcclusionViewer: React.FC<ImageOcclusionViewerProps> = ({
             Máscara {activeMaskIndex + 1} de {safeMasks.length}
           </span>
           <span className="text-[var(--c-faint)]">•</span>
-          <span>
-            Modo: {mode === 'hide_all_reveal_one' ? 'Ocultar todas' : 'Ocultar una'}
-          </span>
+          <span>Modo: {mode === 'hide_all_reveal_one' ? 'Ocultar todas' : 'Ocultar una'}</span>
         </div>
 
         {onToggleReveal && (

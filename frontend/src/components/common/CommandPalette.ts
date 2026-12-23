@@ -213,7 +213,7 @@ export function CommandPalette({ isOpen, onClose, items, onExecute, onSearchAll,
       DialogPrimitive.Portal,
       null,
       h(DialogPrimitive.Overlay, {
-        className: 'fixed inset-0 z-[70] animate-fade-in bg-ink/40 backdrop-blur-sm'
+        className: 'fixed inset-0 z-[70] animate-fade-in bg-ink/40 glass-overlay'
       }),
       h(
         DialogPrimitive.Content,

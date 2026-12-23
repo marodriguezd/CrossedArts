@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  Video,
-  Clock,
-  RotateCcw,
-  RotateCw,
-  Gauge,
-  PictureInPicture
-} from 'lucide-react';
+import { Video, Clock, RotateCcw, RotateCw, Gauge, PictureInPicture } from 'lucide-react';
 import type { Lesson } from '../../types/models.ts';
 import { formatPlaybackTime, SUPPORTED_PLAYBACK_SPEEDS } from '../../services/domainLogic.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
@@ -52,7 +45,9 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
   const { t } = useLanguage();
 
   return (
-    <div className={cn('relative overflow-hidden rounded-xl border border-line', playbackUrl ? 'bg-black' : 'bg-surface')}>
+    <div
+      className={cn('relative overflow-hidden rounded-xl border border-line', playbackUrl ? 'bg-black' : 'bg-surface')}
+    >
       {playbackUrl ? (
         <div className="relative group">
           <video
@@ -67,7 +62,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
           />
           {playerOverlayToast && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <span className="animate-fade-in rounded-lg bg-black/85 px-4 py-2 font-mono text-title font-bold text-white shadow-lg backdrop-blur-sm">
+              <span className="animate-fade-in rounded-lg bg-black/85 px-4 py-2 font-mono text-title font-bold text-white shadow-lg glass-surface">
                 {playerOverlayToast}
               </span>
             </div>
@@ -102,7 +97,9 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
                 {formatPlaybackTime(currentPlaybackSeconds)}
               </span>
 
-              <span className="text-line-strong" aria-hidden="true">|</span>
+              <span className="text-line-strong" aria-hidden="true">
+                |
+              </span>
 
               <div className="flex items-center gap-1">
                 <button
@@ -125,18 +122,19 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center gap-0.5 rounded-lg border border-line bg-canvas px-1 py-0.5" title={t('lessonWorkspace.playbackSpeedTitle')}>
+              <div
+                className="flex items-center gap-0.5 rounded-lg border border-line bg-canvas px-1 py-0.5"
+                title={t('lessonWorkspace.playbackSpeedTitle')}
+              >
                 <Gauge size={12} className="mx-1 text-muted" aria-hidden="true" />
-                {SUPPORTED_PLAYBACK_SPEEDS.map(s => (
+                {SUPPORTED_PLAYBACK_SPEEDS.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => onSpeedChange(s)}
                     className={cn(
                       'min-h-[44px] rounded px-2 py-1 text-micro font-medium transition',
-                      playbackSpeed === s
-                        ? 'bg-accent text-on-accent shadow-xs'
-                        : 'text-muted hover:text-ink'
+                      playbackSpeed === s ? 'bg-accent text-on-accent shadow-xs' : 'text-muted hover:text-ink'
                     )}
                   >
                     {s}x
@@ -171,7 +169,7 @@ export const LessonVideoPlayer: React.FC<LessonVideoPlayerProps> = ({
             accept="video/*,audio/*,.mp4,.webm,.ogg,.mov,.m4v,.mp3,.wav,.m4a"
             className="hidden"
             aria-label={t('lessonWorkspace.attachMediaLabel')}
-            onChange={async e => {
+            onChange={async (e) => {
               const file = e.target.files?.[0];
               if (file) await onAssociateFile(file);
               e.target.value = '';

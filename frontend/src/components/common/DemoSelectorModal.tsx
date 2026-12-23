@@ -140,7 +140,7 @@ export const DemoSelectorModal: React.FC<DemoSelectorModalProps> = ({
               {DEMO_PRESETS_META.map((meta) => (
                 <div
                   key={meta.id}
-                  className="flex flex-col justify-between rounded-xl border border-line bg-canvas p-4 text-left transition-all hover:border-accent/40 shadow-sm"
+                  className="flex flex-col justify-between rounded-xl border border-line bg-canvas p-4 text-left transition-all hover:border-accent/40 shadow-card"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
