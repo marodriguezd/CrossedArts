@@ -46,7 +46,7 @@ import { formatLocalClockTime } from '../services/localDate.ts';
 import { assessImportCapacity, formatBytes } from '../services/storageGuards.ts';
 import { getTheme, setTheme } from '../services/theme.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
-import { Button, Badge, InlineStatus, SectionHeading, cn } from '../components/ui/index.tsx';
+import { Button, Badge, SectionHeading, cn } from '../components/ui/index.tsx';
 import { WebGpuDiagnosticGuide } from '../components/ai/WebGpuDiagnosticGuide.tsx';
 import {
   AppearanceSection,

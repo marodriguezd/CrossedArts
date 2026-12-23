@@ -5,7 +5,7 @@ import type { GeneratedFlashcard, StudyDifficulty } from '../../lib/studyGenerat
 import { isTopOverlay, pushOverlay, removeOverlay } from '../../services/overlayStack.ts';
 import { aiService } from '../../ai/aiService.ts';
 import { dao } from '../../db/dao.ts';
-import { Button, InlineStatus, cn } from '../ui/index.tsx';
+import { Button, Alert, cn } from '../ui/index.tsx';
 
 interface FlashcardGenerationModalProps {
   isOpen: boolean;
@@ -220,21 +220,21 @@ export const FlashcardGenerationModal: React.FC<FlashcardGenerationModalProps> =
           </div>
 
           {errorMsg && (
-            <InlineStatus tone="warning">
+            <Alert tone="warning">
               <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 <strong>Aviso pedagógico:</strong> {errorMsg}
               </span>
-            </InlineStatus>
+            </Alert>
           )}
 
           {saveSuccessCount !== null && (
-            <InlineStatus tone="success">
+            <Alert tone="success">
               <Check size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 ¡Se han guardado con éxito <strong>{saveSuccessCount}</strong> flashcards en tu mazo SM-2!
               </span>
-            </InlineStatus>
+            </Alert>
           )}
 
           {sources.length > 0 && (

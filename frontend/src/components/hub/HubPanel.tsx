@@ -4,7 +4,7 @@ import type { PlatformAdapter } from '../../platform/platformAdapter.ts';
 import { platformAdapter } from '../../platform/index.ts';
 import { buildHubPairingUrl } from '../../platform/hubQr.ts';
 import { invokeTauri } from '../../platform/tauriInvoke.ts';
-import { Button, InlineStatus } from '../ui/index.tsx';
+import { Button, Alert } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 
 export interface HubPanelProps {
@@ -142,10 +142,10 @@ export const HubPanel: React.FC<HubPanelProps> = ({ adapter = platformAdapter })
       )}
 
       {status === 'error' && (
-        <InlineStatus tone="error">
+        <Alert tone="error">
           <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
           <span>{t('hub.unavailable')}</span>
-        </InlineStatus>
+        </Alert>
       )}
 
       {status === 'ready' && (
@@ -189,26 +189,26 @@ export const HubPanel: React.FC<HubPanelProps> = ({ adapter = platformAdapter })
           </dl>
 
           {copied && (
-            <InlineStatus tone="success">
+            <Alert tone="success">
               <Check size={14} className="shrink-0" aria-hidden="true" />
               <span>{t('hub.copied')}</span>
-            </InlineStatus>
+            </Alert>
           )}
           {copyFailed && (
-            <InlineStatus tone="error">
+            <Alert tone="error">
               <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               <span>{t('hub.copyFailed')}</span>
-            </InlineStatus>
+            </Alert>
           )}
           {regenerateFeedback && (
-            <InlineStatus tone={regenerateFeedback.type}>
+            <Alert tone={regenerateFeedback.type}>
               {regenerateFeedback.type === 'success' ? (
                 <Check size={14} className="shrink-0" aria-hidden="true" />
               ) : (
                 <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               )}
               <span>{regenerateFeedback.text}</span>
-            </InlineStatus>
+            </Alert>
           )}
 
           {qrDataUrl && (

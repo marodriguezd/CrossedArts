@@ -16,7 +16,7 @@ import {
 } from '../../services/domainLogic.ts';
 import { FlashcardGenerationModal } from '../study/FlashcardGenerationModal.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
-import { InlineStatus } from '../ui/index.tsx';
+import { Alert } from '../ui/index.tsx';
 import {
   LessonHeader,
   LessonVideoPlayer,
@@ -466,10 +466,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
   if (!workspace) {
     return (
-      <InlineStatus tone="error" className="text-body">
+      <Alert tone="error" className="text-body">
         <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
         La lección ya no existe en la base local.
-      </InlineStatus>
+      </Alert>
     );
   }
 

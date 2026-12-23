@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Check, Database, Download, Info, RotateCcw, Upload, Sparkles } from 'lucide-react';
 import type { StorageReport } from '../../platform/platformAdapter.ts';
-import { Badge, Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
+import { Badge, Button, Alert, SectionHeading } from '../ui/index.tsx';
 import { Label } from '../ui/label.tsx';
 import { Switch } from '../ui/switch.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
@@ -158,14 +158,14 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
               </Button>
             )}
             {persistFeedback && (
-              <InlineStatus tone={persistFeedback.type === 'success' ? 'success' : 'error'}>
+              <Alert tone={persistFeedback.type === 'success' ? 'success' : 'error'}>
                 {persistFeedback.type === 'success' ? (
                   <Check size={14} className="shrink-0" aria-hidden="true" />
                 ) : (
                   <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                 )}
                 <span>{persistFeedback.text}</span>
-              </InlineStatus>
+              </Alert>
             )}
           </div>
 
@@ -298,14 +298,14 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
             </label>
             <p className="type-meta mt-2 text-muted">{t('settings.db.packageBody')}</p>
             {packageFeedback && (
-              <InlineStatus tone={packageFeedback.type === 'success' ? 'success' : 'error'}>
+              <Alert tone={packageFeedback.type === 'success' ? 'success' : 'error'}>
                 {packageFeedback.type === 'success' ? (
                   <Check size={14} className="shrink-0" aria-hidden="true" />
                 ) : (
                   <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                 )}
                 <span>{packageFeedback.text}</span>
-              </InlineStatus>
+              </Alert>
             )}
           </div>
 
@@ -317,14 +317,14 @@ export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
           )}
 
           {dbFeedback && (
-            <InlineStatus tone={dbFeedback.type}>
+            <Alert tone={dbFeedback.type}>
               {dbFeedback.type === 'success' ? (
                 <Check size={14} className="shrink-0" aria-hidden="true" />
               ) : (
                 <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               )}
               <span>{dbFeedback.text}</span>
-            </InlineStatus>
+            </Alert>
           )}
 
           {/* Informational note */}

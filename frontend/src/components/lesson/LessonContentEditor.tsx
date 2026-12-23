@@ -2,7 +2,7 @@ import React from 'react';
 import { Edit3, X, Save } from 'lucide-react';
 import type { Lesson } from '../../types/models.ts';
 import { MarkdownViewer } from '../common/MarkdownViewer.tsx';
-import { Button, EmptyState, cn } from '../ui/index.tsx';
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, cn } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
 import { Textarea } from '../ui/textarea.tsx';
@@ -107,7 +107,12 @@ export const LessonContentEditor: React.FC<LessonContentEditorProps> = ({
       ) : lesson.content && lesson.content.trim() ? (
         <MarkdownViewer content={lesson.content} onSeekTimestamp={(seconds) => onSeekTo(seconds)} />
       ) : (
-        <EmptyState title={t('lessonWorkspace.emptyContentTitle')} hint={t('lessonWorkspace.emptyContentHint')} />
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{t('lessonWorkspace.emptyContentTitle')}</EmptyTitle>
+            <EmptyDescription>{t('lessonWorkspace.emptyContentHint')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
     </section>
   );

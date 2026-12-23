@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Smartphone } from 'lucide-react';
-import { Button, InlineStatus } from '../ui/index.tsx';
+import { Button, Alert } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
 import { QrScanner } from './QrScanner.tsx';
@@ -183,14 +183,14 @@ export const HubPairing: React.FC<HubPairingProps> = ({ onPaired, onPair, scanne
       </form>
       <QrScanner onPayload={handleScanned} scanner={scanner} disabled={busy} />
       {feedback && (
-        <InlineStatus tone={feedback.type}>
+        <Alert tone={feedback.type}>
           {feedback.type === 'success' ? (
             <Check size={14} className="shrink-0" aria-hidden="true" />
           ) : (
             <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
           )}
           <span>{feedback.text}</span>
-        </InlineStatus>
+        </Alert>
       )}
     </div>
   );

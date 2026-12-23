@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Info, Upload } from 'lucide-react';
 import type { PlatformAdapter } from '../../platform/platformAdapter.ts';
 import { platformAdapter } from '../../platform/index.ts';
 import { importJsonBackup, importSqliteFile, parseJsonBackupText, validateJsonBackup } from '../../db/exportImport.ts';
-import { Button, InlineStatus, SectionHeading } from '../ui/index.tsx';
+import { Button, Alert, SectionHeading } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { HubPanel } from '../hub/HubPanel.tsx';
 import { UpdatePanel } from '../hub/UpdatePanel.tsx';
@@ -182,14 +182,14 @@ export const HubSection: React.FC<HubSectionProps> = ({ adapter = platformAdapte
             tabIndex={-1}
           />
           {feedback && (
-            <InlineStatus tone={feedback.type}>
+            <Alert tone={feedback.type}>
               {feedback.type === 'success' ? (
                 <Check size={14} className="shrink-0" aria-hidden="true" />
               ) : (
                 <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
               )}
               <span>{feedback.text}</span>
-            </InlineStatus>
+            </Alert>
           )}
         </div>
       )}

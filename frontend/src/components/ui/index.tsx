@@ -14,6 +14,19 @@ export { Button, buttonVariants } from './button.tsx';
 export type { ButtonProps } from './button.tsx';
 export { Badge, badgeVariants } from './badge.tsx';
 export type { BadgeProps } from './badge.tsx';
+export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './card.tsx';
+export { Alert, AlertTitle, AlertDescription, alertVariants } from './alert.tsx';
+export type { AlertProps, AlertTone } from './alert.tsx';
+export {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  EmptyDescription,
+  EmptyContent,
+  emptyMediaVariants
+} from './empty.tsx';
+export type { EmptyMediaProps } from './empty.tsx';
 
 interface ChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
@@ -99,56 +112,3 @@ export const SearchInput: React.FC<SearchInputProps> = ({
 
 /* SectionHeading lives in ./primitives.ts so its ARIA can be asserted
  * against HTML rendered by the test runner, which cannot import .tsx. Re-exported above. */
-
-interface EmptyStateProps {
-  icon?: React.ReactNode;
-  title: string;
-  hint?: string;
-  action?: React.ReactNode;
-  className?: string;
-}
-
-export const EmptyState: React.FC<EmptyStateProps> = ({ icon, title, hint, action, className }) => (
-  <div className={cn('flex flex-col items-center justify-center gap-2 py-14 text-center', className)}>
-    {icon && <div className="mb-1 text-faint">{icon}</div>}
-    <p className="type-section text-ink">{title}</p>
-    {hint && <p className="type-secondary max-w-sm">{hint}</p>}
-    {action && <div className="mt-3">{action}</div>}
-  </div>
-);
-
-type StatusTone = 'success' | 'error' | 'info' | 'warning';
-
-interface InlineStatusProps {
-  tone?: StatusTone;
-  children: React.ReactNode;
-  className?: string;
-}
-
-const STATUS_TONES: Record<StatusTone, string> = {
-  success: 'bg-success-soft border-success/30 text-success',
-  error: 'bg-error-soft border-error/30 text-error',
-  info: 'bg-info-soft border-info/30 text-info',
-  warning: 'bg-warning-soft border-warning/30 text-warning'
-};
-
-export const InlineStatus: React.FC<InlineStatusProps> = ({ tone = 'info', children, className }) => (
-  <div
-    role="status"
-    aria-live="polite"
-    className={cn('flex items-start gap-2 rounded-lg border px-3 py-2 text-meta', STATUS_TONES[tone], className)}
-  >
-    {children}
-  </div>
-);
-
-interface PanelProps {
-  children: React.ReactNode;
-  className?: string;
-  as?: 'div' | 'section' | 'article';
-}
-
-/** Contained surface. Use ONLY when a block needs its own border. */
-export const Panel: React.FC<PanelProps> = ({ children, className, as: Tag = 'div' }) => (
-  <Tag className={cn('rounded-xl border border-line bg-surface shadow-card', className)}>{children}</Tag>
-);

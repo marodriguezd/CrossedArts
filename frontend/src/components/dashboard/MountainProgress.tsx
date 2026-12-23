@@ -1,7 +1,7 @@
 import React from 'react';
 import { Mountain } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage.ts';
-import { Panel, cn } from '../ui/index.tsx';
+import { Card, cn } from '../ui/index.tsx';
 import {
   MOUNTAIN_TRAIL,
   clampPercent,
@@ -49,7 +49,7 @@ export const MountainProgress: React.FC<MountainProgressProps> = ({
   const reached = milestones.filter((milestone) => milestone.reached);
 
   return (
-    <Panel className={cn('p-5', className)}>
+    <Card className={cn('p-5', className)}>
       <div className="flex items-center gap-2">
         <Mountain size={16} className="text-accent" aria-hidden="true" />
         <h2 className="type-title text-ink">{title}</h2>
@@ -127,6 +127,6 @@ export const MountainProgress: React.FC<MountainProgressProps> = ({
           </li>
         ))}
       </ol>
-    </Panel>
+    </Card>
   );
 };
