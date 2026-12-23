@@ -53,6 +53,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '../components/ui/select.tsx';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs.tsx';
 import { useLanguage } from '../hooks/useLanguage.ts';
 
 /* The old INPUT_CLS metrics restored over shadcn Input/Select/Textarea (same
@@ -424,125 +425,114 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
         {/* Document reader / editor (right pane) */}
         <div className="min-h-[450px] rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6 lg:col-span-2 lg:p-8">
           {isCreating || isEditing ? (
-            <form onSubmit={handleSubmitForm} className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                <h3 className="type-section min-w-0 break-words text-ink">
-                  {isCreating ? t('notes.createTitle') : t('notes.editTitle', { title: selectedNote?.title ?? '' })}
-                </h3>
-                <div
-                  className="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-canvas p-1"
-                  role="tablist"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'write'}
-                    onClick={() => setActiveTab('write')}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-meta font-medium transition-colors',
-                      activeTab === 'write' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-                    )}
-                  >
-                    <PenTool size={12} aria-hidden="true" /> {t('notes.write')}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'preview'}
-                    onClick={() => setActiveTab('preview')}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-meta font-medium transition-colors',
-                      activeTab === 'preview' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'
-                    )}
-                  >
-                    <Eye size={12} aria-hidden="true" /> {t('notes.preview')}
-                  </button>
+            <form onSubmit={handleSubmitForm}>
+              <Tabs
+                value={activeTab}
+                onValueChange={(value) => setActiveTab(value as 'write' | 'preview')}
+                className="block space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                  <h3 className="type-section min-w-0 break-words text-ink">
+                    {isCreating ? t('notes.createTitle') : t('notes.editTitle', { title: selectedNote?.title ?? '' })}
+                  </h3>
+                  <TabsList className="shrink-0 gap-1 border border-line bg-canvas p-1">
+                    <TabsTrigger
+                      value="write"
+                      className="flex-none px-2.5 text-meta text-muted hover:text-ink data-[state=active]:bg-surface data-[state=active]:text-ink dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-surface"
+                    >
+                      <PenTool size={12} className="size-3" aria-hidden="true" /> {t('notes.write')}
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="preview"
+                      className="flex-none px-2.5 text-meta text-muted hover:text-ink data-[state=active]:bg-surface data-[state=active]:text-ink dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-surface"
+                    >
+                      <Eye size={12} className="size-3" aria-hidden="true" /> {t('notes.preview')}
+                    </TabsTrigger>
+                  </TabsList>
                 </div>
-              </div>
 
-              <div>
-                <Label className={LABEL_CLS} htmlFor="note-title">
-                  {t('notes.titleLabel')}
-                </Label>
-                <Input
-                  id="note-title"
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData((f) => ({ ...f, title: e.target.value }))}
-                  placeholder={t('notes.titlePh')}
-                  required
-                  className={FIELD_CLS}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <Label className={LABEL_CLS} htmlFor="note-tags">
-                    {t('notes.tagsLabel')}
+                  <Label className={LABEL_CLS} htmlFor="note-title">
+                    {t('notes.titleLabel')}
                   </Label>
                   <Input
-                    id="note-tags"
+                    id="note-title"
                     type="text"
-                    value={formData.tags}
-                    onChange={(e) => setFormData((f) => ({ ...f, tags: e.target.value }))}
-                    placeholder="react, hooks, architecture"
+                    value={formData.title}
+                    onChange={(e) => setFormData((f) => ({ ...f, title: e.target.value }))}
+                    placeholder={t('notes.titlePh')}
+                    required
                     className={FIELD_CLS}
                   />
                 </div>
-                <div>
-                  <Label className={LABEL_CLS} htmlFor="note-resource">
-                    {t('notes.resourceLabel')}
-                  </Label>
-                  <Select
-                    value={formData.resource_id || RESOURCE_NONE}
-                    onValueChange={(value) =>
-                      setFormData((f) => ({ ...f, resource_id: value === RESOURCE_NONE ? '' : value }))
-                    }
-                  >
-                    <SelectTrigger id="note-resource" className={SELECT_CLS}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value={RESOURCE_NONE}>{t('notes.noResource')}</SelectItem>
-                        {resources.map((r) => (
-                          <SelectItem key={r.id} value={r.id}>
-                            {r.title}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className={LABEL_CLS} htmlFor="note-lesson">
-                    {t('notes.lessonLabel')}
-                  </Label>
-                  <Select
-                    value={formData.lesson_id || LESSON_NONE}
-                    onValueChange={(value) =>
-                      setFormData((f) => ({ ...f, lesson_id: value === LESSON_NONE ? '' : value }))
-                    }
-                  >
-                    <SelectTrigger id="note-lesson" className={SELECT_CLS}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value={LESSON_NONE}>{t('notes.noLesson')}</SelectItem>
-                        {lessons.map((l) => (
-                          <SelectItem key={l.id} value={l.id}>
-                            {l.courseTitle} › {l.title}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
 
-              {activeTab === 'write' ? (
-                <div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <Label className={LABEL_CLS} htmlFor="note-tags">
+                      {t('notes.tagsLabel')}
+                    </Label>
+                    <Input
+                      id="note-tags"
+                      type="text"
+                      value={formData.tags}
+                      onChange={(e) => setFormData((f) => ({ ...f, tags: e.target.value }))}
+                      placeholder="react, hooks, architecture"
+                      className={FIELD_CLS}
+                    />
+                  </div>
+                  <div>
+                    <Label className={LABEL_CLS} htmlFor="note-resource">
+                      {t('notes.resourceLabel')}
+                    </Label>
+                    <Select
+                      value={formData.resource_id || RESOURCE_NONE}
+                      onValueChange={(value) =>
+                        setFormData((f) => ({ ...f, resource_id: value === RESOURCE_NONE ? '' : value }))
+                      }
+                    >
+                      <SelectTrigger id="note-resource" className={SELECT_CLS}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value={RESOURCE_NONE}>{t('notes.noResource')}</SelectItem>
+                          {resources.map((r) => (
+                            <SelectItem key={r.id} value={r.id}>
+                              {r.title}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className={LABEL_CLS} htmlFor="note-lesson">
+                      {t('notes.lessonLabel')}
+                    </Label>
+                    <Select
+                      value={formData.lesson_id || LESSON_NONE}
+                      onValueChange={(value) =>
+                        setFormData((f) => ({ ...f, lesson_id: value === LESSON_NONE ? '' : value }))
+                      }
+                    >
+                      <SelectTrigger id="note-lesson" className={SELECT_CLS}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value={LESSON_NONE}>{t('notes.noLesson')}</SelectItem>
+                          {lessons.map((l) => (
+                            <SelectItem key={l.id} value={l.id}>
+                              {l.courseTitle} › {l.title}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <TabsContent value="write">
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                     <Label className={LABEL_CLS} htmlFor="note-content">
                       {t('notes.contentLabel')}
@@ -575,25 +565,24 @@ export const NotesView: React.FC<NotesViewProps> = ({ notes, onRefresh, initialN
                       'field-sizing-fixed min-h-0 resize-y font-mono text-secondary md:text-secondary'
                     )}
                   />
-                </div>
-              ) : (
-                <div className="min-h-[280px] rounded-lg border border-line bg-canvas p-4">
+                </TabsContent>
+                <TabsContent value="preview" className="min-h-[280px] rounded-lg border border-line bg-canvas p-4">
                   {formData.content.trim() ? (
                     <MarkdownViewer content={formData.content} />
                   ) : (
                     <p className="type-meta italic text-muted">{t('notes.previewHint')}</p>
                   )}
-                </div>
-              )}
+                </TabsContent>
 
-              <div className="flex flex-col-reverse gap-2 border-t border-line pt-3 sm:flex-row sm:justify-end">
-                <Button variant="quiet" className="w-full sm:w-auto" onClick={handleCancelForm}>
-                  <X size={14} aria-hidden="true" /> {t('notes.cancel')}
-                </Button>
-                <Button variant="solid" type="submit" className="min-h-[44px] w-full sm:w-auto">
-                  <Save size={14} aria-hidden="true" /> {isCreating ? t('notes.saveNote') : t('notes.saveChanges')}
-                </Button>
-              </div>
+                <div className="flex flex-col-reverse gap-2 border-t border-line pt-3 sm:flex-row sm:justify-end">
+                  <Button variant="quiet" className="w-full sm:w-auto" onClick={handleCancelForm}>
+                    <X size={14} aria-hidden="true" /> {t('notes.cancel')}
+                  </Button>
+                  <Button variant="solid" type="submit" className="min-h-[44px] w-full sm:w-auto">
+                    <Save size={14} aria-hidden="true" /> {isCreating ? t('notes.saveNote') : t('notes.saveChanges')}
+                  </Button>
+                </div>
+              </Tabs>
             </form>
           ) : selectedNote ? (
             <article className="space-y-4">
