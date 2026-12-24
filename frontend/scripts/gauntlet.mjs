@@ -35,13 +35,27 @@
  * (en el orden canónico). Cada paso es además un script npm propio
  * (format:check, lint, typecheck, test, check:versions) salvo los de
  * Rust, que son los comandos cargo literales.
+ *
+ * Registro con marcas de tiempo: cada ejecución deja en
+ * frontend/gauntlet.log (gitignoreado por *.log) una línea por fase con
+ * su hora de inicio, su hora de fin, su duración y su código de salida,
+ * más la línea de veredicto. Es solo visibilidad: los pasos, su orden,
+ * su salida por consola y el veredicto no cambian. En CI el job sube
+ * ese fichero como artefacto siempre, también cuando el guantelete
+ * falla, para que ningún proceso largo sea una caja negra.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..');
+const LOG_FILE = join(FRONTEND, 'gauntlet.log');
+
+/** Escribe una línea con marca de tiempo ISO en el registro de la pasada. */
+function logLine(text) {
+  appendFileSync(LOG_FILE, `[${new Date().toISOString()}] ${text}\n`);
+}
 const SRC_TAURI = join(FRONTEND, 'src-tauri');
 const IS_WINDOWS = process.platform === 'win32';
 
@@ -59,6 +73,7 @@ function ensureDistScaffold(step) {
   const distDir = join(FRONTEND, 'dist');
   if (existsSync(distDir)) return;
   mkdirSync(distDir, { recursive: true });
+  logLine('andamiaje: frontend/dist creado vacío para el build script de Tauri');
   console.log(
     '· Andamiaje: frontend/dist no existía (clon limpio); creado el directorio vacío' +
       '\n  para que el build script de Tauri acepte el recurso declarado. El build real lo rellena.'
@@ -98,15 +113,23 @@ for (const id of wanted) {
 }
 const selected = wanted.length > 0 ? STEPS.filter((s) => wanted.includes(s.id)) : STEPS;
 
+writeFileSync(LOG_FILE, `[${new Date().toISOString()}] GUANTELETE inicio (${selected.map((s) => s.id).join(' → ')})\n`);
+const runStarted = Date.now();
+
 for (const step of selected) {
   ensureDistScaffold(step);
   console.log(`\n=== GUANTELETE [${step.id}] ${step.label} ===`);
+  logLine(`[${step.id}] inicio — ${step.label}`);
+  const stepStarted = Date.now();
   const result = spawnSync(step.cmd, step.args, {
     cwd: step.cwd,
     stdio: 'inherit',
     shell: IS_WINDOWS
   });
+  const stepSeconds = ((Date.now() - stepStarted) / 1000).toFixed(1);
   if (result.error) {
+    logLine(`[${step.id}] ERROR al ejecutar ${step.cmd} (${result.error.message}) tras ${stepSeconds}s`);
+    logLine(`GUANTELETE FALLA en [${step.id}]`);
     console.error(
       `\n✗ GUANTELETE FALLA en [${step.id}]: no se pudo ejecutar ${step.cmd} (${result.error.message}).` +
         (step.cmd === 'cargo'
@@ -116,9 +139,14 @@ for (const step of selected) {
     process.exit(1);
   }
   if (result.status !== 0) {
+    logLine(`[${step.id}] fin — exit ${result.status} tras ${stepSeconds}s`);
+    logLine(`GUANTELETE FALLA en [${step.id}]`);
     console.error(`\n✗ GUANTELETE FALLA en [${step.id}] ${step.label} (exit ${result.status}).`);
     process.exit(result.status ?? 1);
   }
+  logLine(`[${step.id}] fin — exit 0 en ${stepSeconds}s`);
 }
 
+const runSeconds = ((Date.now() - runStarted) / 1000).toFixed(1);
+logLine(`GUANTELETE SUPERADO en ${runSeconds}s`);
 console.log(`\n✓ GUANTELETE SUPERADO (${selected.map((s) => s.id).join(' → ')})`);
