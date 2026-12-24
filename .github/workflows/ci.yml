@@ -49,6 +49,18 @@ jobs:
       - name: Gauntlet
         run: npm run gauntlet
 
+      # El registro de fases con marcas de tiempo que deja el propio
+      # guantelete (frontend/gauntlet.log) se sube SIEMPRE, también
+      # cuando el paso anterior falla: que ningún proceso largo sea
+      # una caja negra. No cambia lo que se ejecuta.
+      - name: Upload gauntlet log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gauntlet-log-${{ github.run_id }}-${{ github.run_attempt }}
+          path: frontend/gauntlet.log
+          if-no-files-found: warn
+
       - name: Build
         run: npm run build
 
