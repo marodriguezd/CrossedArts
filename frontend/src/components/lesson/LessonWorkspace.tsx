@@ -13,7 +13,7 @@ import { localMediaService } from '../../services/localMediaService.ts';
 import {
   calculatePlaybackJump,
   resolveNextPlaybackSpeed
-} from '../../services/domainLogic.ts';
+} from '../../services/playback.ts';
 import { FlashcardGenerationModal } from '../study/FlashcardGenerationModal.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { Alert } from '../ui/index.tsx';

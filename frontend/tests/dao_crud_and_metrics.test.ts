@@ -5,11 +5,11 @@ import { dao, setDaoLanguage } from '../src/db/dao.ts';
 import { daoLang } from '../src/db/daoLanguage.ts';
 import { resolveLocalDay } from '../src/services/localDate.ts';
 import {
-  generateDailyActivitySeries,
   extractUniqueTagsWithCounts,
-  filterNotesByQueryAndTag,
-  getStoredPlaybackSeconds
+  filterNotesByQueryAndTag
 } from '../src/services/domainLogic.ts';
+import { getStoredPlaybackSeconds } from '../src/services/playback.ts';
+import { generateDailyActivitySeries } from '../src/services/analytics.ts';
 
 test('2.1 dao.getKPIs calculates metrics from relational tables accurately', async () => {
   await dbBridge.init();
@@ -234,7 +234,8 @@ test('2.9 dao.updateBookProgress validates input, clamps pages, and updates reso
 });
 
 test('2.10 domainLogic pure calculations for book progress and SM-2 work deterministically', async () => {
-  const { calculateBookProgress, adjustBookPage, calculateSM2 } = await import('../src/services/domainLogic.ts');
+  const { calculateBookProgress, adjustBookPage } = await import('../src/services/domainLogic.ts');
+  const { calculateSM2 } = await import('../src/services/sm2.ts');
 
   // Book progress pure calculations
   const invalid = calculateBookProgress(5, -1);

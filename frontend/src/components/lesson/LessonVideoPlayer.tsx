@@ -1,7 +1,7 @@
 import React from 'react';
 import { Video, Clock, RotateCcw, RotateCw, Gauge, PictureInPicture } from 'lucide-react';
 import type { Lesson } from '../../types/models.ts';
-import { formatPlaybackTime, SUPPORTED_PLAYBACK_SPEEDS } from '../../services/domainLogic.ts';
+import { formatPlaybackTime, SUPPORTED_PLAYBACK_SPEEDS } from '../../services/playback.ts';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import { Badge, cn } from '../ui/index.tsx';
 
