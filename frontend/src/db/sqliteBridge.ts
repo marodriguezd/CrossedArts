@@ -3,7 +3,7 @@ import type { LanguageCode } from '../i18n/languages.ts';
 import { resolveAppLanguage } from '../i18n/resolveAppLanguage.ts';
 import { DatabaseInitializationError, StaleWriteError, setPlatformAdapterLanguage } from '../platform/platformAdapter.ts';
 import type { DbInitFailure, DbInitFailureCode, InitState, StorageState, StorageStatusReport } from '../platform/platformAdapter.ts';
-import { classifyInitError, initFailureMessages } from '../platform/adapterShared.ts';
+import { classifyInitError, errorMessage, initFailureMessages } from '../platform/adapterShared.ts';
 import initSqlJs from 'sql.js';
 import type { Database, SqlJsConfig, SqlJsStatic } from 'sql.js';
 import { SCHEMA_SQL, KNOWLEDGE_CONNECTION_UNIQUE_INDEX_SQL } from './schema.ts';
@@ -405,7 +405,7 @@ class SQLiteBridge {
       if (reloaded) {
         try { reloaded.close(); } catch { /* ya cerrada */ }
       }
-      this.setStorageState('stale-other-tab', err instanceof Error ? err.message : String(err));
+      this.setStorageState('stale-other-tab', errorMessage(err));
       throw err;
     }
 
@@ -639,7 +639,7 @@ class SQLiteBridge {
       if (err instanceof StaleWriteError) {
         this.markStaleAfterFailedReplace(err);
       } else {
-        this.setStorageState('persistence-error', err instanceof Error ? err.message : 'Error guardando en almacenamiento persistente');
+        this.setStorageState('persistence-error', errorMessage(err, 'Error guardando en almacenamiento persistente'));
       }
       throw err;
     }

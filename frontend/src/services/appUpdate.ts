@@ -17,6 +17,7 @@ import type {
   TauriUpdaterBridge,
   UpdateDownloadProgress
 } from '../platform/tauriUpdater.ts';
+import { errorMessage } from '../platform/adapterShared.ts';
 
 export type AppUpdateStatus =
   | 'unsupported'
@@ -62,10 +63,6 @@ const INITIAL: AppUpdateState = {
   progress: null,
   error: null
 };
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
 
 /** ¿Merece la pena emitir este progreso? Con tamaño conocido, solo al cambiar el
  * punto porcentual entero; sin tamaño, cada 256 KB. Evita un render por chunk. */
@@ -135,9 +132,9 @@ export function createAppUpdater(bridge: TauriUpdaterBridge | undefined): AppUpd
       pending = null;
       if (options?.silent) {
         // Arranque: el fallo no es noticia; la sección de Ajustes puede reintentar.
-        setState({ status: 'idle', availableVersion: null, progress: null, error: errorText(err) });
+        setState({ status: 'idle', availableVersion: null, progress: null, error: errorMessage(err) });
       } else {
-        setState({ status: 'error', availableVersion: null, progress: null, error: errorText(err) });
+        setState({ status: 'error', availableVersion: null, progress: null, error: errorMessage(err) });
       }
     } finally {
       checking = false;
@@ -165,7 +162,7 @@ export function createAppUpdater(bridge: TauriUpdaterBridge | undefined): AppUpd
     } catch (err) {
       if (disposed) return;
       // `pending` se conserva a propósito: instalar de nuevo es el reintento.
-      setState({ status: 'error', progress: null, error: errorText(err) });
+      setState({ status: 'error', progress: null, error: errorMessage(err) });
     } finally {
       installing = false;
     }
@@ -181,7 +178,7 @@ export function createAppUpdater(bridge: TauriUpdaterBridge | undefined): AppUpd
       if (disposed) return;
       // La actualización YA está instalada: se queda en installed con el error
       // visible y el botón de reinicio disponible para reintentar.
-      setState({ error: errorText(err) });
+      setState({ error: errorMessage(err) });
     }
   };
 
