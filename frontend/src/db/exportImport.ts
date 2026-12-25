@@ -15,6 +15,7 @@ import {
   type MergePlan
 } from '../services/mergeImport.ts';
 import { SESSION_ENDED_AT_BACKFILL_SQL } from './dao/sessionQueries.ts';
+import { DATABASE_TABLES } from './schema.ts';
 
 export type { MergeExecutionResult, MergeMode, MergePlan };
 
@@ -32,22 +33,7 @@ export const JSON_BACKUP_MAX_BYTES = 50 * 1024 * 1024;
 const LARGE_PAYLOAD_CHARS = 20 * 1024 * 1024;
 
 export function getDatabaseTables(): string[] {
-  return [
-    'learning_resource', 
-    'course', 
-    'book', 
-    'module', 
-    'lesson', 
-    'learning_session', 
-    'note', 
-    'flashcard', 
-    'concept', 
-    'knowledge_connection',
-    'practice_work',
-    'learning_goal',
-    'media_asset',
-    'demo_manifest'
-  ];
+  return [...DATABASE_TABLES];
 }
 
 // Columnas reales desde PRAGMA table_info, no una lista hardcodeada: la validación no
