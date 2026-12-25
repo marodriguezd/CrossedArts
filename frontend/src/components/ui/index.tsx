@@ -6,27 +6,14 @@ import { useLanguage } from '../../hooks/useLanguage.ts';
 /** `cn` and `Kbd` live in primitives.ts because a .tsx cannot be imported from the test
  * runner; re-exported here so existing consumers keep working. */
 export { cn, Kbd, resolveProgress, SectionHeading } from './primitives.ts';
-export type { KbdProps, ResolvedProgress, SectionHeadingProps } from './primitives.ts';
 export { INPUT_CLS } from './InputField.tsx';
 export { EntityIcon, ENTITY_ICONS } from './EntityIcon.tsx';
-export type { EntityIconProps } from './EntityIcon.tsx';
-export { Button, buttonVariants } from './button.tsx';
-export type { ButtonProps } from './button.tsx';
-export { Badge, badgeVariants } from './badge.tsx';
-export type { BadgeProps } from './badge.tsx';
+export { Button } from './button.tsx';
+export { Badge } from './badge.tsx';
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './card.tsx';
-export { Alert, AlertTitle, AlertDescription, alertVariants } from './alert.tsx';
-export type { AlertProps, AlertTone } from './alert.tsx';
-export {
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  EmptyDescription,
-  EmptyContent,
-  emptyMediaVariants
-} from './empty.tsx';
-export type { EmptyMediaProps } from './empty.tsx';
+export { Alert, AlertTitle, AlertDescription } from './alert.tsx';
+export type { AlertTone } from './alert.tsx';
+export { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription, EmptyContent } from './empty.tsx';
 
 interface ChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
