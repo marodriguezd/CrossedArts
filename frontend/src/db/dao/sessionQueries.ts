@@ -10,11 +10,6 @@
 export const SESSION_STUDY_PREDICATE = `status = 'completed' AND ended_at IS NOT NULL`;
 export const SESSION_STUDY_PREDICATE_ALIASED = `s.status = 'completed' AND s.ended_at IS NOT NULL`;
 
-export function studySessionPredicate(alias = ''): string {
-  const prefix = alias ? `${alias}.` : '';
-  return `${prefix}status = 'completed' AND ${prefix}ended_at IS NOT NULL`;
-}
-
 // F2: el backfill de la nota F1. Idempotente: las filas que ya tienen ended_at no coinciden con el WHERE.
 export const SESSION_ENDED_AT_BACKFILL_SQL = `UPDATE learning_session
   SET ended_at = datetime(started_at, '+' || COALESCE(duration_minutes, 0) || ' minutes')

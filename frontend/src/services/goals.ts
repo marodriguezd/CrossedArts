@@ -10,14 +10,6 @@ import type { Book, Course, LearningGoal, GoalKind, PracticeWork } from '../type
 import { translateKey } from '../i18n/dictionaries.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 
-export const GOAL_KIND_LABELS: Record<GoalKind, string> = {
-  course: translateKey('es', 'goals.kind.course'),
-  book: translateKey('es', 'goals.kind.book'),
-  practice: translateKey('es', 'goals.kind.practice'),
-  study_time: translateKey('es', 'goals.kind.study_time'),
-  custom: translateKey('es', 'goals.kind.custom')
-};
-
 export const GOAL_KINDS: GoalKind[] = ['course', 'book', 'practice', 'study_time', 'custom'];
 
 export function goalKindLabel(kind: GoalKind, lang: LanguageCode = 'es'): string {

@@ -90,7 +90,3 @@ export function resolveStoredLanguage(
   }
   return isSupportedCode(trimmed) ? trimmed : 'en';
 }
-
-export function nativeNameOf(code: LanguageCode): string {
-  return SUPPORTED_LANGUAGES.find((l) => l.code === code)?.nativeName ?? code;
-}
