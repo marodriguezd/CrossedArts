@@ -33,15 +33,10 @@ pub struct SqlResultSetJson {
 #[derive(Debug, Clone, Serialize)]
 pub struct DbExecResult {
     pub results: Vec<SqlResultSetJson>,
-    #[serde(rename = "rowsModified")]
-    pub rows_modified: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct DbRunResult {
-    #[serde(rename = "rowsModified")]
-    pub rows_modified: u64,
-}
+pub struct DbRunResult {}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DbInitResult {
@@ -271,23 +266,13 @@ pub fn db_exec(
             }
             values.push(record);
         }
-        // A PRAGMA/SELECT never counts as a modification for the adapter.
-        let rows_modified = if matches!(keyword.as_str(), "SELECT" | "WITH" | "PRAGMA") {
-            0
-        } else {
-            conn.changes()
-        };
         Ok(DbExecResult {
             results: vec![SqlResultSetJson { columns, values }],
-            rows_modified,
         })
     } else {
         conn.execute_batch(&sql)
             .map_err(|e| format!("SQL error: {e}"))?;
-        Ok(DbExecResult {
-            results: vec![],
-            rows_modified: conn.changes(),
-        })
+        Ok(DbExecResult { results: vec![] })
     }
 }
 
@@ -308,9 +293,7 @@ pub fn db_run(
     let mut stmt = conn.prepare(&sql).map_err(|e| format!("SQL error: {e}"))?;
     stmt.execute(rusqlite::params_from_iter(sql_params.iter()))
         .map_err(|e| format!("SQL error: {e}"))?;
-    Ok(DbRunResult {
-        rows_modified: conn.changes(),
-    })
+    Ok(DbRunResult {})
 }
 
 /// Export the database file as base64 (after a WAL checkpoint so the
