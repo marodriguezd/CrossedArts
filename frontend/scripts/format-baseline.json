@@ -1,6 +1,5 @@
 [
   "scripts/embedding-qa.mjs",
-  "scripts/qa-webgpu-ai.mjs",
   "scripts/visual-qa.mjs",
   "src/ai/aiService.ts",
   "src/ai/knowledge/adapters.ts",
