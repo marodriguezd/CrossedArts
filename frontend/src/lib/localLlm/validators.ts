@@ -1,3 +1,5 @@
+import { foldForSearch } from '../../services/domainLogic.ts';
+
 export interface StructuredValidationResult<T> {
   valid: boolean;
   data?: T;
@@ -114,12 +116,8 @@ export const NO_CONTEXT_REFUSAL_MESSAGE =
 export const WEAK_GROUNDING_NOTICE =
   'Aviso: solo encontré coincidencias de título o metadatos, no contenido literal. Confirmá con tu material antes de citar esta respuesta.';
 
-function normalizeText(text: string): string {
-  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-}
-
 function hasUncertaintySignal(text: string): boolean {
-  const normalized = normalizeText(text);
+  const normalized = foldForSearch(text);
   return UNCERTAINTY_SIGNALS.some(signal => normalized.includes(signal));
 }
 
