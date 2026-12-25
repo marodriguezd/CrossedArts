@@ -1,10 +1,7 @@
 import React from 'react';
 import { Plus, Save, Clock, ArrowRight, Brain, Sparkles, Lightbulb } from 'lucide-react';
 import type { LessonWorkspace as LessonWorkspaceModel, StudySessionMode } from '../../types/models.ts';
-import {
-  GRAPH_NODE_LABELS,
-  GRAPH_RELATION_LABELS
-} from '../../services/domainLogic.ts';
+import { GRAPH_NODE_LABELS, GRAPH_RELATION_LABELS } from '../../services/domainLogic.ts';
 import { formatPlaybackTime, extractTimestampParts } from '../../services/playback.ts';
 import { Button, EntityIcon, cn } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
