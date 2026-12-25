@@ -179,16 +179,3 @@ def validate_migration_state(engine: Engine, ini_path: Optional[Path] = None) ->
         ),
     )
 
-
-def is_migration_validation_skipped() -> bool:
-    """Was validation explicitly disabled via environment?"""
-    import os
-
-    return os.getenv("SKIP_MIGRATION_VALIDATION", "0").lower() in ("1", "true", "yes")
-
-
-def is_auto_create_enabled() -> bool:
-    """Is automatic table creation enabled (dev mode)?"""
-    import os
-
-    return os.getenv("AUTO_CREATE_TABLES", "0").lower() in ("1", "true", "yes")

@@ -24,16 +24,6 @@ class LearningPathNotFoundError(WorkflowError):
     http_status = 404
 
 
-class LearningPathItemNotFoundError(WorkflowError):
-    code = "LEARNING_PATH_ITEM_NOT_FOUND"
-    http_status = 404
-
-
-class StudyPlanNotFoundError(WorkflowError):
-    code = "STUDY_PLAN_NOT_FOUND"
-    http_status = 404
-
-
 class GoalNotFoundError(WorkflowError):
     code = "GOAL_NOT_FOUND"
     http_status = 404
@@ -41,11 +31,6 @@ class GoalNotFoundError(WorkflowError):
 
 class HabitNotFoundError(WorkflowError):
     code = "HABIT_NOT_FOUND"
-    http_status = 404
-
-
-class ReviewItemNotFoundError(WorkflowError):
-    code = "REVIEW_ITEM_NOT_FOUND"
     http_status = 404
 
 

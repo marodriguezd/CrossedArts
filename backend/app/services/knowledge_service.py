@@ -32,10 +32,6 @@ class KnowledgeService:
         return concept
 
     @staticmethod
-    def get_concept(db: Session, concept_id: uuid.UUID) -> Optional[Concept]:
-        return db.get(Concept, concept_id)
-
-    @staticmethod
     def list_concepts(db: Session) -> List[Concept]:
         return list(db.scalars(select(Concept).order_by(Concept.name)).all())
 
