@@ -9,13 +9,18 @@ import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import type { MergeImportMode, MergePreview } from '../../services/mergeImport.ts';
 
-export interface DatabaseSectionProps {
+/** Informe de almacenamiento y persistencia (tarjeta superior de la sección). */
+export interface DatabaseStorageProps {
   storageReport: StorageReport;
   lastPersistedFormatted: string;
   storageEstimate: { usage?: number; quota?: number } | null;
   persistRequesting: boolean;
   onRequestPersistence: () => Promise<void>;
   persistFeedback: { type: 'success' | 'error'; text: string } | null;
+}
+
+/** Exportar e importar respaldos, paquetes de curso y sus avisos. */
+export interface DatabaseBackupProps {
   onExportSqlite: () => void;
   onExportJson: () => Promise<void>;
   onImportBackup: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -23,16 +28,13 @@ export interface DatabaseSectionProps {
   packageFeedback: { type: 'success' | 'error'; text: string } | null;
   lastExported: string | null;
   dbFeedback: { type: 'success' | 'error' | 'warning'; text: string } | null;
-  onOpenResetConfirm: () => void;
-  /** false en un cliente hub emparejado: vaciar la base es solo del anfitrión. */
-  canResetDatabase?: boolean;
-  isResetConfirmOpen: boolean;
-  onCloseResetConfirm: () => void;
-  onExecuteResetClean: () => Promise<void>;
-  onOpenDemoSelector?: () => void;
   pendingImport: File | null;
   onClosePendingImport: () => void;
   onExecuteImport: () => Promise<void>;
+}
+
+/** Vista previa de fusión de un respaldo JSON y sus opciones. */
+export interface DatabaseMergeProps {
   includeEmbeddings: boolean;
   onIncludeEmbeddingsChange: (value: boolean) => void;
   mergePreview: MergePreview | null;
@@ -42,6 +44,26 @@ export interface DatabaseSectionProps {
   onExecuteMerge: () => void;
 }
 
+/** Fila de demo y reinicio limpio, con su diálogo de confirmación. */
+export interface DatabaseResetProps {
+  onOpenResetConfirm: () => void;
+  /** false en un cliente hub emparejado: vaciar la base es solo del anfitrión. */
+  canResetDatabase?: boolean;
+  isResetConfirmOpen: boolean;
+  onCloseResetConfirm: () => void;
+  onExecuteResetClean: () => Promise<void>;
+  onOpenDemoSelector?: () => void;
+}
+
+/** Las props llegan agrupadas por dominio (decisión D6 de la escoba): SettingsView
+ * construye cada grupo una vez y la sección los abre a los nombres de siempre. */
+export interface DatabaseSectionProps {
+  storage: DatabaseStorageProps;
+  backup: DatabaseBackupProps;
+  merge: DatabaseMergeProps;
+  reset: DatabaseResetProps;
+}
+
 function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -49,37 +71,44 @@ function formatBytes(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
-  storageReport,
-  lastPersistedFormatted,
-  storageEstimate,
-  persistRequesting,
-  onRequestPersistence,
-  persistFeedback,
-  onExportSqlite,
-  onExportJson,
-  onImportBackup,
-  onImportPackage,
-  packageFeedback,
-  lastExported,
-  dbFeedback,
-  onOpenResetConfirm,
-  canResetDatabase = true,
-  isResetConfirmOpen,
-  onCloseResetConfirm,
-  onExecuteResetClean,
-  onOpenDemoSelector,
-  pendingImport,
-  onClosePendingImport,
-  onExecuteImport,
-  includeEmbeddings,
-  onIncludeEmbeddingsChange,
-  mergePreview,
-  onMergeModeChange,
-  onMergeCopyConflictsChange,
-  onCloseMergePreview,
-  onExecuteMerge
-}) => {
+export const DatabaseSection: React.FC<DatabaseSectionProps> = ({ storage, backup, merge, reset }) => {
+  const {
+    storageReport,
+    lastPersistedFormatted,
+    storageEstimate,
+    persistRequesting,
+    onRequestPersistence,
+    persistFeedback
+  } = storage;
+  const {
+    onExportSqlite,
+    onExportJson,
+    onImportBackup,
+    onImportPackage,
+    packageFeedback,
+    lastExported,
+    dbFeedback,
+    pendingImport,
+    onClosePendingImport,
+    onExecuteImport
+  } = backup;
+  const {
+    includeEmbeddings,
+    onIncludeEmbeddingsChange,
+    mergePreview,
+    onMergeModeChange,
+    onMergeCopyConflictsChange,
+    onCloseMergePreview,
+    onExecuteMerge
+  } = merge;
+  const {
+    onOpenResetConfirm,
+    canResetDatabase = true,
+    isResetConfirmOpen,
+    onCloseResetConfirm,
+    onExecuteResetClean,
+    onOpenDemoSelector
+  } = reset;
   const { t } = useLanguage();
 
   return (

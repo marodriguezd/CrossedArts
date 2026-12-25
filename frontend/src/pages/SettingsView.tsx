@@ -57,6 +57,12 @@ import {
   LLMConfigSection,
   SemanticIndexSection
 } from '../components/settings/index.ts';
+import type {
+  DatabaseBackupProps,
+  DatabaseMergeProps,
+  DatabaseResetProps,
+  DatabaseStorageProps
+} from '../components/settings/DatabaseSection.tsx';
 
 interface SettingsViewProps {
   onDataReset: () => void;
@@ -602,6 +608,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
     ? formatLocalClockTime(storageReport.lastPersistedTimestamp)
     : t('settings.db.persistedAtStart');
 
+  // DatabaseSection recibe sus props agrupadas por dominio (decisión D6 de la escoba):
+  // cada grupo se construye aquí una sola vez, con los mismos valores y handlers de siempre.
+  const databaseStorageProps: DatabaseStorageProps = {
+    storageReport,
+    lastPersistedFormatted,
+    storageEstimate,
+    persistRequesting,
+    onRequestPersistence: handleRequestPersistence,
+    persistFeedback
+  };
+  const databaseBackupProps: DatabaseBackupProps = {
+    onExportSqlite: handleExport,
+    onExportJson: async () => {
+      await exportJsonBackup({ includeEmbeddings });
+    },
+    onImportBackup: handleFileUpload,
+    onImportPackage: handlePackageUpload,
+    packageFeedback,
+    lastExported,
+    dbFeedback,
+    pendingImport,
+    onClosePendingImport: () => setPendingImport(null),
+    onExecuteImport: executeImport
+  };
+  const databaseMergeProps: DatabaseMergeProps = {
+    includeEmbeddings,
+    onIncludeEmbeddingsChange: setIncludeEmbeddings,
+    mergePreview,
+    onMergeModeChange: setMergeMode,
+    onMergeCopyConflictsChange: setMergeCopyConflicts,
+    onCloseMergePreview: () => setPendingMergeFile(null),
+    onExecuteMerge: () => {
+      void executeMerge();
+    }
+  };
+  const databaseResetProps: DatabaseResetProps = {
+    onOpenResetConfirm: () => setIsResetConfirmOpen(true),
+    canResetDatabase: platformAdapter.supportsDatabaseReset(),
+    isResetConfirmOpen,
+    onCloseResetConfirm: () => setIsResetConfirmOpen(false),
+    onExecuteResetClean: executeResetClean,
+    onOpenDemoSelector
+  };
+
   return (
     <div className="mx-auto max-w-4xl animate-fade-in space-y-8 sm:space-y-10">
       <header className="border-b border-line pb-5">
@@ -610,39 +660,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       </header>
 
       <DatabaseSection
-        storageReport={storageReport}
-        lastPersistedFormatted={lastPersistedFormatted}
-        storageEstimate={storageEstimate}
-        persistRequesting={persistRequesting}
-        onRequestPersistence={handleRequestPersistence}
-        persistFeedback={persistFeedback}
-        onExportSqlite={handleExport}
-        onExportJson={async () => {
-          await exportJsonBackup({ includeEmbeddings });
-        }}
-        onImportBackup={handleFileUpload}
-        onImportPackage={handlePackageUpload}
-        packageFeedback={packageFeedback}
-        lastExported={lastExported}
-        dbFeedback={dbFeedback}
-        onOpenResetConfirm={() => setIsResetConfirmOpen(true)}
-        canResetDatabase={platformAdapter.supportsDatabaseReset()}
-        isResetConfirmOpen={isResetConfirmOpen}
-        onCloseResetConfirm={() => setIsResetConfirmOpen(false)}
-        onExecuteResetClean={executeResetClean}
-        onOpenDemoSelector={onOpenDemoSelector}
-        pendingImport={pendingImport}
-        onClosePendingImport={() => setPendingImport(null)}
-        onExecuteImport={executeImport}
-        includeEmbeddings={includeEmbeddings}
-        onIncludeEmbeddingsChange={setIncludeEmbeddings}
-        mergePreview={mergePreview}
-        onMergeModeChange={setMergeMode}
-        onMergeCopyConflictsChange={setMergeCopyConflicts}
-        onCloseMergePreview={() => setPendingMergeFile(null)}
-        onExecuteMerge={() => {
-          void executeMerge();
-        }}
+        storage={databaseStorageProps}
+        backup={databaseBackupProps}
+        merge={databaseMergeProps}
+        reset={databaseResetProps}
       />
 
       <HubSection onDataReset={onDataReset} />
