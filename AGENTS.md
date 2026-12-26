@@ -82,7 +82,7 @@ caveat as the Storybook record above).
 | 1 | format | Prettier + ratchet (`scripts/check-format.mjs`; baseline `scripts/format-baseline.json`) | New files are born formatted; the legacy debt list only shrinks |
 | 2 | lint | oxlint `--deny-warnings` (`.oxlintrc.json`) | Correctness rules for TS/TSX, incl. `react-hooks/rules-of-hooks` |
 | 3 | typecheck | `tsc --noEmit` (tsconfig `strict: true`) | Type safety |
-| 4 | test | `node --test tests/*.test.ts` — 1195 tests (1195 pass) | Every contract in the map below |
+| 4 | test | `node --test tests/*.test.ts` — 1196 tests (1196 pass) | Every contract in the map below |
 | 5 | versions | `scripts/check-versions.mjs` | One version and one identity in all their homes |
 | 6 | rustfmt | `cargo fmt --check` (`frontend/src-tauri/`) | Rust formatting |
 | 7 | clippy | `cargo clippy -- -D warnings` | Rust lints |
