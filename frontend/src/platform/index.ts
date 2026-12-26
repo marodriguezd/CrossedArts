@@ -10,12 +10,7 @@ import { tauriUpdater, type TauriUpdaterBridge } from './tauriUpdater.ts';
 export { WebAdapter, webAdapter } from './webAdapter.ts';
 export { TauriAdapter, tauriAdapter } from './tauriAdapter.ts';
 export { HubAdapter, hubAdapter, pairHub, HUB_TOKEN_STORAGE_KEY } from './hubAdapter.ts';
-export {
-  CapacitorAdapter,
-  capacitorAdapter,
-  CAPACITOR_MEDIA_FOLDER,
-  type CapacitorMode
-} from './capacitorAdapter.ts';
+export { CapacitorAdapter, capacitorAdapter, CAPACITOR_MEDIA_FOLDER } from './capacitorAdapter.ts';
 export {
   tauriUpdater,
   type AvailableUpdate,
