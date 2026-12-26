@@ -27,7 +27,6 @@ RESOURCE_FILE_DEPTH = 3
 # metadata exists, never as the sole signal: primary detection is direct content
 # (videos / pdf / epub) or explicit metadata.
 COURSE_FOLDER_HINTS = {"courses", "cursos"}
-BOOK_FOLDER_HINTS = {"books", "libros"}
 
 
 def iter_files_bounded(

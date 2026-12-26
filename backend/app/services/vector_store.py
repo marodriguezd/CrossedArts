@@ -6,7 +6,7 @@ import json
 import math
 from dataclasses import dataclass
 from operator import mul
-from typing import Iterable, Optional, Protocol, Sequence
+from typing import Iterable, Optional, Sequence
 from sqlalchemy.orm import Session
 
 from backend.app.core.logging import get_logger
@@ -28,23 +28,6 @@ class SimilarityHit:
     entity_type: str
     score: float
     model: str
-
-
-class VectorStore(Protocol):
-    """Extension point for similarity searches."""
-
-    def search(
-        self,
-        query_vector: Sequence[float],
-        *,
-        model: str,
-        limit: int = 20,
-        threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
-        entity_ids: Optional[Iterable] = None,
-        entity_types: Optional[Iterable[str]] = None,
-        exclude_entity_ids: Optional[Iterable] = None,
-    ) -> list[SimilarityHit]:
-        ...
 
 
 def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
