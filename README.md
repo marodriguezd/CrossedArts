@@ -236,4 +236,6 @@ Third-party dependencies retain their respective licenses:
 
 ## License
 
-CrossedArts is free software, distributed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for the full text.
+Copyright (C) 2026 Miguel Ángel Rodríguez Dalí (@marodriguezd)
+
+CrossedArts is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 of the License. See [LICENSE](LICENSE) for the full text.
