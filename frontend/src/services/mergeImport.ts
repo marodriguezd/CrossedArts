@@ -726,14 +726,6 @@ export function planMergeBackup(
   };
 }
 
-export function describeMergePlan(plan: MergePlan, lang: LanguageCode = 'es'): string {
-  return translateKey(lang, 'merge.summary', {
-    created: plan.totalNew,
-    skipped: plan.totalIdentical,
-    conflicts: plan.totalConflicts
-  });
-}
-
 export interface MergeExecutionResult {
   created: number;
   updated: number;

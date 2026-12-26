@@ -36,10 +36,6 @@ export const ARTIFACT_KIND_LABELS: Record<ArtifactKind, string> = {
   practice: translateKey('es', 'gallery.kind.practice')
 };
 
-export function artifactKindLabel(kind: ArtifactKind, lang: LanguageCode = 'es'): string {
-  return translateKey(lang, `gallery.kind.${kind}`);
-}
-
 export const ARTIFACT_ID_PREFIX: Record<ArtifactKind, string> = {
   course: 'course:',
   book: 'book:',
