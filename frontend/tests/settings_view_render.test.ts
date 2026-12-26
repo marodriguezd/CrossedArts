@@ -95,8 +95,10 @@ test('12.9.13 SettingsView monta base de datos, apariencia, voz, IA e índice se
     /\{t\('settings\.saveButton'\)\}/.test(settingsSource),
     'el botón de guardar debe usar la clave settings.saveButton'
   );
+  // Escoba D6: las props de DatabaseSection viajan agrupadas; la vista previa
+  // entra en el grupo merge (databaseMergeProps) y el grupo llega a la sección.
   assert.ok(
-    /mergePreview=\{mergePreview\}/.test(settingsSource),
+    /mergePreview,/.test(settingsSource) && /merge=\{databaseMergeProps\}/.test(settingsSource),
     'la vista previa de fusión debe llegar a DatabaseSection'
   );
 });
