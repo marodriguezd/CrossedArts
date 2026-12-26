@@ -100,7 +100,9 @@ test('29.5 the schema declares the practice_work table and its indexes', () => {
 
 test('29.6 practice_work participates in JSON backup and validation', () => {
   assert.ok(getDatabaseTables().includes('practice_work'), 'El respaldo debe incluir el trabajo práctico');
-  const source = readSource('../src/db/exportImport.ts');
+  // La lista vive en la fuente única DATABASE_TABLES (db/schema.ts), de la que
+  // getDatabaseTables() deriva; antes el literal se pineaba en exportImport.ts.
+  const source = readSource('../src/db/schema.ts');
   assert.ok(source.includes("'practice_work'"));
 });
 

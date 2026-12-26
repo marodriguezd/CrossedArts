@@ -74,6 +74,27 @@ CREATE INDEX IF NOT EXISTS idx_learning_session_resource ON learning_session(res
 CREATE INDEX IF NOT EXISTS idx_learning_session_lesson ON learning_session(lesson_id);
 CREATE INDEX IF NOT EXISTS idx_practice_work_concept ON practice_work(concept_id);`;
 
+/** Fuente única de la lista de tablas de la base: `getDatabaseTables()`
+ * (db/exportImport.ts, el respaldo) y `DEMO_DATA_TABLES` (db/demoManifest.ts)
+ * derivan de aquí. El orden es el de captura/respaldo; el manifiesto demo va
+ * el último porque es la única tabla que no es dato de usuario. */
+export const DATABASE_TABLES: readonly string[] = [
+  'learning_resource',
+  'course',
+  'book',
+  'module',
+  'lesson',
+  'learning_session',
+  'note',
+  'flashcard',
+  'concept',
+  'knowledge_connection',
+  'practice_work',
+  'learning_goal',
+  'media_asset',
+  'demo_manifest'
+];
+
 // SCHEMA_SQL corre en CADA apertura y solo usa IF NOT EXISTS: crea tablas e índices sin
 // tocar filas. Las columnas nuevas en tablas existentes NO van aquí: son las migraciones
 // explícitas de sqliteBridge.ts.

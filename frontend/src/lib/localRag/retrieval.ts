@@ -4,6 +4,7 @@ import { embeddingCache, EMBEDDING_PIPELINE_VERSION } from '../localEmbeddings/c
 import { DEFAULT_EMBEDDING_MODEL_ID } from '../localEmbeddings/registry.ts';
 import { buildCurrentChunkHashes } from '../localEmbeddings/corpus.ts';
 import { localAiRuntime } from '../../services/localAiRuntime.ts';
+import { foldForSearch } from '../../services/domainLogic.ts';
 import { isWithinScope, resolveScopeIds } from './scope.ts';
 import { diversifyResults, DEFAULT_MAX_CHUNKS_PER_SOURCE } from './diversification.ts';
 import { fuseRankedCandidates, type RankedSemanticMatch } from './fusion.ts';
@@ -65,10 +66,6 @@ export function tokenizeQuery(text: string): string[] {
   return contentTokens.length > 0 ? contentTokens : tokens;
 }
 
-function normalizeForMatch(text: string): string {
-  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-}
-
 /**
  * Whole-word regexes compiled ONCE per token: building them inside the token x document loop compiled tens of thousands of identical `RegExp` objects per query.
  */
@@ -99,7 +96,7 @@ export function computeLexicalIdf(
   const weights = new Map<string, number>();
   if (!queryTokens.length || documents.length === 0) return weights;
 
-  const normalizedDocs = documents.map(doc => normalizeForMatch(doc.text || ''));
+  const normalizedDocs = documents.map(doc => foldForSearch(doc.text || ''));
   const total = normalizedDocs.length;
 
   for (const token of queryTokens) {
@@ -121,7 +118,7 @@ export function scoreLexicalRelevance(
   weights?: ReadonlyMap<string, number>
 ): number {
   if (!queryTokens.length || !targetText) return 0;
-  const targetNormalized = normalizeForMatch(targetText);
+  const targetNormalized = foldForSearch(targetText);
 
   let score = 0;
   for (const token of queryTokens) {

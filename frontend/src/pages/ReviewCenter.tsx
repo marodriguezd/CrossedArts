@@ -36,11 +36,11 @@ import type { GeneratedQuestion, StudyDifficulty } from '../lib/studyGeneration/
 import { initialStudySessionState, studySessionReducer } from '../services/studySession.ts';
 import {
   buildMixedStudyPlan,
-  formatNextReviewInterval,
   summarizeStudySession,
   resolveShortcutOptionIndex,
   filterFlashcardsByOrigin
 } from '../services/domainLogic.ts';
+import { formatNextReviewInterval } from '../services/sm2.ts';
 import { Button, Alert, Kbd, Chip, cn } from '../components/ui/index.tsx';
 import { SessionProgress } from '../components/review/SessionProgress.ts';
 

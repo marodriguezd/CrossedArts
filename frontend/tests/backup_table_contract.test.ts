@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 
 import { SCHEMA_SQL } from '../src/db/schema.ts';
 import { getDatabaseTables } from '../src/db/exportImport.ts';
+import { DEMO_DATA_TABLES } from '../src/db/demoManifest.ts';
 
 function createTableBlock(table: string): string | null {
   const marker = `CREATE TABLE IF NOT EXISTS ${table} (`;
@@ -34,6 +35,15 @@ test('backup contract: every registered table exists in SCHEMA_SQL with a text i
       `${table}: la primera columna debe ser «id TEXT PRIMARY KEY», encontrado: ${firstColumn.slice(0, 60)}`
     );
   }
+});
+
+test('backup contract: DEMO_DATA_TABLES is getDatabaseTables() minus the manifest itself', () => {
+  // Una sola fuente (DATABASE_TABLES en db/schema.ts): la lista demo y la del
+  // respaldo no pueden divergir; antes eran dos literales mantenidos a mano.
+  assert.deepEqual(
+    [...DEMO_DATA_TABLES],
+    getDatabaseTables().filter((table) => table !== 'demo_manifest')
+  );
 });
 
 test('backup contract: SCHEMA_SQL creates no table missing from getDatabaseTables()', () => {

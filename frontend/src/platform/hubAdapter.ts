@@ -25,7 +25,7 @@ import {
   type StorageStatusReport
 } from './platformAdapter.ts';
 import { MirrorAdapterBase } from './mirrorAdapterBase.ts';
-import { classifyInitError, initFailureMessages, isSafeRelativePath } from './adapterShared.ts';
+import { classifyInitError, errorMessage, initFailureMessages, isSafeRelativePath } from './adapterShared.ts';
 import { isSupportedMedia } from '../services/localMediaService.ts';
 import { matchMediaFile } from './mediaMatch.ts';
 
@@ -298,7 +298,7 @@ export class HubAdapter extends MirrorAdapterBase implements PlatformAdapter {
         this.hasUnsavedStaleEditFlag = true;
         this.setStorageState('stale-other-tab', err.message);
       } else {
-        this.setStorageState('persistence-error', err instanceof Error ? err.message : String(err));
+        this.setStorageState('persistence-error', errorMessage(err));
       }
       throw err;
     }

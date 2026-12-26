@@ -19,8 +19,15 @@ export function initFailureMessages(lang: LanguageCode): Record<DbInitFailureCod
   };
 }
 
+/** Mensaje legible de un error capturado: `message` si es un Error; si no, el
+ * fallback dado o `String(err)` por defecto. Una sola copia de la forma que
+ * adapters, puente y servicios repetían a mano. */
+export function errorMessage(err: unknown, fallback: string = String(err)): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
 export function classifyInitError(err: unknown, lang: LanguageCode): DbInitFailure {
-  const detail = err instanceof Error ? err.message : String(err);
+  const detail = errorMessage(err);
   const lower = detail.toLowerCase();
   let code: DbInitFailureCode = 'unknown';
   if (lower.includes('wasm') || lower.includes('fetch') || lower.includes('network') || lower.includes('locatefile')) {

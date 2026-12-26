@@ -27,7 +27,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { dao } from '../db/dao.ts';
-import { getStoredPlaybackSeconds, formatPlaybackTime } from '../services/domainLogic.ts';
+import { getStoredPlaybackSeconds, formatPlaybackTime } from '../services/playback.ts';
 import {
   Button,
   Card,

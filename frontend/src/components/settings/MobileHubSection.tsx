@@ -5,6 +5,7 @@ import { platformAdapter } from '../../platform/index.ts';
 import { CapacitorAdapter, capacitorAdapter } from '../../platform/capacitorAdapter.ts';
 import { capacitorPlugins, type CapacitorPlugins } from '../../platform/capacitorPlugins.ts';
 import { pairHub } from '../../platform/hubAdapter.ts';
+import { errorMessage } from '../../platform/adapterShared.ts';
 import type { HubPairingPayload } from '../../platform/hubQr.ts';
 import type { QrScannerBridge } from '../../platform/qrScanner.ts';
 import { QrScanner } from '../hub/QrScanner.tsx';
@@ -115,7 +116,7 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
       setFeedback({
         type: 'error',
         text: t('hub.mobile.connectError', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown')
+          error: errorMessage(err, t('settings.errUnknown'))
         })
       });
     } finally {
@@ -147,7 +148,7 @@ export const MobileHubSection: React.FC<MobileHubSectionProps> = ({
       setFeedback({
         type: 'error',
         text: t('hub.mobile.connectError', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown')
+          error: errorMessage(err, t('settings.errUnknown'))
         })
       });
       setBusy(false);

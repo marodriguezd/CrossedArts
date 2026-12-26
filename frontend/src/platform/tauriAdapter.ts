@@ -34,6 +34,7 @@ import {
   base64ToBytes,
   bytesToBase64,
   classifyInitError,
+  errorMessage,
   initFailureMessages,
   isSafeRelativePath,
   joinMountedPath
@@ -204,7 +205,7 @@ export class TauriAdapter extends MirrorAdapterBase implements PlatformAdapter {
       this.lastPersistedAt = Date.now();
       this.setStorageState('persisted');
     } catch (err) {
-      this.setStorageState('persistence-error', err instanceof Error ? err.message : String(err));
+      this.setStorageState('persistence-error', errorMessage(err));
       throw err;
     }
   }

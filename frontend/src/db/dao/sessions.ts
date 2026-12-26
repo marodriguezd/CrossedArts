@@ -7,7 +7,7 @@ import {
 } from './sessionQueries.ts';
 import { mapLearningSessionRow } from './sqlRows.ts';
 import { resolveLocalDay, computeActiveStreak } from '../../services/localDate.ts';
-import { generateDailyActivitySeries } from '../../services/domainLogic.ts';
+import { generateDailyActivitySeries } from '../../services/analytics.ts';
 import type { LanguageCode } from '../../i18n/languages.ts';
 
 // Sin persistir a propósito: compartido con la operación compuesta de repaso, que aplica

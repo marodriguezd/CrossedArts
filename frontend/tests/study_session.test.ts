@@ -7,9 +7,9 @@ import { initialStudySessionState, studySessionReducer } from '../src/services/s
 import {
   buildMixedStudyPlan,
   summarizeStudySession,
-  formatNextReviewInterval,
   resolveShortcutOptionIndex
 } from '../src/services/domainLogic.ts';
+import { formatNextReviewInterval } from '../src/services/sm2.ts';
 import { aiService } from '../src/ai/aiService.ts';
 
 async function removeSession(id: string): Promise<void> {

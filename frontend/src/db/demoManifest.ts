@@ -1,6 +1,6 @@
 import type { SqlJsStatic } from 'sql.js';
 import type { SqlResultSet, SqlValue } from '../platform/platformAdapter.ts';
-import { SCHEMA_SQL } from './schema.ts';
+import { DATABASE_TABLES, SCHEMA_SQL } from './schema.ts';
 import { getDemoPresetSql, type DemoPresetId } from './demoPresets.ts';
 
 /**
@@ -19,23 +19,12 @@ export interface DemoManifestDb {
   getRowsModified(): number;
 }
 
-/** Todas las tablas de datos de usuario (las mismas de getDatabaseTables()
- * salvo el propio manifiesto). El orden de esta lista es solo de captura. */
-export const DEMO_DATA_TABLES: readonly string[] = [
-  'learning_resource',
-  'course',
-  'book',
-  'module',
-  'lesson',
-  'learning_session',
-  'note',
-  'flashcard',
-  'concept',
-  'knowledge_connection',
-  'practice_work',
-  'learning_goal',
-  'media_asset'
-];
+/** Todas las tablas de datos de usuario: derivan de la fuente única
+ * DATABASE_TABLES (db/schema.ts), las mismas de getDatabaseTables() salvo el
+ * propio manifiesto. El orden de esta lista es solo de captura. */
+export const DEMO_DATA_TABLES: readonly string[] = DATABASE_TABLES.filter(
+  (table) => table !== 'demo_manifest'
+);
 
 /**
  * Orden de borrado seguro para las claves foráneas con foreign_keys=ON:

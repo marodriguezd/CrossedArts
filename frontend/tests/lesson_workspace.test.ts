@@ -7,16 +7,18 @@ import { retrieveLocalContext } from '../src/lib/localRag/retrieval.ts';
 import { createSemanticChunksFromResourcesAsync, computeSha256ContentHash } from '../src/lib/localEmbeddings/chunking.ts';
 import { aiService } from '../src/ai/aiService.ts';
 import {
+  parseInlineMarkdownTokens,
+  filterCourseLessons,
+  parseUtcTimestamp
+} from '../src/services/domainLogic.ts';
+import {
   formatPlaybackTime,
   parseTimestampToSeconds,
   extractTimestampParts,
-  parseInlineMarkdownTokens,
-  filterCourseLessons,
   calculatePlaybackJump,
   resolveNextPlaybackSpeed,
-  parseUtcTimestamp,
   SUPPORTED_PLAYBACK_SPEEDS
-} from '../src/services/domainLogic.ts';
+} from '../src/services/playback.ts';
 
 async function cleanupCourse(courseId: string): Promise<void> {
   const db = dbBridge.getDatabase();

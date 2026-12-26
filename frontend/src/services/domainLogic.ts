@@ -52,36 +52,7 @@ export function adjustBookPage(currentPage: number, delta: number, totalPages: n
   return Math.max(0, Math.min(Math.round(target), totalPages));
 }
 
-export {
-  calculateSM2,
-  formatNextReviewInterval,
-  type SM2State,
-  type SM2Result
-} from './sm2.ts';
-
-import {
-  formatPlaybackTime,
-  parseTimestampToSeconds,
-  extractTimestampParts,
-  getStoredPlaybackSeconds,
-  SUPPORTED_PLAYBACK_SPEEDS,
-  calculatePlaybackJump,
-  resolveNextPlaybackSpeed,
-  type TimestampPart
-} from './playback.ts';
-
-export {
-  formatPlaybackTime,
-  parseTimestampToSeconds,
-  extractTimestampParts,
-  getStoredPlaybackSeconds,
-  SUPPORTED_PLAYBACK_SPEEDS,
-  calculatePlaybackJump,
-  resolveNextPlaybackSpeed,
-  type TimestampPart
-};
-
-export { generateDailyActivitySeries } from './analytics.ts';
+import { extractTimestampParts } from './playback.ts';
 
 export type StudyItemKind = 'flashcard' | 'practice';
 

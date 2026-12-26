@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, Info, Upload } from 'lucide-react';
 import type { PlatformAdapter } from '../../platform/platformAdapter.ts';
 import { platformAdapter } from '../../platform/index.ts';
+import { errorMessage } from '../../platform/adapterShared.ts';
 import { importJsonBackup, importSqliteFile, parseJsonBackupText, validateJsonBackup } from '../../db/exportImport.ts';
 import { Button, Alert, SectionHeading } from '../ui/index.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
@@ -90,7 +91,7 @@ export const HubSection: React.FC<HubSectionProps> = ({ adapter = platformAdapte
       setFeedback({
         type: 'error',
         text: t('hub.migration.error', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown')
+          error: errorMessage(err, t('settings.errUnknown'))
         })
       });
     } finally {
@@ -119,7 +120,7 @@ export const HubSection: React.FC<HubSectionProps> = ({ adapter = platformAdapte
       setFeedback({
         type: 'error',
         text: t('hub.migration.error', {
-          error: err instanceof Error ? err.message : t('settings.errUnknown')
+          error: errorMessage(err, t('settings.errUnknown'))
         })
       });
     } finally {
