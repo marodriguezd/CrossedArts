@@ -8,6 +8,7 @@ import { Switch } from '../ui/switch.tsx';
 import { ConfirmDialog } from '../common/ConfirmDialog.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
 import type { MergeImportMode, MergePreview } from '../../services/mergeImport.ts';
+import { formatBytes } from '../../services/storageGuards.ts';
 
 export interface DatabaseSectionProps {
   storageReport: StorageReport;
@@ -40,13 +41,6 @@ export interface DatabaseSectionProps {
   onMergeCopyConflictsChange: (value: boolean) => void;
   onCloseMergePreview: () => void;
   onExecuteMerge: () => void;
-}
-
-function formatBytes(bytes?: number): string {
-  if (!bytes || bytes <= 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export const DatabaseSection: React.FC<DatabaseSectionProps> = ({
