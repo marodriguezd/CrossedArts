@@ -43,7 +43,7 @@
     "@capacitor/ios": "^9.2.0",
     "@capacitor/network": "^9.0.2",
     "@capacitor/preferences": "^9.0.2",
-    "@huggingface/transformers": "^3.8.1",
+    "@huggingface/transformers": "^4.3.2",
     "@mlc-ai/web-llm": "^0.2.85",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-process": "^2.4.0",
