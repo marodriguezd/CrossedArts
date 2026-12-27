@@ -73,20 +73,17 @@ class LLMService:
                 cls._chat_model = None
         elif provider == "ollama":
             try:
-                try:
-                    from langchain_ollama import OllamaLLM
-                    base_url = settings.ollama_api_url.replace("/api/generate", "")
-                    cls._chat_model = OllamaLLM(
-                        model=settings.ollama_model,
-                        base_url=base_url,
-                    )
-                except ImportError:
-                    from langchain_community.llms import Ollama
-                    base_url = settings.ollama_api_url.replace("/api/generate", "")
-                    cls._chat_model = Ollama(
-                        model=settings.ollama_model,
-                        base_url=base_url,
-                    )
+                # ChatOllama, not OllamaLLM: _chat_model is a BaseChatModel
+                # (ainvoke/astream over messages, with_structured_output);
+                # the completion-style LLM classes (langchain-ollama's
+                # OllamaLLM, the removed langchain-community Ollama) never
+                # satisfied that contract.
+                from langchain_ollama import ChatOllama
+                base_url = settings.ollama_api_url.replace("/api/generate", "")
+                cls._chat_model = ChatOllama(
+                    model=settings.ollama_model,
+                    base_url=base_url,
+                )
             except ImportError:
                 cls._provider_error = "Ollama está configurado pero no hay una integración LangChain compatible instalada."
                 cls._chat_model = None
