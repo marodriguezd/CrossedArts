@@ -29,13 +29,13 @@ mkdirSync(SHOTS, { recursive: true });
  * no importable desde Node; el test unitario valida la lista canónica).
  */
 const ORT_ARTIFACTS = [
-  'ort-wasm-simd-threaded.jsep.wasm',
-  'ort-wasm-simd-threaded.jsep.mjs',
+  'ort-wasm-simd-threaded.asyncify.wasm',
+  'ort-wasm-simd-threaded.asyncify.mjs',
   'ort-wasm-simd-threaded.wasm',
   'ort-wasm-simd-threaded.mjs'
 ];
 /** Glue que ONNX Runtime `import()`a en el realm que ejecuta la inferencia. */
-const ORT_GLUE = 'ort-wasm-simd-threaded.jsep.mjs';
+const ORT_GLUE = 'ort-wasm-simd-threaded.asyncify.mjs';
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 800 },

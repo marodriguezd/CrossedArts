@@ -15,19 +15,21 @@ const ORT_RUNTIME_DIRECTORY = 'ort';
 /**
  * Artifacts copied from `node_modules/onnxruntime-web/dist`.
  *
- * `jsep` is the build Transformers.js bundles (it carries the WebGPU/JS
- * execution provider); the plain threaded build is kept as the CPU fallback.
- * Both keep their upstream filenames because ONNX Runtime derives the request
- * name from the build it was compiled with.
+ * `asyncify` is the build the Transformers.js v4 WebGPU runtime
+ * (`onnxruntime-web/webgpu`) requests by name; the plain threaded build is
+ * kept as the CPU fallback (it is the name the WASM-only loader and
+ * upstream's pre-26 Safari fallback use). Both keep their upstream
+ * filenames because ONNX Runtime derives the request name from the build
+ * it was compiled with.
  */
-const ORT_RUNTIME_FILES = ['ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.wasm'];
+const ORT_RUNTIME_FILES = ['ort-wasm-simd-threaded.asyncify.wasm', 'ort-wasm-simd-threaded.wasm'];
 
 /**
  * JS glue that pairs with the binaries. `wasmPaths` is a DIRECTORY, so ONNX
- * Runtime `import()`s `<wasmPaths>ort-wasm-simd-threaded.jsep.mjs` at runtime;
+ * Runtime `import()`s `<wasmPaths>ort-wasm-simd-threaded.asyncify.mjs` at runtime;
  * unserved, neither the pipeline nor the `wasm.proxy` worker can start.
  */
-const ORT_RUNTIME_GLUE_FILES = ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.mjs'];
+const ORT_RUNTIME_GLUE_FILES = ['ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.mjs'];
 
 /** Everything the browser may request under `ort/`. */
 const ORT_RUNTIME_SERVED_FILES = [...ORT_RUNTIME_FILES, ...ORT_RUNTIME_GLUE_FILES];
@@ -101,11 +103,12 @@ function emitOrtRuntime(): Plugin {
 
 /**
  * Rewrites the artifact base Transformers.js hard-codes at import time
- * (`cdn.jsdelivr.net/npm/@huggingface/transformers@<version>/dist/`) to the
- * relative `./ort/`: a new entry point that forgets the runtime override would
- * otherwise reach the network silently. Relative also survives a subdirectory deploy.
+ * (`cdn.jsdelivr.net/npm/onnxruntime-web@<version>/dist/`, the v4 default for
+ * its ONNX Runtime WASM artifacts) to the relative `./ort/`: a new entry point
+ * that forgets the runtime override would otherwise reach the network
+ * silently. Relative also survives a subdirectory deploy.
  */
-const TRANSFORMERS_CDN_BASE = /https:\/\/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers@[^`"']*\/dist\//g;
+const TRANSFORMERS_CDN_BASE = /https:\/\/cdn\.jsdelivr\.net\/npm\/onnxruntime-web@[^`"']*\/dist\//g;
 
 function localizeTransformersArtifactBase(): Plugin {
   return {
