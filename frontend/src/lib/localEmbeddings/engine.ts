@@ -115,6 +115,7 @@ const defaultEmbeddingPipelineFactory: EmbeddingPipelineFactory = async ({ model
 
   env.allowLocalModels = false;
   env.useBrowserCache = true;
+  env.useWasmCache = false;
   // ONNX Runtime is served from this same origin (never a CDN).
   // `proxy` moves the CPU forward pass into ORT's own worker so the main thread keeps painting; only for `wasm` (the proxy refuses non-CPU tensors) and only where a document exists.
   configureOnnxRuntimeWasm(env, {

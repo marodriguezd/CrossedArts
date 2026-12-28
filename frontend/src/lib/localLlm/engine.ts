@@ -49,6 +49,7 @@ export const localLlmInternals = {
     const { pipeline, env } = await import('@huggingface/transformers');
     env.allowLocalModels = false;
     env.useBrowserCache = true;
+    env.useWasmCache = false;
     configureOnnxRuntimeWasm(env, {
       baseUri: typeof document !== 'undefined' ? document.baseURI : undefined
     });
