@@ -5,7 +5,7 @@
 export const ORT_RUNTIME_DIRECTORY = 'ort';
 
 export const ORT_RUNTIME_FILES = [
-  'ort-wasm-simd-threaded.jsep.wasm',
+  'ort-wasm-simd-threaded.asyncify.wasm',
   'ort-wasm-simd-threaded.wasm'
 ] as const;
 
@@ -13,7 +13,7 @@ export const ORT_RUNTIME_FILES = [
  * JS glue modules emitted next to the WASM binaries. A `wasmPaths` DIRECTORY makes ONNX Runtime `import()` the glue from that directory at runtime; the `.wasm` alone is not enough.
  */
 export const ORT_RUNTIME_GLUE_FILES = [
-  'ort-wasm-simd-threaded.jsep.mjs',
+  'ort-wasm-simd-threaded.asyncify.mjs',
   'ort-wasm-simd-threaded.mjs'
 ] as const;
 

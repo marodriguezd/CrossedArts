@@ -7,6 +7,7 @@ import { configureOnnxRuntimeWasm, resolveOrtRuntimeBase } from '../localEmbeddi
 // the client (`load` payload) or defaults to the origin root.
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+env.useWasmCache = false;
 const configureRuntime = (wasmPaths?: string) => {
   configureOnnxRuntimeWasm(env, {
     wasmPaths: wasmPaths || resolveOrtRuntimeBase(typeof self !== 'undefined' ? self.location?.href : undefined)
