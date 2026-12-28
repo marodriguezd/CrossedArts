@@ -68,10 +68,7 @@ class EmbeddingService:
                 cls._embeddings = None
         elif provider == "ollama":
             try:
-                try:
-                    from langchain_ollama import OllamaEmbeddings
-                except ImportError:
-                    from langchain_community.embeddings import OllamaEmbeddings
+                from langchain_ollama import OllamaEmbeddings
                 base_url = settings.ollama_embed_url.replace("/api/embeddings", "")
                 cls._embeddings = OllamaEmbeddings(
                     model=settings.ollama_embed_model,
@@ -82,10 +79,7 @@ class EmbeddingService:
                 cls._embeddings = None
         elif provider == "huggingface":
             try:
-                try:
-                    from langchain_huggingface import HuggingFaceEmbeddings
-                except ImportError:
-                    from langchain_community.embeddings import HuggingFaceEmbeddings
+                from langchain_huggingface import HuggingFaceEmbeddings
                 cls._embeddings = HuggingFaceEmbeddings(
                     model_name=settings.huggingface_embed_model,
                 )

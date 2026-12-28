@@ -26,18 +26,22 @@ dependencies = [
     # conversion keeps them as regular dependencies: same environment,
     # new tool. Splitting them into an optional extra is a separate
     # decision.
-    "langchain-community>=0.3,<0.4",
-    "langchain-core>=0.3,<0.4",
-    "langchain-huggingface>=0.3,<0.4",
-    "langchain-ollama>=0.3,<0.4",
-    "langchain-openai>=0.3,<0.4",
+    # LangChain 1.x: langchain-community is gone. Its only uses here were
+    # the legacy fallbacks in embedding.py/llm.py (community Ollama /
+    # HuggingFace classes, sunset in community 0.4 and built on
+    # langchain-classic); the partner packages below are the canonical
+    # 1.x homes for every class this backend touches.
+    "langchain-core>=1,<2",
+    "langchain-huggingface>=1,<2",
+    "langchain-ollama>=1,<2",
+    "langchain-openai>=1,<2",
     "pydantic>=2.14,<2.15",
     "pydantic-settings>=2.6,<2.17",
     "pypdf>=7.4,<7.5",
     "python-dotenv>=1.2,<1.3",
     "python-multipart>=0.0.18,<0.0.21",
     "pyyaml>=6,<7",
-    "sentence-transformers>=3.1,<3.2",
+    "sentence-transformers>=6.3,<6.4",
     "sqlalchemy>=2.1,<2.2",
 ]
 
