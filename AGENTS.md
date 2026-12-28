@@ -302,7 +302,7 @@ drop them from `scripts/format-baseline.json` in the same PR.
   `latest.json` from the signatures with
   `.github/scripts/compose-updater-json.py` (it fails loudly if a primary
   platform is missing) and uploads it with `gh release upload --clobber`;
-  job `android` builds the signed APK (Node 24, JDK 21, Android SDK
+  job `android` builds the signed APK (Node 26, JDK 21, Android SDK
   `platforms;android-37.0` from the canary channel).
 
 ## Discipline only
