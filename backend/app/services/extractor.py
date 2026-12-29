@@ -491,8 +491,14 @@ class ContentIntelligenceManager:
             VideoExtractor()
         ]
 
-    def extract_and_index(self, media_asset_id: uuid.UUID, commit: bool = True) -> bool:
-        """Find the MediaAsset, pick the matching extractor, and run extraction."""
+    def _extract_one(self, media_asset_id: uuid.UUID, commit: bool = False) -> bool:
+        """Extract a single asset inside the caller's transaction.
+
+        Savepoint-isolated: a failure rolls back only this asset and is
+        logged exactly like the single-asset path. Commits only when
+        `commit` is set, inside the protected block, so a commit failure
+        is logged and reported exactly like an extraction failure.
+        """
         asset = self.db.get(MediaAsset, media_asset_id)
         if not asset:
             return False
@@ -527,3 +533,22 @@ class ContentIntelligenceManager:
                     logger.error("Error extrayendo metadatos de %s: %s", file_path, e)
                     return False
         return False
+
+    def extract_and_index(self, media_asset_id: uuid.UUID, commit: bool = True) -> bool:
+        """Find the MediaAsset, pick the matching extractor, and run extraction."""
+        return self._extract_one(media_asset_id, commit=commit)
+
+    def extract_batch(self, media_asset_ids: List[uuid.UUID]) -> int:
+        """Extract many assets in this session with a single commit at the end.
+
+        Each asset keeps its own savepoint, so one bad asset neither
+        aborts the batch nor loses the others, and its error is logged
+        exactly as in the single-asset path. Returns how many assets
+        were extracted cleanly.
+        """
+        extracted = 0
+        for media_asset_id in media_asset_ids:
+            if self._extract_one(media_asset_id):
+                extracted += 1
+        self.db.commit()
+        return extracted
