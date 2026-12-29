@@ -184,3 +184,24 @@ def test_extract_batch_skips_missing_or_gone_assets(db: Session, tmp_path: Path,
     assert extracted == 1
     meta = db.scalars(select(ExtractedMetadata)).first()
     assert meta is not None and meta.title == "Bueno"
+
+
+def test_extract_and_index_commit_failure_returns_false_and_logs(
+    db: Session, tmp_path: Path
+):
+    """Un fallo en el commit final de la vía unitaria se captura como en main:
+    se registra con el mensaje histórico y extract_and_index devuelve False."""
+    pdf_path = _write_pdf(tmp_path / "libro.pdf", "Libro", "Autora")
+    asset = _make_book_with_pdf(db, pdf_path)
+
+    with mock.patch.object(
+        Session, "commit", side_effect=RuntimeError("fallo de commit")
+    ), mock.patch.object(extractor_module.logger, "error") as mock_error:
+        result = ContentIntelligenceManager(db).extract_and_index(asset.id)
+
+    assert result is False
+    assert mock_error.call_count == 1
+    fmt, path_arg, err = mock_error.call_args.args
+    assert fmt == "Error extrayendo metadatos de %s: %s"
+    assert str(path_arg) == str(pdf_path.resolve())
+    assert isinstance(err, RuntimeError)
