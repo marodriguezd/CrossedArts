@@ -77,6 +77,31 @@ test('P2.5: los iconos PWA 192/512 existen, son PNG y del tamaño declarado', ()
   }
 });
 
+test('P2.5: el apple-touch-icon existe (PNG 180×180), lo genera el script de iconos y index.html lo enlaza', () => {
+  const path = new URL('../public/apple-touch-icon.png', import.meta.url);
+  assert.ok(existsSync(path), 'apple-touch-icon.png debe existir en public/');
+  const bytes = readFileSync(path);
+  assert.deepEqual(
+    Array.from(bytes.subarray(0, 8)),
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    'apple-touch-icon.png debe ser PNG'
+  );
+  assert.equal(bytes.readUInt32BE(16), 180, 'apple-touch-icon.png debe medir 180px de ancho');
+  assert.equal(bytes.readUInt32BE(20), 180, 'apple-touch-icon.png debe medir 180px de alto');
+
+  const generator = readFileSync(new URL('../scripts/generate-icons.mjs', import.meta.url), 'utf-8');
+  assert.ok(
+    generator.includes("render(masterSvg, 180, join(frontend, 'public', 'apple-touch-icon.png'))"),
+    'generate-icons.mjs debe emitir el apple-touch-icon de 180px'
+  );
+
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf-8');
+  assert.ok(
+    html.includes('<link rel="apple-touch-icon" href="./apple-touch-icon.png" />'),
+    'index.html debe enlazar el apple-touch-icon'
+  );
+});
+
 test('P2.5: el editor de oclusión no usa literales de paleta', () => {
   for (const file of ['study/ImageOcclusionEditor.tsx', 'study/ImageOcclusionViewer.tsx']) {
     const source = readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf-8');
