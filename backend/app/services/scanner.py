@@ -29,19 +29,6 @@ RESOURCE_FILE_DEPTH = 3
 COURSE_FOLDER_HINTS = {"courses", "cursos"}
 
 
-def _suffix_lower(name: str) -> str:
-    """`Path(name).suffix.lower()` without building a Path per file.
-
-    Mirrors pathlib exactly: the suffix runs from the last dot, and only
-    when that dot is neither the first nor the last character of the
-    name ('.mp4' and 'clip.' have no suffix).
-    """
-    i = name.rfind(".")
-    if 0 < i < len(name) - 1:
-        return name[i:].lower()
-    return ""
-
-
 def iter_files_bounded(
     path: Path, extensions: List[str], max_depth: int
 ) -> Iterator[Path]:
@@ -84,8 +71,11 @@ def _iter_dir_bounded(
             files.append(entry)
     # Per-file policy lives in this loop (P5 will skip file symlinks
     # here); today every non-directory entry is a candidate file.
+    # The suffix comes from pathlib itself, never a hand-rolled rule:
+    # its edge semantics ('..mp4', 'clip.') changed in Python 3.14,
+    # and the contract is whatever the running pathlib does.
     for entry in sorted(files, key=lambda e: e.name):
-        if _suffix_lower(entry.name) in extensions:
+        if Path(entry.name).suffix.lower() in extensions:
             yield dirpath / entry.name
     if depth >= max_depth:
         return

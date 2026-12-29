@@ -95,11 +95,22 @@ def test_scandir_sequence_matches_legacy(tree: Path, extensions, max_depth):
 
 
 def test_root_level_files_at_depth_zero(tree: Path):
+    # The golden set is derived through pathlib on purpose: the suffix
+    # rule is the running runtime's ('..mp4' has a suffix on 3.11 and
+    # none on 3.14; 'clip.' the reverse). What this test pins is WHICH
+    # root entries are files for the walk (symlinks and the FIFO
+    # included, directories excluded) and their sorted order.
+    # A root entry is a candidate file iff is_dir() (following links)
+    # is False — the same classification the walk applies.
+    expected = sorted(
+        p.name for p in tree.iterdir()
+        if not p.is_dir() and Path(p.name).suffix.lower() in VIDEO_EXTENSIONS
+    )
     names = [p.name for p in iter_files_bounded(tree, VIDEO_EXTENSIONS, 0)]
-    assert names == [
-        "..mp4", "A.MP4", "a.mkv", "b.mp4", "broken.mp4",
-        "link-file.mp4", "pipe.mp4", "x.tar.mp4",
-    ]
+    assert names == expected
+    assert "pipe.mp4" in names  # non-regular files are yielded
+    assert "link-file.mp4" in names  # file symlinks: pre-P5 contract
+    assert "broken.mp4" in names
 
 
 def test_symlinked_directory_is_never_descended(tree: Path):
