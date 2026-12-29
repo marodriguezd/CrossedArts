@@ -50,7 +50,9 @@ def _iter_dir_bounded(
     Directory symlinks are never followed, and a directory that cannot
     be read is skipped in silence — both inherited from os.walk called
     without onerror. Classification matches os.walk too: an entry whose
-    is_dir() fails counts as a file.
+    is_dir() fails counts as a file. File symlinks are the one decided
+    divergence from os.walk: they are never yielded (see the per-file
+    loop below).
     """
     try:
         with os.scandir(dirpath) as it:
@@ -69,12 +71,19 @@ def _iter_dir_bounded(
                 subdirs.append(entry)
         else:
             files.append(entry)
-    # Per-file policy lives in this loop (P5 will skip file symlinks
-    # here); today every non-directory entry is a candidate file.
+    # Per-file policy lives in this loop. File symlinks are skipped
+    # before any extension classification (P5, decision by Miguel,
+    # 2026-12-29 — the same policy directories already had): a linked
+    # file and its target resolve to the same persisted file_path, so
+    # yielding both violates UNIQUE media_asset.file_path and rolls
+    # back the whole resource scan. The target itself is still yielded
+    # when the walk reaches it by its own path.
     # The suffix comes from pathlib itself, never a hand-rolled rule:
     # its edge semantics ('..mp4', 'clip.') changed in Python 3.14,
     # and the contract is whatever the running pathlib does.
     for entry in sorted(files, key=lambda e: e.name):
+        if entry.is_symlink():
+            continue
         if Path(entry.name).suffix.lower() in extensions:
             yield dirpath / entry.name
     if depth >= max_depth:

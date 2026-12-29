@@ -3,8 +3,11 @@
 The reference below is a verbatim copy of the pre-P4 os.walk
 implementation. Both walks run over the same edge-case tree and their
 yielded sequences must be identical, element by element, for every
-depth and extension set — including the pre-P5 contract that file
-symlinks (and broken symlinks, and non-regular files) are yielded.
+depth and extension set — with exactly one decided divergence: since
+P5 (decision by Miguel, 2026-12-29) file symlinks, broken ones
+included, are omitted by the current walk, so the legacy sequence is
+compared minus its symlinked files. Non-regular files (the FIFO) are
+still yielded by both.
 """
 import os
 from pathlib import Path
@@ -41,6 +44,11 @@ def _iter_files_bounded_legacy(
                 yield candidate
 
 
+def _without_file_symlinks(paths: List[Path]) -> List[Path]:
+    """The legacy sequence minus the files P5 omits: file symlinks."""
+    return [p for p in paths if not p.is_symlink()]
+
+
 def _touch(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"x")
@@ -68,7 +76,7 @@ def tree_fixture(tmp_path: Path) -> Path:
     for i in range(1, 5):
         _touch(root / "B" / Path(*[f"d{j}" for j in range(1, i + 1)]) / f"deep{i}.mp4")
     # Symlinks: to a directory (never descended), to a file and broken
-    # (both yielded as files under the pre-P5 contract).
+    # (yielded by the legacy walk; omitted by the current one since P5).
     os.symlink(root / "B", root / "link-dir")
     os.symlink(root / "b.mp4", root / "link-file.mp4")
     os.symlink(root / "missing.mp4", root / "broken.mp4")
@@ -89,7 +97,9 @@ def tree_fixture(tmp_path: Path) -> Path:
     [VIDEO_EXTENSIONS, BOOK_EXTENSIONS, [".mp4"], [".txt"], []],
 )
 def test_scandir_sequence_matches_legacy(tree: Path, extensions, max_depth):
-    expected = list(_iter_files_bounded_legacy(tree, extensions, max_depth))
+    expected = _without_file_symlinks(
+        list(_iter_files_bounded_legacy(tree, extensions, max_depth))
+    )
     actual = list(iter_files_bounded(tree, extensions, max_depth))
     assert actual == expected
 
@@ -98,19 +108,21 @@ def test_root_level_files_at_depth_zero(tree: Path):
     # The golden set is derived through pathlib on purpose: the suffix
     # rule is the running runtime's ('..mp4' has a suffix on 3.11 and
     # none on 3.14; 'clip.' the reverse). What this test pins is WHICH
-    # root entries are files for the walk (symlinks and the FIFO
-    # included, directories excluded) and their sorted order.
+    # root entries are files for the walk (the FIFO included, symlinks
+    # and directories excluded) and their sorted order.
     # A root entry is a candidate file iff is_dir() (following links)
-    # is False — the same classification the walk applies.
+    # is False and it is not a symlink — the same classification the
+    # walk applies.
     expected = sorted(
         p.name for p in tree.iterdir()
-        if not p.is_dir() and Path(p.name).suffix.lower() in VIDEO_EXTENSIONS
+        if not p.is_dir() and not p.is_symlink()
+        and Path(p.name).suffix.lower() in VIDEO_EXTENSIONS
     )
     names = [p.name for p in iter_files_bounded(tree, VIDEO_EXTENSIONS, 0)]
     assert names == expected
     assert "pipe.mp4" in names  # non-regular files are yielded
-    assert "link-file.mp4" in names  # file symlinks: pre-P5 contract
-    assert "broken.mp4" in names
+    assert "link-file.mp4" not in names  # file symlinks omitted since P5
+    assert "broken.mp4" not in names  # broken symlinks omitted too
 
 
 def test_symlinked_directory_is_never_descended(tree: Path):
@@ -121,7 +133,9 @@ def test_symlinked_directory_is_never_descended(tree: Path):
 
 def test_root_may_be_a_symlink_to_a_directory(tree: Path):
     link_root = tree / "link-dir"
-    expected = list(_iter_files_bounded_legacy(link_root, VIDEO_EXTENSIONS, 3))
+    expected = _without_file_symlinks(
+        list(_iter_files_bounded_legacy(link_root, VIDEO_EXTENSIONS, 3))
+    )
     actual = list(iter_files_bounded(link_root, VIDEO_EXTENSIONS, 3))
     assert actual == expected
     assert actual  # the target's files are walked through the link root
@@ -136,6 +150,8 @@ def test_non_directory_roots_yield_nothing(tree: Path, tmp_path: Path):
 
 
 def test_root_as_string_path(tree: Path):
-    expected = list(_iter_files_bounded_legacy(tree, VIDEO_EXTENSIONS, 2))
+    expected = _without_file_symlinks(
+        list(_iter_files_bounded_legacy(tree, VIDEO_EXTENSIONS, 2))
+    )
     actual = list(iter_files_bounded(str(tree), VIDEO_EXTENSIONS, 2))
     assert actual == expected
