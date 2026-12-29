@@ -57,6 +57,15 @@ export function shouldSubscribeExternalChange(adapter: PlatformAdapter): boolean
   return adapter === tauriAdapter || adapter === hubAdapter;
 }
 
+/** El fallo hub-pairing no es un error: es la puerta de emparejamiento esperada en
+ * la primera visita de un cliente hub, y la UI responde mostrando la pantalla de
+ * emparejar. Registrarlo en consola como error ensucia cada primera visita con un
+ * «No hub token stored.» que no es un fallo; el resto de fallos de init sí se
+ * registran exactamente igual que siempre. */
+export function shouldLogInitFailure(failure: DbInitFailure): boolean {
+  return failure.code !== 'hub-pairing';
+}
+
 export function useAppData(selectedCourseId: string | null): AppDataState {
   const [loading, setLoading] = useState(true);
   const [initError, setInitError] = useState<DbInitFailure | null>(null);
@@ -149,7 +158,9 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
           retryable: true,
           detail: err?.message
         };
-        console.error('Error inicializando base de datos:', failure.detail || failure.message);
+        if (shouldLogInitFailure(failure)) {
+          console.error('Error inicializando base de datos:', failure.detail || failure.message);
+        }
         setInitError(failure);
       } finally {
         if (mounted) {
