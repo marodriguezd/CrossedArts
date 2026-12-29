@@ -36,19 +36,53 @@ def iter_files_bounded(
     path = Path(path)
     if not path.is_dir():
         return
-    root_depth = len(path.parts)
-    for root_dir, dirnames, filenames in os.walk(path):
-        current_depth = len(Path(root_dir).parts) - root_depth
-        # Stay within the depth limit and never follow symlinks.
-        dirnames[:] = sorted(
-            d for d in dirnames if not (Path(root_dir) / d).is_symlink()
+    yield from _iter_dir_bounded(path, extensions, max_depth, depth=0)
+
+
+def _iter_dir_bounded(
+    dirpath: Path, extensions: List[str], max_depth: int, depth: int
+) -> Iterator[Path]:
+    """scandir twin of the historical os.walk loop: same order, same policy.
+
+    Pre-order depth-first: a directory's matching files first (sorted
+    by name), then its subdirectories (sorted by name). Files are
+    yielded from depths 0..max_depth; descent stops at max_depth.
+    Directory symlinks are never followed, and a directory that cannot
+    be read is skipped in silence — both inherited from os.walk called
+    without onerror. Classification matches os.walk too: an entry whose
+    is_dir() fails counts as a file.
+    """
+    try:
+        with os.scandir(dirpath) as it:
+            entries = list(it)
+    except OSError:
+        return
+    subdirs: List[os.DirEntry[str]] = []
+    files: List[os.DirEntry[str]] = []
+    for entry in entries:
+        try:
+            is_dir = entry.is_dir()
+        except OSError:
+            is_dir = False
+        if is_dir:
+            if not entry.is_symlink():
+                subdirs.append(entry)
+        else:
+            files.append(entry)
+    # Per-file policy lives in this loop (P5 will skip file symlinks
+    # here); today every non-directory entry is a candidate file.
+    # The suffix comes from pathlib itself, never a hand-rolled rule:
+    # its edge semantics ('..mp4', 'clip.') changed in Python 3.14,
+    # and the contract is whatever the running pathlib does.
+    for entry in sorted(files, key=lambda e: e.name):
+        if Path(entry.name).suffix.lower() in extensions:
+            yield dirpath / entry.name
+    if depth >= max_depth:
+        return
+    for entry in sorted(subdirs, key=lambda e: e.name):
+        yield from _iter_dir_bounded(
+            dirpath / entry.name, extensions, max_depth, depth + 1
         )
-        if current_depth >= max_depth:
-            dirnames[:] = []
-        for filename in sorted(filenames):
-            candidate = Path(root_dir) / filename
-            if candidate.suffix.lower() in extensions:
-                yield candidate
 
 
 class ScanResult(BaseModel):
