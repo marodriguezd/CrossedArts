@@ -62,6 +62,11 @@ class ScanResult(BaseModel):
 class BaseScanner(ABC):
     def __init__(self, resource_type: str):
         self.resource_type = resource_type
+        # Set by ScannerManager for the duration of a scan_directory pass:
+        # asset ids are collected here and extracted as ONE batch at the
+        # end of the pass. None (direct scan() calls) keeps the per-asset
+        # scheduling behavior.
+        self._extraction_queue: Optional[List[uuid.UUID]] = None
 
     @abstractmethod
     def can_handle(self, path: Path, metadata: Optional[Dict[str, Any]]) -> bool:
@@ -100,6 +105,32 @@ class BaseScanner(ABC):
     def _has_parent_hint(path: Path, hints: set) -> bool:
         """Does any parent folder carry a legacy organizer name?"""
         return any(part.lower() in hints for part in path.parts[:-1])
+
+    def _schedule_extraction(self, db: Session, asset_id, background_tasks: Optional[Any]) -> None:
+        """Schedule (or run) content extraction for an asset.
+
+        During a ScannerManager pass the id is queued and the manager
+        runs ONE batched extraction when the pass ends; outside a pass
+        (direct scan() calls) the per-asset behavior is unchanged.
+        """
+        if self._extraction_queue is not None:
+            self._extraction_queue.append(asset_id)
+            return
+        if background_tasks is not None:
+            def run_background_extraction(asset_id=asset_id):
+                # Importada al llamar: los tests parchean la factoría con su BD.
+                from backend.app.core.database import SessionLocal
+                from backend.app.services.extractor import ContentIntelligenceManager
+                db_local = SessionLocal()
+                try:
+                    manager = ContentIntelligenceManager(db_local)
+                    manager.extract_and_index(asset_id, commit=True)
+                finally:
+                    db_local.close()
+            background_tasks.add_task(run_background_extraction)
+        else:
+            from backend.app.services.extractor import ContentIntelligenceManager
+            ContentIntelligenceManager(db).extract_and_index(asset_id, commit=True)
 
 
 class CourseScanner(BaseScanner):
@@ -278,24 +309,6 @@ class CourseScanner(BaseScanner):
                     return lesson
         return None
 
-    @staticmethod
-    def _schedule_extraction(db: Session, asset_id, background_tasks: Optional[Any]) -> None:
-        """Schedule (or run) content extraction for an asset."""
-        if background_tasks is not None:
-            def run_background_extraction(asset_id=asset_id):
-                # Importada al llamar: los tests parchean la factoría con su BD.
-                from backend.app.core.database import SessionLocal
-                from backend.app.services.extractor import ContentIntelligenceManager
-                db_local = SessionLocal()
-                try:
-                    manager = ContentIntelligenceManager(db_local)
-                    manager.extract_and_index(asset_id, commit=True)
-                finally:
-                    db_local.close()
-            background_tasks.add_task(run_background_extraction)
-        else:
-            from backend.app.services.extractor import ContentIntelligenceManager
-            ContentIntelligenceManager(db).extract_and_index(asset_id, commit=True)
 
 
 class BookScanner(BaseScanner):
@@ -373,7 +386,7 @@ class BookScanner(BaseScanner):
 
             if existing_asset:
                 if not existing_asset.extracted_metadata:
-                    CourseScanner._schedule_extraction(db, existing_asset.id, background_tasks)
+                    self._schedule_extraction(db, existing_asset.id, background_tasks)
                 continue
 
             mtype = "pdf" if p.suffix.lower() == ".pdf" else "epub"
@@ -392,7 +405,7 @@ class BookScanner(BaseScanner):
             db.add(asset)
             db.flush()
             existing_assets_by_path[asset.file_path] = asset
-            CourseScanner._schedule_extraction(db, asset.id, background_tasks)
+            self._schedule_extraction(db, asset.id, background_tasks)
 
         db.commit()
         return created, updated
@@ -425,13 +438,52 @@ class ScannerManager:
         except (TypeError, ValueError):
             bounded_depth = DEFAULT_MAX_DEPTH
 
+        # Collect every extraction scheduled during the pass and run them
+        # as ONE batch when the walk ends (see _run_queued_extractions).
+        extraction_queue: List[uuid.UUID] = []
+        for scanner in self.scanners:
+            scanner._extraction_queue = extraction_queue
         try:
             self._walk_directory(root, depth=0, max_depth=bounded_depth, result=result, background_tasks=background_tasks)
         except Exception as e:
             logger.error("Error durante el escaneo de %s: %s", library_path, e)
             result.errors.append(f"Error durante el escaneo de directorios: {str(e)}")
+        finally:
+            for scanner in self.scanners:
+                scanner._extraction_queue = None
+
+        if extraction_queue:
+            self._run_queued_extractions(extraction_queue, background_tasks)
 
         return result
+
+    def _run_queued_extractions(
+        self, asset_ids: List[uuid.UUID], background_tasks: Optional[Any]
+    ) -> None:
+        """Run the pass's queued extractions as a single batch.
+
+        With background tasks this is ONE task (one session, one commit
+        for the whole batch) instead of one task per asset; without
+        them it runs synchronously in the scan session before
+        scan_directory returns.
+        """
+        if background_tasks is not None:
+            def run_background_extraction_batch(asset_ids: List[uuid.UUID] = asset_ids):
+                # Importada al llamar: los tests parchean la factoría con su BD.
+                from backend.app.core.database import SessionLocal
+                from backend.app.services.extractor import ContentIntelligenceManager
+                db_local = SessionLocal()
+                try:
+                    ContentIntelligenceManager(db_local).extract_batch(asset_ids)
+                finally:
+                    db_local.close()
+            background_tasks.add_task(run_background_extraction_batch)
+        else:
+            from backend.app.services.extractor import ContentIntelligenceManager
+            try:
+                ContentIntelligenceManager(self.db).extract_batch(asset_ids)
+            except Exception as e:
+                logger.error("Error durante la extracción en lote: %s", e)
 
     def _walk_directory(
         self,

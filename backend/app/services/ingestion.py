@@ -166,11 +166,10 @@ class IngestionService:
                     db_local = SessionLocal()
                     try:
                         manager = ContentIntelligenceManager(db_local)
-                        for aid in asset_ids:
-                            try:
-                                manager.extract_and_index(aid, commit=True)
-                            except Exception as e:
-                                logger.error("Error en extracción en segundo plano para asset %s: %s", aid, e)
+                        # One session, one commit for the whole batch; a
+                        # failed asset is savepoint-isolated and logged
+                        # by the manager, exactly as per-asset calls were.
+                        manager.extract_batch(asset_ids)
                         EmbeddingService.index_all_unindexed(db_local)
                     except Exception as e:
                         logger.error("Error inesperado en extracción en segundo plano: %s", e)
