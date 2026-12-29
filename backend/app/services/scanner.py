@@ -59,6 +59,14 @@ class ScanResult(BaseModel):
     warnings: List[str] = []
 
 
+class _PassAborted(Exception):
+    """Internal control flow: a resource scan failed mid-pass.
+
+    The error is already recorded in the ScanResult; the atomic pass
+    stops here and scan_directory rolls everything back.
+    """
+
+
 class BaseScanner(ABC):
     def __init__(self, resource_type: str):
         self.resource_type = resource_type
@@ -67,6 +75,13 @@ class BaseScanner(ABC):
         # end of the pass. None (direct scan() calls) keeps the per-asset
         # scheduling behavior.
         self._extraction_queue: Optional[List[uuid.UUID]] = None
+        # True while a ScannerManager pass owns the session: the manager
+        # runs the whole pass in ONE transaction (commits once at the
+        # end, rolls back everything if the pass recorded an error), so
+        # a managed scanner must not commit per resource — see _commit.
+        # False (direct scan() calls) keeps the historical per-resource
+        # commit behavior.
+        self._managed_pass: bool = False
 
     @abstractmethod
     def can_handle(self, path: Path, metadata: Optional[Dict[str, Any]]) -> bool:
@@ -100,6 +115,21 @@ class BaseScanner(ABC):
                 raise ValueError(f"Error parseando metadata.yaml en {path}: {str(e)}")
 
         return None
+
+    def _commit(self, db: Session) -> None:
+        """Commit at a resource boundary — or only flush inside a pass.
+
+        During a ScannerManager pass the manager owns the transaction
+        and commits once when the pass ends, so the scanner just
+        flushes: its rows stay visible to the rest of the pass and are
+        covered by the pass-level commit (or by its rollback when the
+        pass fails — atomic pass, P2). Outside a pass, a direct scan()
+        commits exactly as it always has.
+        """
+        if self._managed_pass:
+            db.flush()
+        else:
+            db.commit()
 
     @staticmethod
     def _has_parent_hint(path: Path, hints: set) -> bool:
@@ -198,7 +228,7 @@ class CourseScanner(BaseScanner):
                 db.add(course)
                 updated = True
 
-        db.commit()
+        self._commit(db)
 
         # Bounded walk: the filesystem is never traversed without a limit.
         video_files = list(iter_files_bounded(path, VIDEO_EXTENSIONS, RESOURCE_FILE_DEPTH))
@@ -217,7 +247,7 @@ class CourseScanner(BaseScanner):
         if not existing_modules and path.is_dir():
             default_mod = Module(id=uuid.uuid4(), course_id=course.id, title="Contenido Principal", order_index=1)
             db.add(default_mod)
-            db.commit()
+            self._commit(db)
 
             for idx, vf in enumerate(video_files, start=1):
                 lesson_title = vf.stem
@@ -278,7 +308,7 @@ class CourseScanner(BaseScanner):
                 existing_assets_by_path[asset.file_path] = asset
                 self._schedule_extraction(db, asset.id, background_tasks)
 
-        db.commit()
+        self._commit(db)
         return created, updated
 
     @staticmethod
@@ -372,7 +402,7 @@ class BookScanner(BaseScanner):
                 db.add(book)
                 updated = True
 
-        db.commit()
+        self._commit(db)
 
         # Cache all existing media assets for this book to avoid N+1 queries in loop
         existing_assets_list = db.scalars(
@@ -407,7 +437,7 @@ class BookScanner(BaseScanner):
             existing_assets_by_path[asset.file_path] = asset
             self._schedule_extraction(db, asset.id, background_tasks)
 
-        db.commit()
+        self._commit(db)
         return created, updated
 
 
@@ -440,19 +470,46 @@ class ScannerManager:
 
         # Collect every extraction scheduled during the pass and run them
         # as ONE batch when the walk ends (see _run_queued_extractions).
+        # The whole pass runs in ONE transaction owned here (P2, atomic
+        # pass — decision by Miguel, 2026-12-29): scanners only flush
+        # while _managed_pass is set, this method commits once at the
+        # end, and the first resource failure aborts the pass and rolls
+        # back everything — no partial progress persists, unlike the
+        # historical per-resource commits. (Continuing the walk past a
+        # failure would need per-resource savepoints, but on SQLite the
+        # first SAVEPOINT *is* the transaction and its RELEASE commits,
+        # so savepoints cannot isolate resources inside a pass on this
+        # stack.) Counters and error strings in the ScanResult are
+        # unchanged: they describe the pass up to the failure.
         extraction_queue: List[uuid.UUID] = []
         for scanner in self.scanners:
             scanner._extraction_queue = extraction_queue
+            scanner._managed_pass = True
         try:
             self._walk_directory(root, depth=0, max_depth=bounded_depth, result=result, background_tasks=background_tasks)
+        except _PassAborted:
+            pass  # The failing resource's error is already in result.
         except Exception as e:
             logger.error("Error durante el escaneo de %s: %s", library_path, e)
             result.errors.append(f"Error durante el escaneo de directorios: {str(e)}")
         finally:
             for scanner in self.scanners:
                 scanner._extraction_queue = None
+                scanner._managed_pass = False
 
-        if extraction_queue:
+        if result.errors:
+            self.db.rollback()
+        else:
+            try:
+                self.db.commit()
+            except Exception as e:
+                self.db.rollback()
+                logger.error("Error durante el escaneo de %s: %s", library_path, e)
+                result.errors.append(f"Error durante el escaneo de directorios: {str(e)}")
+
+        # A rolled-back pass has no assets to extract: its queued ids
+        # point at rows that no longer exist.
+        if extraction_queue and not result.errors:
             self._run_queued_extractions(extraction_queue, background_tasks)
 
         return result
@@ -532,9 +589,11 @@ class ScannerManager:
                         result.updated += 1
                     return True
                 except Exception as e:
-                    self.db.rollback()
+                    # Historical error surface, verbatim — but the
+                    # pass is atomic now: record it and stop, the
+                    # manager rolls back the whole pass.
                     result.errors.append(f"Error escaneando {path} con {scanner.__class__.__name__}: {str(e)}")
-                    return True
+                    raise _PassAborted() from e
 
         if metadata:
             result.warnings.append(
