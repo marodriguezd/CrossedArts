@@ -94,7 +94,7 @@ Build pre-release per Windows, macOS e Linux, più un APK Android, sono pubblica
 
 ### Installare l'app web (PWA)
 
-Il client web si installa anche come app (una PWA), senza store e senza account Apple: è la strada su iPhone e iPad, e funziona anche su Android. Apri l'app web (il sito pubblicato, o l'indirizzo dell'hub sul tuo computer) nel browser e:
+Il client web si installa anche come app (una PWA), senza store e senza account Apple: è la strada su iPhone e iPad, e funziona anche su Android. Apri l'app web nel browser — il sito pubblicato o, su iPhone/iPad, l'indirizzo dell'hub sul tuo computer — e:
 
 - **Android (Chrome o Brave):** accetta l'avviso di installazione, oppure usa il menu del browser → «Installa app».
 - **iPhone/iPad (Safari o Brave):** Condividi → «Aggiungi a schermata Home», con «Apri come app web» attivo. Non c'è nessun avviso automatico: è un gesto manuale, una sola volta.

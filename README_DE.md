@@ -94,7 +94,7 @@ Pre-Release-Builds für Windows, macOS und Linux sowie eine Android-APK werden a
 
 ### Die Web-App installieren (PWA)
 
-Der Web-Client lässt sich auch als App installieren (eine PWA), ohne App Store und ohne Apple-Konto — das ist der Weg auf iPhone und iPad, und er funktioniert auch unter Android. Öffnen Sie die Web-App (die veröffentlichte Website oder die Adresse Ihres Desktop-Hubs) im Browser und:
+Der Web-Client lässt sich auch als App installieren (eine PWA), ohne App Store und ohne Apple-Konto — das ist der Weg auf iPhone und iPad, und er funktioniert auch unter Android. Öffnen Sie die Web-App im Browser — die veröffentlichte Website oder, auf iPhone/iPad, die Adresse Ihres Desktop-Hubs — und:
 
 - **Android (Chrome oder Brave):** die Installationsaufforderung annehmen oder das Browsermenü → „App installieren" verwenden.
 - **iPhone/iPad (Safari oder Brave):** Teilen → „Zum Home-Bildschirm", mit aktivierter Option „Als Web-App öffnen". Es gibt keine automatische Aufforderung: Es ist eine einmalige manuelle Geste.

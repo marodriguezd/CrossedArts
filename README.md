@@ -94,7 +94,7 @@ Pre-release builds for Windows, macOS and Linux, plus an Android APK, are publis
 
 ### Install the web app (PWA)
 
-The web client also installs as an app (a PWA), with no app store and no Apple account — this is the route on iPhone and iPad, and it works on Android too. Open the web app (the published site, or your desktop hub's address) in the browser and:
+The web client also installs as an app (a PWA), with no app store and no Apple account — this is the route on iPhone and iPad, and it works on Android too. Open the web app in the browser — the published site, or, on iPhone/iPad, your desktop hub's address — and:
 
 - **Android (Chrome or Brave):** accept the install prompt, or use the browser menu → "Install app".
 - **iPhone/iPad (Safari or Brave):** Share → "Add to Home Screen", with "Open as Web App" turned on. There is no automatic prompt: it is a one-time manual gesture.
