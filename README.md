@@ -92,6 +92,18 @@ Production assets are generated in `frontend/dist/`.
 
 Pre-release builds for Windows, macOS and Linux, plus an Android APK, are published on the [Releases](https://github.com/marodriguezd/CrossedArts/releases) page. The desktop app can also host a hub on your local network (port 18731): a phone or tablet pairs with it by scanning a QR code or entering a six-digit code, and then reads and writes the same database. The mobile app also works on its own, with its own local database. The hub contract lives in `docs/tauri-hub.md`.
 
+### Install the web app (PWA)
+
+The web client also installs as an app (a PWA), with no app store and no Apple account — this is the route on iPhone and iPad, and it works on Android too. Open the web app in the browser — the published site, or, on iPhone/iPad, your desktop hub's address — and:
+
+- **Android (Chrome or Brave):** accept the install prompt, or use the browser menu → "Install app".
+- **iPhone/iPad (Safari or Brave):** Share → "Add to Home Screen", with "Open as Web App" turned on. There is no automatic prompt: it is a one-time manual gesture.
+
+Two honest notes:
+
+- Pair with the hub **inside** the installed app. Its storage is separate from the browser's, so a pairing done in a browser tab does not carry over to the home-screen icon.
+- The installed app keeps its data in its own store: clearing the browser cache does not remove it; deleting the icon does.
+
 ## Capabilities
 
 - Dashboard gallery: A curated, visual entry point to your learning: courses, books, imported documents and practice work, grouped by purpose (continue learning, imported resources, practice work)

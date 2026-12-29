@@ -92,6 +92,18 @@ Les assets de production sont générés dans `frontend/dist/`.
 
 Des builds préliminaires pour Windows, macOS et Linux, ainsi qu'un APK Android, sont publiés sur la page [Releases](https://github.com/marodriguezd/CrossedArts/releases). L'application de bureau peut aussi héberger un hub sur votre réseau local (port 18731) : un téléphone ou une tablette s'y associe en scannant un code QR ou en saisissant un code à six chiffres, puis lit et écrit la même base de données. L'application mobile fonctionne aussi seule, avec sa propre base locale. Le contrat du hub se trouve dans `docs/tauri-hub.md`.
 
+### Installer l'app web (PWA)
+
+Le client web s'installe aussi comme une application (une PWA), sans boutique ni compte Apple : c'est la voie sur iPhone et iPad, et elle fonctionne aussi sur Android. Ouvrez l'app web dans le navigateur — le site publié ou, sur iPhone/iPad, l'adresse du hub de votre ordinateur — puis :
+
+- **Android (Chrome ou Brave) :** acceptez l'invite d'installation, ou passez par le menu du navigateur → « Installer l'application ».
+- **iPhone/iPad (Safari ou Brave) :** Partager → « Sur l'écran d'accueil », avec « Ouvrir en tant qu'app web » activé. Il n'y a aucune invite automatique : c'est un geste manuel, une seule fois.
+
+Deux remarques honnêtes :
+
+- Associez-vous au hub **dans** l'app une fois installée. Son stockage est indépendant de celui du navigateur, donc une association faite dans un onglet ne vaut pas dans l'icône.
+- L'app installée conserve ses données dans son propre espace : vider le cache du navigateur ne la supprime pas ; supprimer l'icône, si.
+
 ## Capacités
 
 - Galerie Dashboard : un point d'entrée visuel et curé de votre apprentissage : cours, livres, documents importés et travaux pratiques, groupés par objectif (continuer à apprendre, ressources importées, travaux pratiques)
