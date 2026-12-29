@@ -158,6 +158,7 @@ render(masterSvg, 64, join(frontend, 'public', 'favicon.png'));
 render(masterSvg, 192, join(frontend, 'public', 'icons', 'icon-192.png'));
 render(masterSvg, 512, join(frontend, 'public', 'icons', 'icon-512.png'));
 render(maskableSvg(), 512, join(frontend, 'public', 'icons', 'icon-maskable-512.png'));
+render(masterSvg, 180, join(frontend, 'public', 'apple-touch-icon.png'));
 
 console.log('Tauri (src-tauri/icons/):');
 const tauri = join(frontend, 'src-tauri', 'icons');
