@@ -41,7 +41,6 @@
   "src/db/schema.ts",
   "src/db/sqliteBridge.ts",
   "src/db/sqliteWasmUrl.ts",
-  "src/hooks/useAppData.ts",
   "src/hooks/useAppUpdate.ts",
   "src/hooks/useGoalProgress.ts",
   "src/hooks/useLanguage.ts",
