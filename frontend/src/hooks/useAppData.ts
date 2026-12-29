@@ -1,7 +1,23 @@
 import { useState, useEffect, useCallback } from 'react';
-import { platformAdapter, type DbInitFailure } from '../platform/index.ts';
+import {
+  platformAdapter,
+  tauriAdapter,
+  hubAdapter,
+  type DbInitFailure,
+  type PlatformAdapter
+} from '../platform/index.ts';
 import { dao } from '../db/dao.ts';
-import type { KPIMetrics, Course, Book, Flashcard, Note, LearningSession, LearningResource, PracticeWork, LearningGoal } from '../types/models.ts';
+import type {
+  KPIMetrics,
+  Course,
+  Book,
+  Flashcard,
+  Note,
+  LearningSession,
+  LearningResource,
+  PracticeWork,
+  LearningGoal
+} from '../types/models.ts';
 
 export interface AppDataState {
   loading: boolean;
@@ -31,6 +47,23 @@ export interface AppDataState {
   refreshData: () => Promise<void>;
   selectCourse: (id: string | null) => Promise<void>;
   retryInit: () => Promise<void>;
+}
+
+/** Adapters cuya base puede reemplazar el otro extremo del hub: el anfitrión Tauri
+ * (un cliente emparejado persistió) y el cliente hub (el anfitrión persistió). Solo
+ * ellos emiten onExternalChange por un reemplazo del hub; la emisión del adapter web
+ * es la transición a stale-other-tab, con su propio flujo de banner, y queda fuera. */
+export function shouldSubscribeExternalChange(adapter: PlatformAdapter): boolean {
+  return adapter === tauriAdapter || adapter === hubAdapter;
+}
+
+/** El fallo hub-pairing no es un error: es la puerta de emparejamiento esperada en
+ * la primera visita de un cliente hub, y la UI responde mostrando la pantalla de
+ * emparejar. Registrarlo en consola como error ensucia cada primera visita con un
+ * «No hub token stored.» que no es un fallo; el resto de fallos de init sí se
+ * registran exactamente igual que siempre. */
+export function shouldLogInitFailure(failure: DbInitFailure): boolean {
+  return failure.code !== 'hub-pairing';
 }
 
 export function useAppData(selectedCourseId: string | null): AppDataState {
@@ -86,7 +119,7 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
       setHasDemoData(demoPresent);
       setHasAnyData(anyData);
       // Only a successful refresh advances the version.
-      setDataVersion(v => v + 1);
+      setDataVersion((v) => v + 1);
 
       if (selectedCourseId) {
         const fullCourse = await dao.getCourseById(selectedCourseId);
@@ -125,7 +158,9 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
           retryable: true,
           detail: err?.message
         };
-        console.error('Error inicializando base de datos:', failure.detail || failure.message);
+        if (shouldLogInitFailure(failure)) {
+          console.error('Error inicializando base de datos:', failure.detail || failure.message);
+        }
         setInitError(failure);
       } finally {
         if (mounted) {
@@ -140,10 +175,20 @@ export function useAppData(selectedCourseId: string | null): AppDataState {
     };
   }, [refreshData, retryToken]);
 
+  /** Refresco en directo del hub: cuando el otro extremo reemplaza la base, el
+   * adapter ya recargó su espejo y lo anuncia por onExternalChange; sin esta
+   * suscripción la vista abierta seguía mostrando los datos viejos hasta remontar. */
+  useEffect(() => {
+    if (!shouldSubscribeExternalChange(platformAdapter)) return;
+    return platformAdapter.onExternalChange(() => {
+      void refreshData();
+    });
+  }, [refreshData]);
+
   const retryInit = useCallback(async () => {
     setLoading(true);
     setInitError(null);
-    setRetryToken(t => t + 1);
+    setRetryToken((t) => t + 1);
   }, []);
 
   return {
