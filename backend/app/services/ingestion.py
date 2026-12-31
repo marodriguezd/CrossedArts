@@ -10,6 +10,7 @@ from sqlalchemy import select
 from backend.app.models.resource import Course, Book, MediaAsset, LearningResource
 from backend.app.models.course_structure import Module, Lesson
 from backend.app.models.base import ResourceStatus, CourseDifficulty, LessonType
+from backend.app.core.library_paths import store_path
 from backend.app.core.settings import settings
 from backend.app.core.mime import guess_mime_type
 from backend.app.core.logging import get_logger
@@ -141,7 +142,18 @@ class IngestionService:
         if not source.exists() or not source.is_dir():
             raise ValueError(f"El directorio '{request.source_path}' no existe o no es un directorio válido.")
 
-        stmt = select(LearningResource).where(LearningResource.source_path == str(source.resolve()))
+        # Match in BOTH stored forms, exactly like the scanner: the
+        # relative form under the library root (what writers store
+        # since V1) and the legacy absolute form, so a folder the
+        # scanner already catalogued is recognised here too — and the
+        # other way round (V8, closing the V1 LOW-1 debt: ingestion
+        # used to match the absolute form only, so a scanned library
+        # could be imported a second time as a duplicate).
+        stored_source = store_path(source)
+        resolved_source = str(source.resolve())
+        stmt = select(LearningResource).where(
+            LearningResource.source_path.in_([stored_source, resolved_source])
+        )
         existing = self.db.scalars(stmt).first()
         if existing:
             raise ValueError(f"Ya existe un recurso registrado con la ruta '{source.resolve()}' (ID: {existing.id}).")
@@ -230,7 +242,7 @@ class IngestionService:
             description=request.description,
             category=request.category,
             status=ResourceStatus.NOT_STARTED,
-            source_path=str(source.resolve()),
+            source_path=store_path(source),
             difficulty=difficulty,
             cover_path=request.cover_path
         )
@@ -287,7 +299,7 @@ class IngestionService:
                             resource_id=course.id,
                             lesson_id=lesson.id,
                             media_type=_get_media_type(mf.suffix),
-                            file_path=str(resolved_path),
+                            file_path=store_path(resolved_path),
                             file_name=mf.name,
                             file_size=mf.stat().st_size if mf.exists() else 0,
                             mime_type=guess_mime_type(mf)
@@ -335,7 +347,7 @@ class IngestionService:
                             resource_id=course.id,
                             lesson_id=lesson.id,
                             media_type=_get_media_type(mf.suffix),
-                            file_path=str(resolved_path),
+                            file_path=store_path(resolved_path),
                             file_name=mf.name,
                             file_size=mf.stat().st_size if mf.exists() else 0,
                             mime_type=guess_mime_type(mf)
@@ -416,7 +428,7 @@ class IngestionService:
                 resource_id=course.id,
                 lesson_id=lesson.id,
                 media_type=_get_media_type(mf.suffix),
-                file_path=str(resolved_path),
+                file_path=store_path(resolved_path),
                 file_name=mf.name,
                 file_size=mf.stat().st_size if mf.exists() else 0,
                 mime_type=guess_mime_type(mf)
@@ -440,7 +452,7 @@ class IngestionService:
             description=request.description,
             category=request.category,
             status=ResourceStatus.NOT_STARTED,
-            source_path=str(source.resolve()),
+            source_path=store_path(source),
             author=request.author or "Desconocido",
             reading_percentage=0.0,
             cover_path=request.cover_path
@@ -475,7 +487,7 @@ class IngestionService:
                 resource_id=book.id,
                 lesson_id=None,
                 media_type=mtype,
-                file_path=str(resolved_path),
+                file_path=store_path(resolved_path),
                 file_name=bf.name,
                 file_size=bf.stat().st_size if bf.exists() else 0,
                 mime_type=mime

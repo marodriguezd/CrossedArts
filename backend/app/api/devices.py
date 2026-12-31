@@ -6,6 +6,11 @@ that is the host's own surface. The check reads the connecting
 address (`request.client.host`), never `X-Forwarded-For`: the backend
 is served directly, with no reverse proxy in the design, so a
 forwarding header is a claim anyone can type and it buys nothing.
+
+The registry export/import (V8) rides the same loopback wall: the
+export carries token HASHES (credential material — the hash is the
+verifier), so it is a move-day operation the host performs on
+itself, never a surface the LAN can reach.
 """
 import uuid
 from typing import List
@@ -19,6 +24,8 @@ from backend.app.core.network_security import is_loopback_client
 from backend.app.schemas.device import (
     CreateDeviceRequest,
     DeviceCreatedResponse,
+    DeviceRegistryDocument,
+    DeviceRegistryImportResponse,
     DeviceResponse,
 )
 from backend.app.services import device_tokens as device_token_service
@@ -69,6 +76,39 @@ def create_device(payload: CreateDeviceRequest, db: Session = Depends(get_db)):
 def list_devices(db: Session = Depends(get_db)):
     """Every device ever issued (revoked included), without hashes or tokens."""
     return device_token_service.list_device_tokens(db)
+
+
+@router.get(
+    "/export",
+    response_model=DeviceRegistryDocument,
+    dependencies=[Depends(require_loopback_client)],
+)
+def export_devices(db: Session = Depends(get_db)):
+    """The whole registry as one portable document (V8): hashes only.
+
+    Carried by hand to the new host on move day; the plain tokens
+    never appear (they exist only on the devices), yet the imported
+    hashes authenticate those same tokens over there.
+    """
+    return device_token_service.export_device_registry(db)
+
+
+@router.post(
+    "/import",
+    response_model=DeviceRegistryImportResponse,
+    dependencies=[Depends(require_loopback_client)],
+)
+def import_devices(
+    payload: DeviceRegistryDocument, db: Session = Depends(get_db)
+):
+    """Take in a registry document: new rows in, collisions skipped."""
+    try:
+        imported, skipped = device_token_service.import_device_registry(
+            db, payload
+        )
+    except DeviceTokenError as e:
+        raise get_http_exception(e.code, str(e), status_code=e.http_status)
+    return DeviceRegistryImportResponse(imported=imported, skipped=skipped)
 
 
 @router.delete(
