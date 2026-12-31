@@ -1,4 +1,6 @@
 import os
+import re
+import uuid
 import httpx
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -196,6 +198,72 @@ def _device_token_gate(authorization: str) -> tuple[str, JSONResponse | None]:
     )
 
 
+# PLAYBACK TICKETS (V5a).
+#
+# A `<video>` element cannot send the Bearer, so the stream URL carries
+# a ticket instead: HMAC-signed, bound to ONE asset and ONE ladder
+# rung, valid five minutes (`services/playback_tickets`, minted by the
+# guarded `POST /api/v1/media/{id}/ticket`). The guard judges it here
+# because the guard is where credentials are judged: a valid ticket
+# lets ONLY that exact stream through; an invalid or expired one
+# answers 401 in the unified error format. A ticket buys nothing on
+# any other route — the pattern below matches the stream path alone.
+_STREAM_PATH_PATTERN = re.compile(r"^/api/v1/media/([0-9a-fA-F-]{36})/stream$")
+
+_PLAYBACK_TICKET_MESSAGES = {
+    "PLAYBACK_TICKET_INVALID": "El vale de reproducción no es válido para este activo.",
+    "PLAYBACK_TICKET_EXPIRED": "El vale de reproducción ha caducado: pide uno nuevo al anfitrión.",
+}
+
+
+def _playback_ticket_gate(request: Request) -> tuple[str, JSONResponse | None]:
+    """Judge a `?ticket=` on a media stream request (V5a).
+
+    Returns `("not-a-ticket", None)` when the request carries no
+    ticket for the stream route — the caller falls through to the
+    Bearer path — `("valid", None)` when the ticket opens exactly
+    this stream, and `("rejected", response)` with a 401 in the
+    unified error format when a ticket was presented and failed.
+    """
+    if request.method != "GET":
+        return "not-a-ticket", None
+    ticket = request.query_params.get("ticket")
+    if ticket is None:
+        return "not-a-ticket", None
+    match = _STREAM_PATH_PATTERN.match(request.url.path)
+    if match is None:
+        return "not-a-ticket", None
+    from backend.app.services import playback_tickets
+
+    try:
+        asset_id = uuid.UUID(match.group(1))
+    except ValueError:
+        return "rejected", _playback_ticket_rejection("PLAYBACK_TICKET_INVALID")
+    code = playback_tickets.verify_ticket(
+        ticket, asset_id, request.query_params.get("via", "serve")
+    )
+    if code is None:
+        return "valid", None
+    return "rejected", _playback_ticket_rejection(code)
+
+
+def _playback_ticket_rejection(code: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={
+            "detail": {
+                "error": {
+                    "code": code,
+                    "message": _PLAYBACK_TICKET_MESSAGES.get(
+                        code, _PLAYBACK_TICKET_MESSAGES["PLAYBACK_TICKET_INVALID"]
+                    ),
+                }
+            }
+        },
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
 @app.middleware("http")
 async def network_mode_guard(request: Request, call_next):
     # Evaluated per request (not at import time) so the guard always reflects the
@@ -214,6 +282,16 @@ async def network_mode_guard(request: Request, call_next):
             content={"detail": "Demasiadas peticiones: espera antes de reintentar."},
             headers={"Retry-After": str(retry_after)},
         )
+
+    # A playback ticket (V5a) is a credential of its own, scoped to one
+    # stream: judge it before the Bearer, which a <video> element
+    # cannot send. No ticket (or a ticket off the stream route) falls
+    # through to the Bearer path untouched.
+    ticket_verdict, ticket_rejection = _playback_ticket_gate(request)
+    if ticket_verdict == "valid":
+        return await call_next(request)
+    if ticket_verdict == "rejected":
+        return ticket_rejection
 
     authorization = request.headers.get("authorization")
     if not authorization:
