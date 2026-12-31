@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, FileUp, FolderOpen, Loader2 } from 'lucide-react';
+import { Plus, FileUp, FolderOpen, Import, Loader2 } from 'lucide-react';
 import { Button, SearchInput } from '../ui/index.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group.tsx';
 import { useLanguage } from '../../hooks/useLanguage.ts';
@@ -14,6 +14,8 @@ export interface CatalogFilterBarProps {
   onCreateCourse: () => void;
   onImportDocuments: () => void;
   onMountLocalFolder: () => void;
+  /** Opens the host-backend import section (V2b); absent = not offered. */
+  onOpenBackendImport?: () => void;
   isImporting: boolean;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onFilesSelected: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -28,6 +30,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
   onCreateCourse,
   onImportDocuments,
   onMountLocalFolder,
+  onOpenBackendImport,
   isImporting,
   fileInputRef,
   onFilesSelected,
@@ -88,6 +91,13 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
             <FolderOpen size={15} aria-hidden="true" />
             Vincular carpeta local
           </Button>
+
+          {onOpenBackendImport && (
+            <Button variant="outline" onClick={onOpenBackendImport} className="min-h-[44px] w-full sm:w-auto">
+              <Import size={15} aria-hidden="true" />
+              {t('library.backendImport')}
+            </Button>
+          )}
         </div>
       </div>
 
