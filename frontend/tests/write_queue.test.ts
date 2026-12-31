@@ -26,6 +26,22 @@ function verdict(mediaAssetId: string, kind: BackendWriteVerdict['verdict']): Ba
   return { mediaAssetId, kind: 'progress', deviceName: null, verdict: kind };
 }
 
+/** A promise the test resolves by hand: the host's answer, held back
+ * while the queue's callers pile up around it. */
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+/** Let every already-scheduled microtask run, so an in-flight flush
+ * has reached its (deferred) sync before the test moves on. */
+function tick(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 /** A client whose only live method is syncWrites; every other method
  * rejects as unused, like the story fakes. */
 function fakeClient(sync: (writes: readonly BackendProgressWrite[]) => Promise<BackendWriteVerdict[]>): BackendClient {
@@ -165,6 +181,72 @@ test('write queue: fewer verdicts than writes keeps the unanswered waiting', asy
     (await store.load()).writes.map((queued) => queued.mediaAssetId),
     ['asset-2']
   );
+});
+
+test('write queue: two overlapping flushes send each write exactly once', async () => {
+  const store = createMemoryWriteQueueStore();
+  await enqueueProgressWrite(store, write('asset-1', 10));
+  await enqueueProgressWrite(store, write('asset-2', 20));
+
+  const gate = deferred<BackendWriteVerdict[]>();
+  let syncCalls = 0;
+  const sentBatches: string[][] = [];
+  const client = fakeClient((writes) => {
+    syncCalls += 1;
+    sentBatches.push(writes.map((queued) => queued.mediaAssetId));
+    return gate.promise;
+  });
+
+  const first = flushWriteQueue(client, store);
+  const second = flushWriteQueue(client, store);
+  await tick();
+  // The first flush is parked on the host's answer and the second
+  // has NOT reached the host: mutations are serialized, so it waits
+  // its turn on the module chain instead of loading the same record.
+  assert.equal(syncCalls, 1);
+
+  gate.resolve([verdict('asset-1', 'applied'), verdict('asset-2', 'applied')]);
+  const [firstResult, secondResult] = await Promise.all([first, second]);
+  assert.equal(syncCalls, 1);
+  assert.deepEqual(sentBatches, [['asset-1', 'asset-2']]);
+  assert.equal(firstResult.sent, 2);
+  // The second flush reloaded after the first saved and found an
+  // empty queue: nothing travelled twice.
+  assert.equal(secondResult.sent, 0);
+  assert.equal((await store.load()).writes.length, 0);
+});
+
+test('write queue: an enqueue landing during an in-flight flush survives and ships on the next one', async () => {
+  const store = createMemoryWriteQueueStore();
+  await enqueueProgressWrite(store, write('asset-1', 10));
+
+  const gate = deferred<BackendWriteVerdict[]>();
+  const sentBatches: string[][] = [];
+  const client = fakeClient((writes) => {
+    sentBatches.push(writes.map((queued) => queued.mediaAssetId));
+    if (sentBatches.length === 1) return gate.promise;
+    return Promise.resolve(writes.map((queued) => verdict(queued.mediaAssetId, 'applied')));
+  });
+
+  const flushing = flushWriteQueue(client, store);
+  await tick();
+  // The direct POST fails while the flush is still waiting on the
+  // host: the fresh mark enqueues BEHIND the flush instead of racing
+  // its load→save and being overwritten by the flush's remainder.
+  const enqueued = enqueueProgressWrite(store, write('asset-2', 20));
+  gate.resolve([verdict('asset-1', 'applied')]);
+  await flushing;
+  const status = await enqueued;
+  assert.equal(status.pending, 1);
+  assert.deepEqual(
+    (await store.load()).writes.map((queued) => queued.mediaAssetId),
+    ['asset-2']
+  );
+
+  const second = await flushWriteQueue(client, store);
+  assert.equal(second.applied, 1);
+  assert.deepEqual(sentBatches, [['asset-1'], ['asset-2']]);
+  assert.equal((await store.load()).writes.length, 0);
 });
 
 test('write queue: flushConfiguredWriteQueue without a link is a silent no-op', async () => {

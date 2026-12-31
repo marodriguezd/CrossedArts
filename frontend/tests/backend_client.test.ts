@@ -952,3 +952,16 @@ test('backend inbox wiring: the import view mounts the inbox section only while 
   const section = readFileSync(new URL('../src/components/settings/BackendSection.tsx', import.meta.url), 'utf8');
   assert.ok(section.includes('flushWriteQueue(client)'), 'Al volver el sondeo a conectado se vacía la cola');
 });
+
+test('backend inbox wiring: a device rejection is NOT queued as a transient failure', () => {
+  // El rechazo de dispositivo (401 DEVICE_TOKEN_INVALID/REVOKED) no
+  // es un fallo transitorio: encolar la marca solo la haría esperar
+  // vaciados que seguirán fallando hasta re-autorizar, y ese estado
+  // ya tiene su superficie nombrada desde V3b (crítica fresca de
+  // V6b, LOW-1). El resto de fallos del POST directo sí encola.
+  const playback = readFileSync(new URL('../src/pages/HostPlayback.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    playback.includes('if (isBackendDeviceRejection(err)) return;'),
+    'El catch del reporte de progreso descarta el rechazo de dispositivo antes de encolar'
+  );
+});

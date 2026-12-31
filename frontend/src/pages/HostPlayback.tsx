@@ -130,17 +130,22 @@ export const HostPlayback: React.FC<HostPlaybackProps> = ({
           : t('backendPlayback.ticketFailed', { error: errorMessage(mintError, t('settings.errUnknown')) });
 
   // La marca de consumo, a mejor esfuerzo: se lee del elemento en el
-  // momento de reportar. Si el POST directo no llega, la marca no se
-  // pierde: entra en la cola de escrituras con la hora de este
-  // dispositivo (la fusión del anfitrión compara marcas, V6a) y el
-  // fallo de encolar también se traga — ningún llamador presenta un
-  // error por telemetría.
+  // momento de reportar. Si el POST directo no llega por un fallo
+  // transitorio (red, 5xx), la marca no se pierde: entra en la cola
+  // de escrituras con la hora de este dispositivo (la fusión del
+  // anfitrión compara marcas, V6a) y el fallo de encolar también se
+  // traga — ningún llamador presenta un error por telemetría. La
+  // excepción es el rechazo de dispositivo (el 401 del guard, V3b):
+  // no es transitorio, ningún vaciado podrá entregar la marca hasta
+  // re-autorizar y ese estado ya tiene su superficie nombrada, así
+  // que no se encola (crítica fresca de V6b, LOW-1).
   const reportProgress = useCallback(() => {
     const mediaEl = mediaRef.current;
     if (!mediaEl || !Number.isFinite(mediaEl.duration) || mediaEl.duration <= 0) return;
     const position = mediaEl.currentTime;
     const duration = mediaEl.duration;
-    void client.reportMediaProgress(asset.id, position, duration).catch(() => {
+    void client.reportMediaProgress(asset.id, position, duration).catch((err: unknown) => {
+      if (isBackendDeviceRejection(err)) return;
       void enqueueProgressWrite(queueStore, {
         kind: 'progress',
         mediaAssetId: asset.id,
