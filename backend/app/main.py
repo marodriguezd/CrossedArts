@@ -127,7 +127,68 @@ app = FastAPI(
 # left the API open. The configured network mode is still sufficient on its own,
 # which keeps a local reverse proxy protected even when it connects from
 # 127.0.0.1.
+#
+# Since V3 the master token is not the only credential: a named device token
+# (`services/device_tokens`, issued/revoked from loopback only under
+# `/api/v1/devices`) also opens the API from the LAN. Only its SHA-256 is
+# stored, and a presented device token that fails answers 401 in the unified
+# error format instead of the master path's 403.
 _rate_limiter = RateLimiter(max_requests=settings.network_rate_limit_per_minute, window_seconds=60.0)
+
+
+_DEVICE_TOKEN_MESSAGES = {
+    "DEVICE_TOKEN_INVALID": "El token de dispositivo no es válido para esta API.",
+    "DEVICE_TOKEN_REVOKED": "El token de este dispositivo fue revocado en el anfitrión.",
+}
+
+
+def _device_token_gate(authorization: str) -> tuple[str, JSONResponse | None]:
+    """Judge a Bearer value as a device token (V3), for the network guard.
+
+    Returns `("valid", None)` when the presented device token checks
+    out (its last use is stamped), `("rejected", response)` with a 401
+    in the API's unified error format when a device token was
+    presented and failed, and `("not-a-device-token", None)` when the
+    value is not a device credential at all — the caller then falls
+    back to the master token's established answer, untouched.
+    """
+    from backend.app.core.network_security import extract_bearer_token
+    from backend.app.services import device_tokens as device_tokens_service
+
+    presented = extract_bearer_token(authorization)
+    if not device_tokens_service.is_device_token(presented):
+        return "not-a-device-token", None
+
+    code = "DEVICE_TOKEN_INVALID"
+    try:
+        # Function-local import, resolved at call time like every
+        # background session in this codebase: tests patch SessionLocal.
+        from backend.app.core.database import SessionLocal
+
+        session = SessionLocal()
+        try:
+            row, failure = device_tokens_service.check_device_token(session, presented or "")
+        finally:
+            session.close()
+        if row is not None:
+            return "valid", None
+        code = failure or code
+    except Exception as e:
+        # Fail closed: a device credential that cannot be checked does not pass.
+        logger.error("No se pudo verificar el token de dispositivo: %s", e)
+
+    return "rejected", JSONResponse(
+        status_code=401,
+        content={
+            "detail": {
+                "error": {
+                    "code": code,
+                    "message": _DEVICE_TOKEN_MESSAGES[code],
+                }
+            }
+        },
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 @app.middleware("http")
@@ -157,6 +218,16 @@ async def network_mode_guard(request: Request, call_next):
             headers={"WWW-Authenticate": "Bearer"},
         )
     if not is_token_valid(authorization, settings.api_token):
+        # The master API_TOKEN is not the only credential any more: a
+        # device token (V3) also opens the API from the LAN, under its
+        # own name and revocable. Its failures answer 401 in the
+        # unified error format; any other wrong Bearer keeps the
+        # master token's established 403.
+        verdict, rejection = _device_token_gate(authorization)
+        if verdict == "valid":
+            return await call_next(request)
+        if verdict == "rejected":
+            return rejection
         return JSONResponse(
             status_code=403,
             content={"detail": "Token Bearer no válido para la API fuera de loopback."},
