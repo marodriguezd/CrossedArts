@@ -174,6 +174,9 @@ def test_lan_with_a_revoked_token_gets_401_unified(api):
     created = _issue(loopback)
     headers = {"Authorization": f"Bearer {created['token']}"}
     assert lan.get("/api/v1/resources", headers=headers).status_code == 200
+    (device,) = loopback.get("/api/v1/devices").json()
+    stamped = device["last_used_at"]
+    assert stamped is not None
 
     revoked = loopback.delete(f"/api/v1/devices/{created['id']}")
     assert revoked.status_code == 200
@@ -182,6 +185,10 @@ def test_lan_with_a_revoked_token_gets_401_unified(api):
     response = lan.get("/api/v1/resources", headers=headers)
     assert response.status_code == 401
     assert response.json()["detail"]["error"]["code"] == "DEVICE_TOKEN_REVOKED"
+
+    # Una petición denegada no sella uso: el sello vive tras los fallos.
+    (device,) = loopback.get("/api/v1/devices").json()
+    assert device["last_used_at"] == stamped
 
 
 def test_lan_with_an_unknown_device_token_gets_401_unified(api):

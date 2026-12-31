@@ -43,7 +43,3 @@ class DeviceToken(Base):
     )
     last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-
-    @property
-    def is_active(self) -> bool:
-        return self.revoked_at is None

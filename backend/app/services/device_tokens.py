@@ -38,10 +38,12 @@ MAX_NAME_LENGTH = 120
 
 
 class DeviceTokenError(DomainError):
-    """A device-token operation failed for a reason the API reports verbatim."""
+    """A device-token operation failed for a reason the API reports verbatim.
 
-    code = "DEVICE_TOKEN_INVALID"
-    http_status = 422
+    Catch type only: it is never raised directly — each subclass
+    carries the code and status that surface, so the base declares
+    none of its own.
+    """
 
 
 class DeviceNameTakenError(DeviceTokenError):

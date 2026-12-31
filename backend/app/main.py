@@ -183,7 +183,12 @@ def _device_token_gate(authorization: str) -> tuple[str, JSONResponse | None]:
             "detail": {
                 "error": {
                     "code": code,
-                    "message": _DEVICE_TOKEN_MESSAGES[code],
+                    # A future service code without its own message
+                    # still answers the generic invalid-token 401,
+                    # never a KeyError (500) inside the guard.
+                    "message": _DEVICE_TOKEN_MESSAGES.get(
+                        code, _DEVICE_TOKEN_MESSAGES["DEVICE_TOKEN_INVALID"]
+                    ),
                 }
             }
         },
