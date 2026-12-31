@@ -65,6 +65,14 @@ class CrossedArtsSettings(BaseSettings):
     # computed in model_post_init like database_url.
     library_root: str = Field(default="", description="Library root folder (auto-computed from data_dir when empty)")
 
+    # Streaming ladder (V5a): ffmpeg/ffprobe are external binaries the
+    # host provides. Empty means "resolve from PATH"; a configured
+    # value wins when it names an existing executable. Without them the
+    # ladder degrades honestly: the probe is unavailable and only the
+    # serve rung remains.
+    ffmpeg_path: str = Field(default="", description="ffmpeg binary (empty = resolve from PATH)")
+    ffprobe_path: str = Field(default="", description="ffprobe binary (empty = resolve from PATH)")
+
     llm_provider: str = Field(default="mock", description="LLM provider: mock, ollama, openai")
     openai_api_key: str = Field(default="", description="OpenAI API key")
     openai_api_base: str = Field(default="https://api.openai.com/v1", description="OpenAI-compatible API base URL")
