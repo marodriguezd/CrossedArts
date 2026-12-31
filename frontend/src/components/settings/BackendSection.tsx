@@ -15,6 +15,7 @@ import {
 } from '../../platform/backend.ts';
 import { errorMessage } from '../../platform/adapterShared.ts';
 import { defaultHubFetch } from '../../platform/hubAdapter.ts';
+import { flushWriteQueue } from '../../platform/writeQueue.ts';
 import { Button, Alert, SectionHeading, cn } from '../ui/index.tsx';
 import { Input } from '../ui/input.tsx';
 import { Label } from '../ui/label.tsx';
@@ -72,8 +73,14 @@ export const BackendSection: React.FC<BackendSectionProps> = ({ createClient = d
     async (baseUrl: string, deviceToken: string | null): Promise<void> => {
       setStatus({ kind: 'checking' });
       try {
-        const probed = await createClient(baseUrl, deviceToken).getStatus();
+        const client = createClient(baseUrl, deviceToken);
+        const probed = await client.getStatus();
         setStatus({ kind: 'connected', status: probed });
+        // El sondeo vuelve a «conectado»: lo que la cola de
+        // escrituras guardó mientras el anfitrión no respondía se
+        // fusiona ahora (V6b), a mejor esfuerzo y sin bloquear el
+        // estado del enlace si el vaciado falla.
+        void flushWriteQueue(client).catch(() => undefined);
       } catch (err) {
         // A 401 naming this device's token is not «unreachable»: the
         // host answered and rejected THIS device. Say so, with the way

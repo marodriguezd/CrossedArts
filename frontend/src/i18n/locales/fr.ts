@@ -1198,6 +1198,40 @@ export const fr: Record<LocaleKey, string> = {
   'backendPlayback.noMoreRungs': "Aucun niveau supérieur n'est disponible pour ce fichier sur cet hôte.",
   'backendPlayback.ticketFailed': "L'hôte n'a pas pu ouvrir ce flux : {error}",
 
+  'backendInbox.sendTitle': 'Envoyer à l’hôte',
+  'backendInbox.sendDesc':
+    'Les fichiers arrivent dans la boîte de réception de l’hôte et y attendent leur examen : rien n’est catalogué tant que l’hôte ne l’a pas accepté. Les envois partent tout de suite — si l’hôte est absent, ils ne sont pas mis en file ; réessaie quand il sera de retour.',
+  'backendInbox.sendButton': 'Envoyer à l’hôte',
+  'backendInbox.sending': 'Envoi…',
+  'backendInbox.sendDone': 'Déposé dans la boîte de « {device} » : {names}',
+  'backendInbox.sendError': 'Échec de l’envoi : {error}',
+  'backendInbox.queueTitle': 'Écritures en file',
+  'backendInbox.queueDesc':
+    'Les marques de lecture faites pendant que l’hôte ne répondait pas attendent ici et fusionnent dans l’hôte au retour de la liaison ; la marque la plus récente par asset gagne.',
+  'backendInbox.queuePending': '{count} écritures en attente',
+  'backendInbox.queueEmpty': 'Rien en attente : toutes les écritures ont atteint l’hôte.',
+  'backendInbox.queueLastFlush':
+    'Dernière fusion : {applied} appliquées · {superseded} dépassées · {unknown} inconnues · {rejected} rejetées',
+  'backendInbox.queueDropped': 'Les {count} écritures les plus anciennes ont été abandonnées : la file était pleine.',
+  'backendInbox.queueNotPersistent':
+    'Dans cette coque, la file vit uniquement en mémoire : fermer l’app perd ce qui attend.',
+  'backendInbox.reviewTitle': 'Boîte de réception de l’hôte',
+  'backendInbox.reviewDesc':
+    'Ce que les appareils ont envoyé et que personne n’a encore examiné. Accepter déplace le fichier dans la bibliothèque et le catalogue ; rejeter ne supprime que la copie de la boîte.',
+  'backendInbox.reviewEmpty': 'Rien en attente d’examen.',
+  'backendInbox.reviewLocalOnly':
+    'La boîte de réception s’examine depuis l’hôte lui-même : cet écran n’est pas sur l’hôte, donc aucun contrôle d’examen n’est proposé.',
+  'backendInbox.reviewLoadError': 'Impossible de charger la boîte de réception : {error}',
+  'backendInbox.acceptButton': 'Accepter',
+  'backendInbox.accepting': 'Acceptation…',
+  'backendInbox.acceptDone': 'Accepté dans « {folder} » sous le nom {name}',
+  'backendInbox.acceptError': 'Échec de l’acceptation : {error}',
+  'backendInbox.discardButton': 'Rejeter',
+  'backendInbox.discardTitle': 'Rejeter cet envoi ?',
+  'backendInbox.discardConsequence':
+    'La copie de « {file} » envoyée par {device} sera supprimée de la boîte de réception. Le fichier sur l’appareil n’est pas touché.',
+  'backendInbox.discardError': 'Échec du rejet : {error}',
+
   'backendDevices.title': 'Appareils nommés',
   'backendDevices.desc':
     'Un jeton permanent par appareil pour le backend de l’hôte. Un appareil de votre réseau présente son jeton pour utiliser le backend ; le révoquer ici coupe cet appareil sans toucher aux autres.',

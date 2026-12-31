@@ -1187,6 +1187,40 @@ export const es: Record<LocaleKey, string> = {
   'backendPlayback.noMoreRungs': 'No hay un peldaño superior disponible para este fichero en este anfitrión.',
   'backendPlayback.ticketFailed': 'El anfitrión no pudo abrir esta emisión: {error}',
 
+  'backendInbox.sendTitle': 'Enviar al anfitrión',
+  'backendInbox.sendDesc':
+    'Los ficheros aterrizan en la bandeja de entrada del anfitrión y esperan allí su revisión: nada se cataloga hasta que el anfitrión lo acepta. Las subidas van en el momento: si el anfitrión no está, no se encolan; inténtalo de nuevo cuando vuelva.',
+  'backendInbox.sendButton': 'Enviar al anfitrión',
+  'backendInbox.sending': 'Enviando…',
+  'backendInbox.sendDone': 'Aterrizado en la bandeja de «{device}»: {names}',
+  'backendInbox.sendError': 'El envío falló: {error}',
+  'backendInbox.queueTitle': 'Escrituras en cola',
+  'backendInbox.queueDesc':
+    'Las marcas de reproducción hechas mientras el anfitrión no respondía esperan aquí y se fusionan en el anfitrión cuando el enlace vuelve; gana la marca más reciente por activo.',
+  'backendInbox.queuePending': '{count} escrituras en espera',
+  'backendInbox.queueEmpty': 'Nada en espera: todas las escrituras han llegado al anfitrión.',
+  'backendInbox.queueLastFlush':
+    'Última fusión: {applied} aplicadas · {superseded} superadas · {unknown} desconocidas · {rejected} rechazadas',
+  'backendInbox.queueDropped': 'Se descartaron las {count} escrituras más viejas: la cola estaba llena.',
+  'backendInbox.queueNotPersistent':
+    'En esta carcasa la cola vive solo en memoria: cerrar la app pierde lo que espera.',
+  'backendInbox.reviewTitle': 'Bandeja del anfitrión',
+  'backendInbox.reviewDesc':
+    'Lo que los dispositivos han enviado y nadie ha revisado aún. Aceptar mueve el fichero a la biblioteca y lo cataloga; descartar borra solo la copia de la bandeja.',
+  'backendInbox.reviewEmpty': 'Nada esperando revisión.',
+  'backendInbox.reviewLocalOnly':
+    'La bandeja se revisa desde el propio anfitrión: esta pantalla no está en el anfitrión, así que no se ofrecen controles de revisión.',
+  'backendInbox.reviewLoadError': 'No se pudo cargar la bandeja: {error}',
+  'backendInbox.acceptButton': 'Aceptar',
+  'backendInbox.accepting': 'Aceptando…',
+  'backendInbox.acceptDone': 'Aceptado en «{folder}» como {name}',
+  'backendInbox.acceptError': 'Aceptar falló: {error}',
+  'backendInbox.discardButton': 'Descartar',
+  'backendInbox.discardTitle': '¿Descartar este envío?',
+  'backendInbox.discardConsequence':
+    'La copia de «{file}» enviada por {device} se borrará de la bandeja. El fichero del dispositivo no se toca.',
+  'backendInbox.discardError': 'Descartar falló: {error}',
+
   'backendDevices.title': 'Dispositivos con nombre',
   'backendDevices.desc':
     'Un token permanente por dispositivo para el backend del anfitrión. Un dispositivo de tu red presenta su token para usar el backend; revocarlo aquí corta ese dispositivo sin tocar los demás.',

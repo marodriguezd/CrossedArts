@@ -35,7 +35,12 @@ function fakeClient(devices: BackendDevice[]): BackendClient {
     downloadDuplicate: () => Promise.reject(new Error('not used in this catalog')),
     getPlaybackPlan: () => Promise.reject(new Error('not used in this catalog')),
     createPlaybackTicket: () => Promise.reject(new Error('not used in this catalog')),
-    reportMediaProgress: () => Promise.reject(new Error('not used in this catalog'))
+    reportMediaProgress: () => Promise.reject(new Error('not used in this catalog')),
+    uploadToInbox: () => Promise.reject(new Error('not used in this catalog')),
+    listInbox: () => Promise.reject(new Error('not used in this catalog')),
+    acceptInboxItem: () => Promise.reject(new Error('not used in this catalog')),
+    discardInboxItem: () => Promise.reject(new Error('not used in this catalog')),
+    syncWrites: () => Promise.reject(new Error('not used in this catalog'))
   };
 }
 

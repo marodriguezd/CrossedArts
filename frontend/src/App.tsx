@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspens
 import { dao, setDaoLanguage } from './db/dao.ts';
 import { platformAdapter, platformPairWithHub } from './platform/index.ts';
 import { readBackendUrl } from './platform/backend.ts';
+import { flushConfiguredWriteQueue } from './platform/writeQueue.ts';
 import { Shell } from './components/layout/Shell.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { CommandPalette } from './components/common/CommandPalette.ts';
@@ -73,6 +74,14 @@ const TabLoadingFallback: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  // Al abrir la app con el backend enlazado, la cola de escrituras
+  // intenta su vaciado (V6b): las marcas hechas mientras el
+  // anfitrión no respondía se fusionan al volver. A mejor esfuerzo:
+  // sin enlace o sin anfitrión no hace nada.
+  useEffect(() => {
+    void flushConfiguredWriteQueue();
+  }, []);
+
   const initialUrlState =
     typeof window !== 'undefined'
       ? parseUrlState(window.location.hash || window.location.search)

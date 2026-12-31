@@ -148,7 +148,12 @@ function fakeClient(behavior: 'ok' | 'down'): BackendClient {
         : () => Promise.reject(new BackendError('Network error', { status: null })),
     getPlaybackPlan: unused,
     createPlaybackTicket: unused,
-    reportMediaProgress: unused
+    reportMediaProgress: unused,
+    uploadToInbox: unused,
+    listInbox: unused,
+    acceptInboxItem: unused,
+    discardInboxItem: unused,
+    syncWrites: unused
   } as BackendClient;
 }
 

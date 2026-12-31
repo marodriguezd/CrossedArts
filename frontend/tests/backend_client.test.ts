@@ -779,3 +779,176 @@ test('backend playback wiring: the browse offers host playback only for video/au
   assert.equal(playback.includes('sessionStorage'), false, 'La URL con vale no se persiste (sessionStorage)');
   assert.equal(playback.includes('duplicateStore'), false, 'La URL con vale no entra en el almacén de la copia');
 });
+
+test('backend inbox: uploadToInbox sends ONLY the files (the backend picks the folder from the credential)', async () => {
+  let url: string | undefined;
+  let method: string | undefined;
+  let form: FormData | undefined;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    url = String(input);
+    method = init?.method;
+    form = init?.body as FormData;
+    return jsonResponse({ device: 'ipad-de-clara', landed: ['tema.mp4', 'tema (2).mp4'] }, 201);
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn, 'ca_dev_x');
+  const result = await client.uploadToInbox([
+    new File(['a'], 'tema.mp4', { type: 'video/mp4' }),
+    new File(['b'], 'tema.mp4', { type: 'video/mp4' })
+  ]);
+  assert.equal(url, 'http://127.0.0.1:8000/api/v1/library/inbox');
+  assert.equal(method, 'POST');
+  // Ni dispositivo ni carpeta viajan en el form: la carpeta de la
+  // bandeja la decide el backend desde el token (V6a).
+  assert.deepEqual([...form!.keys()], ['files', 'files']);
+  assert.equal(result.device, 'ipad-de-clara');
+  assert.deepEqual(result.landed, ['tema.mp4', 'tema (2).mp4']);
+});
+
+test('backend inbox: listInbox parses the pending items (device, file, size, uploaded_at)', async () => {
+  const fetchFn = (async () =>
+    jsonResponse([
+      { device: 'ipad-de-clara', file: 'tema.mp4', size: 1048576, uploaded_at: '2026-12-31T09:12:00+00:00' },
+      { device: 'anfitrion', file: 'apuntes.pdf', size: 2048, uploaded_at: '2026-12-31T09:15:00+00:00' }
+    ])) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  const items = await client.listInbox();
+  assert.equal(items.length, 2);
+  assert.deepEqual(items[0], {
+    device: 'ipad-de-clara',
+    file: 'tema.mp4',
+    size: 1048576,
+    uploadedAt: '2026-12-31T09:12:00+00:00'
+  });
+  assert.equal(items[1].device, 'anfitrion');
+});
+
+test('backend inbox: the review list from the LAN classifies as management local-only (403 of V6a)', async () => {
+  const fetchFn = (async () =>
+    jsonResponse(
+      { detail: { error: { code: 'DEVICE_MANAGEMENT_LOCAL_ONLY', message: 'solo el anfitrión' } } },
+      403
+    )) as typeof fetch;
+
+  const client = createBackendClient('http://192.168.1.50:8000', fetchFn, 'ca_dev_x');
+  await assert.rejects(client.listInbox(), (err: unknown) => isBackendDeviceManagementLocalOnly(err));
+});
+
+test('backend inbox: acceptInboxItem POSTs device/file/folder and parses the pass summary', async () => {
+  let url: string | undefined;
+  let body: unknown;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    url = String(input);
+    body = JSON.parse(String(init?.body));
+    return jsonResponse({
+      device: 'ipad-de-clara',
+      file: 'tema.mp4',
+      folder: 'Curso de piano',
+      landed_as: 'tema.mp4',
+      scan: { discovered: 3, created: 1, updated: 0, already_known: 2, errors: [], warnings: [] },
+      scan_error: null
+    });
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  const result = await client.acceptInboxItem('ipad-de-clara', 'tema.mp4', 'Curso de piano');
+  assert.equal(url, 'http://127.0.0.1:8000/api/v1/library/inbox/accept');
+  assert.deepEqual(body, { device: 'ipad-de-clara', file: 'tema.mp4', folder: 'Curso de piano' });
+  assert.equal(result.landedAs, 'tema.mp4');
+  assert.equal(result.scan?.created, 1);
+  assert.equal(result.scan?.alreadyKnown, 2);
+  assert.equal(result.scanError, null);
+});
+
+test('backend inbox: discardInboxItem DELETEs the encoded device/file path', async () => {
+  let url: string | undefined;
+  let method: string | undefined;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    url = String(input);
+    method = init?.method;
+    return jsonResponse({ device: 'ipad de clara', file: 'mi tema.mp4', discarded: true });
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  await client.discardInboxItem('ipad de clara', 'mi tema.mp4');
+  assert.equal(url, 'http://127.0.0.1:8000/api/v1/library/inbox/ipad%20de%20clara/mi%20tema.mp4');
+  assert.equal(method, 'DELETE');
+});
+
+test('backend sync: syncWrites posts the queue in order and parses one verdict per write', async () => {
+  let url: string | undefined;
+  let body: { writes: Record<string, unknown>[] } | undefined;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    url = String(input);
+    body = JSON.parse(String(init?.body)) as { writes: Record<string, unknown>[] };
+    return jsonResponse({
+      results: [
+        { media_asset_id: 'asset-1', kind: 'progress', device_name: null, verdict: 'applied' },
+        { media_asset_id: 'asset-2', kind: 'progress', device_name: null, verdict: 'superseded' },
+        { media_asset_id: 'asset-3', kind: 'progress', device_name: null, verdict: 'unknown_asset' }
+      ]
+    });
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn, 'ca_dev_x');
+  const verdicts = await client.syncWrites([
+    {
+      kind: 'progress',
+      mediaAssetId: 'asset-1',
+      position: 42,
+      duration: 120,
+      updatedAt: '2026-12-31T09:00:00.000Z',
+      deviceName: null
+    },
+    {
+      kind: 'progress',
+      mediaAssetId: 'asset-2',
+      position: 10,
+      duration: 90,
+      updatedAt: '2026-12-31T09:01:00.000Z',
+      deviceName: null
+    },
+    {
+      kind: 'progress',
+      mediaAssetId: 'asset-3',
+      position: 5,
+      duration: 60,
+      updatedAt: '2026-12-31T09:02:00.000Z',
+      deviceName: null
+    }
+  ]);
+  assert.equal(url, 'http://127.0.0.1:8000/api/v1/sync/writes');
+  assert.deepEqual(
+    body!.writes.map((write) => write.media_asset_id),
+    ['asset-1', 'asset-2', 'asset-3']
+  );
+  assert.equal(body!.writes[0].updated_at, '2026-12-31T09:00:00.000Z');
+  assert.equal(body!.writes[0].device_name, null);
+  assert.deepEqual(
+    verdicts.map((verdict) => verdict.verdict),
+    ['applied', 'superseded', 'unknown_asset']
+  );
+  assert.equal(verdicts[0].mediaAssetId, 'asset-1');
+});
+
+test('backend inbox wiring: the import view mounts the inbox section only while linked, and playback progress falls into the write queue', () => {
+  const view = readFileSync(new URL('../src/pages/LibraryImport.tsx', import.meta.url), 'utf8');
+  assert.ok(view.includes('<InboxSection client={client}'), 'La bandeja vive en la sección de importación enlazada');
+  const inbox = readFileSync(new URL('../src/pages/InboxSection.tsx', import.meta.url), 'utf8');
+  assert.ok(inbox.includes('client.uploadToInbox('), 'Enviar sube a la bandeja con el token de este dispositivo');
+  assert.ok(inbox.includes('client.listInbox()'), 'Revisar lista lo pendiente');
+  assert.ok(inbox.includes('client.acceptInboxItem('), 'Aceptar mueve y cataloga');
+  assert.ok(inbox.includes('client.discardInboxItem('), 'Descartar borra solo la copia');
+  assert.ok(inbox.includes('isBackendDeviceManagementLocalOnly'), 'El 403 de gestión se nombra, sin controles');
+
+  const playback = readFileSync(new URL('../src/pages/HostPlayback.tsx', import.meta.url), 'utf8');
+  assert.ok(playback.includes('enqueueProgressWrite('), 'La marca que no llega entra en la cola de escrituras (V6b)');
+  assert.ok(playback.includes('flushWriteQueue('), 'Tras cada reproducción se intenta el vaciado');
+
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('flushConfiguredWriteQueue()'), 'Al abrir la app con enlace se intenta el vaciado');
+
+  const section = readFileSync(new URL('../src/components/settings/BackendSection.tsx', import.meta.url), 'utf8');
+  assert.ok(section.includes('flushWriteQueue(client)'), 'Al volver el sondeo a conectado se vacía la cola');
+});

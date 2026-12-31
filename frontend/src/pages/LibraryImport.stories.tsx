@@ -47,6 +47,14 @@ function installBackend(fixture: BackendFixture | null): void {
     if (activeFixture && url === `${STORY_BACKEND_BASE}/api/v1/library/scans`) {
       return Promise.resolve(jsonResponse(activeFixture.scans));
     }
+    if (activeFixture && url === `${STORY_BACKEND_BASE}/api/v1/library/inbox`) {
+      // V6b: the inbox block lists an empty tray in these states; its
+      // own states live in the InboxSection catalog.
+      return Promise.resolve(jsonResponse([]));
+    }
+    if (activeFixture && url === `${STORY_BACKEND_BASE}/api/v1/sync/writes`) {
+      return Promise.resolve(jsonResponse({ results: [] }));
+    }
     return original(input, init);
   };
 }
