@@ -8,8 +8,10 @@ from backend.app.models.workflow import (
     LearningHabit, HabitRecord, ReviewItem, ReviewHistory
 )
 from backend.app.models.knowledge import Concept, KnowledgeConnection
+from backend.app.models.device_token import DeviceToken
 
 __all__ = [
+    "DeviceToken",
     "ResourceStatus",
     "CourseDifficulty",
     "LessonType",
