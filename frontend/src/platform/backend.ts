@@ -65,6 +65,69 @@ export interface BackendImportResult {
   scanError: string | null;
 }
 
+/** La respuesta de subir a la bandeja (V6a): la carpeta que la
+ * CREDENCIAL eligió (el nombre del dispositivo del token; el cliente
+ * no manda dispositivo: lo decide el backend) y los nombres con los
+ * que aterrizó cada fichero. La subida es un lote atómico en el
+ * backend: o aterriza entero o no aterriza nada. */
+export interface BackendInboxUploadResult {
+  device: string;
+  landed: string[];
+}
+
+/** Un fichero esperando revisión en la bandeja del anfitrión (V6a):
+ * quién lo envió (la carpeta del dispositivo), su nombre, tamaño y
+ * cuándo llegó. La gestión es solo-loopback: desde la LAN la lista
+ * responde 403 DEVICE_MANAGEMENT_LOCAL_ONLY. */
+export interface BackendInboxItem {
+  device: string;
+  file: string;
+  size: number;
+  uploadedAt: string;
+}
+
+/** El veredicto de aceptar un envío: a qué carpeta fue, con qué
+ * nombre aterrizó (el reclamo nunca sobrescribe) y el resumen de la
+ * pasada que lo catalogó (origen `import`), o su error. */
+export interface BackendInboxAcceptResult {
+  device: string;
+  file: string;
+  folder: string;
+  landedAs: string;
+  scan: BackendScanSummary | null;
+  scanError: string | null;
+}
+
+/** Una escritura personal encolada en el dispositivo (V6a): hoy solo
+ * existe la clase `progress`, la marca de consumo que el dispositivo
+ * genera contra el catálogo del anfitrión (V5b). `updatedAt` es el
+ * reloj DEL DISPOSITIVO al escribir la marca: la fusión del anfitrión
+ * compara marcas, no horas de llegada. `deviceName` es informativo
+ * y puede ser null: esta app no guarda en ningún ajuste el nombre
+ * con el que el anfitrión conoce a este dispositivo. */
+export interface BackendProgressWrite {
+  kind: 'progress';
+  mediaAssetId: string;
+  position: number;
+  duration: number;
+  updatedAt: string;
+  deviceName: string | null;
+}
+
+/** Los veredictos de la fusión (V6a), uno por escritura y en el
+ * mismo orden: `applied` ganó, `superseded` perdió contra una marca
+ * más reciente, `unknown_asset` nombra un activo que el anfitrión ya
+ * no tiene y `rejected` es una clase que el anfitrión no fusiona.
+ * Los cuatro son finales: la escritura sale de la cola en todos. */
+export type BackendWriteVerdictKind = 'applied' | 'superseded' | 'unknown_asset' | 'rejected';
+
+export interface BackendWriteVerdict {
+  mediaAssetId: string;
+  kind: string;
+  deviceName: string | null;
+  verdict: BackendWriteVerdictKind;
+}
+
 /** Un dispositivo con nombre tal como lo lista la gestión del
  * anfitrión (V3a): la lista NUNCA trae hash ni token. `revokedAt`
  * marca la revocación; la fila queda como histórico. */
@@ -364,6 +427,53 @@ function parseImportResult(raw: unknown): BackendImportResult {
   };
 }
 
+function parseInboxUploadResult(raw: unknown): BackendInboxUploadResult {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  return {
+    device: typeof body.device === 'string' ? body.device : '',
+    landed: asStringList(body.landed)
+  };
+}
+
+function parseInboxItem(raw: unknown): BackendInboxItem {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  return {
+    device: typeof body.device === 'string' ? body.device : '',
+    file: typeof body.file === 'string' ? body.file : '',
+    size: asCount(body.size),
+    uploadedAt: typeof body.uploaded_at === 'string' ? body.uploaded_at : ''
+  };
+}
+
+function parseInboxAcceptResult(raw: unknown): BackendInboxAcceptResult {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  return {
+    device: typeof body.device === 'string' ? body.device : '',
+    file: typeof body.file === 'string' ? body.file : '',
+    folder: typeof body.folder === 'string' ? body.folder : '',
+    landedAs: typeof body.landed_as === 'string' ? body.landed_as : '',
+    scan: body.scan != null ? parseSummary(body.scan) : null,
+    scanError: typeof body.scan_error === 'string' ? body.scan_error : null
+  };
+}
+
+function asVerdictKind(value: unknown): BackendWriteVerdictKind {
+  // Un veredicto que esta versión no conoce no puede ser «aplicado»:
+  // cae a `rejected`, que también es final para la cola (la escritura
+  // sale y se cuenta), nunca a un reintento eterno.
+  return value === 'applied' || value === 'superseded' || value === 'unknown_asset' ? value : 'rejected';
+}
+
+function parseWriteVerdict(raw: unknown): BackendWriteVerdict {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  return {
+    mediaAssetId: typeof body.media_asset_id === 'string' ? body.media_asset_id : '',
+    kind: typeof body.kind === 'string' ? body.kind : '',
+    deviceName: asInstant(body.device_name),
+    verdict: asVerdictKind(body.verdict)
+  };
+}
+
 function asInstant(value: unknown): string | null {
   return typeof value === 'string' && value ? value : null;
 }
@@ -506,6 +616,29 @@ export interface BackendClient {
    * query, no del cuerpo). Pensada a mejor esfuerzo: quien llama
    * descarta el fallo en silencio. */
   reportMediaProgress(mediaId: string, position: number, duration: number): Promise<void>;
+  /** Sube ficheros a la bandeja del anfitrión (V6a): aterrizan en
+   * `<raíz>/_bandeja/<dispositivo>/` a la espera de revisión, sin
+   * catalogarse. El cliente NO manda dispositivo ni carpeta: la
+   * carpeta la decide el backend desde la credencial presentada.
+   * Las subidas NO se encolan: sin anfitrión, el fallo es el
+   * veredicto y reintentar es manual. */
+  uploadToInbox(files: readonly File[]): Promise<BackendInboxUploadResult>;
+  /** Lo que espera revisión en la bandeja (V6a, gestión del
+   * anfitrión): solo-loopback; desde la LAN el guard responde 403
+   * DEVICE_MANAGEMENT_LOCAL_ONLY, clasificable con
+   * `isBackendDeviceManagementLocalOnly`. */
+  listInbox(): Promise<BackendInboxItem[]>;
+  /** Acepta un envío: lo mueve a `<raíz>/<folder>/` y la pasada del
+   * vigilante lo cataloga (V6a, solo-loopback). */
+  acceptInboxItem(device: string, file: string, folder: string): Promise<BackendInboxAcceptResult>;
+  /** Descarta un envío: borra SOLO la copia de la bandeja; el
+   * fichero del dispositivo que lo envió no se toca (V6a,
+   * solo-loopback). */
+  discardInboxItem(device: string, file: string): Promise<void>;
+  /** La puerta de fusión de las escrituras encoladas (V6a): un
+   * veredicto por escritura, en el mismo orden. Es el destino de la
+   * cola de `platform/writeQueue.ts` cuando el enlace vuelve. */
+  syncWrites(writes: readonly BackendProgressWrite[]): Promise<BackendWriteVerdict[]>;
 }
 
 /** Cliente tipado de la superficie `/api/v1/library` (V1 + V2a) y
@@ -612,6 +745,55 @@ export function createBackendClient(
       await request(`/api/v1/media/${encodeURIComponent(mediaId)}/progress?${query.toString()}`, {
         method: 'POST'
       });
+    },
+
+    async uploadToInbox(files: readonly File[]): Promise<BackendInboxUploadResult> {
+      const form = new FormData();
+      // Sin campo de dispositivo ni de carpeta: la carpeta de la
+      // bandeja la elige el backend desde la credencial (V6a).
+      for (const file of files) form.append('files', file);
+      // Sin Content-Type manual: el navegador pone el boundary del multipart.
+      return parseInboxUploadResult(await request('/api/v1/library/inbox', { method: 'POST', body: form }));
+    },
+
+    async listInbox(): Promise<BackendInboxItem[]> {
+      const raw = await request('/api/v1/library/inbox');
+      return Array.isArray(raw) ? raw.map(parseInboxItem) : [];
+    },
+
+    async acceptInboxItem(device: string, file: string, folder: string): Promise<BackendInboxAcceptResult> {
+      return parseInboxAcceptResult(
+        await request('/api/v1/library/inbox/accept', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device, file, folder })
+        })
+      );
+    },
+
+    async discardInboxItem(device: string, file: string): Promise<void> {
+      await request(`/api/v1/library/inbox/${encodeURIComponent(device)}/${encodeURIComponent(file)}`, {
+        method: 'DELETE'
+      });
+    },
+
+    async syncWrites(writes: readonly BackendProgressWrite[]): Promise<BackendWriteVerdict[]> {
+      const raw = (await request('/api/v1/sync/writes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          writes: writes.map((write) => ({
+            kind: write.kind,
+            media_asset_id: write.mediaAssetId,
+            position: write.position,
+            duration: write.duration,
+            updated_at: write.updatedAt,
+            device_name: write.deviceName
+          }))
+        })
+      })) as Record<string, unknown> | null;
+      const results = raw?.results;
+      return Array.isArray(results) ? results.map(parseWriteVerdict) : [];
     }
   };
 }

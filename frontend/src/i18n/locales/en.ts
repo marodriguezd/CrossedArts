@@ -1169,6 +1169,40 @@ export const en = {
   'backendPlayback.noMoreRungs': 'No higher rung is available for this file on this host.',
   'backendPlayback.ticketFailed': 'The host could not open this stream: {error}',
 
+  'backendInbox.sendTitle': 'Send to the host',
+  'backendInbox.sendDesc':
+    'Files land in the host’s inbox tray and wait there for review: nothing is catalogued until the host accepts it. Uploads go right away — if the host is away they are not queued; try again when it is back.',
+  'backendInbox.sendButton': 'Send to the host',
+  'backendInbox.sending': 'Sending…',
+  'backendInbox.sendDone': 'Landed in the inbox of “{device}”: {names}',
+  'backendInbox.sendError': 'Sending failed: {error}',
+  'backendInbox.queueTitle': 'Queued writes',
+  'backendInbox.queueDesc':
+    'Playback marks made while the host was away wait here and merge into the host when the link returns; the newest mark per asset wins.',
+  'backendInbox.queuePending': '{count} writes waiting',
+  'backendInbox.queueEmpty': 'Nothing waiting: every write has reached the host.',
+  'backendInbox.queueLastFlush':
+    'Last merge: {applied} applied · {superseded} superseded · {unknown} unknown · {rejected} rejected',
+  'backendInbox.queueDropped': '{count} oldest writes were dropped: the queue was full.',
+  'backendInbox.queueNotPersistent':
+    'On this shell the queue lives in memory only: closing the app loses what is waiting.',
+  'backendInbox.reviewTitle': 'Host inbox',
+  'backendInbox.reviewDesc':
+    'What devices have sent and nobody has reviewed yet. Accepting moves the file into the library and catalogues it; discarding deletes only the inbox copy.',
+  'backendInbox.reviewEmpty': 'Nothing waiting for review.',
+  'backendInbox.reviewLocalOnly':
+    'The inbox is reviewed from the host itself: this screen is not on the host, so no review controls are offered.',
+  'backendInbox.reviewLoadError': 'Could not load the inbox: {error}',
+  'backendInbox.acceptButton': 'Accept',
+  'backendInbox.accepting': 'Accepting…',
+  'backendInbox.acceptDone': 'Accepted into “{folder}” as {name}',
+  'backendInbox.acceptError': 'Accepting failed: {error}',
+  'backendInbox.discardButton': 'Discard',
+  'backendInbox.discardTitle': 'Discard this upload?',
+  'backendInbox.discardConsequence':
+    'The copy of “{file}” sent by {device} will be deleted from the inbox. The file on the device is not touched.',
+  'backendInbox.discardError': 'Discarding failed: {error}',
+
   'backendDevices.title': 'Named devices',
   'backendDevices.desc':
     'One permanent token per device for the host backend. A device on your network presents its token to use the backend; revoking it here cuts that device off without touching the others.',

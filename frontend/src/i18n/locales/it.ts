@@ -1189,6 +1189,40 @@ export const it: Record<LocaleKey, string> = {
   'backendPlayback.noMoreRungs': 'Nessun livello superiore è disponibile per questo file su questo host.',
   'backendPlayback.ticketFailed': "L'host non ha potuto aprire questo flusso: {error}",
 
+  'backendInbox.sendTitle': 'Invia all’host',
+  'backendInbox.sendDesc':
+    'I file arrivano nella posta in arrivo dell’host e restano lì in attesa di revisione: nulla viene catalogato finché l’host non lo accetta. Gli invii partono subito — se l’host non c’è, non vengono accodati; riprova quando torna.',
+  'backendInbox.sendButton': 'Invia all’host',
+  'backendInbox.sending': 'Invio…',
+  'backendInbox.sendDone': 'Depositato nella posta di «{device}»: {names}',
+  'backendInbox.sendError': 'Invio non riuscito: {error}',
+  'backendInbox.queueTitle': 'Scritture in coda',
+  'backendInbox.queueDesc':
+    'I segni di riproduzione fatti mentre l’host non rispondeva aspettano qui e si fondono nell’host quando il collegamento torna; vince il segno più recente per risorsa.',
+  'backendInbox.queuePending': '{count} scritture in attesa',
+  'backendInbox.queueEmpty': 'Niente in attesa: tutte le scritture hanno raggiunto l’host.',
+  'backendInbox.queueLastFlush':
+    'Ultima fusione: {applied} applicate · {superseded} superate · {unknown} sconosciute · {rejected} rifiutate',
+  'backendInbox.queueDropped': 'Le {count} scritture più vecchie sono state scartate: la coda era piena.',
+  'backendInbox.queueNotPersistent':
+    'In questo guscio la coda vive solo in memoria: chiudere l’app perde ciò che aspetta.',
+  'backendInbox.reviewTitle': 'Posta in arrivo dell’host',
+  'backendInbox.reviewDesc':
+    'Ciò che i dispositivi hanno inviato e nessuno ha ancora revisionato. Accettare sposta il file nella biblioteca e lo cataloga; scartare elimina solo la copia nella posta.',
+  'backendInbox.reviewEmpty': 'Niente in attesa di revisione.',
+  'backendInbox.reviewLocalOnly':
+    'La posta si revisiona dall’host stesso: questa schermata non è sull’host, quindi non vengono offerti controlli di revisione.',
+  'backendInbox.reviewLoadError': 'Impossibile caricare la posta in arrivo: {error}',
+  'backendInbox.acceptButton': 'Accetta',
+  'backendInbox.accepting': 'Accettazione…',
+  'backendInbox.acceptDone': 'Accettato in «{folder}» come {name}',
+  'backendInbox.acceptError': 'Accettazione non riuscita: {error}',
+  'backendInbox.discardButton': 'Scarta',
+  'backendInbox.discardTitle': 'Scartare questo invio?',
+  'backendInbox.discardConsequence':
+    'La copia di «{file}» inviata da {device} verrà eliminata dalla posta in arrivo. Il file sul dispositivo non viene toccato.',
+  'backendInbox.discardError': 'Scarto non riuscito: {error}',
+
   'backendDevices.title': 'Dispositivi con nome',
   'backendDevices.desc':
     'Un token permanente per dispositivo per il backend dell’host. Un dispositivo della tua rete presenta il suo token per usare il backend; revocarlo qui taglia fuori quel dispositivo senza toccare gli altri.',

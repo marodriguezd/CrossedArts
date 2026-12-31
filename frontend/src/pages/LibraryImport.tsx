@@ -21,7 +21,9 @@ import {
 } from '../platform/backend.ts';
 import { errorMessage } from '../platform/adapterShared.ts';
 import type { DuplicateStore } from '../platform/duplicate.ts';
+import type { WriteQueueStore } from '../platform/writeQueue.ts';
 import { DuplicateSection } from './DuplicateSection.tsx';
+import { InboxSection } from './InboxSection.tsx';
 import { formatLocalClockTime } from '../services/localDate.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, cn } from '../components/ui/index.tsx';
@@ -42,6 +44,9 @@ export interface LibraryImportProps {
   /** The duplicate copy store, forwarded to the copy block
    * (stories/tests); `undefined` uses the default store. */
   duplicateStore?: DuplicateStore;
+  /** The write-queue store, forwarded to the inbox block (V6b,
+   * stories/tests); `undefined` uses the default queue. */
+  writeQueueStore?: WriteQueueStore;
 }
 
 /** The four counts of a pass, one labelled stat each: the duplicate
@@ -96,7 +101,8 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({
   onOpenSettings,
   onOpenDuplicate,
   client: clientProp,
-  duplicateStore
+  duplicateStore,
+  writeQueueStore
 }) => {
   const { t } = useLanguage();
   const [client] = useState<BackendClient | null>(() =>
@@ -332,6 +338,8 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({
           </Card>
 
           <DuplicateSection client={client} onBrowse={onOpenDuplicate} store={duplicateStore} />
+
+          <InboxSection client={client} writeQueueStore={writeQueueStore} />
 
           <Card>
             <CardHeader>

@@ -12,6 +12,12 @@ import {
   type BackendStreamVia
 } from '../platform/backend.ts';
 import type { DuplicateAsset, DuplicateProgress } from '../platform/duplicate.ts';
+import {
+  enqueueProgressWrite,
+  flushWriteQueue,
+  writeQueueStore,
+  type WriteQueueStore
+} from '../platform/writeQueue.ts';
 import { errorMessage } from '../platform/adapterShared.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { Alert, Badge, Button, cn } from '../components/ui/index.tsx';
@@ -23,6 +29,9 @@ export interface HostPlaybackProps {
   /** La marca de la copia para este activo: de aquí sale el punto de
    * reanudación que se ofrece al abrir el stream. */
   progress: DuplicateProgress | null;
+  /** La cola de escrituras donde esperan las marcas que no llegaron
+   * (stories/tests); `undefined` usa la cola por defecto. */
+  writeQueueStore?: WriteQueueStore;
 }
 
 type PlanState =
@@ -50,9 +59,17 @@ const RESUME_END_MARGIN_SECONDS = 5;
  *
  * El progreso se reporta al endpoint existente del backend a mejor
  * esfuerzo (pausa, intervalo, fin y cierre): es telemetría de
- * consumo del anfitrión, y un fallo se descarta sin ruido — la cola
- * de escrituras con fusión es V6 y aquí no se finge. */
-export const HostPlayback: React.FC<HostPlaybackProps> = ({ client, asset, progress }) => {
+ * consumo del anfitrión. Desde V6b el fallo ya no se descarta: la
+ * marca entra en la cola de escrituras con la hora de este
+ * dispositivo y se fusiona cuando el enlace vuelva (la cola es de
+ * `platform/writeQueue.ts`; al cerrar el reproductor se intenta
+ * además un vaciado, el disparador «tras cada reproducción»). */
+export const HostPlayback: React.FC<HostPlaybackProps> = ({
+  client,
+  asset,
+  progress,
+  writeQueueStore: queueStore = writeQueueStore
+}) => {
   const { t } = useLanguage();
   const [planState, setPlanState] = useState<PlanState>({ kind: 'idle' });
   const [selectedVia, setSelectedVia] = useState<BackendStreamVia | null>(null);
@@ -113,13 +130,32 @@ export const HostPlayback: React.FC<HostPlaybackProps> = ({ client, asset, progr
           : t('backendPlayback.ticketFailed', { error: errorMessage(mintError, t('settings.errUnknown')) });
 
   // La marca de consumo, a mejor esfuerzo: se lee del elemento en el
-  // momento de reportar y el fallo se traga aquí dentro, para que
-  // ningún llamador tenga que acordarse de descartarlo.
+  // momento de reportar. Si el POST directo no llega por un fallo
+  // transitorio (red, 5xx), la marca no se pierde: entra en la cola
+  // de escrituras con la hora de este dispositivo (la fusión del
+  // anfitrión compara marcas, V6a) y el fallo de encolar también se
+  // traga — ningún llamador presenta un error por telemetría. La
+  // excepción es el rechazo de dispositivo (el 401 del guard, V3b):
+  // no es transitorio, ningún vaciado podrá entregar la marca hasta
+  // re-autorizar y ese estado ya tiene su superficie nombrada, así
+  // que no se encola (crítica fresca de V6b, LOW-1).
   const reportProgress = useCallback(() => {
     const mediaEl = mediaRef.current;
     if (!mediaEl || !Number.isFinite(mediaEl.duration) || mediaEl.duration <= 0) return;
-    void client.reportMediaProgress(asset.id, mediaEl.currentTime, mediaEl.duration).catch(() => undefined);
-  }, [client, asset.id]);
+    const position = mediaEl.currentTime;
+    const duration = mediaEl.duration;
+    void client.reportMediaProgress(asset.id, position, duration).catch((err: unknown) => {
+      if (isBackendDeviceRejection(err)) return;
+      void enqueueProgressWrite(queueStore, {
+        kind: 'progress',
+        mediaAssetId: asset.id,
+        position,
+        duration,
+        updatedAt: new Date().toISOString(),
+        deviceName: null
+      }).catch(() => undefined);
+    });
+  }, [client, asset.id, queueStore]);
 
   // Mientras el reproductor está abierto, la marca se refresca en
   // intervalo (la de la pausa y la del fin llegan por sus eventos, y
@@ -147,6 +183,10 @@ export const HostPlayback: React.FC<HostPlaybackProps> = ({ client, asset, progr
 
   const closePlayer = (): void => {
     reportProgress();
+    // Tras cada reproducción, un intento de vaciado: si el anfitrión
+    // volvió durante la sesión, lo que esperaba en la cola se
+    // fusiona ahora. A mejor esfuerzo, como todo lo de esta pieza.
+    void flushWriteQueue(client, queueStore).catch(() => undefined);
     setTicket(null);
     setMediaFailed(false);
     setMintError(null);

@@ -78,7 +78,12 @@ function fakeClient(behavior: 'plan' | 'busy' | 'down'): BackendClient {
         url: `http://127.0.0.1:8000/api/v1/media/${mediaId}/stream?via=${via}&ticket=story-ticket`,
         expiresAt: '2026-12-31T10:35:00+00:00'
       }),
-    reportMediaProgress: () => Promise.resolve()
+    reportMediaProgress: () => Promise.resolve(),
+    uploadToInbox: unused,
+    listInbox: unused,
+    acceptInboxItem: unused,
+    discardInboxItem: unused,
+    syncWrites: unused
   } as BackendClient;
 }
 

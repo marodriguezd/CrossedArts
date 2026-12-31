@@ -1192,6 +1192,40 @@ export const de: Record<LocaleKey, string> = {
   'backendPlayback.noMoreRungs': 'Für diese Datei ist auf diesem Host keine höhere Stufe verfügbar.',
   'backendPlayback.ticketFailed': 'Der Host konnte diesen Stream nicht öffnen: {error}',
 
+  'backendInbox.sendTitle': 'An den Host senden',
+  'backendInbox.sendDesc':
+    'Dateien landen im Posteingang des Hosts und warten dort auf die Prüfung: Nichts wird katalogisiert, bis der Host es annimmt. Uploads gehen sofort raus — ist der Host nicht da, werden sie nicht eingereiht; versuch es erneut, wenn er zurück ist.',
+  'backendInbox.sendButton': 'An den Host senden',
+  'backendInbox.sending': 'Senden…',
+  'backendInbox.sendDone': 'Im Posteingang von „{device}“ gelandet: {names}',
+  'backendInbox.sendError': 'Senden fehlgeschlagen: {error}',
+  'backendInbox.queueTitle': 'Schreibvorgänge in der Warteschlange',
+  'backendInbox.queueDesc':
+    'Wiedergabemarken, die entstanden, während der Host nicht antwortete, warten hier und werden bei Rückkehr der Verbindung in den Host übernommen; die neueste Marke pro Asset gewinnt.',
+  'backendInbox.queuePending': '{count} Schreibvorgänge warten',
+  'backendInbox.queueEmpty': 'Nichts wartet: Alle Schreibvorgänge haben den Host erreicht.',
+  'backendInbox.queueLastFlush':
+    'Letzte Übernahme: {applied} übernommen · {superseded} überholt · {unknown} unbekannt · {rejected} abgelehnt',
+  'backendInbox.queueDropped': 'Die {count} ältesten Schreibvorgänge wurden verworfen: Die Warteschlange war voll.',
+  'backendInbox.queueNotPersistent':
+    'In dieser Hülle lebt die Warteschlange nur im Speicher: Das Schließen der App verliert, was wartet.',
+  'backendInbox.reviewTitle': 'Posteingang des Hosts',
+  'backendInbox.reviewDesc':
+    'Was Geräte gesendet haben und noch niemand geprüft hat. Annehmen verschiebt die Datei in die Bibliothek und katalogisiert sie; Verwerfen löscht nur die Kopie im Posteingang.',
+  'backendInbox.reviewEmpty': 'Nichts wartet auf Prüfung.',
+  'backendInbox.reviewLocalOnly':
+    'Der Posteingang wird am Host selbst geprüft: Dieser Bildschirm ist nicht auf dem Host, also werden keine Prüfsteuerelemente angeboten.',
+  'backendInbox.reviewLoadError': 'Der Posteingang konnte nicht geladen werden: {error}',
+  'backendInbox.acceptButton': 'Annehmen',
+  'backendInbox.accepting': 'Annehmen…',
+  'backendInbox.acceptDone': 'Als {name} in „{folder}“ angenommen',
+  'backendInbox.acceptError': 'Annehmen fehlgeschlagen: {error}',
+  'backendInbox.discardButton': 'Verwerfen',
+  'backendInbox.discardTitle': 'Diesen Upload verwerfen?',
+  'backendInbox.discardConsequence':
+    'Die von {device} gesendete Kopie von „{file}“ wird aus dem Posteingang gelöscht. Die Datei auf dem Gerät bleibt unberührt.',
+  'backendInbox.discardError': 'Verwerfen fehlgeschlagen: {error}',
+
   'backendDevices.title': 'Benannte Geräte',
   'backendDevices.desc':
     'Ein dauerhaftes Token pro Gerät für das Host-Backend. Ein Gerät in deinem Netzwerk weist sich mit seinem Token aus; widerrufst du es hier, ist genau dieses Gerät ausgesperrt, die anderen bleiben unberührt.',
