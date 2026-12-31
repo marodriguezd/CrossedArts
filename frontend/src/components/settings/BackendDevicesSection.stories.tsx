@@ -31,7 +31,8 @@ function fakeClient(devices: BackendDevice[]): BackendClient {
         createdAt: '2026-12-31T06:30:00+00:00',
         lastUsedAt: null,
         revokedAt: '2026-12-31T06:35:00+00:00'
-      })
+      }),
+    downloadDuplicate: () => Promise.reject(new Error('not used in this catalog'))
   };
 }
 

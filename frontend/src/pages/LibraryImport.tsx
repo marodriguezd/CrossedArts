@@ -20,6 +20,8 @@ import {
   type BackendScanSummary
 } from '../platform/backend.ts';
 import { errorMessage } from '../platform/adapterShared.ts';
+import type { DuplicateStore } from '../platform/duplicate.ts';
+import { DuplicateSection } from './DuplicateSection.tsx';
 import { formatLocalClockTime } from '../services/localDate.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, cn } from '../components/ui/index.tsx';
@@ -32,9 +34,14 @@ const FIELD_CLS =
 export interface LibraryImportProps {
   onBack: () => void;
   onOpenSettings: () => void;
+  /** Opens the light duplicate's browse view (V4b). */
+  onOpenDuplicate?: () => void;
   /** The linked backend client. `undefined` resolves the configured
    * one from storage; `null` forces the unconfigured state (stories). */
   client?: BackendClient | null;
+  /** The duplicate copy store, forwarded to the copy block
+   * (stories/tests); `undefined` uses the default store. */
+  duplicateStore?: DuplicateStore;
 }
 
 /** The four counts of a pass, one labelled stat each: the duplicate
@@ -84,7 +91,13 @@ const PassMessages: React.FC<{ label: string; messages: string[] }> = ({ label, 
  * door (files land under `<root>/<folder>/` and the triggered pass
  * catalogues them). With no backend linked the view explains itself
  * and points at Settings — the backend is optional by design. */
-export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSettings, client: clientProp }) => {
+export const LibraryImport: React.FC<LibraryImportProps> = ({
+  onBack,
+  onOpenSettings,
+  onOpenDuplicate,
+  client: clientProp,
+  duplicateStore
+}) => {
   const { t } = useLanguage();
   const [client] = useState<BackendClient | null>(() =>
     clientProp !== undefined ? clientProp : getConfiguredBackendClient()
@@ -218,17 +231,22 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
       </header>
 
       {client === null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('backendImport.unconfiguredTitle')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-body text-muted">{t('backendImport.unconfiguredBody')}</p>
-            <Button variant="solid" onClick={onOpenSettings} className="min-h-[44px]">
-              {t('backendImport.openSettings')}
-            </Button>
-          </CardContent>
-        </Card>
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('backendImport.unconfiguredTitle')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-body text-muted">{t('backendImport.unconfiguredBody')}</p>
+              <Button variant="solid" onClick={onOpenSettings} className="min-h-[44px]">
+                {t('backendImport.openSettings')}
+              </Button>
+            </CardContent>
+          </Card>
+          {/* Unlinked means no downloads, but a copy already living
+              on this device stays browsable: that is what it is for. */}
+          <DuplicateSection client={null} onBrowse={onOpenDuplicate} store={duplicateStore} />
+        </>
       ) : (
         <>
           {loadError && (
@@ -312,6 +330,8 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
               )}
             </CardContent>
           </Card>
+
+          <DuplicateSection client={client} onBrowse={onOpenDuplicate} store={duplicateStore} />
 
           <Card>
             <CardHeader>
