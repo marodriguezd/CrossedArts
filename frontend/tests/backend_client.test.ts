@@ -7,13 +7,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+  BACKEND_TOKEN_STORAGE_KEY,
   BACKEND_URL_STORAGE_KEY,
   BackendError,
+  clearBackendToken,
   clearBackendUrl,
   createBackendClient,
   getConfiguredBackendClient,
+  isBackendDeviceManagementLocalOnly,
+  isBackendDeviceRejection,
   normalizeBackendUrl,
+  readBackendToken,
   readBackendUrl,
+  saveBackendToken,
   saveBackendUrl
 } from '../src/platform/backend.ts';
 
@@ -257,6 +263,228 @@ test('backend link wiring: the Library entry to the import section exists only w
     app.includes("onOpenBackendImport={readBackendUrl() ? () => handleNavigateTab('import') : undefined}"),
     'App debe ofrecer la acción de importar solo con enlace (readBackendUrl con URL)'
   );
+});
+
+test('backend device token: storage round-trip, trimmed, and empty counts as no token', () => {
+  const { storage, map } = fakeStorage();
+  assert.equal(readBackendToken(storage), null);
+
+  saveBackendToken('  ca_dev_abc  ', storage);
+  assert.equal(map.get(BACKEND_TOKEN_STORAGE_KEY), 'ca_dev_abc');
+  assert.equal(readBackendToken(storage), 'ca_dev_abc');
+
+  saveBackendToken('   ', storage);
+  assert.equal(readBackendToken(storage), null);
+
+  saveBackendToken('ca_dev_abc', storage);
+  clearBackendToken(storage);
+  assert.equal(readBackendToken(storage), null);
+});
+
+test('backend client: the device token travels as Bearer when present, and only then', async () => {
+  const seenAuth: (string | null)[] = [];
+  const fetchFn = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    seenAuth.push(new Headers(init?.headers).get('authorization'));
+    return jsonResponse({
+      library_root: '/lib',
+      watching: false,
+      last_scan_at: null,
+      last_scan: null,
+      last_error: null
+    });
+  }) as typeof fetch;
+
+  await createBackendClient('http://127.0.0.1:8000', fetchFn).getStatus();
+  await createBackendClient('http://127.0.0.1:8000', fetchFn, 'ca_dev_xyz').getStatus();
+  assert.deepEqual(seenAuth, [null, 'Bearer ca_dev_xyz']);
+});
+
+test('backend client: the configured client carries the stored device token', async () => {
+  let auth: string | null = null;
+  const fetchFn = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    auth = new Headers(init?.headers).get('authorization');
+    return jsonResponse({
+      library_root: '/lib',
+      watching: true,
+      last_scan_at: null,
+      last_scan: null,
+      last_error: null
+    });
+  }) as typeof fetch;
+  const { storage } = fakeStorage({
+    [BACKEND_URL_STORAGE_KEY]: 'http://pc-home:8000',
+    [BACKEND_TOKEN_STORAGE_KEY]: 'ca_dev_stored'
+  });
+
+  const client = getConfiguredBackendClient(fetchFn, storage);
+  assert.ok(client);
+  await client.getStatus();
+  assert.equal(auth, 'Bearer ca_dev_stored');
+});
+
+test('backend devices: listDevices parses the management list (never a token field)', async () => {
+  const seen: string[] = [];
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    seen.push(String(input));
+    return jsonResponse([
+      {
+        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        name: 'iPad de Clara',
+        created_at: '2026-12-30T18:02:11+00:00',
+        last_used_at: '2026-12-31T05:58:40+00:00',
+        revoked_at: null
+      },
+      {
+        id: '9b2f4b0a-1c2d-4e5f-8a9b-0c1d2e3f4a5b',
+        name: 'Portátil viejo',
+        created_at: '2026-12-28T09:14:03+00:00',
+        last_used_at: null,
+        revoked_at: '2026-12-30T10:05:19+00:00'
+      }
+    ]);
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  const devices = await client.listDevices();
+  assert.deepEqual(seen, ['http://127.0.0.1:8000/api/v1/devices']);
+  assert.equal(devices.length, 2);
+  assert.equal(devices[0].name, 'iPad de Clara');
+  assert.equal(devices[0].lastUsedAt, '2026-12-31T05:58:40+00:00');
+  assert.equal(devices[0].revokedAt, null);
+  assert.equal(devices[1].revokedAt, '2026-12-30T10:05:19+00:00');
+  assert.equal('token' in devices[0], false);
+});
+
+test('backend devices: createDevice POSTs the name and parses the FLAT created shape (token at top level)', async () => {
+  let method: string | undefined;
+  let body: unknown;
+  const fetchFn = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    method = init?.method;
+    body = JSON.parse(String(init?.body));
+    return jsonResponse(
+      {
+        id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        name: 'Tablet del salón',
+        created_at: '2026-12-31T06:30:00+00:00',
+        last_used_at: null,
+        revoked_at: null,
+        token: 'ca_dev_secret'
+      },
+      201
+    );
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  const created = await client.createDevice('Tablet del salón');
+  assert.equal(method, 'POST');
+  assert.deepEqual(body, { name: 'Tablet del salón' });
+  // La forma de V3a es plana: el token cuelga de la respuesta, no de un
+  // objeto `device` anidado. Si el backend lo anidara, esto daría ''.
+  assert.equal(created.token, 'ca_dev_secret');
+  assert.equal(created.name, 'Tablet del salón');
+  assert.equal(created.revokedAt, null);
+});
+
+test('backend devices: revokeDevice DELETEs by id and parses the revoked row', async () => {
+  let url: string | undefined;
+  let method: string | undefined;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    url = String(input);
+    method = init?.method;
+    return jsonResponse({
+      id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      name: 'iPad de Clara',
+      created_at: '2026-12-30T18:02:11+00:00',
+      last_used_at: '2026-12-31T05:58:40+00:00',
+      revoked_at: '2026-12-31T06:35:00+00:00'
+    });
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  const revoked = await client.revokeDevice('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+  assert.equal(url, 'http://127.0.0.1:8000/api/v1/devices/3fa85f64-5717-4562-b3fc-2c963f66afa6');
+  assert.equal(method, 'DELETE');
+  assert.equal(revoked.revokedAt, '2026-12-31T06:35:00+00:00');
+});
+
+test('backend devices: the guard verdicts classify as device rejection / management local-only', async () => {
+  const failing = (body: unknown, status: number) => (async () => jsonResponse(body, status)) as typeof fetch;
+
+  const revokedClient = createBackendClient(
+    'http://192.168.1.50:8000',
+    failing({ detail: { error: { code: 'DEVICE_TOKEN_REVOKED', message: 'revocado' } } }, 401),
+    'ca_dev_old'
+  );
+  await assert.rejects(revokedClient.getStatus(), (err: unknown) => {
+    assert.ok(isBackendDeviceRejection(err));
+    assert.equal(isBackendDeviceManagementLocalOnly(err), false);
+    return true;
+  });
+
+  const invalidClient = createBackendClient(
+    'http://192.168.1.50:8000',
+    failing({ detail: { error: { code: 'DEVICE_TOKEN_INVALID', message: 'invalido' } } }, 401),
+    'ca_dev_wrong'
+  );
+  await assert.rejects(invalidClient.getStatus(), (err: unknown) => {
+    assert.ok(isBackendDeviceRejection(err));
+    return true;
+  });
+
+  const lanClient = createBackendClient(
+    'http://192.168.1.50:8000',
+    failing({ detail: { error: { code: 'DEVICE_MANAGEMENT_LOCAL_ONLY', message: 'solo anfitrion' } } }, 403)
+  );
+  await assert.rejects(lanClient.listDevices(), (err: unknown) => {
+    assert.ok(isBackendDeviceManagementLocalOnly(err));
+    assert.equal(isBackendDeviceRejection(err), false);
+    return true;
+  });
+
+  // Un 401 ajeno a los tokens de dispositivo NO es un rechazo de dispositivo.
+  const otherClient = createBackendClient(
+    'http://192.168.1.50:8000',
+    failing({ detail: { error: { code: 'UNAUTHORIZED', message: 'no' } } }, 401)
+  );
+  await assert.rejects(otherClient.getStatus(), (err: unknown) => {
+    assert.equal(isBackendDeviceRejection(err), false);
+    return true;
+  });
+});
+
+test('backend devices wiring: Settings carries the token field and the devices block; the import view names a rejection', () => {
+  // Las vistas (.tsx) no son importables en el runner; los pines son de
+  // fuente, como los demás pines de cableado del enlace (V2b).
+  const section = readFileSync(new URL('../src/components/settings/BackendSection.tsx', import.meta.url), 'utf8');
+  assert.ok(section.includes('id="backend-device-token"'), 'Ajustes debe ofrecer el campo de token del dispositivo');
+  assert.ok(section.includes('readBackendToken()'), 'El campo se siembra del token guardado');
+  assert.ok(section.includes('saveBackendToken(token)'), 'Guardar el enlace guarda también el token');
+  assert.ok(section.includes('clearBackendToken()'), 'Quitar el enlace quita también el token');
+  assert.ok(
+    section.includes('isBackendDeviceRejection(err)'),
+    'El estado del enlace distingue el rechazo del dispositivo'
+  );
+  assert.ok(
+    section.includes('<BackendDevicesSection client={devicesClient} />'),
+    'El bloque de dispositivos cuelga del enlace guardado'
+  );
+
+  const view = readFileSync(new URL('../src/pages/LibraryImport.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    view.includes('isBackendDeviceRejection(err)'),
+    'La sección de importación distingue el rechazo del dispositivo'
+  );
+  assert.ok(view.includes("t('backendImport.deviceRejected')"), 'El rechazo se presenta con su texto localizado');
+
+  const devices = readFileSync(
+    new URL('../src/components/settings/BackendDevicesSection.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.ok(
+    devices.includes('isBackendDeviceManagementLocalOnly(err)'),
+    'La gestión distingue el 403 de solo-anfitrión'
+  );
+  assert.ok(devices.includes('setIssued(null)'), 'Al salir del panel, el token en claro desaparece del estado');
 });
 
 test('backend link wiring: a successful manual scan shows its returned summary as the verdict', () => {
