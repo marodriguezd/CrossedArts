@@ -16,7 +16,13 @@ This module builds that package on demand as a single ZIP:
 - `progress.json` — per-asset progress (the backend is a
   single-household store, so it is exported whole).
 - `covers/<file>` — the cover files the catalogue references,
-  deduplicated by entry name.
+  deduplicated by file: two references to one file share an
+  entry, while two distinct files that share a name get
+  disambiguated entries (`cover-2.jpg`, `-3`, …) so no resource
+  ever wears another's cover. A reference only produces an entry
+  if it resolves — lexically, without following the reference
+  itself out — to an image file under the covers dir or the
+  bundled static dir; anything else counts in `covers_missing`.
 - `subtitles/<asset-id>.vtt` — each asset's transcript rendered to
   WebVTT from its segments.
 
@@ -25,6 +31,7 @@ contract for other devices, so nothing here dumps an ORM row raw.
 """
 import io
 import json
+import os
 import zipfile
 from datetime import datetime, timezone
 from enum import Enum
@@ -43,6 +50,13 @@ from backend.app.services.thumbnail import COVER_PROXY_PREFIX
 
 PACKAGE_FORMAT = "crossedarts-duplicate"
 PACKAGE_VERSION = 1
+
+# The app's own cover-image set (ALLOWED_COVER_EXTENSIONS in
+# api/ingestion.py): a reference that does not name an image is
+# not a cover, whatever it points at. Defined here rather than
+# imported — the api layer imports the services, never the other
+# way round — but the set is that one.
+COVER_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 
 def _iso(value: Optional[datetime]) -> Optional[str]:
@@ -78,6 +92,11 @@ def render_transcript_vtt(transcript: Transcript) -> str:
     return "\n".join(lines)
 
 
+def _is_within(path: Path, root: Path) -> bool:
+    """Lexical containment: `path` is `root` itself or lives under it."""
+    return path == root or root in path.parents
+
+
 def resolve_cover_file(
     cover_path: Optional[str],
     *,
@@ -93,6 +112,25 @@ def resolve_cover_file(
     absolute path is the file itself (ingestion stores covers that
     way). Remote URLs are not local files and resolve to None, as
     does anything whose file is absent on disk.
+
+    Whatever the branch, the candidate must then pass two gates
+    before a single byte is read — this package copies bytes
+    straight from disk, so it confines at least as strictly as the
+    routes that serve covers over HTTP:
+
+    - **Image extension**: the suffix must be one of the app's
+      cover extensions, so a reference pointing at media (an
+      `.mp4`, an `.epub`) or at any other file produces no entry —
+      the duplicate never carries media bytes, not even disguised
+      as a cover.
+    - **Lexical confinement**: the candidate, normalised
+      lexically with NO symlink resolution, must live under
+      `covers_dir` or `static_dir`. A reference that escapes
+      lexically — a `/static/../` traversal, an absolute path
+      elsewhere on disk — resolves to None. Symlinks INSIDE those
+      roots keep the app's own stance (`serve_cover_image` follows
+      them, and so does this package); what is closed is the
+      reference escaping, not the symlink.
     """
     if not cover_path:
         return None
@@ -115,8 +153,19 @@ def resolve_cover_file(
     elif "/" not in cover_path and ".." not in cover_path:
         candidate = covers_dir / cover_path
 
-    if candidate is not None and candidate.is_file():
-        return candidate
+    if candidate is None:
+        return None
+    if candidate.suffix.lower() not in COVER_IMAGE_EXTENSIONS:
+        return None
+    # abspath normalises lexically (`.`/`..` folded, made absolute)
+    # without resolving symlinks — the confinement above is judged
+    # on exactly that form.
+    normalized = Path(os.path.abspath(candidate))
+    roots = (Path(os.path.abspath(covers_dir)), Path(os.path.abspath(static_dir)))
+    if not any(_is_within(normalized, root) for root in roots):
+        return None
+    if normalized.is_file():
+        return normalized
     return None
 
 
@@ -277,9 +326,14 @@ def build_duplicate_package(
         .order_by(Transcript.created_at, Transcript.id)
     ).all()
 
-    # Covers: one ZIP entry per distinct entry name; every resource
+    # Covers: one ZIP entry per distinct FILE; every resource
     # points at the entry its own reference produced (or None).
+    # Two references to the same file share its entry; two distinct
+    # files that share a name are disambiguated deterministically
+    # (`cover-2.jpg`, `-3`, … in resource processing order) so a
+    # resource never silently wears another file's cover.
     cover_entries: dict[str, Path] = {}
+    entry_by_file: dict[Path, str] = {}
     cover_entry_by_resource: dict[str, Optional[str]] = {}
     covers_missing = 0
     for resource in resources:
@@ -290,9 +344,18 @@ def build_duplicate_package(
             )
             if resolved is None:
                 covers_missing += 1
+            elif resolved in entry_by_file:
+                entry = entry_by_file[resolved]
             else:
                 entry = f"covers/{resolved.name}"
-                cover_entries.setdefault(entry, resolved)
+                suffix_number = 2
+                while entry in cover_entries:
+                    entry = (
+                        f"covers/{resolved.stem}-{suffix_number}{resolved.suffix}"
+                    )
+                    suffix_number += 1
+                cover_entries[entry] = resolved
+                entry_by_file[resolved] = entry
         cover_entry_by_resource[str(resource.id)] = entry
 
     catalogue = {

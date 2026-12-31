@@ -11,6 +11,14 @@ Contrato verificado aquí:
   como fichero de media; su metadato sí está en catalogue.json.
 - Una portada referenciada que no produce entrada (fichero ausente
   en disco o URL remota) se omite y se cuenta en `covers_missing`.
+- La resolución de portadas confina: una referencia que escapa
+  léxicamente de las dos raíces legítimas (traversal `/static/..`,
+  ruta absoluta ajena) o que no nombra una imagen (`.mp4`, `.epub`
+  dentro de la propia carpeta de portadas) tampoco produce entrada
+  y cuenta en `covers_missing` — el paquete no lee bytes fuera de
+  las raíces ni disfraza media de portada. Dos ficheros DISTINTOS
+  con el mismo nombre reciben entradas desambiguadas
+  (`cover-2.jpg`, …), cada una con sus bytes.
 - La autorización es la del guard existente: desde la LAN, sin
   token → 401; con token de dispositivo válido → 200. Es la carga
   para la que V3 existe, y queda pineada sobre ESTE endpoint.
@@ -34,6 +42,8 @@ from backend.app.models.content import Transcript, TranscriptSegment
 from backend.app.models.course_structure import Lesson, Module
 from backend.app.models.knowledge import Concept, KnowledgeConnection
 from backend.app.models.resource import Book, Course, MediaAsset
+from backend.app.services.light_duplicate import resolve_cover_file
+from backend.app.services.thumbnail import COVER_PROXY_PREFIX
 
 LAN_ADDRESS = ("192.168.99.20", 40000)
 LOOPBACK_ADDRESS = ("127.0.0.1", 40001)
@@ -76,6 +86,17 @@ def covers_dir_fixture(tmp_path: Path, monkeypatch) -> Path:
         CrossedArtsSettings, "covers_dir", property(lambda self: covers)
     )
     return covers
+
+
+@pytest.fixture(name="static_dir")
+def static_dir_fixture(tmp_path: Path, monkeypatch) -> Path:
+    """A throwaway static dir standing in for `settings.static_dir`."""
+    static = tmp_path / "static"
+    static.mkdir()
+    monkeypatch.setattr(
+        CrossedArtsSettings, "static_dir", property(lambda self: static)
+    )
+    return static
 
 
 def _seed_catalogue(db: Session, covers_dir: Path) -> dict:
@@ -368,3 +389,178 @@ def test_duplicate_from_lan_with_a_device_token_gets_the_package(api, db, covers
 
     package = _open_package(response)
     assert "manifest.json" in package.namelist()
+
+
+# ---------------------------------------------------------------------------
+# Confinamiento de la resolución de portadas (crítica fresca de V4a)
+# ---------------------------------------------------------------------------
+
+def test_resolve_cover_file_rejects_a_static_traversal(covers_dir, static_dir, tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_bytes(b"TOP-SECRET")
+
+    resolved = resolve_cover_file(
+        "/static/../secret.txt", covers_dir=covers_dir, static_dir=static_dir
+    )
+
+    assert resolved is None
+
+
+def test_resolve_cover_file_rejects_an_absolute_media_file(covers_dir, static_dir, tmp_path):
+    video = tmp_path / "pelicula.mp4"
+    video.write_bytes(VIDEO_BYTES)
+
+    resolved = resolve_cover_file(
+        str(video), covers_dir=covers_dir, static_dir=static_dir
+    )
+
+    assert resolved is None
+
+
+def test_resolve_cover_file_rejects_an_image_outside_the_roots(
+    covers_dir, static_dir, tmp_path
+):
+    # Even with an image extension, a file outside both legitimate
+    # roots is not a cover the package may read.
+    outside = tmp_path / "secret.jpg"
+    outside.write_bytes(COVER_BYTES)
+
+    resolved = resolve_cover_file(
+        str(outside), covers_dir=covers_dir, static_dir=static_dir
+    )
+
+    assert resolved is None
+
+
+def test_resolve_cover_file_rejects_a_non_image_inside_covers_dir(covers_dir, static_dir):
+    book_file = covers_dir / "libro.epub"
+    book_file.write_bytes(b"EPUB-BYTES")
+
+    resolved = resolve_cover_file(
+        str(book_file), covers_dir=covers_dir, static_dir=static_dir
+    )
+
+    assert resolved is None
+
+
+def test_resolve_cover_file_keeps_the_legitimate_references(covers_dir, static_dir):
+    cover = covers_dir / "portada.jpg"
+    cover.write_bytes(COVER_BYTES)
+    bundled = static_dir / "bundled.png"
+    bundled.write_bytes(COVER_BYTES)
+
+    assert (
+        resolve_cover_file(str(cover), covers_dir=covers_dir, static_dir=static_dir)
+        == cover
+    )
+    assert (
+        resolve_cover_file(
+            "/static/covers/portada.jpg", covers_dir=covers_dir, static_dir=static_dir
+        )
+        == cover
+    )
+    assert (
+        resolve_cover_file(
+            f"{COVER_PROXY_PREFIX}/portada.jpg",
+            covers_dir=covers_dir,
+            static_dir=static_dir,
+        )
+        == cover
+    )
+    assert (
+        resolve_cover_file("portada.jpg", covers_dir=covers_dir, static_dir=static_dir)
+        == cover
+    )
+    assert (
+        resolve_cover_file(
+            "/static/bundled.png", covers_dir=covers_dir, static_dir=static_dir
+        )
+        == bundled
+    )
+
+
+def test_duplicate_package_rejects_planted_cover_references(
+    api, db, covers_dir, static_dir, tmp_path
+):
+    loopback, _ = api
+    secret = tmp_path / "secret.txt"
+    secret.write_bytes(b"TOP-SECRET-BYTES")
+    video = tmp_path / "pelicula.mp4"
+    video.write_bytes(VIDEO_BYTES)
+    book_file = covers_dir / "libro.epub"
+    book_file.write_bytes(b"EPUB-BYTES")
+    db.add_all(
+        [
+            Course(
+                title="Traversal plantado",
+                category="General",
+                cover_path="/static/../secret.txt",
+            ),
+            Course(
+                title="Vídeo plantado",
+                category="General",
+                cover_path=str(video),
+            ),
+            Course(
+                title="Libro plantado",
+                category="General",
+                cover_path=str(book_file),
+            ),
+        ]
+    )
+    db.commit()
+
+    package = _open_package(loopback.get("/api/v1/library/duplicate"))
+
+    assert [name for name in package.namelist() if name.startswith("covers/")] == []
+    manifest = _read_json(package, "manifest.json")
+    assert manifest["counts"]["resources"] == 3
+    assert manifest["counts"]["covers"] == 0
+    assert manifest["counts"]["covers_missing"] == 3
+    catalogue = _read_json(package, "catalogue.json")
+    assert all(entry["cover_entry"] is None for entry in catalogue["resources"])
+    for name in package.namelist():
+        payload = package.read(name)
+        assert b"TOP-SECRET-BYTES" not in payload
+        assert VIDEO_BYTES not in payload
+        assert b"EPUB-BYTES" not in payload
+
+
+def test_duplicate_package_disambiguates_distinct_covers_that_share_a_name(
+    api, db, covers_dir
+):
+    loopback, _ = api
+    first_dir = covers_dir / "a"
+    first_dir.mkdir()
+    second_dir = covers_dir / "b"
+    second_dir.mkdir()
+    first = first_dir / "cover.jpg"
+    first.write_bytes(b"COVER-A-BYTES")
+    second = second_dir / "cover.jpg"
+    second.write_bytes(b"COVER-B-BYTES")
+    db.add_all(
+        [
+            Course(title="Curso A", category="General", cover_path=str(first)),
+            Course(title="Curso B", category="General", cover_path=str(second)),
+        ]
+    )
+    db.commit()
+
+    package = _open_package(loopback.get("/api/v1/library/duplicate"))
+
+    entries = {
+        name: package.read(name)
+        for name in package.namelist()
+        if name.startswith("covers/")
+    }
+    # Two distinct files, two distinct entries, each with its bytes —
+    # whichever one the processing order claims first.
+    assert set(entries) == {"covers/cover.jpg", "covers/cover-2.jpg"}
+    assert set(entries.values()) == {b"COVER-A-BYTES", b"COVER-B-BYTES"}
+    manifest = _read_json(package, "manifest.json")
+    assert manifest["counts"]["covers"] == 2
+    assert manifest["counts"]["covers_missing"] == 0
+    catalogue = _read_json(package, "catalogue.json")
+    resources = {entry["title"]: entry for entry in catalogue["resources"]}
+    assert entries[resources["Curso A"]["cover_entry"]] == b"COVER-A-BYTES"
+    assert entries[resources["Curso B"]["cover_entry"]] == b"COVER-B-BYTES"
