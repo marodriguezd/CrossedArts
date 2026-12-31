@@ -84,6 +84,99 @@ export interface BackendDeviceCreated extends BackendDevice {
   token: string;
 }
 
+/** Un peldaño de la escalera de emisión (V5a): servir el fichero tal
+ * cual, reempaquetarlo al vuelo o transcodificarlo. El orden de la
+ * escalera es el de esta lista: subir un peldaño es moverse a la
+ * derecha (cada peldaño cuesta más CPU del anfitrión y salva más
+ * ficheros que el anterior no puede reproducir). */
+export type BackendStreamVia = 'serve' | 'remux' | 'transcode';
+
+export const BACKEND_STREAM_VIA_ORDER: readonly BackendStreamVia[] = ['serve', 'remux', 'transcode'];
+
+/** El activo del plan de emisión: la misma forma que el `GET
+ * /media/{id}` del backend (metadatos, nunca bytes). */
+export interface BackendPlaybackAsset {
+  id: string;
+  resourceId: string;
+  lessonId: string | null;
+  mediaType: string;
+  fileName: string;
+  fileSize: number | null;
+  mimeType: string;
+}
+
+/** Lo que la sonda ffprobe del anfitrión vio en el fichero; null en
+ * el plan cuando la sonda no está disponible (sin ffprobe o fichero
+ * ilegible) — el plan lo declara en `probeUnavailableReason`. */
+export interface BackendPlaybackProbe {
+  container: string | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  durationSeconds: number | null;
+}
+
+export interface BackendPlaybackRung {
+  via: BackendStreamVia;
+  available: boolean;
+  recommended: boolean;
+}
+
+/** El plan de emisión de un activo (V5a): qué peldaño recomienda el
+ * anfitrión para este fichero, cuáles pueden correr y cuánta
+ * escalera está ya en uso. Es la decisión que la interfaz presenta
+ * ANTES de reproducir. */
+export interface BackendPlaybackPlan {
+  asset: BackendPlaybackAsset;
+  probe: BackendPlaybackProbe | null;
+  probeUnavailableReason: string | null;
+  rungs: BackendPlaybackRung[];
+  activeStreams: { piped: number; transcodes: number };
+}
+
+/** El vale de reproducción: la URL del stream ya resuelta contra la
+ * base del enlace, lista para un `<video src>`. El vale va firmado
+ * dentro de la URL y caduca a los minutos: vive solo en el estado
+ * del reproductor, nunca en un almacén persistente. */
+export interface BackendPlaybackTicket {
+  url: string;
+  expiresAt: string;
+}
+
+/** Los topes de la escalera en el anfitrión (backend,
+ * `services/stream_ladder.py`): los peldaños por tubo (remux y
+ * transcode) comparten 2 huecos y transcodificar tiene 1 propio;
+ * servir es sendfile y no consume hueco. La vista los espeja para
+ * explicar la ocupación ANTES de pedir un vale; el veredicto último
+ * es siempre del backend (429 STREAM_BUSY al emitir). */
+export const BACKEND_MAX_PIPED_STREAMS = 2;
+export const BACKEND_MAX_TRANSCODE_STREAMS = 1;
+
+/** ¿Este peldaño ya no cabe en el anfitrión según el propio plan?
+ * Servir nunca está ocupado: no consume gestor. */
+export function playbackRungBusy(plan: BackendPlaybackPlan, via: BackendStreamVia): boolean {
+  if (via === 'serve') return false;
+  if (plan.activeStreams.piped >= BACKEND_MAX_PIPED_STREAMS) return true;
+  return via === 'transcode' && plan.activeStreams.transcodes >= BACKEND_MAX_TRANSCODE_STREAMS;
+}
+
+/** El peldaño que el anfitrión recomienda; si ninguno viniera
+ * marcado (un plan de un backend más nuevo), el primero disponible. */
+export function recommendedPlaybackRung(plan: BackendPlaybackPlan): BackendPlaybackRung | null {
+  return plan.rungs.find((rung) => rung.recommended) ?? plan.rungs.find((rung) => rung.available) ?? null;
+}
+
+/** El siguiente peldaño DISPONIBLE por encima de `via` en la
+ * escalera — a donde subir cuando este no se reproduce en el
+ * dispositivo — o null si no hay más a donde subir. */
+export function nextPlaybackRung(plan: BackendPlaybackPlan, via: BackendStreamVia): BackendPlaybackRung | null {
+  const index = BACKEND_STREAM_VIA_ORDER.indexOf(via);
+  for (const candidate of BACKEND_STREAM_VIA_ORDER.slice(index + 1)) {
+    const rung = plan.rungs.find((item) => item.via === candidate);
+    if (rung?.available) return rung;
+  }
+  return null;
+}
+
 /** Fallo del enlace con el backend: `status` es el HTTP recibido (null
  * cuando ni siquiera hubo respuesta: red caída, backend apagado) y
  * `code` el código del estándar de error unificado del backend cuando
@@ -194,8 +287,20 @@ export function isBackendDeviceManagementLocalOnly(err: unknown): err is Backend
   return err instanceof BackendError && err.status === 403 && err.code === 'DEVICE_MANAGEMENT_LOCAL_ONLY';
 }
 
+/** ¿Es este fallo el «la escalera está llena» (429 STREAM_BUSY de
+ * V5a)? Puede llegar al acuñar el vale o al abrir el stream cuando
+ * el plan ya quedó viejo: la vista lo presenta como ocupación del
+ * anfitrión, no como un error genérico. */
+export function isBackendStreamBusy(err: unknown): err is BackendError {
+  return err instanceof BackendError && err.status === 429 && err.code === 'STREAM_BUSY';
+}
+
 function asCount(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function asNullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function asStringList(value: unknown): string[] {
@@ -282,6 +387,71 @@ function parseDeviceCreated(raw: unknown): BackendDeviceCreated {
   };
 }
 
+function asVia(value: unknown): BackendStreamVia | null {
+  return value === 'serve' || value === 'remux' || value === 'transcode' ? value : null;
+}
+
+function parsePlaybackAsset(raw: unknown): BackendPlaybackAsset {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  return {
+    id: typeof body.id === 'string' ? body.id : '',
+    resourceId: typeof body.resource_id === 'string' ? body.resource_id : '',
+    lessonId: asInstant(body.lesson_id),
+    mediaType: typeof body.media_type === 'string' ? body.media_type : '',
+    fileName: typeof body.file_name === 'string' ? body.file_name : '',
+    fileSize: asNullableNumber(body.file_size),
+    mimeType: typeof body.mime_type === 'string' ? body.mime_type : ''
+  };
+}
+
+function parsePlaybackProbe(raw: unknown): BackendPlaybackProbe | null {
+  if (raw === null || typeof raw !== 'object') return null;
+  const body = raw as Record<string, unknown>;
+  return {
+    container: asInstant(body.container),
+    videoCodec: asInstant(body.video_codec),
+    audioCodec: asInstant(body.audio_codec),
+    durationSeconds: asNullableNumber(body.duration_seconds)
+  };
+}
+
+function parsePlaybackPlan(raw: unknown): BackendPlaybackPlan {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  const streams = (body.active_streams ?? {}) as Record<string, unknown>;
+  const rungs: BackendPlaybackRung[] = [];
+  if (Array.isArray(body.rungs)) {
+    for (const rawRung of body.rungs) {
+      const rung = (rawRung ?? {}) as Record<string, unknown>;
+      const via = asVia(rung.via);
+      // Un peldaño que esta versión no conoce no se presenta: la
+      // escalera de la vista es la de los tres peldaños de V5a.
+      if (via) rungs.push({ via, available: rung.available === true, recommended: rung.recommended === true });
+    }
+  }
+  return {
+    asset: parsePlaybackAsset(body.asset),
+    probe: parsePlaybackProbe(body.probe),
+    probeUnavailableReason: asInstant(body.probe_unavailable_reason),
+    rungs,
+    activeStreams: { piped: asCount(streams.piped), transcodes: asCount(streams.transcodes) }
+  };
+}
+
+function parsePlaybackTicket(raw: unknown, baseUrl: string): BackendPlaybackTicket {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  const rawUrl = typeof body.url === 'string' ? body.url : '';
+  // El backend devuelve la URL del stream como ruta del origen
+  // (`/api/v1/media/…?via=…&ticket=…`), porque no conoce el origen
+  // público por el que se le habla: se resuelve contra la base del
+  // enlace para dársela tal cual al elemento de media. Una URL ya
+  // absoluta (un backend futuro) se respeta.
+  const url = rawUrl.startsWith('/') ? `${baseUrl}${rawUrl}` : rawUrl;
+  return {
+    url,
+    expiresAt: typeof body.expires_at === 'string' ? body.expires_at : ''
+  };
+}
+
 /** Extrae el mensaje del estándar de error unificado
  * (`{detail: {error: {code, message}}}`); cualquier otra forma
  * (validación de FastAPI, HTML de un proxy) cae a un genérico con el
@@ -321,6 +491,21 @@ export interface BackendClient {
    * cliente. Los fallos son los del enlace (BackendError, con el 401
    * del guard clasificable por `isBackendDeviceRejection`). */
   downloadDuplicate(): Promise<Uint8Array>;
+  /** El plan de emisión de un activo (V5a): peldaño recomendado,
+   * peldaños disponibles y ocupación de la escalera, para presentar
+   * la decisión ANTES de reproducir. */
+  getPlaybackPlan(mediaId: string): Promise<BackendPlaybackPlan>;
+  /** Acuña el vale de un peldaño de un activo (V5a): la URL firmada
+   * que el elemento de media puede abrir sin Bearer. El vale vive
+   * solo en el estado del reproductor; nunca se persiste. */
+  createPlaybackTicket(mediaId: string, via: BackendStreamVia): Promise<BackendPlaybackTicket>;
+  /** La marca de consumo del activo en el anfitrión (telemetría del
+   * backend: NUNCA mueve el estado de aprendizaje, que es del
+   * cliente). `position` y `duration` viajan como parámetros de
+   * query: es el contrato real del endpoint (FastAPI los lee de la
+   * query, no del cuerpo). Pensada a mejor esfuerzo: quien llama
+   * descarta el fallo en silencio. */
+  reportMediaProgress(mediaId: string, position: number, duration: number): Promise<void>;
 }
 
 /** Cliente tipado de la superficie `/api/v1/library` (V1 + V2a) y
@@ -405,6 +590,28 @@ export function createBackendClient(
     async downloadDuplicate(): Promise<Uint8Array> {
       const res = await fetchResponse('/api/v1/library/duplicate');
       return new Uint8Array(await res.arrayBuffer());
+    },
+
+    async getPlaybackPlan(mediaId: string): Promise<BackendPlaybackPlan> {
+      return parsePlaybackPlan(await request(`/api/v1/media/${encodeURIComponent(mediaId)}/playback`));
+    },
+
+    async createPlaybackTicket(mediaId: string, via: BackendStreamVia): Promise<BackendPlaybackTicket> {
+      return parsePlaybackTicket(
+        await request(`/api/v1/media/${encodeURIComponent(mediaId)}/ticket`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ via })
+        }),
+        baseUrl
+      );
+    },
+
+    async reportMediaProgress(mediaId: string, position: number, duration: number): Promise<void> {
+      const query = new URLSearchParams({ position: String(position), duration: String(duration) });
+      await request(`/api/v1/media/${encodeURIComponent(mediaId)}/progress?${query.toString()}`, {
+        method: 'POST'
+      });
     }
   };
 }

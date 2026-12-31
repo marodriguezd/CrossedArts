@@ -16,11 +16,16 @@ import {
   getConfiguredBackendClient,
   isBackendDeviceManagementLocalOnly,
   isBackendDeviceRejection,
+  isBackendStreamBusy,
+  nextPlaybackRung,
   normalizeBackendUrl,
+  playbackRungBusy,
   readBackendToken,
   readBackendUrl,
+  recommendedPlaybackRung,
   saveBackendToken,
-  saveBackendUrl
+  saveBackendUrl,
+  type BackendPlaybackPlan
 } from '../src/platform/backend.ts';
 
 function fakeStorage(initial: Record<string, string> = {}): {
@@ -549,4 +554,228 @@ test('backend client: downloadDuplicate surfaces the guard verdict as a classifi
     () => createBackendClient('http://127.0.0.1:8000', fetchFn, 'ca_dev_old').downloadDuplicate(),
     (err: unknown) => err instanceof BackendError && isBackendDeviceRejection(err)
   );
+});
+
+const PLAYBACK_PLAN_BODY = {
+  asset: {
+    id: 'asset-1',
+    resource_id: 'course-1',
+    lesson_id: 'les-1',
+    media_type: 'video',
+    file_name: 'lesson-1.mkv',
+    file_size: 456789,
+    mime_type: 'video/x-matroska'
+  },
+  probe: { container: 'matroska,webm', video_codec: 'h264', audio_codec: 'aac', duration_seconds: 754.2 },
+  probe_unavailable_reason: null,
+  rungs: [
+    { via: 'serve', available: true, recommended: false },
+    { via: 'remux', available: true, recommended: true },
+    { via: 'transcode', available: true, recommended: false }
+  ],
+  active_streams: { piped: 1, transcodes: 0 }
+};
+
+test('backend playback: getPlaybackPlan parses the V5a plan shape (asset, probe, rungs, occupancy)', async () => {
+  const seen: string[] = [];
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    seen.push(String(input));
+    return jsonResponse(PLAYBACK_PLAN_BODY);
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://192.168.1.50:8000', fetchFn, 'ca_dev_tv');
+  const plan = await client.getPlaybackPlan('asset-1');
+  assert.deepEqual(seen, ['http://192.168.1.50:8000/api/v1/media/asset-1/playback']);
+  assert.equal(plan.asset.fileName, 'lesson-1.mkv');
+  assert.equal(plan.asset.lessonId, 'les-1');
+  assert.equal(plan.probe?.container, 'matroska,webm');
+  assert.equal(plan.probe?.videoCodec, 'h264');
+  assert.equal(plan.probe?.durationSeconds, 754.2);
+  assert.equal(plan.probeUnavailableReason, null);
+  assert.deepEqual(
+    plan.rungs.map((rung) => rung.via),
+    ['serve', 'remux', 'transcode']
+  );
+  assert.equal(plan.rungs[1].recommended, true);
+  assert.deepEqual(plan.activeStreams, { piped: 1, transcodes: 0 });
+});
+
+test('backend playback: a plan without a probe keeps the reason and drops unknown rungs', async () => {
+  const fetchFn = (async () =>
+    jsonResponse({
+      asset: PLAYBACK_PLAN_BODY.asset,
+      probe: null,
+      probe_unavailable_reason: 'ffprobe no disponible',
+      rungs: [
+        { via: 'serve', available: true, recommended: true },
+        { via: 'hls', available: true, recommended: false }
+      ],
+      active_streams: { piped: 0, transcodes: 0 }
+    })) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  const plan = await client.getPlaybackPlan('asset-1');
+  assert.equal(plan.probe, null);
+  assert.equal(plan.probeUnavailableReason, 'ffprobe no disponible');
+  // Un peldaño que esta versión no conoce («hls») no entra en la escalera.
+  assert.deepEqual(
+    plan.rungs.map((rung) => rung.via),
+    ['serve']
+  );
+});
+
+test('backend playback: createPlaybackTicket POSTs the rung and resolves the stream URL against the base', async () => {
+  let url: string | undefined;
+  let method: string | undefined;
+  let body: unknown;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    url = String(input);
+    method = init?.method;
+    body = JSON.parse(String(init?.body));
+    return jsonResponse({
+      url: '/api/v1/media/asset-1/stream?via=remux&ticket=abc.def',
+      expires_at: '2026-12-31T10:35:00+00:00'
+    });
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://192.168.1.50:8000', fetchFn, 'ca_dev_tv');
+  const ticket = await client.createPlaybackTicket('asset-1', 'remux');
+  assert.equal(url, 'http://192.168.1.50:8000/api/v1/media/asset-1/ticket');
+  assert.equal(method, 'POST');
+  assert.deepEqual(body, { via: 'remux' });
+  // El backend devuelve una ruta del origen: el cliente la resuelve
+  // contra la base del enlace para dársela tal cual al <video>.
+  assert.equal(ticket.url, 'http://192.168.1.50:8000/api/v1/media/asset-1/stream?via=remux&ticket=abc.def');
+  assert.equal(ticket.expiresAt, '2026-12-31T10:35:00+00:00');
+});
+
+test('backend playback: reportMediaProgress sends position and duration as QUERY params (the real contract)', async () => {
+  let url: string | undefined;
+  let method: string | undefined;
+  let body: unknown;
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    url = String(input);
+    method = init?.method;
+    body = init?.body;
+    return jsonResponse({ media_id: 'asset-1', last_position: 42.5, duration: 120, is_watched: false });
+  }) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  await client.reportMediaProgress('asset-1', 42.5, 120);
+  assert.equal(method, 'POST');
+  // El endpoint de FastAPI declara position/duration como escalares:
+  // los lee de la query, no de un cuerpo JSON. Un cuerpo sería un 422.
+  assert.equal(url, 'http://127.0.0.1:8000/api/v1/media/asset-1/progress?position=42.5&duration=120');
+  assert.equal(body, undefined);
+});
+
+function planWith(piped: number, transcodes: number): BackendPlaybackPlan {
+  return {
+    asset: {
+      id: 'asset-1',
+      resourceId: 'course-1',
+      lessonId: null,
+      mediaType: 'video',
+      fileName: 'a.mp4',
+      fileSize: 1,
+      mimeType: 'video/mp4'
+    },
+    probe: null,
+    probeUnavailableReason: null,
+    rungs: [
+      { via: 'serve', available: true, recommended: true },
+      { via: 'remux', available: true, recommended: false },
+      { via: 'transcode', available: true, recommended: false }
+    ],
+    activeStreams: { piped, transcodes }
+  };
+}
+
+test('backend playback: the busy mirror follows the host caps (serve never busy, pipes share 2, transcode has 1)', () => {
+  assert.equal(playbackRungBusy(planWith(2, 1), 'serve'), false);
+  assert.equal(playbackRungBusy(planWith(0, 0), 'remux'), false);
+  assert.equal(playbackRungBusy(planWith(1, 0), 'remux'), false);
+  assert.equal(playbackRungBusy(planWith(2, 0), 'remux'), true);
+  assert.equal(playbackRungBusy(planWith(1, 0), 'transcode'), false);
+  // La transcodificación se agota por su propio hueco aunque quede tubo.
+  assert.equal(playbackRungBusy(planWith(1, 1), 'transcode'), true);
+  assert.equal(playbackRungBusy(planWith(2, 0), 'transcode'), true);
+});
+
+test('backend playback: the ladder climbs to the next AVAILABLE rung and stops at the top', () => {
+  const plan = planWith(0, 0);
+  assert.equal(recommendedPlaybackRung(plan)?.via, 'serve');
+  assert.equal(nextPlaybackRung(plan, 'serve')?.via, 'remux');
+  assert.equal(nextPlaybackRung(plan, 'remux')?.via, 'transcode');
+  assert.equal(nextPlaybackRung(plan, 'transcode'), null);
+
+  const noRemux: BackendPlaybackPlan = {
+    ...plan,
+    rungs: [
+      { via: 'serve', available: true, recommended: true },
+      { via: 'remux', available: false, recommended: false },
+      { via: 'transcode', available: true, recommended: false }
+    ]
+  };
+  // Subir salta el peldaño no disponible: de serve a transcode.
+  assert.equal(nextPlaybackRung(noRemux, 'serve')?.via, 'transcode');
+
+  const unmarked: BackendPlaybackPlan = {
+    ...plan,
+    rungs: plan.rungs.map((rung) => ({ ...rung, recommended: false }))
+  };
+  // Sin recomendado marcado, el primero disponible hace las veces.
+  assert.equal(recommendedPlaybackRung(unmarked)?.via, 'serve');
+});
+
+test('backend playback: STREAM_BUSY classifies only as the unified 429', async () => {
+  const failing = (body: unknown, status: number) => (async () => jsonResponse(body, status)) as typeof fetch;
+
+  const busyClient = createBackendClient(
+    'http://192.168.1.50:8000',
+    failing({ detail: { error: { code: 'STREAM_BUSY', message: 'lleno' } } }, 429)
+  );
+  await assert.rejects(busyClient.createPlaybackTicket('asset-1', 'transcode'), (err: unknown) => {
+    assert.ok(isBackendStreamBusy(err));
+    assert.equal(isBackendDeviceRejection(err), false);
+    return true;
+  });
+
+  const other429 = createBackendClient(
+    'http://192.168.1.50:8000',
+    failing({ detail: { error: { code: 'RATE_LIMITED', message: 'despacio' } } }, 429)
+  );
+  await assert.rejects(other429.createPlaybackTicket('asset-1', 'serve'), (err: unknown) => {
+    assert.equal(isBackendStreamBusy(err), false);
+    return true;
+  });
+});
+
+test('backend playback wiring: the browse offers host playback only for video/audio with a linked backend, and no ticket URL is ever persisted', () => {
+  // Las vistas (.tsx) no son importables en el runner; el pin es de
+  // fuente, como los demás pines de cableado del enlace.
+  const browse = readFileSync(new URL('../src/pages/DuplicateBrowse.tsx', import.meta.url), 'utf8');
+  assert.ok(browse.includes('getConfiguredBackendClient()'), 'El hojeo resuelve el cliente enlazado por defecto');
+  assert.ok(browse.includes('<HostPlayback'), 'El hojeo monta la acción de emisión en el activo desplegado');
+  assert.ok(
+    browse.includes("asset.mediaType === 'video' || asset.mediaType === 'audio'"),
+    'La acción solo se ofrece en activos de vídeo/audio'
+  );
+  assert.ok(
+    browse.includes('playbackClient !== null'),
+    'Sin enlace no hay acción: la nota de emisión queda como estaba'
+  );
+
+  const playback = readFileSync(new URL('../src/pages/HostPlayback.tsx', import.meta.url), 'utf8');
+  assert.ok(playback.includes('client.getPlaybackPlan(asset.id)'), 'La acción pide el plan al anfitrión');
+  assert.ok(playback.includes('client.createPlaybackTicket(asset.id, via)'), 'Reproducir acuña el vale del peldaño');
+  assert.ok(
+    playback.includes('client.reportMediaProgress('),
+    'El progreso se reporta al endpoint existente, a mejor esfuerzo'
+  );
+  // El vale caduca en minutos y vive solo en el estado del reproductor:
+  // ninguna escritura a un almacén puede aparecer en esta superficie.
+  assert.equal(playback.includes('localStorage'), false, 'La URL con vale no se persiste (localStorage)');
+  assert.equal(playback.includes('sessionStorage'), false, 'La URL con vale no se persiste (sessionStorage)');
+  assert.equal(playback.includes('duplicateStore'), false, 'La URL con vale no entra en el almacén de la copia');
 });

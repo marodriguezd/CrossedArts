@@ -32,7 +32,10 @@ function fakeClient(devices: BackendDevice[]): BackendClient {
         lastUsedAt: null,
         revokedAt: '2026-12-31T06:35:00+00:00'
       }),
-    downloadDuplicate: () => Promise.reject(new Error('not used in this catalog'))
+    downloadDuplicate: () => Promise.reject(new Error('not used in this catalog')),
+    getPlaybackPlan: () => Promise.reject(new Error('not used in this catalog')),
+    createPlaybackTicket: () => Promise.reject(new Error('not used in this catalog')),
+    reportMediaProgress: () => Promise.reject(new Error('not used in this catalog'))
   };
 }
 
