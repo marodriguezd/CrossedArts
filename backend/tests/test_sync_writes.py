@@ -253,6 +253,24 @@ def test_mark_within_a_day_ahead_applies(
     assert row.updated_at == moment.replace(tzinfo=None)
 
 
+def test_mark_exactly_a_day_ahead_applies(
+    client: TestClient, db: Session, sample_course: Course
+):
+    asset = _make_asset(db, sample_course)
+    moment = _ahead(24)
+
+    (result,) = _post(client, [_write(asset.id, moment.isoformat(), position=42.0)])
+
+    # La cota es estricta («más de 24 h»): la frontera exacta aplica.
+    # Determinista: la marca se calcula antes de la petición y el
+    # anfitrión lee su reloj durante, así que la marca siempre queda
+    # por debajo de su «ahora + 24 h».
+    assert result["verdict"] == "applied"
+    row = _progress_of(db, asset)
+    assert row.last_position == 42.0
+    assert row.updated_at == moment.replace(tzinfo=None)
+
+
 def test_rejected_future_mark_does_not_block_a_sane_mark_in_the_same_batch(
     client: TestClient, db: Session, sample_course: Course
 ):
