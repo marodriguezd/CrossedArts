@@ -1188,6 +1188,16 @@ export const it: Record<LocaleKey, string> = {
   'backendPlayback.tryNextRung': 'Prova invece {rung}',
   'backendPlayback.noMoreRungs': 'Nessun livello superiore è disponibile per questo file su questo host.',
   'backendPlayback.ticketFailed': "L'host non ha potuto aprire questo flusso: {error}",
+  'backendWake.asleepTitle': "L'host sembra addormentato",
+  'backendWake.asleepBody':
+    'Puoi continuare a sfogliare questa copia, ma per riprodurre dall’host deve essere sveglio.',
+  'backendWake.wakeButton': "Sveglia l'host",
+  'backendWake.waiting': "In attesa che l'host si svegli…",
+  'backendWake.unsupported':
+    "Da questa app non è possibile inviare il segnale di sveglia: sveglia l'host dall'app desktop o sulla macchina stessa. Questa vista resta in attesa nel caso si svegli.",
+  'backendWake.awake': "L'host è sveglio: la riproduzione da lui è di nuovo disponibile.",
+  'backendWake.stillAsleep': "L'host continua a non rispondere.",
+  'backendWake.retryButton': 'Riprova',
 
   'backendInbox.sendTitle': 'Invia all’host',
   'backendInbox.sendDesc':

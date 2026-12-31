@@ -15,6 +15,7 @@ import { normalizeHubUrl } from './hubConfig.ts';
 // es la credencial que el guard del backend exige.
 export const BACKEND_URL_STORAGE_KEY = 'crossedarts-backend-url';
 export const BACKEND_TOKEN_STORAGE_KEY = 'crossedarts-backend-token';
+export const BACKEND_WAKE_MAC_STORAGE_KEY = 'crossedarts-backend-wake-mac';
 
 export type BackendScanOrigin = 'watcher' | 'manual' | 'import';
 
@@ -46,6 +47,11 @@ export interface BackendLibraryStatus {
   lastScanAt: string | null;
   lastScan: BackendLastScan | null;
   lastError: string | null;
+  /** La MAC de Wake-on-LAN del anfitrión (V7a): el estado la publica
+   * para que este dispositivo la aprenda EN VIDA y pueda despertarlo
+   * el día que no responda. `null` cuando el anfitrión no pudo
+   * determinar una MAC válida — nunca un valor inventado. */
+  wakeMac: string | null;
 }
 
 /** Una entrada del historial: la pasada y su resumen, o su error. El
@@ -285,7 +291,14 @@ export function readBackendUrl(storage: BackendStorage | null = defaultStorage()
 export function saveBackendUrl(url: string, storage: BackendStorage | null = defaultStorage()): void {
   if (!storage) return;
   try {
+    const previous = storage.getItem(BACKEND_URL_STORAGE_KEY);
     storage.setItem(BACKEND_URL_STORAGE_KEY, url);
+    // La MAC aprendida es DEL anfitrión de la URL anterior: si el
+    // enlace cambia de anfitrión, lo aprendido se descarta (V7b) —
+    // despertar a la máquina equivocada sería peor que no despertar
+    // a ninguna. Guardar la MISMA URL (p. ej. solo cambia el token)
+    // no descarta nada.
+    if (previous && previous !== url) storage.removeItem(BACKEND_WAKE_MAC_STORAGE_KEY);
   } catch {
     // Almacenamiento no disponible: el enlace dura lo que dure la sesión.
   }
@@ -295,6 +308,8 @@ export function clearBackendUrl(storage: BackendStorage | null = defaultStorage(
   if (!storage) return;
   try {
     storage.removeItem(BACKEND_URL_STORAGE_KEY);
+    // Sin enlace no hay anfitrión al que pertenezca la MAC aprendida.
+    storage.removeItem(BACKEND_WAKE_MAC_STORAGE_KEY);
   } catch {
     // Sin almacenamiento no hay nada que limpiar.
   }
@@ -326,6 +341,39 @@ export function clearBackendToken(storage: BackendStorage | null = defaultStorag
   if (!storage) return;
   try {
     storage.removeItem(BACKEND_TOKEN_STORAGE_KEY);
+  } catch {
+    // Sin almacenamiento no hay nada que limpiar.
+  }
+}
+
+/** La MAC de Wake-on-LAN aprendida del anfitrión enlazado (V7b): la
+ * escribió el cliente al verla en un estado (ver `getStatus`), y es
+ * lo único que permite ofrecer el despertar el día que el anfitrión
+ * no responde — dormido no puede volver a enseñarla. */
+export function readBackendWakeMac(storage: BackendStorage | null = defaultStorage()): string | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(BACKEND_WAKE_MAC_STORAGE_KEY);
+    const trimmed = raw?.trim() ?? '';
+    return trimmed ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBackendWakeMac(mac: string, storage: BackendStorage | null = defaultStorage()): void {
+  if (!storage) return;
+  try {
+    storage.setItem(BACKEND_WAKE_MAC_STORAGE_KEY, mac.trim());
+  } catch {
+    // Almacenamiento no disponible: la MAC dura lo que dure la sesión.
+  }
+}
+
+export function clearBackendWakeMac(storage: BackendStorage | null = defaultStorage()): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(BACKEND_WAKE_MAC_STORAGE_KEY);
   } catch {
     // Sin almacenamiento no hay nada que limpiar.
   }
@@ -403,7 +451,8 @@ function parseStatus(raw: unknown): BackendLibraryStatus {
           origin: asOrigin(last.origin)
         }
       : null,
-    lastError: typeof body.last_error === 'string' ? body.last_error : null
+    lastError: typeof body.last_error === 'string' ? body.last_error : null,
+    wakeMac: asInstant(body.wake_mac)
   };
 }
 
@@ -647,11 +696,14 @@ export interface BackendClient {
  * (`defaultHubFetch`), porque un `fetch` nativo sin ligar lo
  * rechazan los navegadores reales. El `deviceToken`, cuando está,
  * viaja como Bearer en cada llamada: es la credencial de ESTE
- * dispositivo ante el guard del backend (V3). */
+ * dispositivo ante el guard del backend (V3). El almacenamiento,
+ * también inyectable, es donde el cliente aprende la MAC de
+ * Wake-on-LAN del anfitrión al sondear su estado (V7b). */
 export function createBackendClient(
   baseUrl: string,
   fetchFn: typeof fetch = defaultHubFetch,
-  deviceToken: string | null = null
+  deviceToken: string | null = null,
+  storage: BackendStorage | null = defaultStorage()
 ): BackendClient {
   const fetchResponse = async (path: string, init?: RequestInit): Promise<Response> => {
     let res: Response;
@@ -681,7 +733,18 @@ export function createBackendClient(
     baseUrl,
 
     async getStatus(): Promise<BackendLibraryStatus> {
-      return parseStatus(await request('/api/v1/library/status'));
+      const status = parseStatus(await request('/api/v1/library/status'));
+      // Aprender la MAC de Wake-on-LAN de este anfitrión (V7b): se
+      // guarda junto al enlace SOLO si este cliente es el del enlace
+      // guardado (la MAC es de ESE anfitrión, no de cualquier
+      // servidor sondeado) y solo cuando el estado trae una: un
+      // `null` nunca borra la aprendida, y un sondeo fallido ni
+      // siquiera llega aquí — el anfitrión dormido no puede
+      // desenseñar su MAC.
+      if (status.wakeMac && storage && readBackendUrl(storage) === baseUrl) {
+        saveBackendWakeMac(status.wakeMac, storage);
+      }
+      return status;
     },
 
     async getScans(): Promise<BackendScanPass[]> {
@@ -806,5 +869,5 @@ export function getConfiguredBackendClient(
   storage: BackendStorage | null = defaultStorage()
 ): BackendClient | null {
   const baseUrl = readBackendUrl(storage);
-  return baseUrl ? createBackendClient(baseUrl, fetchFn, readBackendToken(storage)) : null;
+  return baseUrl ? createBackendClient(baseUrl, fetchFn, readBackendToken(storage), storage) : null;
 }

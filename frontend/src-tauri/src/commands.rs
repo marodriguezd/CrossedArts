@@ -10,6 +10,7 @@
 //! a byte array (`Uint8Array` on the TS side).
 
 use std::fs;
+use std::net::{SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -566,4 +567,131 @@ pub fn hub_regenerate_code(hub: State<'_, Arc<Hub>>) -> Result<PairingCodeResult
 fn new_pairing_code() -> String {
     let n: u32 = rand::thread_rng().gen_range(0..1_000_000);
     format_pairing_code(n)
+}
+
+// ---------------------------------------------------------------------------
+// Wake-on-LAN (V7b de la visión). El envío del paquete mágico es de la
+// carcasa: los navegadores no pueden emitir broadcast UDP, así que la
+// app de escritorio lo manda desde aquí. El frontend aprende la MAC
+// del anfitrión del estado del backend (`wake_mac`, V7a) y pide el
+// despertar con esa dirección; la validación y la construcción del
+// paquete viven junto al envío, para que el formato de cable tenga
+// una sola casa.
+// ---------------------------------------------------------------------------
+
+/// Parsea una MAC en la forma que publica el backend (`aa:bb:cc:…`) o
+/// con guiones, en cualquier caso de hex. Cualquier otra cosa se
+/// rechaza: un paquete a una dirección mal formada es un despertar
+/// que nunca llega, y es mejor decirlo que fingir el envío.
+pub fn parse_mac_address(mac: &str) -> Result<[u8; 6], String> {
+    let separator = if mac.contains(':') {
+        ':'
+    } else if mac.contains('-') {
+        '-'
+    } else {
+        return Err(format!("invalid MAC address: {mac:?}"));
+    };
+    let parts: Vec<&str> = mac.split(separator).collect();
+    if parts.len() != 6 {
+        return Err(format!("invalid MAC address: {mac:?}"));
+    }
+    let mut bytes = [0u8; 6];
+    for (index, part) in parts.iter().enumerate() {
+        if part.len() != 2 {
+            return Err(format!("invalid MAC address: {mac:?}"));
+        }
+        bytes[index] =
+            u8::from_str_radix(part, 16).map_err(|_| format!("invalid MAC address: {mac:?}"))?;
+    }
+    Ok(bytes)
+}
+
+/// El paquete mágico de Wake-on-LAN: 6 bytes 0xFF y la MAC repetida
+/// 16 veces — 102 bytes exactos, sin opciones ni contraseña.
+pub fn build_magic_packet(mac: &[u8; 6]) -> [u8; 102] {
+    let mut packet = [0u8; 102];
+    packet[..6].fill(0xff);
+    for chunk in packet[6..].chunks_mut(6) {
+        chunk.copy_from_slice(mac);
+    }
+    packet
+}
+
+fn send_magic_packet(packet: &[u8], target: SocketAddr) -> Result<(), String> {
+    let socket =
+        UdpSocket::bind("0.0.0.0:0").map_err(|err| format!("wake socket bind failed: {err}"))?;
+    socket
+        .set_broadcast(true)
+        .map_err(|err| format!("wake socket broadcast failed: {err}"))?;
+    socket
+        .send_to(packet, target)
+        .map_err(|err| format!("wake packet send failed: {err}"))?;
+    Ok(())
+}
+
+/// Despierta al anfitrión de la biblioteca en la LAN: paquete mágico
+/// en broadcast UDP al puerto 9, el puerto WoL clásico que las
+/// tarjetas escuchan por defecto (el otro puerto histórico, el 7, no
+/// se usa: un solo destino, declarado).
+#[tauri::command]
+pub fn wake_host(mac: String) -> Result<(), String> {
+    let mac_bytes = parse_mac_address(&mac)?;
+    let packet = build_magic_packet(&mac_bytes);
+    send_magic_packet(&packet, SocketAddr::from(([255, 255, 255, 255], 9)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn wake_host_packet_matches_the_protocol_vector() {
+        let mac = parse_mac_address("00:11:22:33:44:55").expect("valid MAC");
+        let packet = build_magic_packet(&mac);
+        let mut expected = vec![0xffu8; 6];
+        for _ in 0..16 {
+            expected.extend_from_slice(&[0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+        }
+        assert_eq!(packet.len(), 102);
+        assert_eq!(packet.as_slice(), expected.as_slice());
+    }
+
+    #[test]
+    fn wake_host_parse_accepts_colon_dash_and_uppercase() {
+        let expected = [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff];
+        assert_eq!(parse_mac_address("aa:bb:cc:dd:ee:ff"), Ok(expected));
+        assert_eq!(parse_mac_address("AA-BB-CC-DD-EE-FF"), Ok(expected));
+        assert_eq!(parse_mac_address("Aa:Bb:Cc:Dd:Ee:Ff"), Ok(expected));
+    }
+
+    #[test]
+    fn wake_host_parse_rejects_malformed_addresses() {
+        for bad in [
+            "",
+            "00:11:22:33:44",       // five octets
+            "00:11:22:33:44:55:66", // seven octets
+            "00:11:22:33:44:5g",    // non-hex digit
+            "00:11:22:33:44:5",     // short group
+            "001122334455",         // no separator
+            "00-11:22:33:44:55",    // mixed separators
+        ] {
+            assert!(parse_mac_address(bad).is_err(), "accepted {bad:?}");
+        }
+    }
+
+    #[test]
+    fn wake_host_send_reaches_a_loopback_listener() {
+        let listener = UdpSocket::bind("127.0.0.1:0").expect("bind listener");
+        listener
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("set read timeout");
+        let target = listener.local_addr().expect("listener addr");
+        let mac = parse_mac_address("00:11:22:33:44:55").expect("valid MAC");
+        let packet = build_magic_packet(&mac);
+        send_magic_packet(&packet, target).expect("send over loopback");
+        let mut buffer = [0u8; 2048];
+        let (received, _) = listener.recv_from(&mut buffer).expect("receive packet");
+        assert_eq!(&buffer[..received], packet.as_slice());
+    }
 }

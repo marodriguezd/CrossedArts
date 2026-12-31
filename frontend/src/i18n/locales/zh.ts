@@ -1137,6 +1137,14 @@ export const zh: Record<LocaleKey, string> = {
   'backendPlayback.tryNextRung': '改用{rung}',
   'backendPlayback.noMoreRungs': '此文件在该主机上没有更高的级别可用。',
   'backendPlayback.ticketFailed': '主机无法打开此串流：{error}',
+  'backendWake.asleepTitle': '主机似乎已休眠',
+  'backendWake.asleepBody': '你可以继续浏览这份副本，但从主机播放需要先将其唤醒。',
+  'backendWake.wakeButton': '唤醒主机',
+  'backendWake.waiting': '正在等待主机唤醒…',
+  'backendWake.unsupported': '此应用无法发送唤醒信号：请从桌面应用或在主机本身上唤醒它。本视图会继续留意它是否醒来。',
+  'backendWake.awake': '主机已唤醒：可以再次从主机播放。',
+  'backendWake.stillAsleep': '主机仍无响应。',
+  'backendWake.retryButton': '重试',
 
   'backendInbox.sendTitle': '发送到主机',
   'backendInbox.sendDesc':

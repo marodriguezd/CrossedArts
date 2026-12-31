@@ -10,6 +10,7 @@ import {
 } from '../platform/duplicate.ts';
 import { getConfiguredBackendClient, type BackendClient } from '../platform/backend.ts';
 import { HostPlayback } from './HostPlayback.tsx';
+import { HostWake } from './HostWake.tsx';
 import { formatLocalDateTime } from '../services/localDate.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle } from '../components/ui/index.tsx';
@@ -65,7 +66,11 @@ const AssetRow: React.FC<{
   selected: boolean;
   onSelect: (assetId: string | null) => void;
   playbackClient: BackendClient | null;
-}> = ({ asset, progress, hasSubtitles, selected, onSelect, playbackClient }) => {
+  /** La generación de despertar (V7b): cuando el anfitrión despierta
+   * tras estar dormido, el reproductor se remonta y vuelve a pedir el
+   * plan en vez de quedarse con el error del intento dormido. */
+  playbackGeneration: number;
+}> = ({ asset, progress, hasSubtitles, selected, onSelect, playbackClient, playbackGeneration }) => {
   const { t } = useLanguage();
   const mediaLabel =
     asset.mediaType === 'video'
@@ -111,7 +116,7 @@ const AssetRow: React.FC<{
             <span>{t('backendDuplicate.streamNote')}</span>
           </Alert>
           {playbackClient !== null && (asset.mediaType === 'video' || asset.mediaType === 'audio') && (
-            <HostPlayback client={playbackClient} asset={asset} progress={progress} />
+            <HostPlayback key={playbackGeneration} client={playbackClient} asset={asset} progress={progress} />
           )}
         </div>
       )}
@@ -126,7 +131,10 @@ const AssetRow: React.FC<{
  * no se mezcla con el estado propio de la app: es referencia. Desde
  * V5b, con el backend enlazado, los activos de vídeo/audio se emiten
  * desde el anfitrión (`HostPlayback`); sin enlace, el hojeo no llama
- * a nadie, como siempre. */
+ * a nadie, como siempre. Desde V7b, si el enlace existe pero el
+ * anfitrión no responde y su MAC se aprendió en vida, la cabecera
+ * ofrece despertarlo (`HostWake`): dormido se hojea la copia, que es
+ * exactamente el trato de la visión. */
 export const DuplicateBrowse: React.FC<DuplicateBrowseProps> = ({ onBack, store, client: clientProp }) => {
   const { t } = useLanguage();
   // El cliente se captura una vez (como en la sección de la copia):
@@ -138,6 +146,7 @@ export const DuplicateBrowse: React.FC<DuplicateBrowseProps> = ({ onBack, store,
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const [wakeGeneration, setWakeGeneration] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -211,6 +220,7 @@ export const DuplicateBrowse: React.FC<DuplicateBrowseProps> = ({ onBack, store,
       selected={selectedAssetId === asset.id}
       onSelect={setSelectedAssetId}
       playbackClient={client}
+      playbackGeneration={wakeGeneration}
     />
   );
 
@@ -240,6 +250,7 @@ export const DuplicateBrowse: React.FC<DuplicateBrowseProps> = ({ onBack, store,
             </p>
           )}
         </div>
+        {client && <HostWake client={client} onAwake={() => setWakeGeneration((generation) => generation + 1)} />}
       </header>
 
       {loading ? (

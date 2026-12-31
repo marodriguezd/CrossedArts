@@ -1186,6 +1186,16 @@ export const es: Record<LocaleKey, string> = {
   'backendPlayback.tryNextRung': 'Probar con {rung} en su lugar',
   'backendPlayback.noMoreRungs': 'No hay un peldaño superior disponible para este fichero en este anfitrión.',
   'backendPlayback.ticketFailed': 'El anfitrión no pudo abrir esta emisión: {error}',
+  'backendWake.asleepTitle': 'El anfitrión parece dormido',
+  'backendWake.asleepBody':
+    'Puedes seguir hojeando esta copia, pero reproducir desde el anfitrión necesita que esté despierto.',
+  'backendWake.wakeButton': 'Despertar al anfitrión',
+  'backendWake.waiting': 'Esperando a que el anfitrión despierte…',
+  'backendWake.unsupported':
+    'Desde esta app no se puede despertar al anfitrión: hazlo desde la app de escritorio o en la propia máquina. Esta vista sigue vigilando por si despierta.',
+  'backendWake.awake': 'El anfitrión ha despertado: ya puedes reproducir desde él.',
+  'backendWake.stillAsleep': 'El anfitrión sigue sin responder.',
+  'backendWake.retryButton': 'Intentar de nuevo',
 
   'backendInbox.sendTitle': 'Enviar al anfitrión',
   'backendInbox.sendDesc':
