@@ -1114,6 +1114,59 @@ export const es: Record<LocaleKey, string> = {
   'backendImport.deviceRejected':
     'El anfitrión rechaza este dispositivo: su token no es válido o fue revocado. Emite un token nuevo en el anfitrión y pégalo en Ajustes → Backend del anfitrión.',
 
+  'backendDuplicate.title': 'Copia ligera',
+  'backendDuplicate.desc':
+    'El catálogo del anfitrión sin los archivos de media: datos, portadas, subtítulos y tu progreso, guardados en este dispositivo para hojearlos aunque el anfitrión esté apagado o dormido. El vídeo nunca se copia: se emite desde el anfitrión.',
+  'backendDuplicate.noCopy': 'Aún no hay ninguna copia en este dispositivo.',
+  'backendDuplicate.download': 'Descargar la copia',
+  'backendDuplicate.update': 'Actualizar la copia',
+  'backendDuplicate.downloading': 'Descargando…',
+  'backendDuplicate.loading': 'Leyendo la copia guardada…',
+  'backendDuplicate.downloadDone': 'Copia guardada en este dispositivo.',
+  'backendDuplicate.cancel': 'Cancelar',
+  'backendDuplicate.browse': 'Hojear la copia',
+  'backendDuplicate.delete': 'Borrar la copia',
+  'backendDuplicate.deleteTitle': '¿Borrar la copia ligera?',
+  'backendDuplicate.deleteConsequence':
+    'Se elimina la copia guardada en este dispositivo. El catálogo del anfitrión no se toca, y podrás descargar la copia de nuevo cuando quieras.',
+  'backendDuplicate.metaLine': 'Guardada el {date} · {size}',
+  'backendDuplicate.generatedLine': 'Generada por el anfitrión el {date}',
+  'backendDuplicate.countResources': 'Recursos',
+  'backendDuplicate.countAssets': 'Activos',
+  'backendDuplicate.countCovers': 'Portadas',
+  'backendDuplicate.countSubtitles': 'Subtítulos',
+  'backendDuplicate.countProgress': 'Con progreso',
+  'backendDuplicate.notPersistent': 'En esta carcasa la copia solo dura mientras la app siga abierta.',
+  'backendDuplicate.needLink':
+    'Enlaza el backend del anfitrión para descargar o actualizar la copia; la que ya tienes se puede hojear igualmente.',
+  'backendDuplicate.errorDownload': 'No se pudo descargar la copia: {error}',
+  'backendDuplicate.errorInvalid':
+    'Lo recibido no es una copia ligera válida. La copia anterior, si la había, queda intacta.',
+  'backendDuplicate.errorUnsupported':
+    'El anfitrión ofrece una copia de la versión {version}, que esta app aún no sabe leer. La copia anterior, si la había, queda intacta.',
+  'backendDuplicate.errorStored': 'La copia guardada no se pudo leer. Puedes borrarla y descargar una nueva.',
+  'backendDuplicate.browseTitle': 'Copia ligera',
+  'backendDuplicate.browseLabel': 'Copia ligera del {date}',
+  'backendDuplicate.browseBack': 'Volver a Importar',
+  'backendDuplicate.browseEmpty':
+    'No hay ninguna copia guardada en este dispositivo. Descárgala desde la sección de importación.',
+  'backendDuplicate.coursesTitle': 'Cursos',
+  'backendDuplicate.booksTitle': 'Libros',
+  'backendDuplicate.noCourses': 'La copia no trae cursos.',
+  'backendDuplicate.noBooks': 'La copia no trae libros.',
+  'backendDuplicate.lessonsCount': '{count} lecciones',
+  'backendDuplicate.watched': 'Visto',
+  'backendDuplicate.progressLine': '{position} de {duration}',
+  'backendDuplicate.subtitlesBadge': 'Subtítulos',
+  'backendDuplicate.completedBadge': 'Completada',
+  'backendDuplicate.streamNote':
+    'Este archivo vive en el anfitrión y se emite desde allí: no viaja en la copia ligera. Cuando el anfitrión esté disponible podrás abrirlo desde tu biblioteca.',
+  'backendDuplicate.mediaVideo': 'Vídeo',
+  'backendDuplicate.mediaAudio': 'Audio',
+  'backendDuplicate.mediaDocument': 'Documento',
+  'backendDuplicate.mediaFile': 'Archivo',
+  'backendDuplicate.bookProgress': 'Leído: {percent}%',
+
   'backendDevices.title': 'Dispositivos con nombre',
   'backendDevices.desc':
     'Un token permanente por dispositivo para el backend del anfitrión. Un dispositivo de tu red presenta su token para usar el backend; revocarlo aquí corta ese dispositivo sin tocar los demás.',

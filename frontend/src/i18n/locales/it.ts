@@ -1117,6 +1117,60 @@ export const it: Record<LocaleKey, string> = {
   'backendImport.deviceRejected':
     'L’host rifiuta questo dispositivo: il suo token non è valido o è stato revocato. Emetti un nuovo token sull’host e incollalo in Impostazioni → Backend dell’host.',
 
+  'backendDuplicate.title': 'Copia leggera',
+  'backendDuplicate.desc':
+    'Il catalogo dell’host senza i file multimediali: dati, copertine, sottotitoli e i tuoi progressi, conservati su questo dispositivo per sfogliarli mentre l’host è spento o in pausa. Il video non viene mai copiato: viene trasmesso dall’host.',
+  'backendDuplicate.noCopy': 'Su questo dispositivo non c’è ancora nessuna copia.',
+  'backendDuplicate.download': 'Scarica la copia',
+  'backendDuplicate.update': 'Aggiorna la copia',
+  'backendDuplicate.downloading': 'Download in corso…',
+  'backendDuplicate.loading': 'Lettura della copia salvata…',
+  'backendDuplicate.downloadDone': 'Copia salvata su questo dispositivo.',
+  'backendDuplicate.cancel': 'Annulla',
+  'backendDuplicate.browse': 'Sfoglia la copia',
+  'backendDuplicate.delete': 'Elimina la copia',
+  'backendDuplicate.deleteTitle': 'Eliminare la copia leggera?',
+  'backendDuplicate.deleteConsequence':
+    'La copia conservata su questo dispositivo viene eliminata. Il catalogo dell’host non viene toccato, e potrai scaricare di nuovo la copia quando vorrai.',
+  'backendDuplicate.metaLine': 'Salvata il {date} · {size}',
+  'backendDuplicate.generatedLine': 'Generata dall’host il {date}',
+  'backendDuplicate.countResources': 'Risorse',
+  'backendDuplicate.countAssets': 'Asset',
+  'backendDuplicate.countCovers': 'Copertine',
+  'backendDuplicate.countSubtitles': 'Sottotitoli',
+  'backendDuplicate.countProgress': 'Con progressi',
+  'backendDuplicate.notPersistent': 'In questa shell la copia dura solo finché l’app resta aperta.',
+  'backendDuplicate.needLink':
+    'Collega il backend dell’host per scaricare o aggiornare la copia; quella che hai già puoi sfogliarla comunque.',
+  'backendDuplicate.errorDownload': 'Non è stato possibile scaricare la copia: {error}',
+  'backendDuplicate.errorInvalid':
+    'Ciò che è arrivato non è una copia leggera valida. La copia precedente, se c’era, resta intatta.',
+  'backendDuplicate.errorUnsupported':
+    'L’host offre una copia della versione {version}, che questa app non sa ancora leggere. La copia precedente, se c’era, resta intatta.',
+  'backendDuplicate.errorStored':
+    'La copia salvata non ha potuto essere letta. Puoi eliminarla e scaricarne una nuova.',
+  'backendDuplicate.browseTitle': 'Copia leggera',
+  'backendDuplicate.browseLabel': 'Copia leggera del {date}',
+  'backendDuplicate.browseBack': 'Torna a Importa',
+  'backendDuplicate.browseEmpty':
+    'Su questo dispositivo non c’è nessuna copia salvata. Scaricala dalla sezione di importazione.',
+  'backendDuplicate.coursesTitle': 'Corsi',
+  'backendDuplicate.booksTitle': 'Libri',
+  'backendDuplicate.noCourses': 'La copia non contiene corsi.',
+  'backendDuplicate.noBooks': 'La copia non contiene libri.',
+  'backendDuplicate.lessonsCount': '{count} lezioni',
+  'backendDuplicate.watched': 'Visto',
+  'backendDuplicate.progressLine': '{position} di {duration}',
+  'backendDuplicate.subtitlesBadge': 'Sottotitoli',
+  'backendDuplicate.completedBadge': 'Completata',
+  'backendDuplicate.streamNote':
+    'Questo file vive sull’host e viene trasmesso da lì: non viaggia nella copia leggera. Quando l’host sarà disponibile potrai aprirlo dalla tua libreria.',
+  'backendDuplicate.mediaVideo': 'Video',
+  'backendDuplicate.mediaAudio': 'Audio',
+  'backendDuplicate.mediaDocument': 'Documento',
+  'backendDuplicate.mediaFile': 'File',
+  'backendDuplicate.bookProgress': 'Letto: {percent}%',
+
   'backendDevices.title': 'Dispositivi con nome',
   'backendDevices.desc':
     'Un token permanente per dispositivo per il backend dell’host. Un dispositivo della tua rete presenta il suo token per usare il backend; revocarlo qui taglia fuori quel dispositivo senza toccare gli altri.',

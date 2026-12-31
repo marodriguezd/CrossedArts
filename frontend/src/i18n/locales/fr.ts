@@ -1126,6 +1126,60 @@ export const fr: Record<LocaleKey, string> = {
   'backendImport.deviceRejected':
     'L’hôte rejette cet appareil : son jeton est invalide ou a été révoqué. Émettez un nouveau jeton sur l’hôte et collez-le dans Réglages → Backend de l’hôte.',
 
+  'backendDuplicate.title': 'Copie légère',
+  'backendDuplicate.desc':
+    'Le catalogue de l’hôte sans les fichiers multimédias : données, couvertures, sous-titres et votre progression, gardés sur cet appareil pour le feuilleter pendant que l’hôte est éteint ou en veille. La vidéo n’est jamais copiée : elle est diffusée depuis l’hôte.',
+  'backendDuplicate.noCopy': 'Il n’y a encore aucune copie sur cet appareil.',
+  'backendDuplicate.download': 'Télécharger la copie',
+  'backendDuplicate.update': 'Mettre à jour la copie',
+  'backendDuplicate.downloading': 'Téléchargement…',
+  'backendDuplicate.loading': 'Lecture de la copie enregistrée…',
+  'backendDuplicate.downloadDone': 'Copie enregistrée sur cet appareil.',
+  'backendDuplicate.cancel': 'Annuler',
+  'backendDuplicate.browse': 'Feuilleter la copie',
+  'backendDuplicate.delete': 'Supprimer la copie',
+  'backendDuplicate.deleteTitle': 'Supprimer la copie légère ?',
+  'backendDuplicate.deleteConsequence':
+    'La copie gardée sur cet appareil est supprimée. Le catalogue de l’hôte n’est pas touché, et vous pourrez télécharger la copie à nouveau quand vous voudrez.',
+  'backendDuplicate.metaLine': 'Enregistrée le {date} · {size}',
+  'backendDuplicate.generatedLine': 'Générée par l’hôte le {date}',
+  'backendDuplicate.countResources': 'Ressources',
+  'backendDuplicate.countAssets': 'Assets',
+  'backendDuplicate.countCovers': 'Couvertures',
+  'backendDuplicate.countSubtitles': 'Sous-titres',
+  'backendDuplicate.countProgress': 'Avec progression',
+  'backendDuplicate.notPersistent': 'Dans cette coque, la copie ne dure que tant que l’application reste ouverte.',
+  'backendDuplicate.needLink':
+    'Associez le backend de l’hôte pour télécharger ou mettre à jour la copie ; celle que vous avez déjà peut se feuilleter quand même.',
+  'backendDuplicate.errorDownload': 'La copie n’a pas pu être téléchargée : {error}',
+  'backendDuplicate.errorInvalid':
+    'Ce qui est arrivé n’est pas une copie légère valide. La copie précédente, s’il y en avait une, reste intacte.',
+  'backendDuplicate.errorUnsupported':
+    'L’hôte propose une copie de la version {version}, que cette application ne sait pas encore lire. La copie précédente, s’il y en avait une, reste intacte.',
+  'backendDuplicate.errorStored':
+    'La copie enregistrée n’a pas pu être lue. Vous pouvez la supprimer et en télécharger une nouvelle.',
+  'backendDuplicate.browseTitle': 'Copie légère',
+  'backendDuplicate.browseLabel': 'Copie légère du {date}',
+  'backendDuplicate.browseBack': 'Retour à l’import',
+  'backendDuplicate.browseEmpty':
+    'Aucune copie n’est enregistrée sur cet appareil. Téléchargez-la depuis la section d’import.',
+  'backendDuplicate.coursesTitle': 'Cours',
+  'backendDuplicate.booksTitle': 'Livres',
+  'backendDuplicate.noCourses': 'La copie ne contient aucun cours.',
+  'backendDuplicate.noBooks': 'La copie ne contient aucun livre.',
+  'backendDuplicate.lessonsCount': '{count} leçons',
+  'backendDuplicate.watched': 'Vu',
+  'backendDuplicate.progressLine': '{position} sur {duration}',
+  'backendDuplicate.subtitlesBadge': 'Sous-titres',
+  'backendDuplicate.completedBadge': 'Terminée',
+  'backendDuplicate.streamNote':
+    'Ce fichier vit sur l’hôte et est diffusé depuis là-bas : il ne voyage pas dans la copie légère. Quand l’hôte sera disponible, vous pourrez l’ouvrir depuis votre bibliothèque.',
+  'backendDuplicate.mediaVideo': 'Vidéo',
+  'backendDuplicate.mediaAudio': 'Audio',
+  'backendDuplicate.mediaDocument': 'Document',
+  'backendDuplicate.mediaFile': 'Fichier',
+  'backendDuplicate.bookProgress': 'Lu : {percent}%',
+
   'backendDevices.title': 'Appareils nommés',
   'backendDevices.desc':
     'Un jeton permanent par appareil pour le backend de l’hôte. Un appareil de votre réseau présente son jeton pour utiliser le backend ; le révoquer ici coupe cet appareil sans toucher aux autres.',

@@ -1120,6 +1120,59 @@ export const de: Record<LocaleKey, string> = {
   'backendImport.deviceRejected':
     'Der Host lehnt dieses Gerät ab: Sein Token ist ungültig oder wurde widerrufen. Stelle auf dem Host ein neues Token aus und füge es unter Einstellungen → Host-Backend ein.',
 
+  'backendDuplicate.title': 'Leichte Kopie',
+  'backendDuplicate.desc':
+    'Der Katalog des Hosts ohne die Mediendateien: Daten, Cover, Untertitel und dein Fortschritt, auf diesem Gerät gespeichert, damit du darin blättern kannst, während der Host aus ist oder schläft. Video wird nie kopiert: Es wird vom Host gestreamt.',
+  'backendDuplicate.noCopy': 'Auf diesem Gerät gibt es noch keine Kopie.',
+  'backendDuplicate.download': 'Kopie herunterladen',
+  'backendDuplicate.update': 'Kopie aktualisieren',
+  'backendDuplicate.downloading': 'Wird heruntergeladen…',
+  'backendDuplicate.loading': 'Die gespeicherte Kopie wird gelesen…',
+  'backendDuplicate.downloadDone': 'Kopie auf diesem Gerät gespeichert.',
+  'backendDuplicate.cancel': 'Abbrechen',
+  'backendDuplicate.browse': 'Kopie durchblättern',
+  'backendDuplicate.delete': 'Kopie löschen',
+  'backendDuplicate.deleteTitle': 'Die leichte Kopie löschen?',
+  'backendDuplicate.deleteConsequence':
+    'Die auf diesem Gerät gespeicherte Kopie wird entfernt. Der Katalog des Hosts bleibt unberührt, und du kannst die Kopie jederzeit erneut herunterladen.',
+  'backendDuplicate.metaLine': 'Gespeichert am {date} · {size}',
+  'backendDuplicate.generatedLine': 'Vom Host erzeugt am {date}',
+  'backendDuplicate.countResources': 'Ressourcen',
+  'backendDuplicate.countAssets': 'Assets',
+  'backendDuplicate.countCovers': 'Cover',
+  'backendDuplicate.countSubtitles': 'Untertitel',
+  'backendDuplicate.countProgress': 'Mit Fortschritt',
+  'backendDuplicate.notPersistent': 'In dieser Shell hält die Kopie nur, solange die App geöffnet bleibt.',
+  'backendDuplicate.needLink':
+    'Verknüpfe das Host-Backend, um die Kopie herunterzuladen oder zu aktualisieren; die vorhandene kannst du trotzdem durchblättern.',
+  'backendDuplicate.errorDownload': 'Die Kopie konnte nicht heruntergeladen werden: {error}',
+  'backendDuplicate.errorInvalid':
+    'Was ankam, ist keine gültige leichte Kopie. Die bisherige Kopie, falls vorhanden, bleibt unberührt.',
+  'backendDuplicate.errorUnsupported':
+    'Der Host bietet eine Kopie der Version {version} an, die diese App noch nicht lesen kann. Die bisherige Kopie, falls vorhanden, bleibt unberührt.',
+  'backendDuplicate.errorStored':
+    'Die gespeicherte Kopie konnte nicht gelesen werden. Du kannst sie löschen und eine neue herunterladen.',
+  'backendDuplicate.browseTitle': 'Leichte Kopie',
+  'backendDuplicate.browseLabel': 'Leichte Kopie vom {date}',
+  'backendDuplicate.browseBack': 'Zurück zum Import',
+  'backendDuplicate.browseEmpty': 'Auf diesem Gerät ist keine Kopie gespeichert. Lade sie im Importbereich herunter.',
+  'backendDuplicate.coursesTitle': 'Kurse',
+  'backendDuplicate.booksTitle': 'Bücher',
+  'backendDuplicate.noCourses': 'Die Kopie enthält keine Kurse.',
+  'backendDuplicate.noBooks': 'Die Kopie enthält keine Bücher.',
+  'backendDuplicate.lessonsCount': '{count} Lektionen',
+  'backendDuplicate.watched': 'Gesehen',
+  'backendDuplicate.progressLine': '{position} von {duration}',
+  'backendDuplicate.subtitlesBadge': 'Untertitel',
+  'backendDuplicate.completedBadge': 'Abgeschlossen',
+  'backendDuplicate.streamNote':
+    'Diese Datei liegt auf dem Host und wird von dort gestreamt: Sie reist nicht in der leichten Kopie mit. Wenn der Host verfügbar ist, kannst du sie aus deiner Bibliothek öffnen.',
+  'backendDuplicate.mediaVideo': 'Video',
+  'backendDuplicate.mediaAudio': 'Audio',
+  'backendDuplicate.mediaDocument': 'Dokument',
+  'backendDuplicate.mediaFile': 'Datei',
+  'backendDuplicate.bookProgress': 'Gelesen: {percent}%',
+
   'backendDevices.title': 'Benannte Geräte',
   'backendDevices.desc':
     'Ein dauerhaftes Token pro Gerät für das Host-Backend. Ein Gerät in deinem Netzwerk weist sich mit seinem Token aus; widerrufst du es hier, ist genau dieses Gerät ausgesperrt, die anderen bleiben unberührt.',
