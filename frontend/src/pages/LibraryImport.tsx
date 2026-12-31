@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   getConfiguredBackendClient,
+  isBackendDeviceRejection,
   type BackendClient,
   type BackendImportResult,
   type BackendLibraryStatus,
@@ -108,6 +109,15 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  /** A 401 naming this device's token is not a generic failure: the
+   * host answered and rejected THIS device (V3). The copy says so and
+   * points at the renewal path; nothing retries on its own. */
+  const describeError = useCallback(
+    (err: unknown): string =>
+      isBackendDeviceRejection(err) ? t('backendImport.deviceRejected') : errorMessage(err, t('settings.errUnknown')),
+    [t]
+  );
+
   const reload = useCallback(async () => {
     if (!client) return;
     setLoading(true);
@@ -117,11 +127,11 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
       setStatus(nextStatus);
       setScans(nextScans);
     } catch (err) {
-      setLoadError(errorMessage(err, t('settings.errUnknown')));
+      setLoadError(describeError(err));
     } finally {
       setLoading(false);
     }
-  }, [client, t]);
+  }, [client, describeError]);
 
   useEffect(() => {
     void reload();
@@ -158,7 +168,9 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
     } catch (err) {
       setScanFeedback({
         type: 'error',
-        text: t('backendImport.scanFailed', { error: errorMessage(err, t('settings.errUnknown')) })
+        text: isBackendDeviceRejection(err)
+          ? t('backendImport.deviceRejected')
+          : t('backendImport.scanFailed', { error: errorMessage(err, t('settings.errUnknown')) })
       });
     } finally {
       setScanning(false);
@@ -177,7 +189,7 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
       if (fileInputRef.current) fileInputRef.current.value = '';
       await reload();
     } catch (err) {
-      setImportError(errorMessage(err, t('settings.errUnknown')));
+      setImportError(describeError(err));
     } finally {
       setImporting(false);
     }

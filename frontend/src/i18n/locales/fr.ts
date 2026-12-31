@@ -1071,6 +1071,12 @@ export const fr: Record<LocaleKey, string> = {
   'backend.statusUnreachable': 'Backend injoignable : {error}',
   'backend.rootLabel': 'Racine de la bibliothèque',
   'backend.openImport': 'Ouvrir la section d’importation',
+  'backend.tokenLabel': 'Jeton de l’appareil (facultatif)',
+  'backend.tokenPlaceholder': 'Jeton émis sur l’hôte pour cet appareil',
+  'backend.tokenHint':
+    'Nécessaire uniquement sur un autre appareil de votre réseau : l’hôte émet un jeton par appareil (ci-dessous) et peut le révoquer à tout moment. Sur l’hôte lui-même, laissez-le vide.',
+  'backend.statusRejected':
+    'L’hôte rejette cet appareil : son jeton est invalide ou a été révoqué. Émettez un nouveau jeton sur l’hôte lui-même (Réglages → Appareils nommés) et collez-le ici.',
 
   'backendImport.title': 'Importer vers l’hôte',
   'backendImport.subtitle':
@@ -1117,6 +1123,41 @@ export const fr: Record<LocaleKey, string> = {
   'backendImport.importScanError': 'Les fichiers sont arrivés, mais le passage de catalogage a échoué : {error}',
   'backendImport.importError': 'Échec de l’importation : {error}',
   'backendImport.looseWord': 'Isolé',
+  'backendImport.deviceRejected':
+    'L’hôte rejette cet appareil : son jeton est invalide ou a été révoqué. Émettez un nouveau jeton sur l’hôte et collez-le dans Réglages → Backend de l’hôte.',
+
+  'backendDevices.title': 'Appareils nommés',
+  'backendDevices.desc':
+    'Un jeton permanent par appareil pour le backend de l’hôte. Un appareil de votre réseau présente son jeton pour utiliser le backend ; le révoquer ici coupe cet appareil sans toucher aux autres.',
+  'backendDevices.loading': 'Chargement des appareils…',
+  'backendDevices.loadError': 'Impossible de charger les appareils : {error}',
+  'backendDevices.retry': 'Réessayer',
+  'backendDevices.localOnly':
+    'Les jetons d’appareil s’émettent, se listent et se révoquent sur l’hôte lui-même. Cet écran ne tourne pas sur l’hôte, donc le backend y refuse la gestion des appareils.',
+  'backendDevices.nameLabel': 'Nom du nouvel appareil',
+  'backendDevices.namePlaceholder': 'p. ex. iPad de Clara',
+  'backendDevices.issueButton': 'Émettre le jeton',
+  'backendDevices.issuing': 'Émission…',
+  'backendDevices.issueError': 'Impossible d’émettre le jeton : {error}',
+  'backendDevices.issuedTitle': 'Jeton pour « {name} »',
+  'backendDevices.issuedWarning':
+    'Ce jeton n’est affiché qu’une seule fois. Copiez-le maintenant et collez-le dans le lien backend de cet appareil (Réglages → Backend de l’hôte) ; il ne pourra plus être revu.',
+  'backendDevices.copyToken': 'Copier le jeton',
+  'backendDevices.copied': 'Copié',
+  'backendDevices.issuedDone': 'C’est fait, je l’ai copié',
+  'backendDevices.empty': 'Aucun appareil pour le moment. Émettez le premier jeton ci-dessus.',
+  'backendDevices.active': 'Actif',
+  'backendDevices.revoked': 'Révoqué',
+  'backendDevices.createdLabel': 'Émis',
+  'backendDevices.lastUsedLabel': 'Dernière utilisation',
+  'backendDevices.neverUsed': 'Jamais',
+  'backendDevices.revokedLabel': 'Révoqué',
+  'backendDevices.revokeButton': 'Révoquer',
+  'backendDevices.revokeTitle': 'Révoquer cet appareil ?',
+  'backendDevices.revokeConsequence':
+    '« {name} » perdra aussitôt l’accès au backend de l’hôte : son jeton cessera de fonctionner. L’appareil conserve tout ce qu’il a déjà en local.',
+  'backendDevices.cancel': 'Annuler',
+  'backendDevices.actionError': 'L’action a échoué : {error}',
   'search.type.goal': 'Objectif',
 
   'practice.errCreate': 'Le travail pratique n’a pas pu être créé.',

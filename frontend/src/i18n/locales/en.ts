@@ -1045,6 +1045,12 @@ export const en = {
   'backend.statusUnreachable': 'Backend unreachable: {error}',
   'backend.rootLabel': 'Library root',
   'backend.openImport': 'Open the import section',
+  'backend.tokenLabel': 'Device token (optional)',
+  'backend.tokenPlaceholder': 'Token issued on the host for this device',
+  'backend.tokenHint':
+    'Only needed on another device on your network: the host issues one token per device (see below) and can revoke it at any time. On the host itself, leave it empty.',
+  'backend.statusRejected':
+    'The host rejects this device: its token is invalid or was revoked. Issue a new token on the host itself (Settings → Named devices) and paste it here.',
 
   'backendImport.title': 'Import to the host',
   'backendImport.subtitle':
@@ -1090,6 +1096,41 @@ export const en = {
   'backendImport.importScanError': 'The files landed, but the cataloguing pass failed: {error}',
   'backendImport.importError': 'Import failed: {error}',
   'backendImport.looseWord': 'Loose',
+  'backendImport.deviceRejected':
+    'The host rejects this device: its token is invalid or was revoked. Issue a new token on the host and paste it in Settings → Host backend.',
+
+  'backendDevices.title': 'Named devices',
+  'backendDevices.desc':
+    'One permanent token per device for the host backend. A device on your network presents its token to use the backend; revoking it here cuts that device off without touching the others.',
+  'backendDevices.loading': 'Loading devices…',
+  'backendDevices.loadError': 'Could not load the devices: {error}',
+  'backendDevices.retry': 'Retry',
+  'backendDevices.localOnly':
+    'Device tokens are issued, listed and revoked on the host itself. This screen is not running on the host, so the backend refuses device management here.',
+  'backendDevices.nameLabel': 'New device name',
+  'backendDevices.namePlaceholder': 'e.g. Clara’s iPad',
+  'backendDevices.issueButton': 'Issue token',
+  'backendDevices.issuing': 'Issuing…',
+  'backendDevices.issueError': 'Could not issue the token: {error}',
+  'backendDevices.issuedTitle': 'Token for “{name}”',
+  'backendDevices.issuedWarning':
+    'This token is shown only once. Copy it now and paste it into that device’s backend link (Settings → Host backend); it cannot be seen again.',
+  'backendDevices.copyToken': 'Copy token',
+  'backendDevices.copied': 'Copied',
+  'backendDevices.issuedDone': 'Done, I have copied it',
+  'backendDevices.empty': 'No devices yet. Issue the first token above.',
+  'backendDevices.active': 'Active',
+  'backendDevices.revoked': 'Revoked',
+  'backendDevices.createdLabel': 'Issued',
+  'backendDevices.lastUsedLabel': 'Last used',
+  'backendDevices.neverUsed': 'Never',
+  'backendDevices.revokedLabel': 'Revoked',
+  'backendDevices.revokeButton': 'Revoke',
+  'backendDevices.revokeTitle': 'Revoke this device?',
+  'backendDevices.revokeConsequence':
+    '“{name}” will lose access to the host backend at once: its token stops working. The device keeps everything it already has locally.',
+  'backendDevices.cancel': 'Cancel',
+  'backendDevices.actionError': 'The action failed: {error}',
   'search.type.goal': 'Goal',
 
   'practice.errCreate': 'The practice work could not be created.',

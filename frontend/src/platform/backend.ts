@@ -6,9 +6,15 @@ import { normalizeHubUrl } from './hubConfig.ts';
 // vive en localStorage (decisión cerrada de V2b: la caja fuerte no se
 // usa para esto) y su mera presencia es el interruptor del enlace: sin
 // URL guardada no se intenta ninguna llamada y la app funciona entera
-// como siempre. A diferencia del hub, no hay token: el enlace es una
-// herramienta del propio anfitrión (los tokens por dispositivo son V3).
+// como siempre. Desde V3 el enlace puede llevar además el token de
+// ESTE dispositivo (emitido en el anfitrión, con nombre y revocable):
+// vive junto a la URL, en su propia clave de almacenamiento local
+// (espejo de la de la URL), y viaja como Bearer cuando está guardado.
+// En el propio anfitrión no
+// hace falta (loopback es el anfitrión); en un dispositivo de la LAN
+// es la credencial que el guard del backend exige.
 export const BACKEND_URL_STORAGE_KEY = 'crossedarts-backend-url';
+export const BACKEND_TOKEN_STORAGE_KEY = 'crossedarts-backend-token';
 
 export type BackendScanOrigin = 'watcher' | 'manual' | 'import';
 
@@ -57,6 +63,25 @@ export interface BackendImportResult {
   landed: string[];
   scan: BackendScanSummary | null;
   scanError: string | null;
+}
+
+/** Un dispositivo con nombre tal como lo lista la gestión del
+ * anfitrión (V3a): la lista NUNCA trae hash ni token. `revokedAt`
+ * marca la revocación; la fila queda como histórico. */
+export interface BackendDevice {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+/** La respuesta de emisión: la forma PLANA de V3a
+ * (`{id, name, created_at, last_used_at, revoked_at, token}`), no un
+ * `{device, token}` anidado. El `token` en claro aparece SOLO aquí,
+ * una vez: quien lo emite lo copia en ese momento o lo pierde. */
+export interface BackendDeviceCreated extends BackendDevice {
+  token: string;
 }
 
 /** Fallo del enlace con el backend: `status` es el HTTP recibido (null
@@ -117,6 +142,56 @@ export function clearBackendUrl(storage: BackendStorage | null = defaultStorage(
   } catch {
     // Sin almacenamiento no hay nada que limpiar.
   }
+}
+
+/** El token de este dispositivo, tal como se pegó al enlazar; vacío o
+ * ausente cuenta como «sin token» (en el anfitrión no hace falta). */
+export function readBackendToken(storage: BackendStorage | null = defaultStorage()): string | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(BACKEND_TOKEN_STORAGE_KEY);
+    const trimmed = raw?.trim() ?? '';
+    return trimmed ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBackendToken(token: string, storage: BackendStorage | null = defaultStorage()): void {
+  if (!storage) return;
+  try {
+    storage.setItem(BACKEND_TOKEN_STORAGE_KEY, token.trim());
+  } catch {
+    // Almacenamiento no disponible: el token dura lo que dure la sesión.
+  }
+}
+
+export function clearBackendToken(storage: BackendStorage | null = defaultStorage()): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(BACKEND_TOKEN_STORAGE_KEY);
+  } catch {
+    // Sin almacenamiento no hay nada que limpiar.
+  }
+}
+
+/** ¿Es este fallo el guard del backend rechazando el token de ESTE
+ * dispositivo (inválido o revocado, 401 unificado de V3a)? Las vistas
+ * lo presentan como «el anfitrión rechaza este dispositivo», con el
+ * camino a renovar el token, y no reintentan en bucle. */
+export function isBackendDeviceRejection(err: unknown): err is BackendError {
+  return (
+    err instanceof BackendError &&
+    err.status === 401 &&
+    (err.code === 'DEVICE_TOKEN_INVALID' || err.code === 'DEVICE_TOKEN_REVOKED')
+  );
+}
+
+/** ¿Es este fallo el «la gestión de dispositivos es solo del
+ * anfitrión» (403 de V3a)? El bloque de gestión lo dice tal cual y no
+ * ofrece controles que el backend va a rechazar igualmente. */
+export function isBackendDeviceManagementLocalOnly(err: unknown): err is BackendError {
+  return err instanceof BackendError && err.status === 403 && err.code === 'DEVICE_MANAGEMENT_LOCAL_ONLY';
 }
 
 function asCount(value: unknown): number {
@@ -184,6 +259,29 @@ function parseImportResult(raw: unknown): BackendImportResult {
   };
 }
 
+function asInstant(value: unknown): string | null {
+  return typeof value === 'string' && value ? value : null;
+}
+
+function parseDevice(raw: unknown): BackendDevice {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  return {
+    id: typeof body.id === 'string' ? body.id : '',
+    name: typeof body.name === 'string' ? body.name : '',
+    createdAt: asInstant(body.created_at) ?? '',
+    lastUsedAt: asInstant(body.last_used_at),
+    revokedAt: asInstant(body.revoked_at)
+  };
+}
+
+function parseDeviceCreated(raw: unknown): BackendDeviceCreated {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  return {
+    ...parseDevice(body),
+    token: typeof body.token === 'string' ? body.token : ''
+  };
+}
+
 /** Extrae el mensaje del estándar de error unificado
  * (`{detail: {error: {code, message}}}`); cualquier otra forma
  * (validación de FastAPI, HTML de un proxy) cae a un genérico con el
@@ -215,17 +313,29 @@ export interface BackendClient {
   getScans(): Promise<BackendScanPass[]>;
   scanNow(): Promise<BackendScanSummary>;
   importFiles(files: readonly File[], folder: string): Promise<BackendImportResult>;
+  listDevices(): Promise<BackendDevice[]>;
+  createDevice(name: string): Promise<BackendDeviceCreated>;
+  revokeDevice(id: string): Promise<BackendDevice>;
 }
 
-/** Cliente tipado de la superficie `/api/v1/library` (V1 + V2a). El
- * fetch es inyectable para tests y sigue el patrón del hub: el default
- * es el wrapper ligado a la ventana (`defaultHubFetch`), porque un
- * `fetch` nativo sin ligar lo rechazan los navegadores reales. */
-export function createBackendClient(baseUrl: string, fetchFn: typeof fetch = defaultHubFetch): BackendClient {
+/** Cliente tipado de la superficie `/api/v1/library` (V1 + V2a) y
+ * `/api/v1/devices` (V3a). El fetch es inyectable para tests y sigue
+ * el patrón del hub: el default es el wrapper ligado a la ventana
+ * (`defaultHubFetch`), porque un `fetch` nativo sin ligar lo
+ * rechazan los navegadores reales. El `deviceToken`, cuando está,
+ * viaja como Bearer en cada llamada: es la credencial de ESTE
+ * dispositivo ante el guard del backend (V3). */
+export function createBackendClient(
+  baseUrl: string,
+  fetchFn: typeof fetch = defaultHubFetch,
+  deviceToken: string | null = null
+): BackendClient {
   const request = async (path: string, init?: RequestInit): Promise<unknown> => {
     let res: Response;
     try {
-      res = await fetchFn(`${baseUrl}${path}`, init);
+      const headers = new Headers(init?.headers);
+      if (deviceToken) headers.set('Authorization', `Bearer ${deviceToken}`);
+      res = await fetchFn(`${baseUrl}${path}`, { ...init, headers });
     } catch (err) {
       throw new BackendError(err instanceof Error ? err.message : 'Network error', { status: null });
     }
@@ -261,16 +371,36 @@ export function createBackendClient(baseUrl: string, fetchFn: typeof fetch = def
       for (const file of files) form.append('files', file);
       // Sin Content-Type manual: el navegador pone el boundary del multipart.
       return parseImportResult(await request('/api/v1/library/import', { method: 'POST', body: form }));
+    },
+
+    async listDevices(): Promise<BackendDevice[]> {
+      const raw = await request('/api/v1/devices');
+      return Array.isArray(raw) ? raw.map(parseDevice) : [];
+    },
+
+    async createDevice(name: string): Promise<BackendDeviceCreated> {
+      return parseDeviceCreated(
+        await request('/api/v1/devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        })
+      );
+    },
+
+    async revokeDevice(id: string): Promise<BackendDevice> {
+      return parseDevice(await request(`/api/v1/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }));
     }
   };
 }
 
 /** El cliente del enlace guardado, o null cuando no hay URL: con null
- * ninguna llamada se intenta (el backend es opcional por diseño). */
+ * ninguna llamada se intenta (el backend es opcional por diseño).
+ * Lleva el token de este dispositivo guardado, si lo hay. */
 export function getConfiguredBackendClient(
   fetchFn: typeof fetch = defaultHubFetch,
   storage: BackendStorage | null = defaultStorage()
 ): BackendClient | null {
   const baseUrl = readBackendUrl(storage);
-  return baseUrl ? createBackendClient(baseUrl, fetchFn) : null;
+  return baseUrl ? createBackendClient(baseUrl, fetchFn, readBackendToken(storage)) : null;
 }
