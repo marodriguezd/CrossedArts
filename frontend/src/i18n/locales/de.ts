@@ -1065,6 +1065,12 @@ export const de: Record<LocaleKey, string> = {
   'backend.statusUnreachable': 'Backend nicht erreichbar: {error}',
   'backend.rootLabel': 'Bibliotheksverzeichnis',
   'backend.openImport': 'Importbereich öffnen',
+  'backend.tokenLabel': 'Geräte-Token (optional)',
+  'backend.tokenPlaceholder': 'Auf dem Host für dieses Gerät ausgestelltes Token',
+  'backend.tokenHint':
+    'Nur auf einem anderen Gerät in deinem Netzwerk nötig: Der Host stellt pro Gerät ein Token aus (siehe unten) und kann es jederzeit widerrufen. Auf dem Host selbst leer lassen.',
+  'backend.statusRejected':
+    'Der Host lehnt dieses Gerät ab: Sein Token ist ungültig oder wurde widerrufen. Stelle auf dem Host selbst ein neues Token aus (Einstellungen → Benannte Geräte) und füge es hier ein.',
 
   'backendImport.title': 'Zum Host importieren',
   'backendImport.subtitle':
@@ -1111,6 +1117,41 @@ export const de: Record<LocaleKey, string> = {
   'backendImport.importScanError': 'Die Dateien sind gelandet, aber der Katalogdurchlauf ist fehlgeschlagen: {error}',
   'backendImport.importError': 'Import fehlgeschlagen: {error}',
   'backendImport.looseWord': 'Los',
+  'backendImport.deviceRejected':
+    'Der Host lehnt dieses Gerät ab: Sein Token ist ungültig oder wurde widerrufen. Stelle auf dem Host ein neues Token aus und füge es unter Einstellungen → Host-Backend ein.',
+
+  'backendDevices.title': 'Benannte Geräte',
+  'backendDevices.desc':
+    'Ein dauerhaftes Token pro Gerät für das Host-Backend. Ein Gerät in deinem Netzwerk weist sich mit seinem Token aus; widerrufst du es hier, ist genau dieses Gerät ausgesperrt, die anderen bleiben unberührt.',
+  'backendDevices.loading': 'Geräte werden geladen…',
+  'backendDevices.loadError': 'Die Geräte konnten nicht geladen werden: {error}',
+  'backendDevices.retry': 'Erneut versuchen',
+  'backendDevices.localOnly':
+    'Geräte-Tokens werden auf dem Host selbst ausgestellt, aufgelistet und widerrufen. Diese Ansicht läuft nicht auf dem Host, daher verweigert das Backend hier die Geräteverwaltung.',
+  'backendDevices.nameLabel': 'Name des neuen Geräts',
+  'backendDevices.namePlaceholder': 'z. B. Claras iPad',
+  'backendDevices.issueButton': 'Token ausstellen',
+  'backendDevices.issuing': 'Wird ausgestellt…',
+  'backendDevices.issueError': 'Das Token konnte nicht ausgestellt werden: {error}',
+  'backendDevices.issuedTitle': 'Token für „{name}“',
+  'backendDevices.issuedWarning':
+    'Dieses Token wird nur einmal angezeigt. Kopiere es jetzt und füge es in die Backend-Verknüpfung dieses Geräts ein (Einstellungen → Host-Backend); es kann nicht erneut angezeigt werden.',
+  'backendDevices.copyToken': 'Token kopieren',
+  'backendDevices.copied': 'Kopiert',
+  'backendDevices.issuedDone': 'Fertig, ich habe es kopiert',
+  'backendDevices.empty': 'Noch keine Geräte. Stelle oben das erste Token aus.',
+  'backendDevices.active': 'Aktiv',
+  'backendDevices.revoked': 'Widerrufen',
+  'backendDevices.createdLabel': 'Ausgestellt',
+  'backendDevices.lastUsedLabel': 'Zuletzt verwendet',
+  'backendDevices.neverUsed': 'Nie',
+  'backendDevices.revokedLabel': 'Widerrufen',
+  'backendDevices.revokeButton': 'Widerrufen',
+  'backendDevices.revokeTitle': 'Dieses Gerät widerrufen?',
+  'backendDevices.revokeConsequence':
+    '„{name}“ verliert sofort den Zugang zum Host-Backend: Sein Token funktioniert nicht mehr. Das Gerät behält alles, was es bereits lokal hat.',
+  'backendDevices.cancel': 'Abbrechen',
+  'backendDevices.actionError': 'Die Aktion ist fehlgeschlagen: {error}',
   'search.type.goal': 'Ziel',
 
   'practice.errCreate': 'Die praktische Arbeit konnte nicht erstellt werden.',

@@ -1018,6 +1018,12 @@ export const zh: Record<LocaleKey, string> = {
   'backend.statusUnreachable': '无法访问后端：{error}',
   'backend.rootLabel': '资料库根目录',
   'backend.openImport': '打开导入区',
+  'backend.tokenLabel': '设备令牌（可选）',
+  'backend.tokenPlaceholder': '在主机上为此设备签发的令牌',
+  'backend.tokenHint':
+    '仅当在网络中的另一台设备上使用时才需要：主机为每台设备签发一个令牌（见下方），并可随时撤销。在主机本身上请留空。',
+  'backend.statusRejected':
+    '主机拒绝了此设备：其令牌无效或已被撤销。请在主机本身上签发新令牌（设置 → 具名设备）并粘贴到此处。',
 
   'backendImport.title': '导入到主机',
   'backendImport.subtitle': '主机后端所见与所为：资料库根目录最近的扫描轮次、其中的错误，以及一扇供零散文件进入的门。',
@@ -1062,6 +1068,41 @@ export const zh: Record<LocaleKey, string> = {
   'backendImport.importScanError': '文件已落入，但编目扫描失败：{error}',
   'backendImport.importError': '导入失败：{error}',
   'backendImport.looseWord': '零散',
+  'backendImport.deviceRejected':
+    '主机拒绝了此设备：其令牌无效或已被撤销。请在主机上签发新令牌，并粘贴到设置 → 主机后端中。',
+
+  'backendDevices.title': '具名设备',
+  'backendDevices.desc':
+    '主机后端为每台设备提供一个永久令牌。网络中的设备凭其令牌使用后端；在此撤销只会切断该设备，不影响其他设备。',
+  'backendDevices.loading': '正在加载设备…',
+  'backendDevices.loadError': '无法加载设备：{error}',
+  'backendDevices.retry': '重试',
+  'backendDevices.localOnly':
+    '设备令牌只能在主机本身上签发、列出和撤销。此界面并未运行在主机上，因此后端在此拒绝设备管理。',
+  'backendDevices.nameLabel': '新设备名称',
+  'backendDevices.namePlaceholder': '例如：Clara 的 iPad',
+  'backendDevices.issueButton': '签发令牌',
+  'backendDevices.issuing': '正在签发…',
+  'backendDevices.issueError': '无法签发令牌：{error}',
+  'backendDevices.issuedTitle': '“{name}”的令牌',
+  'backendDevices.issuedWarning':
+    '此令牌仅显示一次。请立即复制并粘贴到该设备的后端连接中（设置 → 主机后端）；之后将无法再次查看。',
+  'backendDevices.copyToken': '复制令牌',
+  'backendDevices.copied': '已复制',
+  'backendDevices.issuedDone': '完成，我已复制',
+  'backendDevices.empty': '尚无设备。在上方签发第一个令牌。',
+  'backendDevices.active': '有效',
+  'backendDevices.revoked': '已撤销',
+  'backendDevices.createdLabel': '签发于',
+  'backendDevices.lastUsedLabel': '最后使用',
+  'backendDevices.neverUsed': '从未',
+  'backendDevices.revokedLabel': '撤销于',
+  'backendDevices.revokeButton': '撤销',
+  'backendDevices.revokeTitle': '撤销此设备？',
+  'backendDevices.revokeConsequence':
+    '“{name}”将立即失去对主机后端的访问：其令牌将停止工作。该设备会保留其本地已有的全部内容。',
+  'backendDevices.cancel': '取消',
+  'backendDevices.actionError': '操作失败：{error}',
   'search.type.goal': '目标',
 
   'practice.errCreate': '无法创建实践作业。',

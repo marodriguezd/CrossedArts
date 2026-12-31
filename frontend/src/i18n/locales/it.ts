@@ -1062,6 +1062,12 @@ export const it: Record<LocaleKey, string> = {
   'backend.statusUnreachable': 'Backend non raggiungibile: {error}',
   'backend.rootLabel': 'Radice della biblioteca',
   'backend.openImport': 'Apri la sezione di importazione',
+  'backend.tokenLabel': 'Token del dispositivo (facoltativo)',
+  'backend.tokenPlaceholder': 'Token emesso sull’host per questo dispositivo',
+  'backend.tokenHint':
+    'Serve solo su un altro dispositivo della tua rete: l’host emette un token per dispositivo (qui sotto) e può revocarlo in qualsiasi momento. Sull’host stesso, lascialo vuoto.',
+  'backend.statusRejected':
+    'L’host rifiuta questo dispositivo: il suo token non è valido o è stato revocato. Emetti un nuovo token sull’host stesso (Impostazioni → Dispositivi con nome) e incollalo qui.',
 
   'backendImport.title': 'Importa nell’host',
   'backendImport.subtitle':
@@ -1108,6 +1114,41 @@ export const it: Record<LocaleKey, string> = {
   'backendImport.importScanError': 'I file sono atterrati, ma il passaggio di catalogazione è fallito: {error}',
   'backendImport.importError': 'Importazione fallita: {error}',
   'backendImport.looseWord': 'Sciolto',
+  'backendImport.deviceRejected':
+    'L’host rifiuta questo dispositivo: il suo token non è valido o è stato revocato. Emetti un nuovo token sull’host e incollalo in Impostazioni → Backend dell’host.',
+
+  'backendDevices.title': 'Dispositivi con nome',
+  'backendDevices.desc':
+    'Un token permanente per dispositivo per il backend dell’host. Un dispositivo della tua rete presenta il suo token per usare il backend; revocarlo qui taglia fuori quel dispositivo senza toccare gli altri.',
+  'backendDevices.loading': 'Caricamento dei dispositivi…',
+  'backendDevices.loadError': 'Impossibile caricare i dispositivi: {error}',
+  'backendDevices.retry': 'Riprova',
+  'backendDevices.localOnly':
+    'I token dei dispositivi si emettono, si elencano e si revocano sull’host stesso. Questa schermata non è in esecuzione sull’host, quindi il backend rifiuta qui la gestione dei dispositivi.',
+  'backendDevices.nameLabel': 'Nome del nuovo dispositivo',
+  'backendDevices.namePlaceholder': 'es. iPad di Clara',
+  'backendDevices.issueButton': 'Emetti token',
+  'backendDevices.issuing': 'Emissione…',
+  'backendDevices.issueError': 'Impossibile emettere il token: {error}',
+  'backendDevices.issuedTitle': 'Token per «{name}»',
+  'backendDevices.issuedWarning':
+    'Questo token viene mostrato una sola volta. Copialo ora e incollalo nel collegamento al backend di quel dispositivo (Impostazioni → Backend dell’host); non potrà più essere visto.',
+  'backendDevices.copyToken': 'Copia token',
+  'backendDevices.copied': 'Copiato',
+  'backendDevices.issuedDone': 'Fatto, l’ho copiato',
+  'backendDevices.empty': 'Ancora nessun dispositivo. Emetti il primo token qui sopra.',
+  'backendDevices.active': 'Attivo',
+  'backendDevices.revoked': 'Revocato',
+  'backendDevices.createdLabel': 'Emesso',
+  'backendDevices.lastUsedLabel': 'Ultimo uso',
+  'backendDevices.neverUsed': 'Mai',
+  'backendDevices.revokedLabel': 'Revocato',
+  'backendDevices.revokeButton': 'Revoca',
+  'backendDevices.revokeTitle': 'Revocare questo dispositivo?',
+  'backendDevices.revokeConsequence':
+    '«{name}» perderà subito l’accesso al backend dell’host: il suo token smetterà di funzionare. Il dispositivo conserva tutto ciò che ha già in locale.',
+  'backendDevices.cancel': 'Annulla',
+  'backendDevices.actionError': 'L’azione non è riuscita: {error}',
   'search.type.goal': 'Obiettivo',
 
   'practice.errCreate': 'Non è stato possibile creare il lavoro pratico.',
