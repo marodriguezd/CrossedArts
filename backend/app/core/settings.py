@@ -53,6 +53,13 @@ class CrossedArtsSettings(BaseSettings):
 
     database_url: str = Field(default="", description="SQLAlchemy database URL (auto-computed from data_dir)")
 
+    # Library root (V1 foundations): the single folder the cataloguing
+    # magic watches and scans. Content paths under it are stored
+    # RELATIVE to it, so the whole library folder can move hosts
+    # (vision decision 10). Empty means the default, <data_dir>/library,
+    # computed in model_post_init like database_url.
+    library_root: str = Field(default="", description="Library root folder (auto-computed from data_dir when empty)")
+
     llm_provider: str = Field(default="mock", description="LLM provider: mock, ollama, openai")
     openai_api_key: str = Field(default="", description="OpenAI API key")
     openai_api_base: str = Field(default="https://api.openai.com/v1", description="OpenAI-compatible API base URL")
@@ -84,6 +91,10 @@ class CrossedArtsSettings(BaseSettings):
         if not self.database_url:
             db_path = self.db_path
             object.__setattr__(self, 'database_url', f"sqlite:///{db_path}")
+
+        # Auto-compute library_root if not explicitly set
+        if not self.library_root:
+            object.__setattr__(self, 'library_root', str(self.data_dir / "library"))
 
     @property
     def is_localhost_binding(self) -> bool:
@@ -125,6 +136,7 @@ class CrossedArtsSettings(BaseSettings):
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.media_dir.mkdir(parents=True, exist_ok=True)
         self.covers_dir.mkdir(parents=True, exist_ok=True)
+        Path(self.library_root).mkdir(parents=True, exist_ok=True)
 
 
 # Singleton instance.

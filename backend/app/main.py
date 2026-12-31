@@ -86,8 +86,22 @@ async def lifespan(app: FastAPI):
     logger.info("Proveedor de LLM inicializado: %s", LLMService.get_provider_name())
     logger.info("Proveedor de Embedding inicializado: %s", EmbeddingService.get_model_name())
 
+    # Library watcher (V1 foundations): whatever lands in the library
+    # root gets catalogued on its own. Defensive on purpose: a watcher
+    # failure must never block startup.
+    from backend.app.services.library_watcher import library_watcher
+
+    try:
+        library_watcher.start()
+    except Exception as e:
+        logger.error("No se pudo iniciar el vigilante de biblioteca: %s", e)
+
     yield
 
+    try:
+        library_watcher.stop()
+    except Exception as e:
+        logger.error("Error deteniendo el vigilante de biblioteca: %s", e)
     await app.state.http_client.aclose()
     app.state.http_client_sync.close()
 

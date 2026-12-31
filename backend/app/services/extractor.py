@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from pypdf import PdfReader
+from backend.app.core.library_paths import resolve_stored_path
 from backend.app.models.resource import MediaAsset
 from backend.app.models.content import ExtractedMetadata, Transcript, TranscriptSegment, ContentIndex
 from backend.app.core.logging import get_logger
@@ -503,7 +504,7 @@ class ContentIntelligenceManager:
         if not asset:
             return False
 
-        file_path = Path(asset.file_path)
+        file_path = resolve_stored_path(asset.file_path)
         if not file_path.exists():
             return False
 
