@@ -18,6 +18,7 @@ Decisiones que se pinean aquí:
 """
 import shutil
 import time
+import uuid
 from pathlib import Path
 
 from sqlalchemy import select
@@ -422,3 +423,49 @@ def test_library_status_endpoint(client, tmp_path: Path, monkeypatch):
     assert "last_scan_at" in data
     assert "last_scan" in data
     assert "last_error" in data
+
+
+# ---------------------------------------------------------------------------
+# V7a: la MAC de Wake-on-LAN viaja en el estado de la biblioteca
+# ---------------------------------------------------------------------------
+
+def test_library_status_publishes_wake_mac(client, monkeypatch):
+    # getnode devuelve la MAC como entero de 48 bits; el estado la
+    # trae formateada en minúsculas, lista para guardarla en el
+    # dispositivo que la aprende.
+    monkeypatch.setattr(uuid, "getnode", lambda: 0xAABBCCDDEEFF)
+
+    data = client.get("/api/v1/library/status").json()
+    assert data["wake_mac"] == "aa:bb:cc:dd:ee:ff"
+
+
+def test_library_status_wake_mac_null_when_getnode_fabricates(client, monkeypatch):
+    # Sin una MAC real, getnode inventa una con el bit multicast
+    # puesto: eso NO es la dirección de nadie y el estado debe decir
+    # null, nunca presentarla como MAC (el campo existe siempre).
+    monkeypatch.setattr(uuid, "getnode", lambda: 0x010203040506)
+
+    data = client.get("/api/v1/library/status").json()
+    assert "wake_mac" in data
+    assert data["wake_mac"] is None
+
+
+def test_library_status_wake_mac_null_when_getnode_is_zero(client, monkeypatch):
+    monkeypatch.setattr(uuid, "getnode", lambda: 0)
+
+    data = client.get("/api/v1/library/status").json()
+    assert data["wake_mac"] is None
+
+
+def test_host_wake_mac_helper_contract(monkeypatch):
+    from backend.app.core.utils import host_wake_mac
+
+    # Unicast administrada localmente (02:…) es una MAC válida.
+    monkeypatch.setattr(uuid, "getnode", lambda: 0x02468ACE1357)
+    assert host_wake_mac() == "02:46:8a:ce:13:57"
+
+    # Multicast (01:…) y cero: ninguna es la dirección del anfitrión.
+    monkeypatch.setattr(uuid, "getnode", lambda: 0x01005E000001)
+    assert host_wake_mac() is None
+    monkeypatch.setattr(uuid, "getnode", lambda: 0)
+    assert host_wake_mac() is None
