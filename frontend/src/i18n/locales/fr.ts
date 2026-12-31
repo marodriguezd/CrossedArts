@@ -1197,6 +1197,16 @@ export const fr: Record<LocaleKey, string> = {
   'backendPlayback.tryNextRung': 'Essayer {rung} à la place',
   'backendPlayback.noMoreRungs': "Aucun niveau supérieur n'est disponible pour ce fichier sur cet hôte.",
   'backendPlayback.ticketFailed': "L'hôte n'a pas pu ouvrir ce flux : {error}",
+  'backendWake.asleepTitle': "L'hôte semble endormi",
+  'backendWake.asleepBody':
+    "Vous pouvez continuer à parcourir cette copie, mais la lecture depuis l'hôte exige qu'il soit réveillé.",
+  'backendWake.wakeButton': "Réveiller l'hôte",
+  'backendWake.waiting': "En attente du réveil de l'hôte…",
+  'backendWake.unsupported':
+    "Cette application ne peut pas envoyer le signal de réveil : réveillez l'hôte depuis l'application de bureau ou sur la machine elle-même. Cette vue continue de guetter son réveil.",
+  'backendWake.awake': "L'hôte est réveillé : la lecture depuis l'hôte est de nouveau possible.",
+  'backendWake.stillAsleep': "L'hôte ne répond toujours pas.",
+  'backendWake.retryButton': 'Réessayer',
 
   'backendInbox.sendTitle': 'Envoyer à l’hôte',
   'backendInbox.sendDesc':

@@ -1168,6 +1168,15 @@ export const en = {
   'backendPlayback.tryNextRung': 'Try {rung} instead',
   'backendPlayback.noMoreRungs': 'No higher rung is available for this file on this host.',
   'backendPlayback.ticketFailed': 'The host could not open this stream: {error}',
+  'backendWake.asleepTitle': 'The host seems to be asleep',
+  'backendWake.asleepBody': 'You can keep browsing this copy, but playing from the host needs it awake.',
+  'backendWake.wakeButton': 'Wake the host',
+  'backendWake.waiting': 'Waiting for the host to wake up…',
+  'backendWake.unsupported':
+    'This app cannot send the wake-up signal: wake the host from the desktop app or on the machine itself. This view keeps watching in case it wakes.',
+  'backendWake.awake': 'The host is awake: playing from it is available again.',
+  'backendWake.stillAsleep': 'The host is still not answering.',
+  'backendWake.retryButton': 'Try again',
 
   'backendInbox.sendTitle': 'Send to the host',
   'backendInbox.sendDesc':

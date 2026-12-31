@@ -1191,6 +1191,15 @@ export const de: Record<LocaleKey, string> = {
   'backendPlayback.tryNextRung': 'Stattdessen {rung} versuchen',
   'backendPlayback.noMoreRungs': 'Für diese Datei ist auf diesem Host keine höhere Stufe verfügbar.',
   'backendPlayback.ticketFailed': 'Der Host konnte diesen Stream nicht öffnen: {error}',
+  'backendWake.asleepTitle': 'Der Host scheint zu schlafen',
+  'backendWake.asleepBody': 'Du kannst diese Kopie weiter durchsehen, aber zum Abspielen vom Host muss er wach sein.',
+  'backendWake.wakeButton': 'Host aufwecken',
+  'backendWake.waiting': 'Warten, bis der Host aufwacht…',
+  'backendWake.unsupported':
+    'Diese App kann das Wecksignal nicht senden: Wecke den Host über die Desktop-App oder direkt an der Maschine. Diese Ansicht wartet weiter, falls er aufwacht.',
+  'backendWake.awake': 'Der Host ist wach: Das Abspielen von ihm ist wieder möglich.',
+  'backendWake.stillAsleep': 'Der Host antwortet weiterhin nicht.',
+  'backendWake.retryButton': 'Erneut versuchen',
 
   'backendInbox.sendTitle': 'An den Host senden',
   'backendInbox.sendDesc':

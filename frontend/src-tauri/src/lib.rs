@@ -42,6 +42,7 @@ pub fn run() {
             commands::fs_write_file,
             commands::hub_info,
             commands::hub_regenerate_code,
+            commands::wake_host,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -6,6 +6,7 @@ import { hubAdapter } from './hubAdapter.ts';
 import { capacitorAdapter } from './capacitorAdapter.ts';
 import { capacitorPlugins } from './capacitorPlugins.ts';
 import { tauriUpdater, type TauriUpdaterBridge } from './tauriUpdater.ts';
+import { tauriHostWake, type HostWakeBridge } from './hostWake.ts';
 
 export { WebAdapter, webAdapter } from './webAdapter.ts';
 export { TauriAdapter, tauriAdapter } from './tauriAdapter.ts';
@@ -79,3 +80,10 @@ export const platformPairWithHub: ((code: string) => Promise<void>) | undefined 
 // services/appUpdate.ts convierte ese undefined en una máquina en `unsupported` (no-op).
 export const platformUpdater: TauriUpdaterBridge | undefined =
   platformAdapter === tauriAdapter ? tauriUpdater : undefined;
+
+// Solo el shell de escritorio puede despertar al anfitrión de la biblioteca (V7b):
+// el paquete mágico de Wake-on-LAN es broadcast UDP y los navegadores no pueden
+// emitirlo. Undefined fuera de Tauri, y el componente de despertar convierte ese
+// undefined en el aviso honesto de la carcasa en vez de fingir un envío.
+export const platformHostWake: HostWakeBridge | undefined =
+  platformAdapter === tauriAdapter ? tauriHostWake : undefined;
