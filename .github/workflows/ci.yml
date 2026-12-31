@@ -97,8 +97,19 @@ jobs:
       - name: Typecheck (Mypy)
         run: PYTHONPATH=. uv run --project backend mypy backend/app
 
+      # The streaming ladder's real end-to-end tests (real remux /
+      # transcode) skip honestly when ffmpeg/ffprobe are absent; the
+      # runner image does not guarantee them, so install them here
+      # and let the gate actually exercise that path.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      # -rs: the reason for any skip lands in the log, so a silent
+      # skip can never masquerade as coverage again.
       - name: Test
-        run: PYTHONPATH=. uv run --project backend pytest backend/tests -q
+        run: PYTHONPATH=. uv run --project backend pytest backend/tests -q -rs
 
   required:
     name: Required quality gate
