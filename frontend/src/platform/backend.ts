@@ -8,8 +8,9 @@ import { normalizeHubUrl } from './hubConfig.ts';
 // URL guardada no se intenta ninguna llamada y la app funciona entera
 // como siempre. Desde V3 el enlace puede llevar además el token de
 // ESTE dispositivo (emitido en el anfitrión, con nombre y revocable):
-// vive junto a la URL, en la misma clave de almacenamiento local, y
-// viaja como Bearer cuando está guardado. En el propio anfitrión no
+// vive junto a la URL, en su propia clave de almacenamiento local
+// (espejo de la de la URL), y viaja como Bearer cuando está guardado.
+// En el propio anfitrión no
 // hace falta (loopback es el anfitrión); en un dispositivo de la LAN
 // es la credencial que el guard del backend exige.
 export const BACKEND_URL_STORAGE_KEY = 'crossedarts-backend-url';

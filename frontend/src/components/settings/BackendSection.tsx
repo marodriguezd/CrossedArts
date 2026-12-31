@@ -26,6 +26,15 @@ import { useLanguage } from '../../hooks/useLanguage.ts';
 const FIELD_CLS =
   'h-auto rounded-lg border-line bg-canvas px-3 py-2 text-body shadow-none placeholder:text-faint focus-visible:border-accent/50 focus-visible:ring-0 md:text-body dark:bg-canvas';
 
+/* The default client factory lives at module level on purpose: the
+   component's probe callback and the devices client memo depend on
+   its identity, so an inline arrow (a new object on every render)
+   would re-fire the status probe — and, by propagation, the devices
+   load — after every render, an unbounded poll against the host
+   backend. A module constant keeps the reference stable, as in V2b. */
+const defaultCreateClient = (baseUrl: string, deviceToken?: string | null): BackendClient =>
+  createBackendClient(baseUrl, defaultHubFetch, deviceToken ?? null);
+
 export interface BackendSectionProps {
   /** Client factory, injectable in tests; defaults to the real one. */
   createClient?: (baseUrl: string, deviceToken?: string | null) => BackendClient;
@@ -50,11 +59,7 @@ type LinkStatus =
  * Bearer; a 401 naming it reads as «the host rejects this device»,
  * not as unreachable. While a link is saved, the named-devices
  * management block (BackendDevicesSection) renders right below. */
-export const BackendSection: React.FC<BackendSectionProps> = ({
-  createClient = (baseUrl: string, deviceToken?: string | null) =>
-    createBackendClient(baseUrl, defaultHubFetch, deviceToken),
-  onOpenImport
-}) => {
+export const BackendSection: React.FC<BackendSectionProps> = ({ createClient = defaultCreateClient, onOpenImport }) => {
   const { t } = useLanguage();
   const [urlInput, setUrlInput] = useState(() => readBackendUrl() ?? '');
   const [savedUrl, setSavedUrl] = useState<string | null>(() => readBackendUrl());

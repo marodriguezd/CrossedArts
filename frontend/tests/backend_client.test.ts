@@ -499,3 +499,26 @@ test('backend link wiring: a successful manual scan shows its returned summary a
   );
   assert.ok(view.includes("t('backendImport.scanDone')"), 'El veredicto lleva su rótulo localizado');
 });
+
+test('backend section wiring: the default client factory is a stable module constant, never an inline arrow', () => {
+  // La vista (.tsx) no es importable en el runner; el pin es de fuente,
+  // como los demás pines de cableado del enlace. La fábrica por defecto
+  // alimenta el useCallback del sondeo y el useMemo del cliente de
+  // dispositivos: si su identidad cambiara en cada render (una flecha
+  // inline en el valor por defecto), ambos efectos se re-dispararían
+  // tras cada setStatus y el sondeo al backend sería un bucle sin fin
+  // (crítica fresca de V3b, HIGH-1).
+  const section = readFileSync(new URL('../src/components/settings/BackendSection.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    section.includes('const defaultCreateClient'),
+    'La fábrica por defecto debe declararse como constante de módulo'
+  );
+  assert.ok(
+    section.includes('createClient = defaultCreateClient'),
+    'El valor por defecto de la prop debe ser esa constante estable'
+  );
+  assert.ok(
+    !section.includes('createClient = (baseUrl'),
+    'La flecha inline como valor por defecto no puede volver: su identidad cambia en cada render'
+  );
+});
