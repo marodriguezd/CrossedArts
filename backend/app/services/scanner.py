@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from backend.app.core.library_paths import resolve_stored_path, store_path
+from backend.app.core.library_paths import INBOX_DIRNAME, resolve_stored_path, store_path
 from backend.app.core.logging import get_logger
 from backend.app.core.mime import guess_mime_type
 from backend.app.models.resource import Course, Book, MediaAsset
@@ -623,6 +623,14 @@ class ScannerManager:
             return
 
         for child in children:
+            # The device inbox (V6a) sits directly under the scanned
+            # root and is never walked: its content awaits the host's
+            # review and must not catalogue itself. The exclusion is
+            # by exact name and only at the root — a folder that
+            # happens to share the name deeper in the tree is
+            # ordinary content.
+            if depth == 0 and child.name == INBOX_DIRNAME:
+                continue
             self._walk_directory(child, depth + 1, max_depth, result, background_tasks)
 
     def _process_directory(self, path: Path, result: ScanResult, background_tasks: Optional[Any] = None) -> bool:
