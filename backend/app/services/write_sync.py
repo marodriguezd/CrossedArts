@@ -17,10 +17,17 @@ merge must compare against the mark that won, not against the
 moment the server happened to apply it — otherwise a slow queue
 flush would look newer than a fresher mark made afterwards on the
 host itself.
+
+One sanity cap guards that comparison (Miguel, 31 Dec 2026,
+option A): a mark further ahead of the host's own clock than
+`MAX_FUTURE_SKEW` comes from a broken device clock, not from the
+future, and is `rejected` without touching the stored row —
+stored, it would win every later merge forever and supersede
+every honest mark made after it.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from sqlalchemy import select
@@ -45,6 +52,9 @@ VERDICT_REJECTED = "rejected"
 #: the progress endpoint applies (`MEDIA_WATCHED_THRESHOLD` in
 #: api/media): a merge never derives more than the endpoint would.
 WATCHED_FRACTION = 0.90
+
+#: Sanity cap (Miguel, 31 Dec 2026, option A): a mark further than this ahead of the host's clock is a broken device clock — `rejected`, never stored.
+MAX_FUTURE_SKEW = timedelta(hours=24)
 
 
 def _naive_utc(moment: datetime) -> datetime:
@@ -71,9 +81,19 @@ def merge_writes(db: Session, writes: List[ProgressWriteIn]) -> List[dict]:
     rejected write changed nothing), so the applied ones land
     together or not at all.
     """
+    # The host's clock is read once for the whole batch, so every
+    # write is judged against the same "now" by the sanity cap.
+    server_now = _naive_utc(datetime.now(timezone.utc))
     verdicts: List[dict] = []
     for write in writes:
         if write.kind != KIND_PROGRESS:
+            verdicts.append(_verdict(write, VERDICT_REJECTED))
+            continue
+        device_moment = _naive_utc(write.updated_at)
+        if device_moment > server_now + MAX_FUTURE_SKEW:
+            # A broken clock leaves no trace: nothing is stored, so
+            # the mark cannot supersede honest writes made later,
+            # once the device's clock is fixed and it retries.
             verdicts.append(_verdict(write, VERDICT_REJECTED))
             continue
         asset = db.get(MediaAsset, write.media_asset_id)
@@ -81,7 +101,6 @@ def merge_writes(db: Session, writes: List[ProgressWriteIn]) -> List[dict]:
             verdicts.append(_verdict(write, VERDICT_UNKNOWN_ASSET))
             continue
 
-        device_moment = _naive_utc(write.updated_at)
         row: Optional[MediaProgress] = db.scalars(
             select(MediaProgress).where(
                 MediaProgress.media_asset_id == write.media_asset_id

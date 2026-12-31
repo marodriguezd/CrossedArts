@@ -14,9 +14,13 @@ Decisiones que se pinean aquí:
   error, y un kind desconocido es `rejected`: el lote no aborta y
   los veredictos llegan en el orden de las escrituras.
 - La fusión nunca crea activos ni toca el catálogo.
+- Cota de cordura (decisión de Miguel, 31 dic 2026, opción A): una
+  marca a más de 24 h en el futuro según el reloj del anfitrión es
+  `rejected` y no deja huella en la fila; dentro de la cota, la
+  marca futura aplica con normalidad.
 """
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -190,3 +194,119 @@ def test_mixed_batch_answers_each_verdict_in_order(
     assert db.get(MediaAsset, ghost) is None
     assert len(db.scalars(select(MediaAsset)).all()) == 1
     assert len(db.scalars(select(Course)).all()) == 1
+
+
+# ---------------------------------------------------------------------------
+# Cota de cordura: un reloj de dispositivo roto no gana para siempre
+# ---------------------------------------------------------------------------
+
+def _ahead(hours: float) -> datetime:
+    """Un momento `hours` por delante del reloj de este proceso."""
+    return datetime.now(timezone.utc) + timedelta(hours=hours)
+
+
+def test_mark_over_a_day_ahead_is_rejected_and_leaves_the_row_untouched(
+    client: TestClient, db: Session, sample_course: Course
+):
+    asset = _make_asset(db, sample_course)
+    _seed_progress(db, asset, position=10.0, updated_at=T_OLD)
+
+    (result,) = _post(
+        client, [_write(asset.id, _ahead(25).isoformat(), position=99.0)]
+    )
+
+    assert result["verdict"] == "rejected"
+    row = _progress_of(db, asset)
+    assert row.last_position == 10.0
+    assert row.updated_at == datetime.fromisoformat(T_OLD).replace(tzinfo=None)
+
+
+def test_mark_over_a_day_ahead_creates_no_row(
+    client: TestClient, db: Session, sample_course: Course
+):
+    asset = _make_asset(db, sample_course)
+
+    (result,) = _post(
+        client, [_write(asset.id, _ahead(25).isoformat(), position=99.0)]
+    )
+
+    assert result["verdict"] == "rejected"
+    assert (
+        db.scalars(
+            select(MediaProgress).where(MediaProgress.media_asset_id == asset.id)
+        ).first()
+        is None
+    )
+
+
+def test_mark_within_a_day_ahead_applies(
+    client: TestClient, db: Session, sample_course: Course
+):
+    asset = _make_asset(db, sample_course)
+    moment = _ahead(23)
+
+    (result,) = _post(client, [_write(asset.id, moment.isoformat(), position=42.0)])
+
+    assert result["verdict"] == "applied"
+    row = _progress_of(db, asset)
+    assert row.last_position == 42.0
+    assert row.updated_at == moment.replace(tzinfo=None)
+
+
+def test_mark_exactly_a_day_ahead_applies(
+    client: TestClient, db: Session, sample_course: Course
+):
+    asset = _make_asset(db, sample_course)
+    moment = _ahead(24)
+
+    (result,) = _post(client, [_write(asset.id, moment.isoformat(), position=42.0)])
+
+    # La cota es estricta («más de 24 h»): la frontera exacta aplica.
+    # Determinista: la marca se calcula antes de la petición y el
+    # anfitrión lee su reloj durante, así que la marca siempre queda
+    # por debajo de su «ahora + 24 h».
+    assert result["verdict"] == "applied"
+    row = _progress_of(db, asset)
+    assert row.last_position == 42.0
+    assert row.updated_at == moment.replace(tzinfo=None)
+
+
+def test_rejected_future_mark_does_not_block_a_sane_mark_in_the_same_batch(
+    client: TestClient, db: Session, sample_course: Course
+):
+    asset = _make_asset(db, sample_course)
+    sane = datetime.now(timezone.utc)
+
+    results = _post(
+        client,
+        [
+            _write(asset.id, _ahead(25).isoformat(), position=99.0),
+            _write(asset.id, sane.isoformat(), position=30.0),
+        ],
+    )
+
+    assert [r["verdict"] for r in results] == ["rejected", "applied"]
+    row = _progress_of(db, asset)
+    assert row.last_position == 30.0
+    assert row.updated_at == sane.replace(tzinfo=None)
+
+
+def test_sane_mark_after_a_rejected_future_attempt_still_applies(
+    client: TestClient, db: Session, sample_course: Course
+):
+    asset = _make_asset(db, sample_course)
+
+    (rejected,) = _post(
+        client, [_write(asset.id, _ahead(25).isoformat(), position=99.0)]
+    )
+    assert rejected["verdict"] == "rejected"
+
+    # Si el intento rechazado se hubiera guardado, esta marca sana
+    # — anterior a aquel futuro — quedaría superseded para siempre.
+    sane = datetime.now(timezone.utc)
+    (result,) = _post(client, [_write(asset.id, sane.isoformat(), position=30.0)])
+
+    assert result["verdict"] == "applied"
+    row = _progress_of(db, asset)
+    assert row.last_position == 30.0
+    assert row.updated_at == sane.replace(tzinfo=None)
