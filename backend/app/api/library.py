@@ -6,13 +6,19 @@ manual pass on demand, and the loose-file import — files land under
 `<root>/<folder>/` and the pass the import triggers catalogues them.
 All passes run through the watcher's single execution path, so what
 the history shows is everything that ran, whoever triggered it.
+
+V4a adds the light duplicate: the catalogue as a downloadable
+package (data, graph, progress, covers, subtitles — never media
+bytes), the payload the device tokens of V3 exist to carry.
 """
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO, Optional
 
-from fastapi import APIRouter, File, Form, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
 
 from backend.app.api.dependencies import get_http_exception
 from backend.app.api.ingestion import (
@@ -20,13 +26,16 @@ from backend.app.api.ingestion import (
     MAX_TOTAL_IMPORT_SIZE,
     MAX_UPLOAD_FILE_SIZE,
 )
+from backend.app.core.database import get_db
 from backend.app.core.logging import get_logger
+from backend.app.core.settings import settings
 from backend.app.services.library_watcher import (
     ORIGIN_IMPORT,
     ORIGIN_MANUAL,
     ScanPassRecord,
     library_watcher,
 )
+from backend.app.services.light_duplicate import build_duplicate_package
 from backend.app.services.scanner import ScanResult
 
 logger = get_logger("api.library")
@@ -97,6 +106,32 @@ def library_status():
         ),
         "last_error": library_watcher.last_error,
     }
+
+
+@router.get("/duplicate")
+def library_duplicate(db: Session = Depends(get_db)):
+    """The light duplicate (V4a): the whole catalogue as one ZIP.
+
+    Data, knowledge graph, progress, covers and subtitles travel;
+    media bytes never do (an asset is metadata in the package and
+    its video is streamed, V5). Built on demand, in memory. The
+    network guard is what authorises the download — from the LAN it
+    takes a device token (V3); loopback is the host itself.
+    """
+    payload = build_duplicate_package(
+        db,
+        covers_dir=settings.covers_dir,
+        static_dir=settings.static_dir,
+    )
+    filename = (
+        f"crossedarts-duplicate-"
+        f"{datetime.now(timezone.utc).date().isoformat()}.zip"
+    )
+    return Response(
+        content=payload,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/scans")
