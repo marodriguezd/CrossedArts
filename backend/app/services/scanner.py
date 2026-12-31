@@ -447,7 +447,7 @@ class BookScanner(BaseScanner):
             book = Book(
                 id=uuid.uuid4(),
                 title=title,
-                description=description or (f"Archivo: {book_files[0].name}" if book_files else None),
+                description=description if description is not None else (f"Archivo: {book_files[0].name}" if book_files else None),
                 category=category,
                 status=ResourceStatus.NOT_STARTED,
                 source_path=source_path,
@@ -468,7 +468,12 @@ class BookScanner(BaseScanner):
             # converge. A scan without a description neither
             # compares nor overwrites the stored one; a scan with
             # one compares honestly, and a real change is written
-            # once and then converges.
+            # once and then converges. Both writes (the creation
+            # default above and the write below) key on the same
+            # `is not None` as this comparison, so an explicitly
+            # empty description in the metadata is stored as-is
+            # and converges too, instead of marking the book
+            # updated on every rescan.
             if (book.title != title or
                 (description is not None and book.description != description) or
                 book.category != category or
@@ -476,7 +481,7 @@ class BookScanner(BaseScanner):
                 book.title = title
                 book.category = category
                 book.author = author
-                if description:
+                if description is not None:
                     book.description = description
                 db.add(book)
                 updated = True
