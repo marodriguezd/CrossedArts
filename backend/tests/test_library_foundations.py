@@ -11,6 +11,10 @@ Decisiones que se pinean aquí:
   sesión; una pasada fallida no lo mata (la pasada es atómica, P2).
 - `relativize_stored_paths` es mantenimiento MANUAL: reescribe a
   relativas las filas bajo la raíz sin perder ninguna.
+- Una BD anterior a V1 (todo guardado en absoluto) re-escaneada con
+  la raíz ya sobre la biblioteca NO duplica aunque el mantenimiento
+  no se haya ejecutado: la búsqueda casa la forma guardada y la
+  resuelta.
 """
 import shutil
 import time
@@ -224,6 +228,41 @@ def test_relativize_stored_paths(db: Session, tmp_path: Path, monkeypatch):
     assert relativize_stored_paths(db) == 0
 
 
+def test_legacy_absolute_rows_rescan_without_duplicates(
+    db: Session, tmp_path: Path, monkeypatch
+):
+    library = _make_library(tmp_path / "library")
+    # BD anterior a V1: al escanear, la raíz apuntaba a otra parte y
+    # todo quedó guardado en forma absoluta.
+    _set_root(monkeypatch, tmp_path / "otra-raiz")
+    first = ScannerManager(db).scan_directory(
+        str(library), background_tasks=_CollectingBackgroundTasks()
+    )
+    assert first.errors == []
+    assert all(
+        Path(a.file_path).is_absolute()
+        for a in db.scalars(select(MediaAsset)).all()
+    )
+
+    # La raíz ya está sobre la biblioteca y el mantenimiento NO se
+    # ejecuta: el re-escaneo casa ambas formas (guardada y resuelta)
+    # y no crea duplicados; las filas se siguen resolviendo.
+    _set_root(monkeypatch, library)
+    second = ScannerManager(db).scan_directory(
+        str(library), background_tasks=_CollectingBackgroundTasks()
+    )
+    assert second.errors == []
+    assert second.created == 0
+    counts = (
+        len(db.scalars(select(Course)).all()),
+        len(db.scalars(select(Book)).all()),
+        len(db.scalars(select(MediaAsset)).all()),
+    )
+    assert counts == (1, 1, 3)
+    for asset in db.scalars(select(MediaAsset)).all():
+        assert resolve_stored_path(asset.file_path).exists()
+
+
 # ---------------------------------------------------------------------------
 # Vigilante
 # ---------------------------------------------------------------------------
@@ -314,6 +353,56 @@ def test_watcher_survives_failed_pass(tmp_path: Path, monkeypatch, isolated_back
     assert watcher.run_scan() is None
     assert watcher.last_error == "fábrica rota de prueba"
     assert watcher.last_scan_at is not None
+
+
+def test_watcher_burst_coalesces_to_one_pass(
+    tmp_path: Path, monkeypatch, isolated_background_sessions
+):
+    from watchdog.events import FileCreatedEvent
+
+    root = tmp_path / "library"
+    root.mkdir()
+    _set_root(monkeypatch, root)
+    watcher = LibraryWatcher(
+        root=root,
+        session_factory=isolated_background_sessions,
+        debounce_seconds=0.3,
+    )
+
+    passes = 0
+    original_run_scan = watcher.run_scan
+
+    def counting_run_scan():
+        nonlocal passes
+        passes += 1
+        return original_run_scan()
+
+    monkeypatch.setattr(watcher, "run_scan", counting_run_scan)
+
+    _make_course(root)
+    handler = _CoalescingHandler(watcher)
+    # Ráfaga: 5 eventos dentro de la ventana de calma (cada uno la
+    # rearma) han de coalescer en UNA sola pasada.
+    for _ in range(5):
+        handler.on_any_event(FileCreatedEvent(str(root / "Courses")))
+        time.sleep(0.05)
+
+    deadline = time.monotonic() + 5
+    while passes < 1 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert passes == 1
+    # Calma extra: la ráfaga no deja ninguna pasada rezagada.
+    time.sleep(0.7)
+    assert passes == 1
+    assert watcher.last_result is not None
+    assert watcher.last_result.errors == []
+
+    # Un evento posterior, ya en otra ventana, dispara una segunda.
+    handler.on_any_event(FileCreatedEvent(str(root / "Courses")))
+    deadline = time.monotonic() + 5
+    while passes < 2 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert passes == 2
 
 
 # ---------------------------------------------------------------------------
