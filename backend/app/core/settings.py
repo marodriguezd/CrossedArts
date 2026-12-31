@@ -46,7 +46,12 @@ class CrossedArtsSettings(BaseSettings):
     cors_origins: str = Field(
         default=(
             "http://localhost:5173,http://127.0.0.1:5173,"
-            "http://localhost:8080,http://127.0.0.1:8080"
+            "http://localhost:8080,http://127.0.0.1:8080,"
+            # Tauri webview origins (V2a): the desktop app is a real
+            # client of this API on the host. The hub-served web
+            # client's LAN origin (http://<host>:18731) is deployment
+            # concrete, so it is added per deployment via CORS_ORIGINS.
+            "tauri://localhost,http://tauri.localhost,https://tauri.localhost"
         ),
         description="Allowed CORS origins, comma-separated",
     )

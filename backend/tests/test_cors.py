@@ -9,6 +9,12 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:8080",
     "http://127.0.0.1:8080",
+    # Tauri webview origins (V2a): the desktop app talks to the API
+    # on the host. The hub's LAN origin is deployment-concrete and
+    # enters via CORS_ORIGINS, not the defaults.
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
 ]
 
 
