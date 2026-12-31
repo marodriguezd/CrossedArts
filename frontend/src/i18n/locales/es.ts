@@ -1166,6 +1166,26 @@ export const es: Record<LocaleKey, string> = {
   'backendDuplicate.mediaDocument': 'Documento',
   'backendDuplicate.mediaFile': 'Archivo',
   'backendDuplicate.bookProgress': 'Leído: {percent}%',
+  'backendPlayback.watch': 'Ver en el anfitrión',
+  'backendPlayback.loadingPlan': 'Pidiendo el plan de emisión al anfitrión…',
+  'backendPlayback.planFailed': 'No se pudo cargar el plan de emisión: {error}',
+  'backendPlayback.probeUnavailable':
+    'El anfitrión no pudo inspeccionar este fichero; solo se ofrece el peldaño directo.',
+  'backendPlayback.occupancy': 'Carga del anfitrión: {piped}/2 emisiones · {transcodes}/1 transcodificando',
+  'backendPlayback.rungServe': 'Directo (el fichero tal cual)',
+  'backendPlayback.rungRemux': 'Reempaquetado al vuelo',
+  'backendPlayback.rungTranscode': 'Transcodificado al vuelo',
+  'backendPlayback.recommended': 'Recomendado',
+  'backendPlayback.unavailable': 'No disponible para este fichero',
+  'backendPlayback.busyRung': 'Ocupado ahora',
+  'backendPlayback.busy':
+    'El anfitrión ya está emitiendo al máximo de su capacidad. Espera un momento y vuelve a intentarlo.',
+  'backendPlayback.play': 'Reproducir',
+  'backendPlayback.playingVia': 'Peldaño de emisión: {rung}',
+  'backendPlayback.rungFailed': 'Este peldaño no se reprodujo en este dispositivo.',
+  'backendPlayback.tryNextRung': 'Probar con {rung} en su lugar',
+  'backendPlayback.noMoreRungs': 'No hay un peldaño superior disponible para este fichero en este anfitrión.',
+  'backendPlayback.ticketFailed': 'El anfitrión no pudo abrir esta emisión: {error}',
 
   'backendDevices.title': 'Dispositivos con nombre',
   'backendDevices.desc':

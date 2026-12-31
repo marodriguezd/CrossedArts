@@ -145,7 +145,10 @@ function fakeClient(behavior: 'ok' | 'down'): BackendClient {
     downloadDuplicate:
       behavior === 'ok'
         ? () => Promise.resolve(duplicateFixturePackage())
-        : () => Promise.reject(new BackendError('Network error', { status: null }))
+        : () => Promise.reject(new BackendError('Network error', { status: null })),
+    getPlaybackPlan: unused,
+    createPlaybackTicket: unused,
+    reportMediaProgress: unused
   } as BackendClient;
 }
 
