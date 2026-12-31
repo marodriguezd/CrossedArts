@@ -57,6 +57,18 @@ export function formatLocalClockTime(instant: string | number | Date): string {
   });
 }
 
+/**
+ * Full local date + clock time, same explicit `es-ES` discipline as
+ * `formatLocalClockTime` (the browser locale is not the UI's). Invalid
+ * instant -> '' (never an invented date).
+ */
+export function formatLocalDateTime(instant: string | number | Date): string {
+  const date = instant instanceof Date ? instant : new Date(instant);
+  if (Number.isNaN(date.getTime())) return '';
+  const day = date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${day}, ${formatLocalClockTime(date)}`;
+}
+
 /** Pure-UTC string arithmetic: using a local `Date` would make the shift depend on the process timezone. */
 export function shiftIsoDay(day: string, deltaDays: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {

@@ -45,6 +45,7 @@ import { Button } from './components/ui/index.tsx';
 
 const Library = lazy(() => import('./pages/Library.tsx').then((m) => ({ default: m.Library })));
 const LibraryImport = lazy(() => import('./pages/LibraryImport.tsx').then((m) => ({ default: m.LibraryImport })));
+const DuplicateBrowse = lazy(() => import('./pages/DuplicateBrowse.tsx').then((m) => ({ default: m.DuplicateBrowse })));
 const CourseDetail = lazy(() => import('./pages/CourseDetail.tsx').then((m) => ({ default: m.CourseDetail })));
 const ReviewCenter = lazy(() => import('./pages/ReviewCenter.tsx').then((m) => ({ default: m.ReviewCenter })));
 const NotesView = lazy(() => import('./pages/NotesView.tsx').then((m) => ({ default: m.NotesView })));
@@ -955,8 +956,11 @@ export const App: React.FC = () => {
                 <LibraryImport
                   onBack={() => handleNavigateTab('library')}
                   onOpenSettings={() => handleNavigateTab('settings')}
+                  onOpenDuplicate={() => handleNavigateTab('duplicate')}
                 />
               )}
+
+              {currentTab === 'duplicate' && <DuplicateBrowse onBack={() => handleNavigateTab('import')} />}
 
               {currentTab === 'course_detail' && selectedCourse && (
                 <CourseDetail

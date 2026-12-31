@@ -16,6 +16,9 @@ const VALID_TABS = new Set([
   // The host-backend import section (V2b): a view reached FROM Library,
   // never a navigation destination of its own.
   'import',
+  // The light duplicate's read-only browse view (V4b): reached from
+  // the import section's copy block, never a navigation destination.
+  'duplicate',
   'course_detail',
   'resource_detail',
   'review',

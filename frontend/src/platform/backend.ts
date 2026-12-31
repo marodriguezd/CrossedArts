@@ -316,6 +316,11 @@ export interface BackendClient {
   listDevices(): Promise<BackendDevice[]>;
   createDevice(name: string): Promise<BackendDeviceCreated>;
   revokeDevice(id: string): Promise<BackendDevice>;
+  /** El paquete del duplicado ligero (V4a) como bytes crudos del ZIP:
+   * abrirlo y guardarlo es trabajo de `platform/duplicate.ts`, no del
+   * cliente. Los fallos son los del enlace (BackendError, con el 401
+   * del guard clasificable por `isBackendDeviceRejection`). */
+  downloadDuplicate(): Promise<Uint8Array>;
 }
 
 /** Cliente tipado de la superficie `/api/v1/library` (V1 + V2a) y
@@ -330,7 +335,7 @@ export function createBackendClient(
   fetchFn: typeof fetch = defaultHubFetch,
   deviceToken: string | null = null
 ): BackendClient {
-  const request = async (path: string, init?: RequestInit): Promise<unknown> => {
+  const fetchResponse = async (path: string, init?: RequestInit): Promise<Response> => {
     let res: Response;
     try {
       const headers = new Headers(init?.headers);
@@ -340,6 +345,11 @@ export function createBackendClient(
       throw new BackendError(err instanceof Error ? err.message : 'Network error', { status: null });
     }
     if (!res.ok) throw await readError(res);
+    return res;
+  };
+
+  const request = async (path: string, init?: RequestInit): Promise<unknown> => {
+    const res = await fetchResponse(path, init);
     try {
       return await res.json();
     } catch {
@@ -390,6 +400,11 @@ export function createBackendClient(
 
     async revokeDevice(id: string): Promise<BackendDevice> {
       return parseDevice(await request(`/api/v1/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+    },
+
+    async downloadDuplicate(): Promise<Uint8Array> {
+      const res = await fetchResponse('/api/v1/library/duplicate');
+      return new Uint8Array(await res.arrayBuffer());
     }
   };
 }
