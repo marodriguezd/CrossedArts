@@ -17,6 +17,11 @@ folder — which the scanner never walks — and only enter the
 catalogue when the host accepts them from loopback into a real
 folder. The folder a upload lands in is decided by the credential
 presented, never by a form field.
+
+V7a adds the host's Wake-on-LAN MAC to the library status: a device
+learns it while the host is awake so that, finding it asleep, it can
+offer to wake it (vision decision 2). It rides this authenticated
+surface only — never the public plane.
 """
 import json
 import os
@@ -54,6 +59,7 @@ from backend.app.core.network_security import (
     network_auth_required,
 )
 from backend.app.core.settings import settings
+from backend.app.core.utils import host_wake_mac
 from backend.app.schemas.library import InboxAcceptRequest
 from backend.app.services import device_tokens as device_token_service
 from backend.app.services.library_watcher import (
@@ -109,10 +115,16 @@ def _pass_payload(record: ScanPassRecord) -> dict:
 
 @router.get("/status")
 def library_status():
-    """Library status: root, watcher, last pass (V1 shape, plus its origin)."""
+    """Library status: root, watcher, last pass (V1 shape, plus its origin).
+
+    V7a adds `wake_mac`, the host's Wake-on-LAN address (or null when
+    no real one is readable): devices learn it here, on the
+    authenticated plane, while the host is awake.
+    """
     result = library_watcher.last_result
     return {
         "library_root": str(library_watcher.root),
+        "wake_mac": host_wake_mac(),
         "watching": library_watcher.is_running,
         "last_scan_at": (
             library_watcher.last_scan_at.isoformat()
