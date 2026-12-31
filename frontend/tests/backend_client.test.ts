@@ -522,3 +522,31 @@ test('backend section wiring: the default client factory is a stable module cons
     'La flecha inline como valor por defecto no puede volver: su identidad cambia en cada render'
   );
 });
+
+test('backend client: downloadDuplicate returns the raw package bytes, with the device token', async () => {
+  const pkg = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+  const seen: { url: string; auth: string | null }[] = [];
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    seen.push({
+      url: typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+      auth: new Headers(init?.headers).get('authorization')
+    });
+    return new Response(pkg, { status: 200, headers: { 'Content-Type': 'application/zip' } });
+  }) as typeof fetch;
+
+  const bytes = await createBackendClient('http://127.0.0.1:8000', fetchFn, 'ca_dev_pkg').downloadDuplicate();
+  assert.deepEqual(bytes, pkg);
+  assert.deepEqual(seen, [{ url: 'http://127.0.0.1:8000/api/v1/library/duplicate', auth: 'Bearer ca_dev_pkg' }]);
+});
+
+test('backend client: downloadDuplicate surfaces the guard verdict as a classifiable BackendError', async () => {
+  const fetchFn = (async () =>
+    jsonResponse(
+      { detail: { error: { code: 'DEVICE_TOKEN_REVOKED', message: 'Device token revoked.' } } },
+      401
+    )) as typeof fetch;
+  await assert.rejects(
+    () => createBackendClient('http://127.0.0.1:8000', fetchFn, 'ca_dev_old').downloadDuplicate(),
+    (err: unknown) => err instanceof BackendError && isBackendDeviceRejection(err)
+  );
+});
