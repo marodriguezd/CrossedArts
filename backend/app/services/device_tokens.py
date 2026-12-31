@@ -11,12 +11,19 @@ need no token; every non-loopback request to the API needs a valid
 device token (or the operator's master `API_TOKEN`, whose contract
 predates this piece and is unchanged); issuing, listing and revoking
 tokens is loopback-only, enforced by the API layer.
+
+Portability (V8): the registry itself is exportable as one versioned
+document and importable into a fresh host. Only hashes travel — the
+hash IS the verifier, so the imported rows authenticate the very
+same plain tokens on the new host and no device re-pairs. Export and
+import are loopback-only too: a hash list is credential material.
 """
 from __future__ import annotations
 
 import hashlib
 import secrets
 import uuid
+from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
 from sqlalchemy import select
@@ -25,6 +32,10 @@ from sqlalchemy.orm import Session
 from backend.app.core.errors import DomainError
 from backend.app.core.utils import utc_now_naive
 from backend.app.models.device_token import DeviceToken
+from backend.app.schemas.device import (
+    DeviceRegistryDocument,
+    DeviceRegistryEntry,
+)
 
 #: Recognisable prefix of every device token. The network guard uses
 #: it to tell a device credential (answered 401 when it fails) apart
@@ -65,6 +76,18 @@ class DeviceNameInvalidError(DeviceTokenError):
 
     code = "DEVICE_NAME_INVALID"
     http_status = 400
+
+
+class DeviceRegistryError(DeviceTokenError):
+    """A registry document is not one this host can import."""
+
+    code = "DEVICE_REGISTRY_UNSUPPORTED"
+    http_status = 400
+
+
+#: Format tag and version of the portable registry document (V8).
+REGISTRY_FORMAT = "crossedarts-device-registry"
+REGISTRY_VERSION = 1
 
 
 def generate_device_token() -> str:
@@ -168,3 +191,104 @@ def check_device_token(
     row.last_used_at = utc_now_naive()
     session.commit()
     return row, None
+
+
+def _as_naive(value: datetime) -> datetime:
+    """Registry rows store naive datetimes (the house convention).
+
+    A hand-carried document may carry offsets; convert to UTC and
+    drop the tzinfo so the stored value means the same instant in
+    the same convention as every other row.
+    """
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def export_device_registry(session: Session) -> DeviceRegistryDocument:
+    """The whole registry as one portable document (V8).
+
+    Every row travels — revoked ones included, with their
+    `revoked_at` — so the destination ends up with the same history,
+    not a quietly resurrected subset. Hashes only: the plain tokens
+    exist solely on the devices themselves.
+    """
+    return DeviceRegistryDocument(
+        format=REGISTRY_FORMAT,
+        version=REGISTRY_VERSION,
+        devices=[
+            DeviceRegistryEntry(
+                id=row.id,
+                name=row.name,
+                token_hash=row.token_hash,
+                created_at=row.created_at,
+                last_used_at=row.last_used_at,
+                revoked_at=row.revoked_at,
+            )
+            for row in list_device_tokens(session)
+        ],
+    )
+
+
+def import_device_registry(
+    session: Session, document: DeviceRegistryDocument
+) -> Tuple[int, int]:
+    """Take in a registry document, skipping what already exists.
+
+    A row is skipped — never overwritten — when its id or its token
+    hash is already registered here, or when it is ACTIVE under a
+    name an active local row already carries (the partial unique
+    index's rule). A revoked incoming row keeps its `revoked_at`:
+    importing never resurrects a credential, and an active local
+    device is never displaced by an import. Returns
+    `(imported, skipped)`; the batch commits once, at the end.
+    """
+    if document.format != REGISTRY_FORMAT or document.version != REGISTRY_VERSION:
+        raise DeviceRegistryError(
+            "Este documento no es un registro de dispositivos de "
+            f"CrossedArts v{REGISTRY_VERSION} (formato "
+            f"«{document.format}», versión {document.version})."
+        )
+
+    known_ids = set(session.scalars(select(DeviceToken.id)).all())
+    known_hashes = set(session.scalars(select(DeviceToken.token_hash)).all())
+    active_names = set(
+        session.scalars(
+            select(DeviceToken.name).where(DeviceToken.revoked_at.is_(None))
+        ).all()
+    )
+
+    imported = 0
+    skipped = 0
+    for entry in document.devices:
+        if entry.id in known_ids or entry.token_hash in known_hashes:
+            skipped += 1
+            continue
+        if entry.revoked_at is None and entry.name in active_names:
+            skipped += 1
+            continue
+        session.add(
+            DeviceToken(
+                id=entry.id,
+                name=entry.name,
+                token_hash=entry.token_hash,
+                created_at=_as_naive(entry.created_at),
+                last_used_at=(
+                    _as_naive(entry.last_used_at)
+                    if entry.last_used_at is not None
+                    else None
+                ),
+                revoked_at=(
+                    _as_naive(entry.revoked_at)
+                    if entry.revoked_at is not None
+                    else None
+                ),
+            )
+        )
+        known_ids.add(entry.id)
+        known_hashes.add(entry.token_hash)
+        if entry.revoked_at is None:
+            active_names.add(entry.name)
+        imported += 1
+    session.commit()
+    return imported, skipped

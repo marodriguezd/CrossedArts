@@ -444,8 +444,20 @@ class BookScanner(BaseScanner):
             db.add(book)
             created = True
         else:
+            # The description only takes part when the scan
+            # actually carries one. Creation defaults the stored
+            # description to «Archivo: <first file>» when the
+            # metadata has none, and a user can replace it with a
+            # real one afterwards; comparing either against the
+            # ABSENT scan value marked the book updated on EVERY
+            # rescan, forever — and the write below never stores
+            # an absent value, so the comparison could never
+            # converge. A scan without a description neither
+            # compares nor overwrites the stored one; a scan with
+            # one compares honestly, and a real change is written
+            # once and then converges.
             if (book.title != title or
-                book.description != description or
+                (description is not None and book.description != description) or
                 book.category != category or
                  book.author != author):
                 book.title = title
