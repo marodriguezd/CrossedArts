@@ -8,6 +8,8 @@ import {
   type DuplicateResource,
   type DuplicateStore
 } from '../platform/duplicate.ts';
+import { getConfiguredBackendClient, type BackendClient } from '../platform/backend.ts';
+import { HostPlayback } from './HostPlayback.tsx';
 import { formatLocalDateTime } from '../services/localDate.ts';
 import { useLanguage } from '../hooks/useLanguage.ts';
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle } from '../components/ui/index.tsx';
@@ -16,6 +18,11 @@ export interface DuplicateBrowseProps {
   onBack: () => void;
   /** Injectable copy store (stories/tests); undefined = default. */
   store?: DuplicateStore;
+  /** The linked backend client (V5b: host playback); `undefined`
+   * resolves the configured one, `null` means unlinked — browsing
+   * the copy works the same, but no asset offers «Ver en el
+   * anfitrión»: there is no host to stream from. */
+  client?: BackendClient | null;
 }
 
 const COVER_MIME_BY_EXTENSION: Record<string, string> = {
@@ -48,14 +55,17 @@ const MediaIcon: React.FC<{ mediaType: string }> = ({ mediaType }) => {
 
 /** Una fila de activo de la copia: metadatos, progreso y subtítulo —
  * y al tocarla, la verdad del duplicado: el archivo no está aquí, se
- * emite desde el anfitrión. Nada en esta vista finge reproducir. */
+ * emite desde el anfitrión. Con enlace, un activo de vídeo/audio
+ * ofrece además la emisión de verdad (V5b, `HostPlayback`); sin
+ * enlace, la fila se queda en la nota, como siempre. */
 const AssetRow: React.FC<{
   asset: DuplicateAsset;
   progress: DuplicateProgress | null;
   hasSubtitles: boolean;
   selected: boolean;
   onSelect: (assetId: string | null) => void;
-}> = ({ asset, progress, hasSubtitles, selected, onSelect }) => {
+  playbackClient: BackendClient | null;
+}> = ({ asset, progress, hasSubtitles, selected, onSelect, playbackClient }) => {
   const { t } = useLanguage();
   const mediaLabel =
     asset.mediaType === 'video'
@@ -95,10 +105,15 @@ const AssetRow: React.FC<{
         )}
       </button>
       {selected && (
-        <Alert tone="info" className="mt-1 ml-2">
-          <Info size={14} className="shrink-0" aria-hidden="true" />
-          <span>{t('backendDuplicate.streamNote')}</span>
-        </Alert>
+        <div className="space-y-2">
+          <Alert tone="info" className="mt-1 ml-2">
+            <Info size={14} className="shrink-0" aria-hidden="true" />
+            <span>{t('backendDuplicate.streamNote')}</span>
+          </Alert>
+          {playbackClient !== null && (asset.mediaType === 'video' || asset.mediaType === 'audio') && (
+            <HostPlayback client={playbackClient} asset={asset} progress={progress} />
+          )}
+        </div>
       )}
     </li>
   );
@@ -108,9 +123,17 @@ const AssetRow: React.FC<{
  * con sus portadas (desde la propia copia, sin llamar al anfitrión),
  * la estructura de lecciones, el progreso por activo y los subtítulos
  * disponibles — rotulado siempre con la fecha de la copia. La copia
- * no se mezcla con el estado propio de la app: es referencia. */
-export const DuplicateBrowse: React.FC<DuplicateBrowseProps> = ({ onBack, store }) => {
+ * no se mezcla con el estado propio de la app: es referencia. Desde
+ * V5b, con el backend enlazado, los activos de vídeo/audio se emiten
+ * desde el anfitrión (`HostPlayback`); sin enlace, el hojeo no llama
+ * a nadie, como siempre. */
+export const DuplicateBrowse: React.FC<DuplicateBrowseProps> = ({ onBack, store, client: clientProp }) => {
   const { t } = useLanguage();
+  // El cliente se captura una vez (como en la sección de la copia):
+  // su identidad estable mantiene quietos los efectos de la vista.
+  const [client] = useState<BackendClient | null>(() =>
+    clientProp !== undefined ? clientProp : getConfiguredBackendClient()
+  );
   const [copy, setCopy] = useState<DuplicateCopy | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -187,6 +210,7 @@ export const DuplicateBrowse: React.FC<DuplicateBrowseProps> = ({ onBack, store 
       hasSubtitles={copy?.subtitles.has(asset.id) ?? false}
       selected={selectedAssetId === asset.id}
       onSelect={setSelectedAssetId}
+      playbackClient={client}
     />
   );
 
