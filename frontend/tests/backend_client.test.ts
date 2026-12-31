@@ -4,6 +4,7 @@
 // The fetch and the storage are injected fakes throughout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   BACKEND_URL_STORAGE_KEY,
@@ -221,4 +222,52 @@ test('backend client: a network failure becomes a BackendError without status', 
     assert.equal(err.code, null);
     return true;
   });
+});
+
+test('backend client: an unknown pass origin parses to null, never disguised as another origin', async () => {
+  const fetchFn = (async () =>
+    jsonResponse([
+      {
+        scanned_at: '2026-12-31T04:32:00+00:00',
+        origin: 'cron',
+        scan: { discovered: 1, created: 0, updated: 0, already_known: 1, errors: [], warnings: [] },
+        error: null
+      },
+      {
+        scanned_at: '2026-12-31T04:31:00+00:00',
+        scan: null,
+        error: 'boom'
+      }
+    ])) as typeof fetch;
+
+  const client = createBackendClient('http://127.0.0.1:8000', fetchFn);
+  const scans = await client.getScans();
+  assert.equal(scans.length, 2);
+  // Ni un origen futuro («cron») ni uno ausente se etiquetan como «watcher»:
+  // la vista los presenta con su etiqueta genérica de desconocido.
+  assert.equal(scans[0].origin, null);
+  assert.equal(scans[1].origin, null);
+});
+
+test('backend link wiring: the Library entry to the import section exists only while a backend URL is saved', () => {
+  // La vista (.tsx) no es importable en el runner; el pin es de fuente,
+  // como los demás pines de cableado del shell (polish_pass 35.9).
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    app.includes("onOpenBackendImport={readBackendUrl() ? () => handleNavigateTab('import') : undefined}"),
+    'App debe ofrecer la acción de importar solo con enlace (readBackendUrl con URL)'
+  );
+});
+
+test('backend link wiring: a successful manual scan shows its returned summary as the verdict', () => {
+  const view = readFileSync(new URL('../src/pages/LibraryImport.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    view.includes('const summary = await client.scanNow();'),
+    'El escaneo manual debe quedarse con el resumen devuelto'
+  );
+  assert.ok(
+    view.includes("setScanFeedback({ type: 'success', summary })"),
+    'El resumen debe fijarse como feedback de éxito (la variante success no puede quedar inalcanzable)'
+  );
+  assert.ok(view.includes("t('backendImport.scanDone')"), 'El veredicto lleva su rótulo localizado');
 });

@@ -95,7 +95,9 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [scanning, setScanning] = useState(false);
-  const [scanFeedback, setScanFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [scanFeedback, setScanFeedback] = useState<
+    { type: 'success'; summary: BackendScanSummary } | { type: 'error'; text: string } | null
+  >(null);
 
   const [files, setFiles] = useState<File[]>([]);
   const [folder, setFolder] = useState('');
@@ -150,7 +152,8 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
     setScanning(true);
     setScanFeedback(null);
     try {
-      await client.scanNow();
+      const summary = await client.scanNow();
+      setScanFeedback({ type: 'success', summary });
       await reload();
     } catch (err) {
       setScanFeedback({
@@ -185,7 +188,9 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
       ? t('backendImport.originManual')
       : origin === 'import'
         ? t('backendImport.originImport')
-        : t('backendImport.originWatcher');
+        : origin === 'watcher'
+          ? t('backendImport.originWatcher')
+          : t('backendImport.originUnknown');
 
   return (
     <div className="mx-auto max-w-4xl animate-fade-in space-y-6">
@@ -281,14 +286,17 @@ export const LibraryImport: React.FC<LibraryImportProps> = ({ onBack, onOpenSett
                 </>
               ) : null}
               {scanFeedback && (
-                <Alert tone={scanFeedback.type}>
-                  {scanFeedback.type === 'success' ? (
-                    <Check size={14} className="shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{scanFeedback.text}</span>
-                </Alert>
+                <div className="space-y-2">
+                  <Alert tone={scanFeedback.type}>
+                    {scanFeedback.type === 'success' ? (
+                      <Check size={14} className="shrink-0" aria-hidden="true" />
+                    ) : (
+                      <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{scanFeedback.type === 'success' ? t('backendImport.scanDone') : scanFeedback.text}</span>
+                  </Alert>
+                  {scanFeedback.type === 'success' && <ScanCounts summary={scanFeedback.summary} />}
+                </div>
               )}
             </CardContent>
           </Card>

@@ -42,10 +42,12 @@ export interface BackendLibraryStatus {
   lastError: string | null;
 }
 
-/** Una entrada del historial: la pasada y su resumen, o su error. */
+/** Una entrada del historial: la pasada y su resumen, o su error. El
+ * origen es null cuando el backend declara uno que esta versión no
+ * conoce: se presenta como desconocido, nunca disfrazado de otro. */
 export interface BackendScanPass {
   scannedAt: string;
-  origin: BackendScanOrigin;
+  origin: BackendScanOrigin | null;
   scan: BackendScanSummary | null;
   error: string | null;
 }
@@ -166,7 +168,7 @@ function parsePass(raw: unknown): BackendScanPass {
   const body = (raw ?? {}) as Record<string, unknown>;
   return {
     scannedAt: typeof body.scanned_at === 'string' ? body.scanned_at : '',
-    origin: asOrigin(body.origin) ?? 'watcher',
+    origin: asOrigin(body.origin),
     scan: body.scan != null ? parseSummary(body.scan) : null,
     error: typeof body.error === 'string' ? body.error : null
   };
