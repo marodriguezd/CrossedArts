@@ -14,6 +14,7 @@ from backend.app.api.knowledge import router as knowledge_router
 from backend.app.api.library import router as library_router
 from backend.app.api.ingestion import router as ingestion_router
 from backend.app.api.devices import router as devices_router
+from backend.app.api.sync import router as sync_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -32,6 +33,7 @@ api_router.include_router(knowledge_router)
 api_router.include_router(library_router)
 api_router.include_router(ingestion_router)
 api_router.include_router(devices_router)
+api_router.include_router(sync_router)
 
 
 

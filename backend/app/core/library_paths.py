@@ -22,6 +22,21 @@ def library_root() -> Path:
     return Path(configured).resolve()
 
 
+#: Reserved folder directly under the library root: the device inbox
+#: (V6a, vision decision 7). Uploads from the house's devices land in
+#: `<root>/_bandeja/<device>/` to await the host's review; the
+#: scanner EXCLUDES this name at the root (see services/scanner), so
+#: what waits for review is never catalogued on its own — content
+#: enters the catalogue only when the host accepts it into a real
+#: folder (or imports loose files, V2a).
+INBOX_DIRNAME = "_bandeja"
+
+
+def inbox_dir(root: Optional[Path] = None) -> Path:
+    """The device inbox folder under the library root."""
+    return (root if root is not None else library_root()) / INBOX_DIRNAME
+
+
 def store_path(path: Union[str, Path]) -> str:
     """The form to persist for `path`.
 
