@@ -13,6 +13,9 @@ export interface AppUrlState {
 const VALID_TABS = new Set([
   'dashboard',
   'library',
+  // The host-backend import section (V2b): a view reached FROM Library,
+  // never a navigation destination of its own.
+  'import',
   'course_detail',
   'resource_detail',
   'review',
@@ -25,7 +28,7 @@ const VALID_TABS = new Set([
   'focus',
   'analytics',
   'goals',
-  'settings',
+  'settings'
 ]);
 
 /** Historic `tab` aliases -> canonical id rendered by the app. */
@@ -37,9 +40,7 @@ const TAB_ALIASES: Record<string, string> = { today: 'focus' };
  * wins because it is fully safe for static SPAs on GitHub Pages.
  */
 export function parseUrlState(hashOrSearch: string): AppUrlState {
-  const raw = hashOrSearch.startsWith('#') || hashOrSearch.startsWith('?')
-    ? hashOrSearch.slice(1)
-    : hashOrSearch;
+  const raw = hashOrSearch.startsWith('#') || hashOrSearch.startsWith('?') ? hashOrSearch.slice(1) : hashOrSearch;
 
   const params = new URLSearchParams(raw);
   const tabParam = params.get('tab') || 'dashboard';
@@ -65,7 +66,7 @@ export function parseUrlState(hashOrSearch: string): AppUrlState {
     goalId,
     studyResourceId,
     studyLessonId,
-    studyMode,
+    studyMode
   };
 }
 

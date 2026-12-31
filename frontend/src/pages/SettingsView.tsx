@@ -54,6 +54,7 @@ import {
   DatabaseSection,
   HubSection,
   MobileHubSection,
+  BackendSection,
   LLMConfigSection,
   SemanticIndexSection
 } from '../components/settings/index.ts';
@@ -67,9 +68,11 @@ import type {
 interface SettingsViewProps {
   onDataReset: () => void;
   onOpenDemoSelector?: () => void;
+  /** Tab navigation (the host-backend block links into the import section). */
+  onNavigate?: (tab: string) => void;
 }
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenDemoSelector }) => {
+export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenDemoSelector, onNavigate }) => {
   const { t, effective, language, setLanguage } = useLanguage();
   const [aiConfig, setAiConfig] = useState<AISettings>(aiService.getSettings());
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -669,6 +672,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onDataReset, onOpenD
       <HubSection onDataReset={onDataReset} />
 
       <MobileHubSection />
+
+      <BackendSection onOpenImport={onNavigate ? () => onNavigate('import') : undefined} />
 
       <AppearanceSection theme={getTheme()} onThemeChange={setTheme} />
 

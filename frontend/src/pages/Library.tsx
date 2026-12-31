@@ -83,6 +83,8 @@ interface LibraryProps {
   onOpenConcept?: (conceptId: string) => void;
   onOpenGoals?: (goalId?: string) => void;
   onOpenDemoSelector?: () => void;
+  /** Opens the host-backend import section («Ver la magia», V2b). */
+  onOpenBackendImport?: () => void;
   /** Ids de learning_resource marcados como demo en demo_manifest. */
   demoResourceIds?: string[];
 }
@@ -104,6 +106,7 @@ export const Library: React.FC<LibraryProps> = ({
   onOpenConcept,
   onOpenGoals,
   onOpenDemoSelector,
+  onOpenBackendImport,
   demoResourceIds = []
 }) => {
   const { t } = useLanguage();
@@ -606,6 +609,7 @@ export const Library: React.FC<LibraryProps> = ({
         }}
         onImportDocuments={handleTriggerFilePicker}
         onMountLocalFolder={onMountLocalFolder}
+        onOpenBackendImport={onOpenBackendImport}
         isImporting={isImporting}
         fileInputRef={fileInputRef}
         onFilesSelected={handleFilesSelected}

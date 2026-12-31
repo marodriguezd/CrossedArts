@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { dao, setDaoLanguage } from './db/dao.ts';
 import { platformAdapter, platformPairWithHub } from './platform/index.ts';
+import { readBackendUrl } from './platform/backend.ts';
 import { Shell } from './components/layout/Shell.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { CommandPalette } from './components/common/CommandPalette.ts';
@@ -43,6 +44,7 @@ import { ConfirmDialog } from './components/common/ConfirmDialog.tsx';
 import { Button } from './components/ui/index.tsx';
 
 const Library = lazy(() => import('./pages/Library.tsx').then((m) => ({ default: m.Library })));
+const LibraryImport = lazy(() => import('./pages/LibraryImport.tsx').then((m) => ({ default: m.LibraryImport })));
 const CourseDetail = lazy(() => import('./pages/CourseDetail.tsx').then((m) => ({ default: m.CourseDetail })));
 const ReviewCenter = lazy(() => import('./pages/ReviewCenter.tsx').then((m) => ({ default: m.ReviewCenter })));
 const NotesView = lazy(() => import('./pages/NotesView.tsx').then((m) => ({ default: m.NotesView })));
@@ -944,7 +946,15 @@ export const App: React.FC = () => {
                     setSelectedGoalId(goalId ?? null);
                   }}
                   onOpenDemoSelector={openDemoSelector}
+                  onOpenBackendImport={readBackendUrl() ? () => handleNavigateTab('import') : undefined}
                   demoResourceIds={demoResourceIds}
+                />
+              )}
+
+              {currentTab === 'import' && (
+                <LibraryImport
+                  onBack={() => handleNavigateTab('library')}
+                  onOpenSettings={() => handleNavigateTab('settings')}
                 />
               )}
 
@@ -1011,7 +1021,11 @@ export const App: React.FC = () => {
               )}
 
               {currentTab === 'settings' && (
-                <SettingsView onDataReset={refreshData} onOpenDemoSelector={openDemoSelector} />
+                <SettingsView
+                  onDataReset={refreshData}
+                  onOpenDemoSelector={openDemoSelector}
+                  onNavigate={handleNavigateTab}
+                />
               )}
             </Suspense>
           </LazyViewBoundary>

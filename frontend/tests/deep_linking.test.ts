@@ -13,7 +13,7 @@ describe('Deep Linking & URL State Serialization/Parsing', () => {
       goalId: null,
       studyResourceId: null,
       studyLessonId: null,
-      studyMode: null,
+      studyMode: null
     });
 
     const parsedInvalid = parseUrlState('#tab=non_existent_tab');
@@ -40,7 +40,7 @@ describe('Deep Linking & URL State Serialization/Parsing', () => {
       goalId: null,
       studyResourceId: null,
       studyLessonId: null,
-      studyMode: null,
+      studyMode: null
     });
     assert.equal(serialized, '#tab=focus');
     assert.equal(parseUrlState(serialized).tab, 'focus');
@@ -73,7 +73,7 @@ describe('Deep Linking & URL State Serialization/Parsing', () => {
       goalId: null,
       studyResourceId: null,
       studyLessonId: null,
-      studyMode: null,
+      studyMode: null
     };
 
     const serialized = serializeUrlState(original);
@@ -94,10 +94,29 @@ describe('Deep Linking & URL State Serialization/Parsing', () => {
       goalId: null,
       studyResourceId: null,
       studyLessonId: null,
-      studyMode: null,
+      studyMode: null
     };
 
     const serialized = serializeUrlState(original);
     assert.equal(serialized, '');
+  });
+
+  it('accepts the "import" tab so the host-backend import section is deep-linkable (V2b)', () => {
+    assert.equal(parseUrlState('#tab=import').tab, 'import');
+    assert.equal(parseUrlState('?tab=import').tab, 'import');
+    assert.equal(
+      serializeUrlState({
+        tab: 'import',
+        courseId: null,
+        lessonId: null,
+        resourceId: null,
+        noteId: null,
+        goalId: null,
+        studyResourceId: null,
+        studyLessonId: null,
+        studyMode: null
+      }),
+      '#tab=import'
+    );
   });
 });
