@@ -267,11 +267,24 @@ class CourseScanner(BaseScanner):
             db.add(course)
             created = True
         else:
+            # The description only takes part when the scan
+            # actually carries one (same rule the book scanner
+            # follows). A user can write a real description via
+            # the API after the course is catalogued; comparing it
+            # against the ABSENT scan value marked the course
+            # updated on the rescan — and the write below stored
+            # the absent value, erasing the user's text. A scan
+            # without a description neither compares nor
+            # overwrites the stored one; a scan with one compares
+            # honestly, and a real change is written once and then
+            # converges.
             if (course.title != title or
-                course.description != description or                 course.category != category or
+                (description is not None and course.description != description) or
+                course.category != category or
                  course.difficulty != difficulty):
                 course.title = title
-                course.description = description
+                if description is not None:
+                    course.description = description
                 course.category = category
                 course.difficulty = difficulty
                 db.add(course)
