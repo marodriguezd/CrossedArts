@@ -9,7 +9,7 @@ the history shows is everything that ran, whoever triggered it.
 """
 import shutil
 from pathlib import Path
-from typing import Optional
+from typing import BinaryIO, Optional
 
 from fastapi import APIRouter, File, Form, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
@@ -43,6 +43,14 @@ def _scan_summary(result: ScanResult) -> dict:
     discovered that was neither created nor updated was already
     catalogued — the duplicate signal of the watched-folder gate
     (dropping the same content again counts it, never duplicates it).
+
+    The count inherits the scanner's per-resource granularity: it
+    counts resources re-encountered without metadata changes, and a
+    resource that gains files without changing its metadata (a new
+    lesson inside an already-catalogued course) also lands here —
+    the scanner does not mark such a resource `updated` for that
+    alone, so «already known» can include fresh content inside an
+    old resource.
     """
     return {
         "discovered": result.discovered,
@@ -145,23 +153,26 @@ def _upload_basename(filename: Optional[str]) -> str:
     return _validate_segment(raw.rsplit("/", 1)[-1], what="El nombre de archivo")
 
 
-def _free_destination(directory: Path, name: str) -> Path:
-    """First free path for `name` in `directory`: never overwrites.
+def _claim_destination(directory: Path, name: str) -> tuple[Path, BinaryIO]:
+    """Claim the first free path for `name` in `directory`, atomically.
 
-    A collision gets a numeric suffix (`tema.mp4` → `tema (2).mp4`),
-    so re-importing the same file keeps both copies on disk and the
-    scan decides what each one is.
+    Choosing the name and creating the file are one operation: the
+    candidate is opened with exclusive creation ("xb"), so two
+    imports of the same name racing each other can never be handed
+    the same destination — the loser gets FileExistsError and moves
+    on to the next numeric suffix (`tema.mp4` → `tema (2).mp4`).
+    Nothing is ever overwritten, so re-importing the same file keeps
+    both copies on disk and the scan decides what each one is.
+    Returns the claimed path and its open binary handle.
     """
-    dest = directory / name
-    if not dest.exists():
-        return dest
     stem, suffix = Path(name).stem, Path(name).suffix
-    counter = 2
+    counter = 1
     while True:
-        candidate = directory / f"{stem} ({counter}){suffix}"
-        if not candidate.exists():
-            return candidate
-        counter += 1
+        candidate = directory / (name if counter == 1 else f"{stem} ({counter}){suffix}")
+        try:
+            return candidate, open(candidate, "xb")
+        except FileExistsError:
+            counter += 1
 
 
 @router.post("/import", status_code=status.HTTP_201_CREATED)
@@ -196,7 +207,6 @@ async def import_loose_files(
     total_size = 0
     try:
         for upload, basename in zip(files, basenames):
-            dest = _free_destination(target_dir, basename)
             if upload.size and upload.size > MAX_UPLOAD_FILE_SIZE:
                 raise get_http_exception(
                     "FILE_TOO_LARGE",
@@ -206,36 +216,41 @@ async def import_loose_files(
 
             def write_file_with_limit(
                 upload: UploadFile = upload,
-                dest: Path = dest,
+                basename: str = basename,
                 base_total: int = total_size,
-            ) -> int:
+            ) -> tuple[Path, int]:
+                # The destination is claimed (created) before a single
+                # byte lands, so its name cannot be handed out twice;
+                # a failed write removes its own claim.
+                dest, buffer = _claim_destination(target_dir, basename)
                 file_size = 0
-                with open(dest, "wb") as buffer:
-                    while True:
-                        chunk = upload.file.read(CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        file_size += len(chunk)
-                        if file_size > MAX_UPLOAD_FILE_SIZE:
-                            raise get_http_exception(
-                                "FILE_TOO_LARGE",
-                                f"El archivo '{dest.name}' supera el límite permitido de 2 GB.",
-                                status_code=HTTP_413_TOO_LARGE,
-                            )
-                        if base_total + file_size > MAX_TOTAL_IMPORT_SIZE:
-                            raise get_http_exception(
-                                "TOTAL_IMPORT_TOO_LARGE",
-                                "El tamaño total de los archivos subidos supera el límite de 10 GB.",
-                                status_code=HTTP_413_TOO_LARGE,
-                            )
-                        buffer.write(chunk)
-                return file_size
+                try:
+                    with buffer:
+                        while True:
+                            chunk = upload.file.read(CHUNK_SIZE)
+                            if not chunk:
+                                break
+                            file_size += len(chunk)
+                            if file_size > MAX_UPLOAD_FILE_SIZE:
+                                raise get_http_exception(
+                                    "FILE_TOO_LARGE",
+                                    f"El archivo '{basename}' supera el límite permitido de 2 GB.",
+                                    status_code=HTTP_413_TOO_LARGE,
+                                )
+                            if base_total + file_size > MAX_TOTAL_IMPORT_SIZE:
+                                raise get_http_exception(
+                                    "TOTAL_IMPORT_TOO_LARGE",
+                                    "El tamaño total de los archivos subidos supera el límite de 10 GB.",
+                                    status_code=HTTP_413_TOO_LARGE,
+                                )
+                            buffer.write(chunk)
+                except Exception:
+                    dest.unlink(missing_ok=True)
+                    raise
+                return dest, file_size
 
             try:
-                file_size = await run_in_threadpool(write_file_with_limit)
-            except Exception:
-                dest.unlink(missing_ok=True)
-                raise
+                dest, file_size = await run_in_threadpool(write_file_with_limit)
             finally:
                 await upload.close()
             total_size += file_size

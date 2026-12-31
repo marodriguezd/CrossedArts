@@ -11,9 +11,13 @@ Decisiones que se pinean aquí:
 - La importación aterriza bajo `<raíz>/<folder>/` y en ningún otro
   sitio: folder de un solo segmento, ficheros por su basename,
   colisiones sin sobrescribir (sufijo numérico) y límites de subida
-  del patrón del repo (2 GB/fichero, 10 GB/lote).
+  del patrón del repo (2 GB/fichero, 10 GB/lote). El destino se
+  reclama atómicamente (creación exclusiva al elegir el nombre),
+  así que dos importaciones simultáneas del mismo nombre nunca
+  comparten destino ni se pisan.
 - Los orígenes del webview de Tauri están en el CORS por defecto.
 """
+import threading
 from pathlib import Path
 
 import pytest
@@ -21,7 +25,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.api.library import _validate_segment
+from backend.app.api.library import _claim_destination, _validate_segment
 from backend.app.core.settings import settings
 from backend.app.models.resource import Course, MediaAsset
 from backend.app.services.library_watcher import (
@@ -241,6 +245,45 @@ def test_import_collision_keeps_both_contents(
     assert response.json()["landed"] == ["tema (2).mp4"]
     assert (target / "tema.mp4").read_bytes() == b"contenido original"
     assert (target / "tema (2).mp4").read_bytes() == b"contenido nuevo"
+
+
+def test_claim_destination_is_atomic_under_concurrency(tmp_path: Path):
+    """Reclamar un destino es atómico: la carrera check-then-write no existe.
+
+    El reclamo crea el fichero con creación exclusiva ("xb") en el
+    mismo gesto que elige el nombre, así que N reclamos simultáneos
+    del mismo nombre producen N destinos distintos (el nombre y sus
+    sufijos) y los N contenidos sobreviven — ningún reclamo puede
+    recibir un destino que otro ya tiene en la mano.
+    """
+    directory = tmp_path / "Suelto"
+    directory.mkdir()
+    payloads = [f"contenido {i}".encode() for i in range(8)]
+    claimed: list[tuple[Path, bytes]] = []
+    barrier = threading.Barrier(len(payloads))
+
+    def claim_and_write(payload: bytes) -> None:
+        barrier.wait()
+        dest, handle = _claim_destination(directory, "tema.mp4")
+        with handle:
+            handle.write(payload)
+        claimed.append((dest, payload))
+
+    threads = [
+        threading.Thread(target=claim_and_write, args=(payload,))
+        for payload in payloads
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len({dest for dest, _ in claimed}) == len(payloads)
+    assert sorted(dest.name for dest, _ in claimed) == sorted(
+        ["tema.mp4"] + [f"tema ({i}).mp4" for i in range(2, len(payloads) + 1)]
+    )
+    for dest, payload in claimed:
+        assert dest.read_bytes() == payload
 
 
 def test_import_rejects_traversal_folders(client, tmp_path: Path, monkeypatch):
