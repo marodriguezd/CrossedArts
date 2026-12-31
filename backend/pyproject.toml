@@ -43,6 +43,11 @@ dependencies = [
     "pyyaml>=6,<7",
     "sentence-transformers>=6.3,<6.4",
     "sqlalchemy>=2.1,<2.2",
+    # Library watcher (V1 foundations): filesystem events for the
+    # watched library root. Apache-2.0; version 7.1.1 checked against
+    # the OSV advisory database on adoption (2026-12-31), no known
+    # vulnerabilities.
+    "watchdog>=7.1,<7.2",
 ]
 
 [dependency-groups]
