@@ -268,6 +268,100 @@ def test_move_library_root_end_to_end(
 
 
 # ---------------------------------------------------------------------------
+# 2b. La descripción de un libro converge (el defecto que destapó
+#     la mudanza, cerrado del todo en la ronda de la crítica fresca)
+# ---------------------------------------------------------------------------
+
+def _scan_tree(db: Session, root: Path):
+    return ScannerManager(db).scan_directory(
+        str(root), background_tasks=_CollectingBackgroundTasks()
+    )
+
+
+def test_book_user_description_survives_rescans_without_metadata(
+    db: Session, tmp_path: Path
+):
+    """B1: descripción real guardada (la que el usuario escribió) y
+    carpeta sin metadata — el escaneo no trae descripción, así que
+    no participa: no marca «actualizado» nunca y se conserva."""
+    book_dir = tmp_path / "Libro del usuario"
+    book_dir.mkdir()
+    (book_dir / "libro.pdf").write_bytes(b"pdf")
+
+    first = _scan_tree(db, tmp_path)
+    assert first.created == 1
+
+    book = db.scalars(select(Book)).one()
+    assert book.description == "Archivo: libro.pdf"  # la sintética
+    book.description = "Descripción escrita por el usuario"
+    db.commit()
+
+    for _ in range(2):
+        rescan = _scan_tree(db, tmp_path)
+        assert rescan.created == 0
+        assert rescan.updated == 0
+    db.refresh(book)
+    assert book.description == "Descripción escrita por el usuario"
+
+
+def test_book_first_file_change_does_not_mark_updated_forever(
+    db: Session, tmp_path: Path
+):
+    """B3: la sintética guardada nombra el primer fichero del
+    momento de la creación; si la carpeta gana un fichero que pasa
+    a ser el primero, la descripción (ausente en el escaneo) no
+    puede seguir marcando el libro «actualizado» en cada pasada."""
+    book_dir = tmp_path / "Libro cambiante"
+    book_dir.mkdir()
+    (book_dir / "b.pdf").write_bytes(b"pdf-b")
+
+    first = _scan_tree(db, tmp_path)
+    assert first.created == 1
+    book = db.scalars(select(Book)).one()
+    assert book.description == "Archivo: b.pdf"
+
+    (book_dir / "a.pdf").write_bytes(b"pdf-a")
+
+    for _ in range(2):
+        rescan = _scan_tree(db, tmp_path)
+        assert rescan.created == 0
+        assert rescan.updated == 0
+
+
+def test_book_real_description_change_is_written_once_and_converges(
+    db: Session, tmp_path: Path
+):
+    """B2: un cambio real de descripción vía metadata.json se
+    detecta, se escribe una vez y la pasada siguiente converge."""
+    book_dir = tmp_path / "Libro con metadata"
+    book_dir.mkdir()
+    (book_dir / "libro.pdf").write_bytes(b"pdf")
+    metadata_file = book_dir / "metadata.json"
+
+    metadata_file.write_text(
+        '{"resource_type": "book", "description": "Real A"}',
+        encoding="utf-8",
+    )
+    first = _scan_tree(db, tmp_path)
+    assert first.created == 1
+    book = db.scalars(select(Book)).one()
+    assert book.description == "Real A"
+
+    metadata_file.write_text(
+        '{"resource_type": "book", "description": "Real B"}',
+        encoding="utf-8",
+    )
+    changed = _scan_tree(db, tmp_path)
+    assert changed.updated == 1
+    db.refresh(book)
+    assert book.description == "Real B"
+
+    settled = _scan_tree(db, tmp_path)
+    assert settled.created == 0
+    assert settled.updated == 0
+
+
+# ---------------------------------------------------------------------------
 # 3. Registro de dispositivos portable
 # ---------------------------------------------------------------------------
 
