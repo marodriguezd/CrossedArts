@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
+from backend.app.core.library_paths import resolve_stored_path, store_path
 from backend.app.core.logging import get_logger
 from backend.app.core.mime import guess_mime_type
 from backend.app.models.resource import Course, Book, MediaAsset
@@ -227,9 +228,14 @@ class CourseScanner(BaseScanner):
         return False
 
     def scan(self, db: Session, path: Path, metadata: Optional[Dict[str, Any]], background_tasks: Optional[Any] = None) -> tuple[bool, bool]:
-        source_path = str(path.resolve())
+        # Stored form (relative under the library root) is the identity;
+        # the legacy absolute form is matched too, so libraries scanned
+        # before the root existed keep matching until the maintenance
+        # pass relativizes them.
+        source_path = store_path(path)
+        resolved_source = str(path.resolve())
 
-        stmt = select(Course).where(Course.source_path == source_path)
+        stmt = select(Course).where(Course.source_path.in_([source_path, resolved_source]))
         course = db.scalars(stmt).first()
 
         created = False
@@ -276,11 +282,13 @@ class CourseScanner(BaseScanner):
         # Bounded walk: the filesystem is never traversed without a limit.
         video_files = list(iter_files_bounded(path, VIDEO_EXTENSIONS, RESOURCE_FILE_DEPTH))
 
-        # Cache all existing media assets for this course to avoid N+1 queries in loops
+        # Cache all existing media assets for this course to avoid N+1 queries in loops.
+        # Keyed by RESOLVED path: the stored form may be relative (under
+        # the library root) while the walk yields absolute paths.
         existing_assets_list = db.scalars(
             select(MediaAsset).where(MediaAsset.resource_id == course.id)
         ).all()
-        existing_assets_by_path = {a.file_path: a for a in existing_assets_list}
+        existing_assets_by_path = {str(resolve_stored_path(a.file_path)): a for a in existing_assets_list}
 
         from backend.app.models.course_structure import Module, Lesson
 
@@ -309,7 +317,7 @@ class CourseScanner(BaseScanner):
                     resource_id=course.id,
                     lesson_id=lesson.id,
                     media_type="video",
-                    file_path=str(vf.resolve()),
+                    file_path=store_path(vf),
                     file_name=vf.name,
                     file_size=vf.stat().st_size if vf.exists() else 0,
                     mime_type=guess_mime_type(vf)
@@ -341,14 +349,14 @@ class CourseScanner(BaseScanner):
                     resource_id=course.id,
                     lesson_id=lesson_match.id if lesson_match else None,
                     media_type="video",
-                    file_path=str(file_path.resolve()),
+                    file_path=store_path(file_path),
                     file_name=file_path.name,
                     file_size=file_path.stat().st_size if file_path.exists() else 0,
                     mime_type=guess_mime_type(file_path)
                 )
                 db.add(asset)
                 db.flush()
-                existing_assets_by_path[asset.file_path] = asset
+                existing_assets_by_path[str(resolve_stored_path(asset.file_path))] = asset
                 self._schedule_extraction(db, asset.id, background_tasks)
 
         self._commit(db)
@@ -398,9 +406,12 @@ class BookScanner(BaseScanner):
         return any(p.suffix.lower() in BOOK_EXTENSIONS for p in path.iterdir() if p.is_file())
 
     def scan(self, db: Session, path: Path, metadata: Optional[Dict[str, Any]], background_tasks: Optional[Any] = None) -> tuple[bool, bool]:
-        source_path = str(path.resolve())
+        # Same identity rule as CourseScanner: stored form first,
+        # legacy absolute form matched as fallback.
+        source_path = store_path(path)
+        resolved_source = str(path.resolve())
 
-        stmt = select(Book).where(Book.source_path == source_path)
+        stmt = select(Book).where(Book.source_path.in_([source_path, resolved_source]))
         book = db.scalars(stmt).first()
 
         created = False
@@ -447,11 +458,12 @@ class BookScanner(BaseScanner):
 
         self._commit(db)
 
-        # Cache all existing media assets for this book to avoid N+1 queries in loop
+        # Cache all existing media assets for this book to avoid N+1 queries in loop.
+        # Keyed by RESOLVED path, like CourseScanner: stored may be relative.
         existing_assets_list = db.scalars(
             select(MediaAsset).where(MediaAsset.resource_id == book.id)
         ).all()
-        existing_assets_by_path = {a.file_path: a for a in existing_assets_list}
+        existing_assets_by_path = {str(resolve_stored_path(a.file_path)): a for a in existing_assets_list}
 
         for p in book_files:
             # Evitar duplicados por ruta resuelta.
@@ -470,14 +482,14 @@ class BookScanner(BaseScanner):
                 resource_id=book.id,
                 lesson_id=None,
                 media_type=mtype,
-                file_path=str(p.resolve()),
+                file_path=store_path(p),
                 file_name=p.name,
                 file_size=p.stat().st_size if p.exists() else 0,
                 mime_type=mime
             )
             db.add(asset)
             db.flush()
-            existing_assets_by_path[asset.file_path] = asset
+            existing_assets_by_path[str(resolve_stored_path(asset.file_path))] = asset
             self._schedule_extraction(db, asset.id, background_tasks)
 
         self._commit(db)

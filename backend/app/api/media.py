@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from backend.app.core.database import get_db
+from backend.app.core.library_paths import resolve_stored_path
 from backend.app.core.security import is_safe_path
 from backend.app.models.resource import MediaAsset
 from backend.app.models.activity import MediaProgress
@@ -44,7 +45,7 @@ def stream_media(
     if not asset:
         raise get_http_exception("MEDIA_NOT_FOUND", f"El archivo de medios con ID {media_id} no existe.")
 
-    path = asset.file_path
+    path = str(resolve_stored_path(asset.file_path))
     if not is_safe_path(path):
         raise get_http_exception("FORBIDDEN_PATH", "Acceso denegado a la ruta del archivo especificado.")
 
